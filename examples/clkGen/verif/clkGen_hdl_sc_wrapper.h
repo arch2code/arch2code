@@ -34,7 +34,7 @@ import clkGen.base;
 // start the clocks low with the resets asserted, so no flop sees a clock edge
 // at time 0 while its reset is X; Verilator keeps a rising clock edge and a
 // reset negedge at time 0, which its 2-state flops need to be reset then.
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
 #define A2C_HDL_CLOCK_START false
 #define A2C_HDL_RESET_BORN false
 #else
