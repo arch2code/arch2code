@@ -1,0 +1,8 @@
+# Payload types shared by every context.
+
+types:
+    mtsWordT: { width: 32, desc: "Payload word" }
+
+structures:
+    mtsDataSt:
+        word: { varType: mtsWordT, desc: "Payload word" }

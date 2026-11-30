@@ -1,0 +1,33 @@
+# A block whose ports use only another context's interface. The interface's
+# maxTransferSize names a constant of that context, which the block's
+# generated channel constructor spells by name.
+
+yamlFormat: 2
+projectName: mts
+
+projectFiles:
+    - ../../yaml/mtsTop.yaml
+
+topInstance: mtsTop_tb
+
+instanceGroups:
+    top:
+        varType: inst_top
+        enumPrefix: INST_TOP_
+
+addressObjects:
+    memories:
+        alignment: memsize
+        sizeRoundUpPowerOf2: true
+        sortDescending: true
+    registers:
+        alignment: 8
+        sortDescending: true
+
+dirs:
+    root: ../..
+
+fileGeneration:
+    layout: hierarchical
+    template: $a2c/templates/fileGen/fileGen.py
+    fileCopyrightStatement: ""
