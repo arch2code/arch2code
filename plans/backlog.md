@@ -815,12 +815,6 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 - Only the default value is checked against the derived bound (`:9126-9128`). A per-variant value above it is not, so anything sized from `maxValue` can be too small.
 - Source: found while writing `specs/spec-eval-expressions.md`. Grade: plausible; the derivation is confirmed by reading, no fixture exercises a shrinking expression.
 
-### K130. Two parents of one child in different directories get two registrars with one module name
-
-- `artifactPaths.artifactRows` emits a registrar row per `(assembler, child)` pair in `REGISTRARPAIRS`, anchored at the assembler's directory (`pysrc/artifactPaths.py:173-192`). The template names the module per owning project and child only, `<project>.<child>.registrar` (`templates/systemc/blockRegistrar.py:42`, `intf_gen_utils.cpp_child_registrar_module_name`).
-- Two assemblers of one child in different node directories of one project would therefore get two files with the same content declaring the same module. Not tested.
-- Source: found while writing `specs/spec-block-registration.md`. Grade: plausible.
-
 ### K131. The `-Wl,-u <anchor>` advice has no anchor to name
 
 - `common/systemc/instanceFactory.h:12-23` tells a project packaging blocks into a static archive to use `-Wl,--whole-archive` or `-Wl,-u <anchor>`. Generated code offers no usable anchor: the retain-marked statics sit in anonymous namespaces, and `register_<Class>_variants()` is attached to its named module (`templates/systemc/constructor.py:461-468`), so it has no stable plain symbol.

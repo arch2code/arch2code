@@ -5898,11 +5898,15 @@ class projectCreate:
             pair['verifRegistrations'].sort(key=lambda entry: entry['variant'])
             pair['hasModelRegistrations'] = bool(pair['modelRegistrations'])
         for pair in pairs.values():
+            aggregate = [entry for entry in pairs.values()
+                         if entry['childKey'] == pair['childKey']
+                         and entry['ownerProject'] == pair['ownerProject']]
             pair['aggregateHasModelRegistrations'] = any(
-                entry['hasModelRegistrations']
-                for entry in pairs.values()
-                if entry['childKey'] == pair['childKey']
-                and entry['ownerProject'] == pair['ownerProject'])
+                entry['hasModelRegistrations'] for entry in aggregate)
+            # The aggregate has one module name, so it is written once: beside
+            # the project's lowest-sorted assembler of the child, the parent
+            # calcConfigModules places the child's Config module beside.
+            pair['aggregateAnchorKey'] = min(entry['parentKey'] for entry in aggregate)
         topOwners = dict()
         for pairKey, pair in pairs.items():
             for registration in pair['verifRegistrations']:

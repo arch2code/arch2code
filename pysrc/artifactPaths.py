@@ -181,6 +181,10 @@ def artifactRows(prj, blockCondData, instances, fileMaps):
             for fileType, fileDef in registrarMap:
                 if fileDef.get('ownerQualified', False) or fileDef.get('pairVlTop', False):
                     continue
+                # The aggregate is one file per (owning project, child), so only
+                # its anchor assembler's pair names it.
+                if pair['aggregateAnchorKey'] != assemblerKey:
+                    continue
                 if not fileMapCondMatch(fileDef, childRow):
                     continue
                 if fileDef.get('requiresRegistrations', False) \
