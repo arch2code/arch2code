@@ -1,0 +1,4 @@
+# A constants-only context: the size the top's connection overrides with.
+
+constants:
+    MTS_ALT_BYTES: { value: 32, desc: "Override size for the top's link, in bytes" }
