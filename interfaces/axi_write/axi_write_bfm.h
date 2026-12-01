@@ -165,7 +165,7 @@ public:
             }
             if_p->sendDataCycle(w_data);
         }, [this] {
-            hdl_if_p->wready = 0;
+            m_wDriver->lowerReady();
             // Unblock axi_write_in port_socket waiting on receiveDataCycle.
             int left = 0;
             ID wid;
@@ -191,6 +191,8 @@ public:
         axiWriteRespSt<BU, ID, IDW> b_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->bvalid = 0;
             hdl_if_p->bid = VL_ID_T(0);
             hdl_if_p->bresp = 0;
@@ -308,6 +310,8 @@ public:
         axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->awvalid = 0;
             hdl_if_p->awid = VL_ID_T(0);
             hdl_if_p->awaddr = VL_ADDR_T(0);
@@ -342,6 +346,8 @@ public:
         axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->wvalid = 0;
             hdl_if_p->wid = VL_ID_T(0);
             hdl_if_p->wdata = VL_DATA_T(0);

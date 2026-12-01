@@ -6,6 +6,7 @@
 #include "logging.h"
 #include "interfaceBase.h"
 #include "q_assert.h"
+#include "bfmClockEdge.h"
 #include <cstddef>
 #include <format>
 #include <functional>
@@ -275,40 +276,47 @@ struct bfmSameClockAnswer {
     sc_time rise_;
     sc_time high_;
     sc_time drove_;
-    sc_time droveBefore_;
     bool hasDriven_ = false;
-    bool hasDrivenBefore_ = false;
     sc_time sampled_;
     void rose() { rise_ = sc_time_stamp(); }
     void fell() { high_ = sc_time_stamp() - rise_; }
-    bool drove(const sc_time &at) const { return (hasDriven_ && drove_ == at) || (hasDrivenBefore_ && droveBefore_ == at); }
-    // Called at a rising edge. False, with the request not to be taken in
-    // this clock, until a high phase has been measured, or when the clock
-    // fell earlier than the last one did.
+    bool drove(const sc_time &at) const { return hasDriven_ && drove_ == at; }
+    // Called at a rising edge, after leaveRise(), so rise_ is this edge's.
+    // False, with the request not to be taken in this clock, until a high
+    // phase has been measured, or when the clock fell earlier than the last
+    // one did.
     bool waitSamplePoint(const sc_in<bool> &clk) {
         const sc_time step = sc_get_time_resolution();
         if (high_ <= step) {
             return false;
         }
-        wait(high_ - step);
+        const sc_time at = rise_ + high_ - step;
+        if (sc_time_stamp() > at) {
+            return false;
+        }
+        wait(at - sc_time_stamp());
         return clk.read();
     }
     // An answer the model gives while the clock is high goes on the pins at
     // once, before the falling edge. A later one goes on them one step after
     // the next rising edge, so the pins never change between a falling edge
     // and the rising edge after it. One that comes in the timestep of a rising
-    // edge, after the clock rose, also waits one step: an HDL simulator may
-    // run the RTL's edge processes after it in that timestep, and they must
-    // not see the new pins. posedge() covers the delta where the clock rose,
-    // and rise_, which the BFM's edge method sets, the deltas after it.
+    // edge, after the clock rose, also goes on them one step later
+    // (bfmLeaveRise() in bfmClockEdge.h).
     void waitDrivePoint(const sc_in<bool> &clk) {
         if (!clk.read()) {
             wait(clk.posedge_event());
             wait(sc_get_time_resolution());
-        } else if (clk.posedge() || sc_time_stamp() == rise_) {
-            wait(sc_get_time_resolution());
+        } else {
+            leaveRise(clk);
         }
         driving();
+    }
+    // Before a BFM clears or drops a pin: waits out the timestep of a rising
+    // edge, so the pin changes one step after it, at the same point as the
+    // next drive.
+    void leaveRise(const sc_in<bool> &clk) const {
+        bfmLeaveRise(clk, rise_);
     }
     // Called at any point in a clock. False when the clock is low or this
     // clock's sample point has passed.
@@ -386,18 +394,12 @@ struct bfmSameClockAnswer {
         }
         return false;
     }
-    // Called as the BFM changes its pins, for bfmReadyLowered. The time
-    // before the latest is kept too: a BFM whose transfer was certain at the
-    // sample point drives its next beat at the rising edge, in the delta
-    // where waitTakenEdge() asks who drove at the sample point.
+    // Called as the BFM changes its pins, for bfmReadyLowered. A BFM drives
+    // its next beat one step after the rising edge, so at the edge, where
+    // waitTakenEdge() asks who drove at the sample point, the latest drive
+    // is still the one at the sample point.
     void driving() {
-        const sc_time now = sc_time_stamp();
-        if (hasDriven_ && drove_ == now) {
-            return;
-        }
-        droveBefore_ = drove_;
-        hasDrivenBefore_ = hasDriven_;
-        drove_ = now;
+        drove_ = sc_time_stamp();
         hasDriven_ = true;
     }
 };

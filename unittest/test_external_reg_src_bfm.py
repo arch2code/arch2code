@@ -153,8 +153,10 @@ Case = namedtuple('Case', 'mode present absent xfail reason')
 CASES = [
     Case('zero', ('owner=0x1@50 ns\nowner=0x2@60 ns\nowner=0x3@70 ns\nowner=0x4@80 ns\n', 'rtlDone=1'),
          ('[Q_ASSERT]',), (), None),
-    Case('delta', ('owner=0x1@50 ns\nrdata=0x2@50 ns\nowner=0x2@60 ns\nrdata=0x3@60 ns\n'
-                   'owner=0x3@70 ns\nrdata=0x4@70 ns\nowner=0x4@80 ns\nrdata=0x5@80 ns\n', 'rtlDone=1'),
+    # The owner answers in the strobe's edge timestep, so rdata changes one
+    # step after that edge.
+    Case('delta', ('owner=0x1@50 ns\nrdata=0x2@50001 ps\nowner=0x2@60 ns\nrdata=0x3@60001 ps\n'
+                   'owner=0x3@70 ns\nrdata=0x4@70001 ps\nowner=0x4@80 ns\nrdata=0x5@80001 ps\n', 'rtlDone=1'),
          ('[Q_ASSERT]',), (), None),
     Case('slow', ('owner=0x1@50 ns', '[Q_ASSERT][probe.bfm] external_reg has fixed timing', 'but it took 5 ns'),
          ('rtlDone=1',), (), None),

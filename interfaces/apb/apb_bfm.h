@@ -87,6 +87,7 @@ public:
                 hdl_if_p->prdata = VL_DATA_T(data.sc_pack());
             }
             waitEdge();
+            bfmLeaveRise(clk, m_edge);
             hdl_if_p->pslverr = false;
             hdl_if_p->pready = false;
             hdl_if_p->prdata = VL_DATA_T(0);
@@ -204,6 +205,8 @@ public:
             }
             wait(clk.posedge_event());
             m_clock.rose();
+            // The access phase starts one step after the setup edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->penable = true;
             // Count access-phase cycles where the slave holds PREADY low (wait states).
             uint32_t wait_cycles = 0;
@@ -230,6 +233,8 @@ public:
                     } while (!ready());
                 }
             }
+            // The transfer leaves the pins one step after its completing edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->penable = false;
             hdl_if_p->psel = false;
             hdl_if_p->paddr = VL_ADDR_T(0);

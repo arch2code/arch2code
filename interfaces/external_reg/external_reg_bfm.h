@@ -37,13 +37,18 @@ public:
         bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
         SC_THREAD(mirror_watch_thread);
+        SC_METHOD(drive_rdata);
+        sensitive << m_driveRdata;
+        dont_initialize();
     }
 
     // rdata follows the TLM architectural mirror out of reset. The model
     // answers a strobe after the edge that carries it, so rdata also follows
     // each mirror change, and the RTL samples the new value on the next edge.
+    // The thread samples the write strobe at the edge, so rdata it sets in a
+    // rising edge's timestep reaches the pin one step later (setRdata()).
     void bfm_driver_thread() {
-        hdl_if_p->rdata = VL_DATA_T(0);
+        setRdata(VL_DATA_T(0));
         while (!rst_n) {
             wait(clk.posedge_event());
         }
@@ -52,14 +57,14 @@ public:
             wait(clk.posedge_event() | mirror_changed);
             if (!clk.posedge()) {
                 // A mirror change in an edge's timestep reaches the RTL at
-                // the next edge. settle() may wake at a rising edge, which is
-                // then handled here.
-                m_edge.settle();
+                // the next edge. waitChange() may wake at a rising edge,
+                // which is then handled here.
+                m_edge.waitChange();
             }
             if (clk.posedge()) {
                 live = rst_n;
                 if (!live) {
-                    hdl_if_p->rdata = VL_DATA_T(0);
+                    setRdata(VL_DATA_T(0));
                     continue;
                 }
             }
@@ -68,7 +73,7 @@ public:
             }
 
             DATA_T rdata = if_p->readNonBlocking();
-            hdl_if_p->rdata = rdata.sc_pack();
+            setRdata(rdata.sc_pack());
 
             // Forward a one-cycle HDL write strobe into the TLM command path.
             if (clk.posedge() && hdl_if_p->write.read().or_reduce()) {
@@ -82,7 +87,7 @@ public:
                                      (sc_time_stamp() - start).to_string()));
                 // The owner published before it completed the write. A mirror
                 // change made while this thread waited woke no one.
-                hdl_if_p->rdata = if_p->readNonBlocking().sc_pack();
+                setRdata(if_p->readNonBlocking().sc_pack());
             }
         }
     }
@@ -95,7 +100,25 @@ public:
     }
 
 private:
+    // Only the method writes the pin. In a rising edge's timestep it writes
+    // one step later, else at once. A later value replaces a pending one.
+    void setRdata(const VL_DATA_T &value) {
+        m_rdata = value;
+        m_driveRdata.cancel();
+        if (m_edge.inRise()) {
+            m_driveRdata.notify(sc_get_time_resolution());
+        } else {
+            m_driveRdata.notify();
+        }
+    }
+
+    void drive_rdata() {
+        hdl_if_p->rdata = m_rdata;
+    }
+
     sc_event mirror_changed;
+    sc_event m_driveRdata;
+    VL_DATA_T m_rdata{};
 
 };
 
@@ -143,6 +166,7 @@ public:
             hdl_if_p->wdata = data.sc_pack();
             hdl_if_p->write = 1; // non-zero strobe; RTL uses |write
             wait(clk.posedge_event());
+            m_edge.leaveRise();
             hdl_if_p->write = 0;
             // Registered rdata updates on the write edge; sample on the next clock.
             wait(clk.posedge_event());

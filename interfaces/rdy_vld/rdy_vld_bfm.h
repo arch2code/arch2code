@@ -174,6 +174,9 @@ public:
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         while (true) {
+            // The beat just taken leaves the pins one step after its edge,
+            // where the next one goes on them.
+            m_clock.leaveRise(clk);
             hdl_if_p->vld = 0;
             hdl_if_p->data = VL_DATA_T(0);
             if (m_chnl->isMultiCycle()) {

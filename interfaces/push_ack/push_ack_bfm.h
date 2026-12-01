@@ -51,6 +51,8 @@ public:
         do { wait(clk.posedge_event()); } while (!rst_n);
         DATA_T data;
         while (true) {
+            // ack falls one step after the edge that completed the request.
+            m_clock.leaveRise(clk);
             hdl_if_p->ack = false;
             // No request is taken while reset is asserted.
             if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->push || !rst_n) {
@@ -133,6 +135,7 @@ public:
         DATA_T data;
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
+            m_clock.leaveRise(clk);
             hdl_if_p->push = false;
             hdl_if_p->data = (VL_DATA_T) (0);
             if_p->pushReceive(data);
@@ -147,6 +150,7 @@ public:
                     m_clock.rose();
                 } while (!ready());
             }
+            m_clock.leaveRise(clk);
             hdl_if_p->push = false;
             hdl_if_p->data = (VL_DATA_T) (0);
             m_complete.waitDone();

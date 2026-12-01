@@ -49,6 +49,8 @@ public:
         do { wait(clk.posedge_event()); } while (!rst_n);
         RDATA_T rdata;
         while (true) {
+            // ack falls one step after the edge that completed the request.
+            m_clock.leaveRise(clk);
             hdl_if_p->ack = false;
             hdl_if_p->rdata = VL_RDATA_T(0);
             // No request is taken while reset is asserted.
@@ -150,6 +152,7 @@ public:
                     } while (!ready());
                 }
             }
+            m_clock.leaveRise(clk);
             hdl_if_p->pop = false;
             m_complete.waitDone();
         }

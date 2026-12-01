@@ -56,6 +56,9 @@ public:
     ahb_src_bfm(sc_module_name modulename) {
         m_edge.clk(clk);
         SC_THREAD(bfm_driver_thread);
+        SC_METHOD(drive_pins);
+        sensitive << m_drive;
+        dont_initialize();
     }
 
     // Reads the pins as they were before the edge that woke the caller.
@@ -71,10 +74,10 @@ public:
         return true;
     }
 
+    // The thread samples the address phase at the edge and calls the model
+    // there. Its pins change one step after a rising edge (drive()).
     void bfm_driver_thread() {
-        hdl_if_p->hreadyout = true;
-        hdl_if_p->hresp = false;
-        hdl_if_p->hrdata = VL_DATA_T(0);
+        drive(true, false, VL_DATA_T(0));
         do { wait(clk.posedge_event()); } while (!rst_n);
         while (true) {
             ADDR_T addr;
@@ -82,7 +85,7 @@ public:
             wait(clk.posedge_event());
             bool started = addressPhase(addr, is_write);
             while (started) {
-                hdl_if_p->hreadyout = false;
+                drive(false, false, VL_DATA_T(0));
                 DATA_T data;
                 if (is_write) {
                     wait(clk.negedge_event());
@@ -91,20 +94,43 @@ public:
                 const bool error = if_p->requestWithResponse(is_write, addr, data);
                 m_edge.settle();
                 if (error) {
-                    hdl_if_p->hresp = true;
+                    drive(false, true, VL_DATA_T(0));
                     wait(clk.posedge_event());
                 }
-                hdl_if_p->hreadyout = true;
-                if (!is_write) {
-                    hdl_if_p->hrdata = VL_DATA_T(data.sc_pack());
-                }
+                drive(true, error, is_write ? VL_DATA_T(0) : VL_DATA_T(data.sc_pack()));
                 wait(clk.posedge_event());
-                hdl_if_p->hresp = false;
-                hdl_if_p->hrdata = VL_DATA_T(0);
+                drive(true, false, VL_DATA_T(0));
                 started = addressPhase(addr, is_write);
             }
         }
     }
+
+private:
+    // Only drive_pins writes the pins. In a rising edge's timestep it writes
+    // them one step later, else in this delta. A later call replaces a
+    // pending one.
+    void drive(bool hreadyout, bool hresp, const VL_DATA_T &hrdata) {
+        m_hreadyout = hreadyout;
+        m_hresp = hresp;
+        m_hrdata = hrdata;
+        m_drive.cancel();
+        if (m_edge.inRise()) {
+            m_drive.notify(sc_get_time_resolution());
+        } else {
+            m_drive.notify();
+        }
+    }
+
+    void drive_pins() {
+        hdl_if_p->hreadyout = m_hreadyout;
+        hdl_if_p->hresp = m_hresp;
+        hdl_if_p->hrdata = m_hrdata;
+    }
+
+    sc_event m_drive;
+    bool m_hreadyout = true;
+    bool m_hresp = false;
+    VL_DATA_T m_hrdata{};
 
 };
 
@@ -135,10 +161,19 @@ public:
     }
 
     void end_of_elaboration() override {
+        // HREADY follows HREADYOUT, one step later in a rising edge's
+        // timestep.
         sc_spawn_options opts;
         opts.spawn_method();
         opts.set_sensitivity(&hdl_if_p->hreadyout.value_changed_event());
-        sc_spawn([this]() { hdl_if_p->hready = hdl_if_p->hreadyout.read(); }, "hready_follows_hreadyout", &opts);
+        opts.set_sensitivity(&m_followHready);
+        sc_spawn([this]() {
+            if (m_edge.inRise()) {
+                m_followHready.notify(sc_get_time_resolution());
+            } else {
+                hdl_if_p->hready = hdl_if_p->hreadyout.read();
+            }
+        }, "hready_follows_hreadyout", &opts);
     }
 
     // Drives each address phase until an edge with HREADY, which starts its
@@ -160,6 +195,7 @@ public:
             hdl_if_p->haddr = addr.sc_pack();
             hdl_if_p->hwrite = is_write;
             do { wait(clk.posedge_event()); } while (!hdl_if_p->hready);
+            m_edge.leaveRise();
             hdl_if_p->hsel = false;
             hdl_if_p->htrans = sc_bv<2>(0);
             hdl_if_p->haddr = VL_ADDR_T(0);
@@ -206,6 +242,7 @@ private:
     bool data_pending = false;
     sc_event data_start;
     sc_event data_done;
+    sc_event m_followHready;
 
 };
 

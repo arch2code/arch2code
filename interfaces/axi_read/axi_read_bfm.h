@@ -125,6 +125,8 @@ public:
         axiReadRespSt<DATA_T, RU, ID, IDW> r_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->rvalid = 0;
             hdl_if_p->rid = VL_ID_T(0);
             hdl_if_p->rdata = VL_DATA_T(0);
@@ -233,6 +235,8 @@ public:
         axiReadAddressSt<ADDR_T, ARU, ID, IDW> ar_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->arvalid = 0;
             hdl_if_p->arid = VL_ID_T(0);
             hdl_if_p->araddr = VL_ADDR_T(0);

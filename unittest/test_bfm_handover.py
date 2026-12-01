@@ -31,8 +31,9 @@ model must not see a beat that reset took off the wire, and in rtl=arbdrop a
 beat the RTL dropped with no handshake. rtl=arbdroplate drops it after the
 sample point, so the BFM withdraws it at the rising edge instead.
 
-Every run also checks that it ends without a hang or a Q_ASSERT, that order
-holds and no beat is lost, and, with no delay, that no model call returns on
+Every run also checks that it ends without a hang or a Q_ASSERT, that no
+pin the BFM drives changes in the timestep of a rising edge, raise or drop,
+that order holds and no beat is lost, and, with no delay, that no model call returns on
 a reset edge. The no-backpressure contract checks still report a stall.
 
 pop_ack, push_ack, notify_ack and req_ack run as handshake lanes, the
@@ -176,6 +177,7 @@ ACK_RULE_1 = "src handshake only after the model's ack"
 RESET_CALL = 'no request reaches the model while reset is asserted'
 ACK_RETURN = "src handshake on the first edge after the model's ack reaches the pins"
 DONE = 'probe runs to completion'
+EDGE_WRITE = "no BFM pin changes in a rising edge's timestep"
 NO_ASSERT = 'no Q_ASSERT stops the run'
 ARB_FIRST = 'an arbitrating reader gets the first beat at the first edge after vld and its read()'
 ARB_RATE = 'an arbitrating reader moves as fast as a reader that waits in read()'
@@ -449,7 +451,10 @@ def handshakeChecks(case, ev, output):
           f"hs={hsValues} model={retValues}", f"hs {beatsHow(hsValues)}, model {beatsHow(retValues)}")
     if case.rtl == 'reset' and case.delay == 0 and rets:
         resetEdges = {t for _, t in ev.get('rst', [])}
-        check(case, RESET_RETURN, not resetEdges & {t for _, t in rets},
+        # A dst BFM takes the next model call at the drive point, one step
+        # after the edge where it ended the last beat, so a return there
+        # belongs to that edge.
+        check(case, RESET_RETURN, not resetEdges & {t - STEP if t % PERIOD == STEP else t for _, t in rets},
               f"reset edges {sorted(resetEdges)}, model returns {[t for _, t in rets]}")
     judged = case.family != 'rvmulti' and rets
     if case.family == 'rvmulti' and case.delay == 0 and len(rets) == len(hs) == BEATS:
@@ -846,6 +851,8 @@ def test_bfm_handover():
                 asserted = re.search(r'^probe assert (.*)$', output, re.M)
                 how = re.sub(r'\((?:\S*/)?([^/:]+):\d+\)', r'(\1)', asserted.group(1)) if asserted else f"exit {status}"
                 check(case, NO_ASSERT, status == 0 and not asserted, f"status {status}, {how}", how)
+                edgeWrites = re.findall(r'^pinedge (\w+) (\d+)$', output, re.M)
+                check(case, EDGE_WRITE, not edgeWrites, f"pin changes at {edgeWrites[:8]}")
                 ev = events(output)
                 if case.family in BUS:
                     busChecks(case, ev)

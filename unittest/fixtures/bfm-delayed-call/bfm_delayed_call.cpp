@@ -2100,6 +2100,89 @@ int resetAfterNs( const runCfg &c )
     return delayedSrc && (c.family == "aw" || c.family == "w") ? 55 : 45;
 }
 
+// The pins each BFM writes. The probe logs "pinedge <pin> <ps>" when one
+// changes in the timestep of a rising edge, which no BFM may do: an HDL
+// simulator may run the RTL's edge processes before or after the write.
+using pinList = std::vector<std::pair<const char *, const sc_event *>>;
+#define PIN( p ) pinList::value_type( #p, &h.p.value_changed_event() )
+template <class... A> pinList pinsOf( rvHdl &h, rdy_vld_dst_bfm<A...> & ) { return { PIN( vld ), PIN( data ) }; }
+template <class... A> pinList pinsOf( rvHdl &h, rdy_vld_src_bfm<A...> & ) { return { PIN( rdy ) }; }
+template <class... A> pinList pinsOf( axisHdl &h, axi4_stream_dst_bfm<A...> & )
+{
+    return { PIN( tvalid ), PIN( tdata ), PIN( tstrb ), PIN( tkeep ), PIN( tlast ), PIN( tid ), PIN( tdest ),
+             PIN( tuser ) };
+}
+template <class... A> pinList pinsOf( axisHdl &h, axi4_stream_src_bfm<A...> & ) { return { PIN( tready ) }; }
+inline pinList pinsOf( rdHdl &h, rdDstBfm & )
+{
+    return { PIN( arid ), PIN( araddr ), PIN( arlen ), PIN( arsize ), PIN( arburst ), PIN( aruser ), PIN( arvalid ),
+             PIN( rready ) };
+}
+inline pinList pinsOf( rdHdl &h, rdSrcBfm & )
+{
+    return { PIN( arready ), PIN( rid ), PIN( rdata ), PIN( rlast ), PIN( rresp ), PIN( ruser ), PIN( rvalid ) };
+}
+inline pinList pinsOf( wrHdl &h, wrDstBfm & )
+{
+    return { PIN( awid ), PIN( awaddr ), PIN( awlen ), PIN( awsize ), PIN( awburst ), PIN( awuser ), PIN( awvalid ),
+             PIN( wid ),  PIN( wdata ),  PIN( wstrb ), PIN( wlast ),  PIN( wuser ),   PIN( wvalid ), PIN( bready ) };
+}
+inline pinList pinsOf( wrHdl &h, wrSrcBfm & )
+{
+    return { PIN( awready ), PIN( wready ), PIN( bid ), PIN( bresp ), PIN( buser ), PIN( bvalid ) };
+}
+template <class... A> pinList pinsOf( pushHdl &h, push_ack_dst_bfm<A...> & ) { return { PIN( push ), PIN( data ) }; }
+template <class... A> pinList pinsOf( pushHdl &h, push_ack_src_bfm<A...> & ) { return { PIN( ack ) }; }
+template <class... A> pinList pinsOf( popHdl &h, pop_ack_dst_bfm<A...> & ) { return { PIN( pop ) }; }
+template <class... A> pinList pinsOf( popHdl &h, pop_ack_src_bfm<A...> & ) { return { PIN( ack ), PIN( rdata ) }; }
+template <class H, class... A> pinList pinsOf( H &h, notify_ack_dst_bfm<A...> & ) { return { PIN( notify ) }; }
+template <class H, class... A> pinList pinsOf( H &h, notify_ack_src_bfm<A...> & ) { return { PIN( ack ) }; }
+template <class... A> pinList pinsOf( reqHdl &h, req_ack_dst_bfm<A...> & ) { return { PIN( req ), PIN( data ) }; }
+template <class... A> pinList pinsOf( reqHdl &h, req_ack_src_bfm<A...> & ) { return { PIN( ack ), PIN( rdata ) }; }
+template <class... A> pinList pinsOf( apbHdl &h, apb_dst_bfm<A...> & )
+{
+    return { PIN( paddr ), PIN( psel ), PIN( penable ), PIN( pwrite ), PIN( pwdata ) };
+}
+template <class... A> pinList pinsOf( apbHdl &h, apb_src_bfm<A...> & )
+{
+    return { PIN( pready ), PIN( prdata ), PIN( pslverr ) };
+}
+template <class... A> pinList pinsOf( ahbHdl &h, ahb_dst_bfm<A...> & )
+{
+    return { PIN( hsel ), PIN( haddr ), PIN( htrans ), PIN( hwrite ), PIN( hsize ), PIN( hwdata ), PIN( hready ) };
+}
+template <class... A> pinList pinsOf( ahbHdl &h, ahb_src_bfm<A...> & )
+{
+    return { PIN( hreadyout ), PIN( hresp ), PIN( hrdata ) };
+}
+template <class... A> pinList pinsOf( memHdl &h, memory_dst_bfm<A...> & )
+{
+    return { PIN( addr ), PIN( enable ), PIN( wr_en ), PIN( write_data ) };
+}
+template <class... A> pinList pinsOf( memHdl &h, memory_src_bfm<A...> & ) { return { PIN( read_data ) }; }
+template <class... A> pinList pinsOf( statusHdl &h, status_dst_bfm<A...> & ) { return { PIN( data ) }; }
+template <class... A> pinList pinsOf( statusHdl &, status_src_bfm<A...> & ) { return {}; }
+template <class... A> pinList pinsOf( rawHdl &h, raw_dst_bfm<A...> & ) { return { PIN( data ) }; }
+template <class... A> pinList pinsOf( rawHdl &, raw_src_bfm<A...> & ) { return {}; }
+template <class... A> pinList pinsOf( extHdl &h, external_reg_dst_bfm<A...> & ) { return { PIN( write ), PIN( wdata ) }; }
+template <class... A> pinList pinsOf( extHdl &h, external_reg_src_bfm<A...> & ) { return { PIN( rdata ) }; }
+#undef PIN
+
+void watchPins( const pinList &pins )
+{
+    for (const auto &[name, ev] : pins) {
+        sc_spawn_options opts;
+        opts.spawn_method();
+        opts.set_sensitivity( ev );
+        opts.dont_initialize();
+        sc_spawn( [name = name] {
+            if (sc_time_stamp() > SC_ZERO_TIME && sc_time_stamp().value() % 10000 == 0) {
+                std::printf( "pinedge %s %llu\n", name, (unsigned long long)sc_time_stamp().value() );
+            }
+        }, sc_gen_unique_name( "pin_watch" ), &opts );
+    }
+}
+
 // An edgegated run is an edge run on gatedClk.
 runCfg dutCfg( runCfg c )
 {
@@ -2128,6 +2211,7 @@ struct handoverTop : sc_module
             dut.clk( clk );
         }
         dut.rst_n( rst_n );
+        watchPins( pinsOf( dut.hdl, dut.bfm ) );
         SC_THREAD( run );
         SC_THREAD( resetEdges );
     }

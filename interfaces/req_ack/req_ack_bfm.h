@@ -51,6 +51,8 @@ public:
         DATA_T data;
         RDATA_T rdata;
         while (true) {
+            // ack falls one step after the edge that completed the request.
+            m_clock.leaveRise(clk);
             hdl_if_p->ack = false;
             hdl_if_p->rdata = VL_RDATA_T(0);
             // No request is taken while reset is asserted.
@@ -155,6 +157,7 @@ public:
                     } while (!ready());
                 }
             }
+            m_clock.leaveRise(clk);
             hdl_if_p->req = false;
             m_complete.waitDone();
         }

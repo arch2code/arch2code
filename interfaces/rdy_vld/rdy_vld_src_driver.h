@@ -37,7 +37,13 @@ public:
                     std::function<bool()> ready = nullptr) :
         m_ch(ch), m_clk(clk), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_clock(clock), m_unpack(unpack),
         m_ready(ready ? ready : std::function<bool()>([this] { return m_ch.get_rdy(); })),
-        m_everyEdge(bool(ready)) {}
+        m_everyEdge(bool(ready)) {
+        sc_spawn_options opts;
+        opts.spawn_method();
+        opts.set_sensitivity(&m_driveRdy);
+        opts.dont_initialize();
+        sc_spawn([this] { m_rdy = m_rdyValue; }, sc_gen_unique_name("drive_rdy"), &opts);
+    }
 
     // The BFM calls this from a method on the rising edge. An edge out of
     // reset with vld high and ready low leaves the beat with the RTL. It only
@@ -49,8 +55,13 @@ public:
         }
     }
 
+    // Lowers ready, one step after the edge in a rising edge's timestep.
+    void lowerReady() {
+        setRdy(false);
+    }
+
     void waitOutReset() {
-        m_rdy = false;
+        setRdy(false);
         while (!m_rst_n.read()) {
             wait(m_clk.posedge_event());
         }
@@ -65,15 +76,16 @@ public:
         bool taken = false;
         while (true) {
             if (sample || m_everyEdge) {
-                wait(sc_get_time_resolution());
-                m_rdy = m_ready();
+                // The drive point, one step after the edge.
+                m_clock.leaveRise(m_clk);
+                setRdy(m_ready());
                 if (!m_ready() && taken && m_held && !m_offered && m_rst_n.read()) {
                     offer(m_heldBeat);
                     wait(sc_get_time_resolution(), m_ch.readEnteredEvent());
-                    m_rdy = m_ready();
+                    setRdy(m_ready());
                 }
                 if (!m_ready() && raiseInClock()) {
-                    m_rdy = true;
+                    setRdy(true);
                 }
             }
             taken = false;
@@ -96,8 +108,10 @@ public:
             m_offered = false;
             m_unpack(data);
             // A delayed send blocks across clock edges, and the RTL must not
-            // transfer on them.
-            m_rdy = false;
+            // transfer on them, so ready falls one step after this edge. A
+            // send that returns in this edge's timestep sets ready again at
+            // that point, so the pin does not change.
+            setRdy(false);
             take(data);
             taken = true;
             // A send that returns in an edge's delta may run before the
@@ -110,6 +124,19 @@ public:
     }
 
 private:
+
+    // The pin has one writer, the drive_rdy method. In a rising edge's
+    // timestep it writes one step later, else in this delta. A later value
+    // replaces a pending one.
+    void setRdy(bool value) {
+        m_rdyValue = value;
+        m_driveRdy.cancel();
+        if (bfmInRise(m_clk, m_clock.rise_)) {
+            m_driveRdy.notify(sc_get_time_resolution());
+        } else {
+            m_driveRdy.notify();
+        }
+    }
 
     // True once ready() holds by this clock's sample point. At the sample
     // point a beat the RTL holds is offered, or an offer it dropped is
@@ -163,6 +190,8 @@ private:
     bool m_offered = false;
     bool m_held = false;
     T m_heldBeat;
+    sc_event m_driveRdy;
+    bool m_rdyValue = false;
 
 };
 
