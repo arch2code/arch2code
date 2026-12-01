@@ -92,6 +92,22 @@ public:
       : regBusChannel<R, D, apb_in_if<R, D>, apb_out_if<R, D>>( name_, block_, autoModeReq, autoModeData )
         { }
 
+    // The request a requester has issued and no completer has taken yet. A
+    // posted write's request() has returned, but the requester's next
+    // request() blocks until reqReceive() takes this one. A BFM can show
+    // the request on the HDL pins and take it on the edge the HDL completes it.
+    bool offered( bool &isWrite, R &req, D &data ) const
+    {
+        if (this->m_req_pending) {
+            isWrite = this->m_req_is_write;
+            req = this->m_req_data;
+            if (this->m_req_is_write) {
+                data = this->m_data; // a read's m_data holds no request data
+            }
+        }
+        return this->m_req_pending;
+    }
+
     virtual const char* kind() const override
         { return "apb_channel"; }
 };
