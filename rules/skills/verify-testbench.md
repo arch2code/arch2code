@@ -4,6 +4,8 @@ description: Guide for creating testbenches, configuring verification components
 ---
 # Skill: Verify testbench
 
+Decide which tests to write with **verify-test-plan** before you write them.
+
 ## Create the testbench
 1.  Set `hasTb: true` on the DUT block in the YAML.
 2.  Run `make newmodule`, then `make gen`. `make newmodule` creates three files in `tb/<dut>/`, each seeded with `--block=<dut>`. When the DUT declares its own `params:`, each line also carries `--variant=<first declared variant>`, which selects the DUT's Config; edit it to test another declared variant. Without it `make gen` fails.
