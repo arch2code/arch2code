@@ -137,14 +137,15 @@ struct bfmReadyLowered : bfmContractCheck {
 // The read data a dst BFM hands the model at the sample point must still be
 // on the pins at the next rising edge, where the HDL transfers it. Read data
 // that changes in between gives the model a value the HDL never sent, so it
-// fails the run in every flow, as bfmReadyLowered does.
+// fails the run in every flow, as bfmReadyLowered does. A BFM whose response
+// carries more than read data names it in what.
 template <typename PINS_T>
 struct bfmReadDataChanged : bfmContractCheck {
     PINS_T sampled_{};
     sc_time sampledAt_;
-    bfmReadDataChanged(std::string name)
-        : bfmContractCheck(name, "HDL changed read data after the sample point where the model received it", "clock edges",
-                           false, true) {}
+    bfmReadDataChanged(std::string name,
+                       std::string what = "HDL changed read data after the sample point where the model received it")
+        : bfmContractCheck(name, what, "clock edges", false, true) {}
     void sample(const PINS_T &pins) {
         sampled_ = pins;
         sampledAt_ = sc_time_stamp();

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <string>
 #include <tuple>
+#include <utility>
 
 template<typename VL_ADDR_T, typename VL_DATA_T>
 struct apb_hdl_if: public sc_interface {
@@ -45,11 +46,6 @@ public:
         dont_initialize();
     }
 
-    virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<apb_channel<ADDR_T, DATA_T> *>(if_p.get_interface());
-        Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an apb_channel");
-    }
-
     virtual void end_of_simulation() {
         m_held.check_.report();
     }
@@ -82,7 +78,7 @@ public:
             m_held.inCall_ = true;
             const bool slverr = if_p->requestWithResponse(is_write, addr, data);
             m_held.inCall_ = false;
-            waitDrivePoint(is_write);
+            waitDrivePoint();
             hdl_if_p->pready = true;
             hdl_if_p->pslverr = slverr;
             if( !is_write ) {
@@ -122,26 +118,19 @@ private:
         }
     }
     // Returns at the first drive point, one time resolution step after an
-    // edge, by which the model has answered: a read's request() has
-    // returned, and the model has taken a write. A model that answers later
-    // than the drive point, between edges, is answered at the next edge's.
-    void waitDrivePoint(bool is_write) {
-        const sc_time step = sc_get_time_resolution();
-        while (true) {
-            const sc_time point = m_edge + step;
-            if (sc_time_stamp() <= point) {
-                if (sc_time_stamp() < point) {
-                    wait(point - sc_time_stamp());
-                }
-                if (!(is_write && m_chnl->isActive())) {
-                    return;
-                }
-            }
+    // edge, after the model's complete() has answered the transfer. A model
+    // that answers later than the drive point, between edges, is answered at
+    // the next edge's.
+    void waitDrivePoint() {
+        while (sc_time_stamp() > m_edge + sc_get_time_resolution()) {
             waitEdge();
+        }
+        const sc_time point = m_edge + sc_get_time_resolution();
+        if (sc_time_stamp() < point) {
+            wait(point - sc_time_stamp());
         }
     }
 
-    apb_channel<ADDR_T, DATA_T> *m_chnl = nullptr;
     bfmHeldRequest<pinsT> m_held;
     // The last rising edge, seen by the driver or, while the driver is in
     // the model's call, by request_monitor().
@@ -167,7 +156,7 @@ public:
 
     apb_dst_bfm(sc_module_name modulename) :
         m_lowered(name()),
-        m_prdataChanged(name()),
+        m_responseChanged(name(), "HDL changed read data or PSLVERR after the sample point where the model received it"),
         m_complete([this] { complete(); }) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
@@ -187,7 +176,7 @@ public:
 
     virtual void end_of_simulation() {
         m_lowered.report();
-        m_prdataChanged.report();
+        m_responseChanged.report();
     }
 
     // A request stays the model's until the HDL completes it. The BFM shows
@@ -224,13 +213,13 @@ public:
             m_slverr = hdl_if_p->pslverr;
             if ( !m_isWrite ) {
                 m_data.sc_unpack(hdl_if_p->prdata);
-                m_prdataChanged.sample(hdl_if_p->prdata.read());
             }
+            m_responseChanged.sample(response());
             m_complete.start();
             if (certain) {
                 if (m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered)) {
-                    if (!m_isWrite && rst_n.read()) {
-                        m_prdataChanged.check(&m_clock, hdl_if_p->prdata.read());
+                    if (rst_n.read()) {
+                        m_responseChanged.check(&m_clock, response());
                     }
                 } else {
                     do {
@@ -265,6 +254,12 @@ public:
 
 private:
 
+    // The response the model takes: PRDATA on a read, which a write ignores,
+    // and PSLVERR on both.
+    std::pair<VL_DATA_T, bool> response() const {
+        return {m_isWrite ? VL_DATA_T(0) : hdl_if_p->prdata.read(), hdl_if_p->pslverr.read()};
+    }
+
     // The channel's timed delay runs in reqReceive() and complete(), on the
     // completer's thread, so the slave never sees a select without an access.
     void complete() {
@@ -283,7 +278,7 @@ private:
     bool m_slverr = false;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
-    bfmReadDataChanged<VL_DATA_T> m_prdataChanged;
+    bfmReadDataChanged<std::pair<VL_DATA_T, bool>> m_responseChanged;
     bfmCompleter m_complete;
 
 };

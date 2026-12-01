@@ -36,7 +36,8 @@ standing in for the RTL, outside UVM, and expects:
 - req_ack, pop_ack, memory and apb dst BFMs whose HDL read data follows
   push_ack port P's push, with P's push raised at each one's sample point,
   hand the model the read data from before P's push and each fail the run
-  once with `HDL changed read data after the sample point`, naming its own
+  once with `HDL changed read data after the sample point` (on apb,
+  `HDL changed read data or PSLVERR after the sample point`), naming its own
   BFM and channel, the sample point and P as the BFM port that drove a pin
   in that time step.
 """
@@ -496,6 +497,7 @@ int sc_main( int, char *[] )
 
 LOWERED = 'HDL lowered ready after the sample point'
 CHANGED = 'HDL changed read data after the sample point where the model received it'
+APB_CHANGED = 'HDL changed read data or PSLVERR after the sample point where the model received it'
 FAILURES = []
 
 
@@ -588,7 +590,8 @@ def test_bfm_pin_timing():
               f"rdataFollows: each model call gets the read data from before P's push (got={rdf.get('got')})")
         for bfm, edge, sampled in [('bD', '170 ns', '164999 ps'), ('bO', '190 ns', '184999 ps'),
                                    ('bM', '290 ns', '284999 ps'), ('bA', '340 ns', '334999 ps')]:
-            changed = [line for line in output.splitlines() if line.startswith(f'p.rdf.{bfm}:') and CHANGED in line]
+            text = APB_CHANGED if bfm == 'bA' else CHANGED
+            changed = [line for line in output.splitlines() if line.startswith(f'p.rdf.{bfm}:') and text in line]
             first = changed[0] if changed else ''
             check(len(changed) == 2 and f'at {edge}' in first
                   and f'(p.rdf.{bfm} on p.rdf.ch{bfm[1]}, read data sampled at {sampled})' in first
