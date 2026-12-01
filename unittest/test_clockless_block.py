@@ -346,6 +346,13 @@ def check_rejects_clocked_child_of_clockless_container():
         "clock 'clk'")
 
 
+def check_rejects_uvm():
+    return _expect_error(
+        'clocklessUvm', _design(passExtra="        hasUvm: true\n"),
+        "Block 'pass' (file ../../yaml/top.yaml) declares hasUvm: true but declares "
+        "clocks: {}, so it has no clock.")
+
+
 # Register-bus cases: a router serves `leafA`, and {leafExtra}/{sections}
 # make it or its instance need a clock.
 def _register_design(leafBlock, sections='', instances=''):
@@ -464,6 +471,7 @@ def main():
         ("a clockless block with registerPorts: is rejected", check_rejects_register_port),
         ("a clockless router is rejected", check_rejects_router),
         ("a clockless register accessor is rejected", check_rejects_register_accessor),
+        ("a clockless hasUvm block is rejected", check_rejects_uvm),
     ]
     ok += [_run_case(label, fn) for label, fn in cases]
 

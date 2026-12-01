@@ -67,3 +67,5 @@ switch (winner) {
 ```
 
 In A2C Pro, pass the winner through `synchLock` `arb()` before the `switch` so Tandem replays the decision (**systemc-synchlock**, A2C Pro).
+
+The UVM paired-mode testbench handles its agents' choices the same way, such as which AXI burst a slave answers next. The RTL's lane decides and the model's lane replays the decision (`specs/SIMULATOR_INTEGRATION.md` section 9.12).

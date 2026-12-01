@@ -2084,13 +2084,16 @@ struct extregSrc : levelBase
 // resetlate runs cover the edge after. The memory runs finish their four
 // operations by 45 ns, so their reset starts at 25 ns, with operations 2 and
 // 3 still to go. An arbreset run's reset meets a beat offered to the busy
-// model: 47 ns after with no delay, 37 ns with a delay, clear of a clock
-// edge's timestep.
+// model: 57 ns after with no delay, 37 ns with a delay, clear of a clock
+// edge's timestep. The delayed w model first reads in the clock's low
+// phase, which raises wready a clock later than in the aw run, so its
+// resetlate reset starts 75 ns after.
 int resetAfterNs( const runCfg &c )
 {
     if (c.family == "mem") { return 25; }
-    if (c.rtl == "arbreset") { return c.delayNs > 0 ? 37 : 47; }
+    if (c.rtl == "arbreset") { return c.delayNs > 0 ? 37 : 57; }
     bool delayedSrc = c.dir == "src" && c.delayNs > 0;
+    if (delayedSrc && c.family == "w" && c.rtl == "resetlate") { return 75; }
     if (delayedSrc && (c.family == "rv" || c.family == "axis" || c.family == "ar" || c.rtl == "resetlate")) {
         return 65;
     }

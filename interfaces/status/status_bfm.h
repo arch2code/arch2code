@@ -5,6 +5,7 @@
 
 #include "systemc.h"
 #include "bfmClockEdge.h"
+#include "bfmContractCheck.h"
 #include "status_channel.h"
 
 template<typename VL_DATA_T>
@@ -26,6 +27,7 @@ public:
     SC_HAS_PROCESS (status_src_bfm);
 
     status_src_bfm(sc_module_name modulename) {
+        bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
     }
 
@@ -56,6 +58,7 @@ public:
 
     status_dst_bfm(sc_module_name modulename) {
         m_edge.clk(clk);
+        bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
     }
 

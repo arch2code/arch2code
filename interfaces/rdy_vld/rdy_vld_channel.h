@@ -31,9 +31,6 @@ public:
     virtual void read( T& ) = 0;
     virtual T read() = 0;
     virtual void readClocked( T& ) = 0;  // for multi cycle channels, gets one burst
-    // A BFM copies the value a writer is blocked on, or the next beat of a
-    // burst, and takes it later with read() or readClocked().
-    virtual void peek( T& ) = 0;
     virtual uint8_t * getReadPtr(void) = 0;
     virtual int getReadCycle(void) = 0;
     virtual bool get_rdy() const = 0;
@@ -150,7 +147,6 @@ public:
     virtual void read( T& ) override;
     virtual T read() override;
     virtual void readClocked( T& ) override;
-    virtual void peek( T& ) override;
     virtual int getReadCycle(void) override
     {
         if (m_multicycle == nullptr) {
@@ -202,6 +198,29 @@ public:
 
     virtual bool isActive() override { return(m_valid); }
     virtual bool isNotActive() override { return(!m_valid); }
+    // The value a writer offers and no reader has taken yet. Its write still
+    // blocks, so a BFM can show the value on the HDL pins and take it with
+    // read() on the edge the HDL transfers it. A multicycle channel carries
+    // bursts, not single values, so it has none to offer.
+    bool offered( T& val_ ) const
+    {
+        Q_ASSERT(m_multicycle == nullptr, "offered() is for single-value channels, not bursts");
+        if (m_valid) {
+            val_ = m_value;
+        }
+        return m_valid;
+    }
+    bool isMultiCycle() const { return m_multicycle != nullptr; }
+    // When the reader last called read() and the writer last called write(),
+    // as time, kernel delta count and calling process, so a BFM can tell how
+    // a model came back to its port. A write is stamped before its timed
+    // delay.
+    const sc_time &readEnteredTime() const { return m_read_entered_time; }
+    sc_dt::uint64 readEnteredDelta() const { return m_read_entered_delta; }
+    const sc_object *readEnteredProcess() const { return m_read_entered_process; }
+    const sc_time &writeEnteredTime() const { return m_write_entered_time; }
+    sc_dt::uint64 writeEnteredDelta() const { return m_write_entered_delta; }
+    const sc_object *writeEnteredProcess() const { return m_write_entered_process; }
     virtual void setExternalEvent( sc_event *event ) override
     {
         m_external_event_ptr = event;
@@ -256,7 +275,6 @@ protected:
     T    m_write_value;     // pre transaction write value during clocking
 
     sc_event m_channel_sync_event;
-    sc_event m_valid_event;
     sc_event m_read_entered_event;
 
     sc_port_base* m_reader; // used for static design rule checking
@@ -275,6 +293,12 @@ protected:
     sc_event* m_external_event_ptr = nullptr;
     int64_t m_write_context = -1;
     int64_t m_read_context = -1;
+    sc_time m_read_entered_time;
+    sc_dt::uint64 m_read_entered_delta = 0;
+    const sc_object *m_read_entered_process = nullptr;
+    sc_time m_write_entered_time;
+    sc_dt::uint64 m_write_entered_delta = 0;
+    const sc_object *m_write_entered_process = nullptr;
     const int m_burst_size;
     const int m_pingpong_size;
     int cycleTransactionCount = 0;
@@ -334,6 +358,9 @@ inline void rdy_vld_channel<T>::register_port( sc_port_base& port_,
 template <class T>
 inline void rdy_vld_channel<T>::read( T& val_ )
 {
+    m_read_entered_time = sc_time_stamp();
+    m_read_entered_delta = sc_delta_count();
+    m_read_entered_process = sc_get_current_process_handle().get_process_object();
     bool logging = false;
     m_ready = true;
     m_read_entered_event.notify();
@@ -390,13 +417,15 @@ template <class T>
 inline void rdy_vld_channel<T>::writeCore( const T& val_ )
 {
      // if we are reentering the write before the reader has had time to read the previous entry we need to block on the read event
+    m_write_entered_time = sc_time_stamp();
+    m_write_entered_delta = sc_delta_count();
+    m_write_entered_process = sc_get_current_process_handle().get_process_object();
     m_multi_writer = true;
     interfaceBase::delay(m_value_written == true);
     m_value_written = true;
     m_value = val_;
     m_valid = true;
     m_offered = false;
-    m_valid_event.notify();
     // for external arb case, the reader is scanning isActive() rather than
     // waiting on m_channel_sync_event, so it must be notified separately
     if (m_external_arb) {
@@ -510,34 +539,12 @@ void rdy_vld_channel<T>::readClocked( T& val_)
     }
 }
 
-// A burst beat after the first is already in the read buffer, so it returns
-// at once. Otherwise peek waits for a writer, and the first beat of a burst
-// comes from the writer's buffer.
-template <class T>
-void rdy_vld_channel<T>::peek( T& val_ )
-{
-    if (m_multicycle != nullptr && !m_multicycle->isNewReadTransaction()) {
-        val_ = m_read_value;
-        m_multicycle->copyReadData(m_get_struct_value ? m_read_value.getStructValue() : m_read_context, (uint8_t *)&val_);
-        return;
-    }
-    while (!m_valid) {
-        sc_core::wait(m_valid_event);
-    }
-    val_ = m_value;
-    if (m_multicycle != nullptr) {
-        int64_t tag = m_get_struct_value ? m_value.getStructValue() : m_write_context;
-        memcpy((uint8_t *)&val_, m_multicycle->getWritePtr(tag), sizeof(T));
-    }
-}
-
 template <class T>
 void rdy_vld_channel<T>::offer( const T& val_ )
 {
     m_value = val_;
     m_valid = true;
     m_offered = true;
-    m_valid_event.notify();
     if (m_external_arb) {
         m_external_event_ptr->notify(SC_ZERO_TIME);
     }

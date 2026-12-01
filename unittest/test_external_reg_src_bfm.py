@@ -144,7 +144,7 @@ int sc_main( int argc, char* argv[] )
 }
 """
 
-SRC_BFM_RESET_SKIP = ("a strobe held at the reset-ending edge is not sampled: external_reg_bfm.h:45-47 "
+SRC_BFM_RESET_SKIP = ("a strobe held at the reset-ending edge is not sampled: external_reg_bfm.h:47-49 "
                       "takes that edge in its reset wait, and the main loop waits for the next one")
 
 # (mode, output that must be present, output that must be absent, output that

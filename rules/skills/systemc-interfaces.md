@@ -68,10 +68,12 @@ uBlockD->rwArr(rwArr[2]);
 
 Multi-cycle bursts (`writeClocked`, `readClocked`, `sendDataCycle`) are in **systemc-patterns**.
 
-### A send returns at the handshake
-A `rdy_vld`, `axi4_stream` or AXI send (`write`, `sendInfo`, `sendAddr`, `sendData`, `sendResp` and their `Cycle` forms) blocks until the receiver takes the value. When the receiver is RTL, the BFM returns it at the clock edge where the RTL takes the beat. A burst sent with `writeClocked` returns when the RTL takes the burst's first beat. A send, read or other call the model makes in the timestep of a clock edge reaches the RTL at the next edge, on every simulator, for the BFMs in this repository, on a clock with a steady period from its fourth change. The free-running clock is always steady. The gated lockstep clock is steady except for the first three changes after gating starts or the sync link is lost, which can include the first calls out of reset. In that window a call can reach the RTL one edge early or one edge late, but it is not lost. That is a limit of the BFMs, not a defect a test may wait for (**review-model** section 3). Do not add a wait in a model or test to avoid it.
+### A send returns before the handshake edge
+A `rdy_vld`, `axi4_stream` or AXI send (`write`, `sendInfo`, `sendAddr`, `sendData`, `sendResp` and their `Cycle` forms) blocks until the receiver takes the value. When the receiver is RTL, the BFM returns it at the sample point, one time-resolution step before the falling edge, of the clock whose closing rising edge takes the beat. The transfer is certain there, so the model's next call is on the pins before that edge. A burst sent with `writeClocked` returns when the burst's first beat goes on the pins. The `_ack`, `apb` and `memory` dst BFMs complete the model's call at the sample point the same way.
 
-A model that reads a port only while `isActive()` is true moves as fast against RTL as one that waits in `read()`, with or without a `--delay`. The BFM shows it a beat at the falling edge after the RTL raises `vld`, so its `read()` raises `rdy` in time for the next rising edge. The `_ack` src BFMs also read the request at the falling edge, and fall back to the rising edge. The `ahb` src BFM reads a write's HWDATA at the falling edge, with no fallback.
+These BFMs change their pins only between a rising edge and the sample point. A call the model makes while the clock is high goes on the pins at once. A call made while the clock is low, including one in the timestep of a rising edge before the clock has changed, goes on them one step after the next rising edge. So a call in the timestep of a clock edge reaches the RTL at the next edge, on every simulator. The `ahb`, `status`, `raw` and `external_reg` BFMs, and `memory_src_bfm`'s read data, get the same result by predicting the clock, which holds on a clock with a steady period from its fourth change. The free-running clock is always steady. The gated lockstep clock is steady except for the first three changes after gating starts or the sync link is lost, which can include the first calls out of reset. In that window a call to one of those BFMs can reach the RTL one edge early or one edge late, but it is not lost. That is a limit of the BFMs, not a defect a test may wait for (**review-model** section 3). Do not add a wait in a model or test to avoid it.
+
+A model that reads a port only while `isActive()` is true moves as fast against RTL as one that waits in `read()`, with or without a `--delay`. The src BFM shows it a beat at the sample point after the RTL raises `vld`, so its `read()` raises `rdy` in time for the next rising edge. The `_ack` src BFMs also take the request at the sample point. The `ahb` src BFM reads a write's HWDATA at the falling edge, with no fallback.
 
 A model that sends A and then does something the RTL needs before it can accept A deadlocks against that RTL. For example, the model writes a command and then writes the data, but the RTL takes the command only once the data is there. That is a model bug. Do the other work first, or in another thread.
 
@@ -95,6 +97,26 @@ A model that sends A and then does something the RTL needs before it can accept 
 `raw` is a last resort. `read()` blocks until a value arrives, and `write()` blocks until the reader takes the value. Use it only at a design boundary to legacy or external IP that has a free-running data bus and no ready, valid or ack wires. Between arch2code blocks, use a handshaked family, and confirm with the user before proposing `raw`. The `raw` entry under "Interfaces & Interface Types" in `ARCH2CODE_AI_RULES.md` explains why.
 
 Interfaces outside this table come from A2C Pro (`builder/pro/interfaces/`) or the user. Read their channel header for the calls.
+
+## Ports that face HDL
+In co-simulation and in a UVM bench a BFM joins a model's `rdy_vld` or `axi4_stream` port to HDL pins. Write the model transactionally. Call the port again as soon as the model can take or give the next beat, and never wait on the clock between port calls.
+
+At each rising edge the BFM drives the pins from what the model is doing:
+*   `rdy` (`tready`) is high while the model has a `read()` outstanding.
+*   `vld` (`tvalid`) is high while the model has a `write()` outstanding. The `write()` returns on the edge the HDL takes the beat.
+*   The BFM holds no beat of its own, so the model's own queuing is all the buffering the port has.
+
+The blocking call already spends the transfer edge. A model that returns from `read()` or `write()`, waits for the next edge and then calls again has missed that edge, so the port moves one beat per two clocks. A transactional model must not wait on clock edges. The model still runs, at half rate. After 32 such beats in a row the BFM logs one notice for the port, which never fails the run, UVM included:
+
+```text
+tb.dut.din_bfm_inst:port tb.din: the model came back exactly one clock after each of 32 transfers in a row, so it waits on the clock between port calls and the port moves one beat per two clocks. A transactional model must not wait on clock edges: remove the wait from the model
+```
+
+The BFM counts a return only when the model called the port in the clock edge's own delta cycle or earlier, which is when a model that waits on the clock runs. A model that another channel wakes with a delta notification runs a delta later and is not counted. Nor is a model that a memory BFM wakes at the edge: the HDL paces it, not a wait of its own.
+
+A model that reads one port and writes another in the same thread also moves one beat per two clocks. It comes back to its input only when its output write returns, on the edge the HDL takes the beat, too late to take an input beat on that edge. For one beat per clock, give the model a second thread with a channel between the two, the queuing an RTL output register gives.
+
+A multicycle `rdy_vld` burst is the exception to the no-beat rule. The dst BFM takes the whole burst from the model when its first beat goes on the pins.
 
 ## Timed delays
 `--delay` and `--delayMode` insert delays into a block's interface calls. They exist to expose ordering problems between interfaces in timed runs and in tandem (A2C Pro). They do not model hardware latency.

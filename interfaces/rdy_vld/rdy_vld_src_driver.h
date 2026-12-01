@@ -6,39 +6,42 @@
 #include <functional>
 #include "systemc.h"
 #include "rdy_vld_channel.h"
-#include "bfmClockEdge.h"
+#include "bfmContractCheck.h"
 
 // One rdy/vld lane a src BFM receives from the RTL. Ready is high only while
-// the model waits in read(). A beat the RTL holds with ready low is offered,
-// so a model that reads only an active port sees it, and is withdrawn when
-// reset or the RTL drops it. The driver offers a beat at the falling edge
-// after the RTL raises vld, so a model that reads it then raises ready in time
-// for the next rising edge. The RTL's outputs from the rising edge have
-// settled half a clock later, and the protocol holds vld and the data until
-// the handshake.
+// the model waits in read(), so the BFM never takes a beat the model has no
+// room for. The driver sets ready one time-resolution step after a rising
+// edge, once the model's zero-time work at that edge is done. A read() that
+// starts later in the clock, up to the sample point one step before the
+// falling edge, raises ready then. A reader leaves read() only with a beat,
+// so ready that is high on an edge with no transfer stays high without a new
+// sample.
 //
-// A read() in the timestep of a clock edge raises ready in the delta where
-// the RTL samples that edge, so ready changes after it and the RTL sees it at
-// the next edge on every simulator. bfmClockEdge finds that delta.
-//
-// The falling-edge offer assumes vld and the data come from flops on this
-// clock's rising edge. An output with a combinational path from an input
-// driven in that timestep, or launched by another clock such as one the DUT
-// divides, is offered at the next rising edge instead, and that timing may
-// differ by simulator. Data and order do not change, because the take samples
-// the wires again at the rising edge.
+// A beat the RTL holds with ready low is offered at the sample point, where
+// every source has settled its pins, so a model that reads only an active
+// port sees it and its read() raises ready in time for the next rising edge.
+// A send that blocks across an edge, as under --delay, offers the beat that
+// edge left with the RTL as soon as it returns. An offer is withdrawn when
+// the RTL lowers vld with no handshake, at the sample point or the next
+// rising edge, and on a rising edge in reset.
 template <class T>
 class rdyVldSrcDriver {
 
 public:
 
-    rdyVldSrcDriver(sc_port<rdy_vld_out_if<T>> &ch, sc_in<bool> &clk, bfmClockEdge &edge, sc_in<bool> &rst_n,
-                    sc_signal<bool> &vld, sc_signal<bool> &rdy, std::function<void(T &)> unpack) :
-        m_ch(ch), m_clk(clk), m_edge(edge), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_unpack(unpack) {}
+    // ready defaults to the channel's get_rdy(). A BFM that passes its own
+    // condition has ready driven on every edge, because the condition can
+    // change with no read() starting.
+    rdyVldSrcDriver(rdy_vld_channel<T> &ch, sc_in<bool> &clk, sc_in<bool> &rst_n, sc_signal<bool> &vld,
+                    sc_signal<bool> &rdy, bfmSameClockAnswer &clock, std::function<void(T &)> unpack,
+                    std::function<bool()> ready = nullptr) :
+        m_ch(ch), m_clk(clk), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_clock(clock), m_unpack(unpack),
+        m_ready(ready ? ready : std::function<bool()>([this] { return m_ch.get_rdy(); })),
+        m_everyEdge(bool(ready)) {}
 
-    // The BFM calls this from a method on both clock edges. An edge with vld
-    // high and ready low leaves the beat with the RTL. It only reads the
-    // wires, so a second call in the same delta changes nothing.
+    // The BFM calls this from a method on the rising edge. An edge out of
+    // reset with vld high and ready low leaves the beat with the RTL. It only
+    // reads the wires, so a second call in the same delta changes nothing.
     void sampleEdge() {
         m_held = m_rst_n.read() && m_vld.read() && !m_rdy.read();
         if (m_held) {
@@ -53,88 +56,111 @@ public:
         }
     }
 
-    // take() sends a beat the RTL handed over to the model. inReset() runs on
-    // an edge in reset and returns true once it has waited the reset out. An
-    // empty inReset goes on with the edge, where only a handshake moves a beat.
-    void run(std::function<void(T &)> take, std::function<bool()> inReset) {
+    // Starts out of reset. take() sends a beat the RTL handed over to the
+    // model. inReset() runs on a rising edge in reset; empty, the driver goes
+    // on with the edge, where only a handshake moves a beat.
+    void run(std::function<void(T &)> take, std::function<void()> inReset) {
         T data;
-        bool offered = false;
-        m_rdy = m_ch->get_rdy();
+        bool sample = true;
+        bool taken = false;
         while (true) {
-            wait(m_clk.posedge_event() | m_clk.negedge_event() | m_ch->readEnteredEvent());
-            if (!m_clk.event()) {
-                // A read() woke the driver. An edge due in this timestep goes
-                // first, and is handled below.
-                m_edge.settle();
-            }
-            if (m_clk.negedge()) {
-                if (m_rst_n && m_vld && !m_rdy && !offered) {
-                    m_unpack(data);
-                    m_ch->offer(data);
-                    offered = true;
-                } else if (offered && !m_vld) {
-                    // The RTL dropped an offered beat with no handshake.
-                    m_ch->withdraw();
-                    offered = false;
+            if (sample || m_everyEdge) {
+                wait(sc_get_time_resolution());
+                m_rdy = m_ready();
+                if (!m_ready() && taken && m_held && !m_offered && m_rst_n.read()) {
+                    offer(m_heldBeat);
+                    wait(sc_get_time_resolution(), m_ch.readEnteredEvent());
+                    m_rdy = m_ready();
                 }
-                m_rdy = m_ch->get_rdy();
+                if (!m_ready() && raiseInClock()) {
+                    m_rdy = true;
+                }
+            }
+            taken = false;
+            wait(m_clk.posedge_event());
+            const bool live = m_rst_n.read();
+            if (m_offered && (!live || !m_vld.read())) {
+                withdraw();
+            }
+            if (!live && inReset) {
+                inReset();
+                sample = true;
                 continue;
             }
-            if (!m_clk.posedge()) {
-                m_rdy = m_ch->get_rdy();
+            if (!(m_vld.read() && m_rdy.read())) {
+                sample = !m_rdy.read();
                 continue;
             }
-            bool live = m_rst_n.read();
-            if (live && offered && !m_vld) {
-                // The RTL dropped an offered beat with no handshake.
-                m_ch->withdraw();
-                offered = false;
+            sample = true;
+            // The take's write replaces an offer of this beat.
+            m_offered = false;
+            m_unpack(data);
+            // A delayed send blocks across clock edges, and the RTL must not
+            // transfer on them.
+            m_rdy = false;
+            take(data);
+            taken = true;
+            // A send that returns in an edge's delta may run before the
+            // method samples that edge. The wires still show the values the
+            // edge sampled, so sample it here.
+            if (m_clk.posedge()) {
+                sampleEdge();
             }
-            if (!live) {
-                if (offered) {
-                    m_ch->withdraw();
-                    offered = false;
-                }
-                if (inReset && inReset()) {
-                    m_rdy = m_ch->get_rdy();
-                    continue;
-                }
-            }
-            if (m_vld && m_rdy) {
-                m_unpack(data);
-                // The RTL must not transfer while a delayed send blocks.
-                m_rdy = false;
-                take(data);
-                // A send that returns in an edge's delta may run before the
-                // method samples that edge. The wires still show the values
-                // the edge sampled, so sample it here.
-                if (m_clk.event()) {
-                    sampleEdge();
-                }
-                // An edge that passed while the send blocked left the next
-                // beat with the RTL.
-                offered = m_held;
-                if (offered) {
-                    m_ch->offer(m_heldBeat);
-                }
-            } else if (m_vld && live && !offered) {
-                m_unpack(data);
-                m_ch->offer(data);
-                offered = true;
-            }
-            m_rdy = m_ch->get_rdy();
         }
     }
 
 private:
 
-    sc_port<rdy_vld_out_if<T>> &m_ch;
+    // True once ready() holds by this clock's sample point. At the sample
+    // point a beat the RTL holds is offered, or an offer it dropped is
+    // withdrawn.
+    bool raiseInClock() {
+        const sc_time step = sc_get_time_resolution();
+        if (m_clock.high_ <= step) {
+            return false;
+        }
+        const sc_time last = m_clock.rise_ + m_clock.high_ - step;
+        while (m_clk.read() && sc_time_stamp() <= last) {
+            if (m_ready()) {
+                m_clock.driving();
+                return true;
+            }
+            if (sc_time_stamp() < last) {
+                wait(last - sc_time_stamp(), m_ch.readEnteredEvent());
+                continue;
+            }
+            if (m_offered && !m_vld.read()) {
+                withdraw();
+            } else if (!m_offered && m_rst_n.read() && m_vld.read()) {
+                T beat;
+                m_unpack(beat);
+                offer(beat);
+            }
+            wait(step, m_ch.readEnteredEvent());
+        }
+        return false;
+    }
+
+    void offer(const T &beat) {
+        m_ch.offer(beat);
+        m_offered = true;
+    }
+
+    void withdraw() {
+        m_ch.withdraw();
+        m_offered = false;
+    }
+
+    rdy_vld_channel<T> &m_ch;
     sc_in<bool> &m_clk;
-    bfmClockEdge &m_edge;
     sc_in<bool> &m_rst_n;
     sc_signal<bool> &m_vld;
     sc_signal<bool> &m_rdy;
+    bfmSameClockAnswer &m_clock;
     std::function<void(T &)> m_unpack;
+    std::function<bool()> m_ready;
+    const bool m_everyEdge;
+    bool m_offered = false;
     bool m_held = false;
     T m_heldBeat;
 

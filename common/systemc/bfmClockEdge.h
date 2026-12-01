@@ -11,6 +11,10 @@
 // do this, because a clock can change in any delta of its timestep: sc_clock
 // changes in the first, and the lockstep clock_gen a delta or more later.
 //
+// The ahb, status, raw and external_reg BFMs, and memory_src_bfm's read
+// data, use it. The other handshake BFMs drive only between a rising edge and
+// the sample point (bfmSameClockAnswer in bfmContractCheck.h).
+//
 // bfmClockEdge records the times of the clock's last three changes and from
 // them predicts the next one. settle() returns at once unless a change is due
 // in this timestep and has not happened yet. Then it waits for that change,

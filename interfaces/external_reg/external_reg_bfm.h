@@ -5,6 +5,7 @@
 
 #include "systemc.h"
 #include "bfmClockEdge.h"
+#include "bfmContractCheck.h"
 #include "external_reg_channel.h"
 #include "q_assert.h"
 #include <format>
@@ -33,6 +34,7 @@ public:
 
     external_reg_src_bfm(sc_module_name modulename) {
         m_edge.clk(clk);
+        bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
         SC_THREAD(mirror_watch_thread);
     }
@@ -116,6 +118,7 @@ public:
 
     external_reg_dst_bfm(sc_module_name modulename) {
         m_edge.clk(clk);
+        bfmClocks::add(if_p, clk);
         SC_THREAD(write_driver_thread);
         SC_THREAD(rdata_monitor_thread);
     }

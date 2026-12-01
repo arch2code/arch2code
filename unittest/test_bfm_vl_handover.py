@@ -11,7 +11,8 @@ it up, and its in.rdy follows its fill level only.
 
 The rule any BFM fix keeps: no lost throughput, no added clock of latency,
 back-to-back beats one per clock, and the first beat's vld driven in the
-timestep of the model's send. The model logs every call and return with its
+timestep of the model's send. A send returns at the sample point, one step
+before the falling edge ahead of the handshake, as the BFM contract sets. The model logs every call and return with its
 simulation time. `--vlTrace` gives the RTL pins, and the handshakes are the
 posedges where vld and rdy were both high just before the edge.
 
@@ -61,6 +62,8 @@ FIXTURE = os.path.join(test_dir, 'fixtures', 'bfm-vl-handover')
 BUILD_JOBS = '8'
 VL_INST = 'tb.bvhTop.uFifo'
 PERIOD = 10000                  # ps
+STEP = 1                        # ps, the time resolution
+SAMPLE_LEAD = PERIOD // 2 + STEP  # ps from the sample point, one step before the falling edge, to the next rising edge
 FIFO_DEPTH = 4
 BEATS = 16
 SEND_AT = 103000                # ps, 3 ns after an edge
@@ -81,7 +84,7 @@ RUN_CLEAN = "run exits 0 with no Q_ASSERT"
 COMPLETE = "every beat is sent, returned, handshaken and received"
 FIRST_VLD = "first beat's vld rises in the timestep of the send"
 FIRST_EDGE = "the RTL takes the first beat at the first edge after the send"
-SEND_RETURN = "send returns at the RTL's handshake edge"
+SEND_RETURN = "send returns at the sample point before the RTL's handshake edge"
 RTL_LATENCY = "the FIFO gives a beat up one clock after it takes it"
 LATENCY = "send-to-receive latency equals the RTL's latency"
 RATE_IN = "back to back beats enter the RTL one per clock"
@@ -97,14 +100,14 @@ RESET_HOLD = "no traffic while reset is low"
 FIRST_LIVE_EDGE = "the RTL takes the first beat at the first edge sampled with rst_n high"
 
 LATE_RESET = ("waits for an edge and then reads rst_n, which still shows the old value at the edge where it "
-              "rises, so the first beat starts an edge late. The src BFM's same wait at line 62 is not "
+              "rises, so the first beat starts an edge late. The src BFM's same wait at line 64 is not "
               "checked here")
 
 # A row marks a check that fails today: the run, the check, how it fails and why.
 # how pins the failure.
 XFail = namedtuple('XFail', 'mode check how reason')
 EXPECTED_FAILURES = [
-    XFail('poweron', FIRST_LIVE_EDGE, '+1 clock', f"rdy_vld_bfm.h:144 {LATE_RESET}"),
+    XFail('poweron', FIRST_LIVE_EDGE, '+1 clock', f"rdy_vld_bfm.h:174 {LATE_RESET}"),
 ]
 
 FAILURES = []
@@ -275,8 +278,8 @@ def singleChecks(log, changes, inHs, outHs, mode='single'):
     if ret == call:
         how = 'at the call'
     else:
-        how = 'ahead' if ret < inHs[0] else 'late'
-    check(mode, SEND_RETURN, ret == inHs[0], f"returned at {ret} ps, the RTL took the beat at {inHs[0]} ps", how)
+        how = 'ahead' if ret < inHs[0] - SAMPLE_LEAD else 'late'
+    check(mode, SEND_RETURN, ret == inHs[0] - SAMPLE_LEAD, f"returned at {ret} ps, the RTL took the beat at {inHs[0]} ps", how)
     rtlLatency = outHs[0] - inHs[0]
     check(mode, RTL_LATENCY, rtlLatency == PERIOD,
           f"the RTL took the beat at {inHs[0]} ps and gave it up at {outHs[0]} ps")

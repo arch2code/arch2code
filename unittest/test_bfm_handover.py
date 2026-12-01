@@ -145,17 +145,18 @@ CASES += [Case(f, dr, m, 0, 'allowed', 0) for f in LEVEL for dr in LEVEL_MODES f
 
 RESET_DST = "ends the beat on an edge with ready high whether or not reset is low"
 RESET_SRC = "delivers a beat it samples on a reset edge, and the RTL sends that beat again after reset"
-R_DRAIN = ("axi_read_bfm.h:124-152 drops the R beat on the wire at reset and returns the model's remaining "
+R_DRAIN = ("axi_read_bfm.h:124-156 drops the R beat on the wire at reset and returns the model's remaining "
            "sendDataCycle() calls with no handshake, to drain the burst")
-B_DROP = ("axi_write_bfm.h:167-172 takes the model's B on a reset edge and drops it, and 180-187 drops the B "
+B_DROP = ("axi_write_bfm.h:201-206 takes the model's B on a reset edge and drops it, and 213-221 drops the B "
           "on the wire at reset")
-DUMMY_W = ("axi_write_bfm.h:130-148 drains the burst of the last AW at reset: it sends the model a zero W beat, "
+DUMMY_W = ("axi_write_bfm.h:167-184 drains the burst of the last AW at reset: it sends the model a zero W beat, "
            "with that AW's ID, for each beat left, and the model reads them as data. This is a defect in the reset "
            "drain, left for the reset work")
-TAKE_IN_RESET = f"rdy_vld_src_driver.h:103-107 {RESET_SRC}"
-R_TAKE_IN_RESET = f"axi_read_bfm.h:242 adds no reset handling, and {TAKE_IN_RESET}"
-B_TAKE_IN_RESET = f"axi_write_bfm.h:298 adds no reset handling, and {TAKE_IN_RESET}"
-DST_RULE_1 = ('dst write returns never run ahead of handshakes', 'dst write returns at its handshake edge')
+TAKE_IN_RESET = f"rdy_vld_src_driver.h:90-101 {RESET_SRC}"
+R_TAKE_IN_RESET = f"axi_read_bfm.h:269 adds no reset handling, and {TAKE_IN_RESET}"
+B_TAKE_IN_RESET = f"axi_write_bfm.h:388 adds no reset handling, and {TAKE_IN_RESET}"
+DST_RULE_1 = ('dst write returns never run ahead of handshakes',
+              'dst write returns at the sample point before its handshake edge')
 SRC_RULE_1 = 'src handshake only while the model waits in read()'
 SRC_RETURN = 'src read returns at its handshake edge'
 SRC_COUNT = 'src read count matches handshakes'
@@ -163,10 +164,10 @@ ORDER = 'order kept, no beat lost'
 RESET_RETURN = 'no model return on a reset edge'
 ACK_RULE_1 = "src handshake only after the model's ack"
 RESET_CALL = 'no request reaches the model while reset is asserted'
-ACK_RETURN = "src handshake on the edge after the model's ack"
+ACK_RETURN = "src handshake on the first edge after the model's ack reaches the pins"
 DONE = 'probe runs to completion'
 NO_ASSERT = 'no Q_ASSERT stops the run'
-ARB_FIRST = 'an arbitrating reader gets the first beat at the first edge after vld'
+ARB_FIRST = 'an arbitrating reader gets the first beat at the first edge after vld and its read()'
 ARB_RATE = 'an arbitrating reader moves as fast as a reader that waits in read()'
 # Handshake gap of a reader that waits in read(), per delay: a delayed send
 # holds ready low until it returns.
@@ -202,16 +203,16 @@ MOVED_RESET = ('rv', 'axis', 'ar', 'aw', 'w')
 # failure, for example which beats are lost, and None accepts any failure.
 XFail = namedtuple('XFail', 'families dir checks applies how reason')
 EXPECTED_FAILURES = [
-    XFail(('rv',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, f"rdy_vld_bfm.h:157 {RESET_DST}"),
-    XFail(('rv',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"rdy_vld_bfm.h:157 {RESET_DST}"),
-    XFail(('axis',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, f"axi4_stream_bfm.h:199 {RESET_DST}"),
-    XFail(('axis',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi4_stream_bfm.h:199 {RESET_DST}"),
-    XFail(('ar',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, f"axi_read_bfm.h:234 {RESET_DST}"),
-    XFail(('ar',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_read_bfm.h:234 {RESET_DST}"),
-    XFail(('aw',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, f"axi_write_bfm.h:264 {RESET_DST}"),
-    XFail(('aw',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_write_bfm.h:264 {RESET_DST}"),
-    XFail(('w',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, f"axi_write_bfm.h:290 {RESET_DST}"),
-    XFail(('w',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_write_bfm.h:290 {RESET_DST}"),
+    XFail(('rv',), 'dst', DST_RULE_1, inReset, None, f"rdy_vld_bfm.h:201 {RESET_DST}"),
+    XFail(('rv',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"rdy_vld_bfm.h:201 {RESET_DST}"),
+    XFail(('axis',), 'dst', DST_RULE_1, inReset, None, f"axi4_stream_bfm.h:230 {RESET_DST}"),
+    XFail(('axis',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi4_stream_bfm.h:230 {RESET_DST}"),
+    XFail(('ar',), 'dst', DST_RULE_1, inReset, None, f"axi_read_bfm.h:255 {RESET_DST}"),
+    XFail(('ar',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_read_bfm.h:255 {RESET_DST}"),
+    XFail(('aw',), 'dst', DST_RULE_1, inReset, None, f"axi_write_bfm.h:330 {RESET_DST}"),
+    XFail(('aw',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_write_bfm.h:330 {RESET_DST}"),
+    XFail(('w',), 'dst', DST_RULE_1, inReset, None, f"axi_write_bfm.h:374 {RESET_DST}"),
+    XFail(('w',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_write_bfm.h:374 {RESET_DST}"),
     XFail(('r',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, R_DRAIN),
     XFail(('r',), 'dst', (ORDER,), inReset, 'hs missing, model ok', R_DRAIN),
     XFail(('b',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, B_DROP),
@@ -240,26 +241,37 @@ EXPECTED_FAILURES = [
     XFail(('w',), 'src', (SRC_RETURN,), lambda c: inReset(c) or resetLate(c), 'count', DUMMY_W),
 ]
 
-# The _ack dst BFMs: (family, lines, how a reset run loses order).
+# The _ack BFMs: (family, dst lines, how a dst reset run loses order, src
+# line, how a src reset run loses order).
 ACK_BFMS = (
-    ('pushack', 'push_ack_bfm.h:88-95', 'hs missing, model ok'),
-    ('popack', 'pop_ack_bfm.h:89-96', 'hs missing, model missing+duplicate'),
-    ('notifyack', 'notify_ack_bfm.h:83-88', 'hs missing, model ok'),
-    ('reqack', 'req_ack_bfm.h:91-97', 'hs missing, model missing+duplicate'),
+    ('pushack', 'push_ack_bfm.h:140-147', 'hs missing, model ok', 'push_ack_bfm.h:56',
+     'hs missing, model missing+duplicate'),
+    ('popack', 'pop_ack_bfm.h:135-150', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:55', 'hs missing, model ok'),
+    ('notifyack', 'notify_ack_bfm.h:132-139', 'hs missing, model ok', 'notify_ack_bfm.h:54', 'hs missing, model ok'),
+    ('reqack', 'req_ack_bfm.h:140-155', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:57',
+     'hs missing, model missing+duplicate'),
 )
-for fam, dstLines, dstOrder in ACK_BFMS:
+# The fixture asserts the mid-run reset at a falling edge, one step after
+# the sample point where an _ack src BFM takes a request.
+ACK_SRC_RESET = ("takes the request at the sample point, one step before the falling edge where reset asserts, so "
+                 "the model has a request the RTL drops at the reset edge. Only power-on reset is supported")
+for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
-        XFail((fam,), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, f"{dstLines} {RESET_DST}"),
+        XFail((fam,), 'dst', DST_RULE_1, inReset, None, f"{dstLines} {RESET_DST}"),
         XFail((fam,), 'dst', (ORDER,), inReset, dstOrder, f"{dstLines} {RESET_DST}"),
+        XFail((fam,), 'src', (ORDER,), lambda c: inReset(c) and c.delay == 0, srcOrder, f"{srcLine} {ACK_SRC_RESET}"),
+        XFail((fam,), 'src', (ACK_RULE_1, ACK_RETURN), lambda c: inReset(c) and c.delay == 0, 'count',
+              f"{srcLine} {ACK_SRC_RESET}"),
+        XFail((fam,), 'src', (RESET_CALL,), resetDelayed, None, f"{srcLine} {ACK_SRC_RESET}"),
     ]
 
 MEM_RESET = "reads rst_n only before the first reset, never in its loop"
 BUS_RESET = "never reads rst_n after the first reset, so a transfer in flight at the reset is lost or completes later"
-APB_SRC_RESET = ("apb_bfm.h:47-74 reads rst_n only where it samples a setup phase. A reset that cuts off a "
+APB_SRC_RESET = ("apb_bfm.h:59-95 reads rst_n only where it samples a setup phase. A reset that cuts off a "
                  "transfer after the model has answered loses the answer, and the model serves the RTL's repeat "
                  "of it as the next operation")
 EXPECTED_FAILURES += [
-    XFail(('apb',), 'dst', ('served once',), inReset, None, f"apb_bfm.h:103-147 {BUS_RESET}"),
+    XFail(('apb',), 'dst', ('served once',), lambda c: inReset(c) and c.delay == 0, None, f"apb_bfm.h:190-247 {BUS_RESET}"),
     XFail(('apb',), 'src', ('served once',), resetDelayed, 'RTL 4/3, model 4', APB_SRC_RESET),
     XFail(('apb',), 'src', ('values',), resetDelayed, None, APB_SRC_RESET),
     XFail(('apb',), 'src', ('an error reaches the RTL on its own transfer',), resetDelayed, '[0, 0, 0]', APB_SRC_RESET),
@@ -267,16 +279,16 @@ EXPECTED_FAILURES += [
     XFail(('ahb',), 'src', ('served once', 'values', 'an error reaches the RTL on its own transfer'), inReset, None,
           f"ahb_bfm.h:79-106 {BUS_RESET}; line 104 takes an address phase on a reset edge and sends it to the model"),
     XFail(('mem',), 'dst', ('served once',), inReset, 'RTL 2/2, model 4',
-          f"memory_bfm.h:95 {MEM_RESET}: 103-111 drive operations 2 and 3 on reset edges, where the RTL takes "
+          f"memory_bfm.h:262 {MEM_RESET}: 280-289 drive operations 2 and 3 on reset edges, where the RTL takes "
           "neither, and the model's calls return"),
     XFail(('mem',), 'dst', ('values',), inReset, None,
-          f"memory_bfm.h:95 {MEM_RESET}: 115-119 complete the read the RTL never took with the previous read's "
+          f"memory_bfm.h:262 {MEM_RESET}: 298-320 complete the read the RTL never took with the previous read's "
           "word, 0x11"),
     XFail(('mem',), 'src', ('values',), inReset, None,
-          f"memory_bfm.h:46 {MEM_RESET}: 49-57 take operation 2 on a reset edge and send it to the model, and "
+          f"memory_bfm.h:67 {MEM_RESET}: 70-80 take operation 2 on a reset edge and send it to the model, and "
           "the RTL gets the stale read data"),
     XFail(('mem',), 'src', ('src completes on the edge after the model',), inReset, '+2 clock',
-          f"memory_bfm.h:46 {MEM_RESET}: 49-57 take operation 2 on a reset edge and send it to the model"),
+          f"memory_bfm.h:67 {MEM_RESET}: 70-80 take operation 2 on a reset edge and send it to the model"),
 ]
 
 
@@ -323,6 +335,32 @@ def caseTag(case):
 
 def nextEdge(t):
     return (t // PERIOD + 1) * PERIOD
+
+
+# The clock is high for the first half of each period. The sample point is
+# one time-resolution step before the falling edge, SAMPLE_LEAD before the
+# next rising edge.
+STEP = 1
+HIGH = PERIOD // 2
+SAMPLE_LEAD = HIGH + STEP
+
+
+def driveEdge(t):
+    """The edge where the RTL first sees a pin a BFM drives for a model call at t.
+
+    A call while the clock is high goes on the pins at once. One in the low
+    phase goes on them one step after the next rising edge.
+    """
+    return nextEdge(t) if t % PERIOD < HIGH else nextEdge(t) + PERIOD
+
+
+def readyEdge(t):
+    """The edge where the RTL first sees ready a src BFM raises for a read() at t.
+
+    A read by the sample point raises ready in that clock. A later one raises
+    it one step after the next rising edge.
+    """
+    return nextEdge(t) if t % PERIOD <= HIGH - STEP else nextEdge(t) + PERIOD
 
 
 def liveEdge(t, resetEdges):
@@ -401,25 +439,30 @@ def handshakeChecks(case, ev, output):
     judged = case.family != 'rvmulti' and rets
     if case.family == 'rvmulti' and case.delay == 0 and len(rets) == len(hs) == BEATS:
         # A burst crosses the ping-pong buffer as one transaction. The dst
-        # BFM takes it from the writer at the first beat's handshake and
-        # reads the other beats from the buffer, so the write that ends a
+        # BFM takes it from the writer when the first beat goes on the pins
+        # and reads the other beats from the buffer, so the write that ends a
         # burst returns there. The src BFM writes the beats into the buffer
         # and hands the transaction over with the last one.
         starts = range(0, BEATS, BURST)
         if case.dir == 'dst':
-            name, got, want = ('a burst write returns at the handshake of its first beat',
-                               [rets[k + BURST - 1][1] for k in starts], [hsTimes[k] for k in starts])
+            firstVld = {}
+            for v, t in vld:
+                firstVld.setdefault(v, t)
+            name, got, want = ('a burst write returns as its first beat goes on the pins',
+                               [rets[k + BURST - 1][1] for k in starts], [firstVld.get(k) for k in starts])
         else:
             name, got, want = ('a burst read returns at the handshake of its last beat',
                                [rets[k][1] for k in starts], [hsTimes[k + BURST - 1] for k in starts])
         check(case, name, got == want, f"returns {got}, handshakes {want}")
     if judged and case.dir == 'dst':
-        lead = max(i + 1 - sum(h <= t for h in hsTimes) for i, (_, t) in enumerate(rets))
-        check(case, 'dst write returns never run ahead of handshakes', lead <= 0,
-              f"returns at most {lead} ahead of handshakes", f"{lead} ahead")
+        # A dst BFM completes the model's write at the sample point before the
+        # edge that transfers the beat, where the transfer is certain, or at
+        # that edge when ready rose with no sample point before it.
+        lead = max(i + 1 - sum(h <= t + SAMPLE_LEAD for h in hsTimes) for i, (_, t) in enumerate(rets))
+        check(case, DST_RULE_1[0], lead <= 0, f"returns at most {lead} ahead of handshakes", f"{lead} ahead")
         if case.delay == 0:
-            check(case, 'dst write returns at its handshake edge',
-                  len(rets) == len(hs) and all(r[1] == h[1] for r, h in zip(rets, hs)),
+            check(case, DST_RULE_1[1],
+                  len(rets) == len(hs) and all(r[1] in (h[1] - SAMPLE_LEAD, h[1]) for r, h in zip(rets, hs)),
                   f"returns={[t for _, t in rets]} hs={hsTimes}", f"{lead} ahead")
     elif judged and case.family in TWO_PHASE:
         early = [i for i, (h, r) in enumerate(zip(hsTimes, rets)) if h <= r[1]]
@@ -427,7 +470,7 @@ def handshakeChecks(case, ev, output):
               f"handshakes at or before the model's ack: {early}, acks={[t for _, t in rets]} hs={hsTimes}",
               f"first at beat {early[0]}" if early else 'count')
         if case.delay == 0:
-            check(case, ACK_RETURN, len(rets) == len(hs) and all(h == nextEdge(r[1]) for h, r in zip(hsTimes, rets)),
+            check(case, ACK_RETURN, len(rets) == len(hs) and all(h == driveEdge(r[1]) for h, r in zip(hsTimes, rets)),
                   f"acks={[t for _, t in rets]} hs={hsTimes}", 'count' if len(rets) != len(hs) else 'edge')
     elif judged:
         # A read that starts in an edge's timestep reaches the RTL at the next
@@ -445,9 +488,10 @@ def handshakeChecks(case, ev, output):
             check(case, SRC_COUNT, len(rets) == len(hs),
                   f"{len(rets)} reads returned, {len(hs)} handshakes")
     if case.rtl == 'arb' and hs and vld:
-        # The BFM offers each beat at the falling edge after vld rises, so the
-        # model's read() raises ready before the next rising edge.
-        first = nextEdge(vld[0][1])
+        # The BFM offers each beat at the sample point after vld rises, so the
+        # model's read() raises ready before the next rising edge. A model
+        # that first reads later, in the low phase, raises it a clock later.
+        first = max(nextEdge(vld[0][1]), readyEdge(calls[0][1]))
         check(case, ARB_FIRST, hsTimes[0] == first,
               f"vld {vld[0][1]}, first handshake {hsTimes[0]}, expected {first}")
         gaps = sorted({b - a for a, b in zip(hsTimes, hsTimes[1:])})
@@ -463,11 +507,11 @@ def handshakeChecks(case, ev, output):
         NUMBERS.append(f"{case.family} {case.dir} rtl={case.rtl}: handshake gap {gaps} ps; model call {calls[0][1]} ps, "
                        f"vld {vld[0][1]} ps, first handshake {hsTimes[0]} ps")
         if case.dir == 'dst':
-            first = nextEdge(vld[0][1])
-            check(case, 'dst latency', vld[0][1] == calls[0][1] and hsTimes[0] == first,
-                  f"send {calls[0][1]}, vld {vld[0][1]}, first handshake {hsTimes[0]}, first edge after vld {first}")
+            first = driveEdge(calls[0][1])
+            check(case, 'dst latency', nextEdge(vld[0][1]) == first and hsTimes[0] == first,
+                  f"send {calls[0][1]}, vld {vld[0][1]}, first handshake {hsTimes[0]}, expected {first}")
         else:
-            first = nextEdge(max(calls[0][1], vld[0][1]))
+            first = max(readyEdge(calls[0][1]), nextEdge(vld[0][1]))
             check(case, 'src latency', hsTimes[0] == first,
                   f"read {calls[0][1]}, vld {vld[0][1]}, first handshake {hsTimes[0]}, expected {first}",
                   f"{(hsTimes[0] - first) // PERIOD:+d} clock")
@@ -515,6 +559,15 @@ MIN_GAP = {'mem': PERIOD, 'apb': 2 * PERIOD, 'ahb': PERIOD}
 # The BFM reads it at the next falling edge, half a clock later, and a model
 # that answers there adds no wait state.
 ERROR_OPS = [0, 1, 1, 0]
+# Where a dst bus call that waits for the RTL returns, against the RTL's
+# completion edge. apb completes the model's call at the sample point before
+# the edge where PREADY is high, and memory a read at the sample point after
+# the edge that takes the access, where the read data has settled. ahb
+# completes it at the edge.
+DST_BUS_OFFSET = {'apb': -SAMPLE_LEAD, 'mem': HIGH - STEP, 'ahb': 0}
+DST_BUS_RETURN = {'apb': 'dst call returns at the sample point before its completion edge',
+                  'mem': 'dst read returns at the sample point after its access edge',
+                  'ahb': 'dst call returns at its completion edge'}
 
 
 def awaitsResponse(case, k):
@@ -564,13 +617,15 @@ def busChecks(case, ev):
     if case.dir == 'dst':
         waits = [k for k in range(OPS) if awaitsResponse(case, k)]
         if case.delay == 0:
-            check(case, 'dst call returns at its completion edge', all(rets[k][1] == ack[k][1] for k in waits),
+            check(case, DST_BUS_RETURN[case.family],
+                  all(rets[k][1] == ack[k][1] + DST_BUS_OFFSET[case.family] for k in waits),
                   f"model returns {[rets[k][1] for k in waits]}, RTL completion edges {[ack[k][1] for k in waits]}")
             posted = [k for k in range(OPS) if not awaitsResponse(case, k)]
             check(case, 'a posted write returns at its call', all(rets[k][1] == calls[k][1] for k in posted),
                   f"calls {[calls[k][1] for k in posted]}, returns {[rets[k][1] for k in posted]}")
         else:
-            check(case, 'dst call returns no earlier than its completion', all(rets[k][1] >= ack[k][1] for k in waits),
+            check(case, 'dst call returns no earlier than its completion',
+                  all(rets[k][1] >= ack[k][1] + DST_BUS_OFFSET[case.family] for k in waits),
                   f"model returns {[rets[k][1] for k in waits]}, RTL completion edges {[ack[k][1] for k in waits]}")
         if (case.rtl == 'always' or case.rtl in EDGE) and case.delay == 0:
             check(case, 'dst latency', req[0][1] == nextEdge(calls[0][1]),
@@ -586,9 +641,13 @@ def busChecks(case, ev):
     late = [k for k in range(OPS) if ack[k][1] <= rets[k][1]]
     check(case, 'src completes only after the model', not late, f"RTL completions before the model's: {late}")
     if case.delay == 0:
-        # An ahb error response takes a second cycle.
-        want = [liveEdge(rets[k][1], resetEdges) + (PERIOD if case.family == 'ahb' and errorRun and ERROR_OPS[k] else 0)
-                for k in range(OPS)]
+        # An ahb error response takes a second cycle. The apb BFM drives
+        # PREADY one step after an edge, so an answer later than that waits
+        # for the next edge.
+        def answered(t):
+            return nextEdge(t) if case.family == 'apb' and t % PERIOD > STEP else t
+        want = [liveEdge(answered(rets[k][1]), resetEdges)
+                + (PERIOD if case.family == 'ahb' and errorRun and ERROR_OPS[k] else 0) for k in range(OPS)]
         lag = max(a[1] - w for a, w in zip(ack, want))
         check(case, 'src completes on the edge after the model', [t for _, t in ack] == want,
               f"model completes {[t for _, t in rets]}, RTL completion edges {[t for _, t in ack]}, expected {want}",
@@ -645,7 +704,7 @@ def visible(writes, resetEdges, end):
 
 
 def inOrderAcrossReset(case, who, got, want):
-    """external_reg loses a write issued in reset, which the dst BFM drops (external_reg_bfm.h:136-138),
+    """external_reg loses a write issued in reset, which the dst BFM drops (external_reg_bfm.h:139-141),
     and a write whose strobe edge finds the RTL in reset. The src BFM drives rdata 0 in reset
     (external_reg_bfm.h:60). So across a reset this checks that the values seen come in order,
     none extra or repeated, and the last one arrives."""
@@ -664,7 +723,7 @@ def levelChecks(case, ev):
         want = visible(wire, resetEdges, RUN_END)
         got = [v for v, _ in smp]
         if case.family == 'extreg' and case.rtl == 'reset':
-            # The dst BFM drops a write issued in reset (external_reg_bfm.h:136-138), and the RTL's reset
+            # The dst BFM drops a write issued in reset (external_reg_bfm.h:139-141), and the RTL's reset
             # loses a write whose strobe edge falls in reset. Every other write must reach the RTL.
             kept = [v for v, t in calls if nextEdge(t) not in resetEdges and nextEdge(t) - PERIOD not in resetEdges]
             lost = [v for v in kept if v not in got]
