@@ -129,9 +129,9 @@ def make_parent_the_assembler(work):
     with open(top_yaml) as f:
         text = f.read()
     removals = (
-        '            out2: { interface: dpIf, direction: src }\n',
         '    uLeafX:     { container: xpDpWrap,   instanceType: xpDpLeaf,   instGroup: top, variant: leafX }\n',
         '    uChkX:      { container: xpDpWrap,   instanceType: xpDpChk,    instGroup: top, variant: leafX }\n',
+        # xpDpSrc's out2 port comes only from this connection.
         '    - { interface: dpIf, src: uSrc, srcport: out2, dst: uLeafX, dstport: in }\n',
         '    - { interface: dpIf, src: uLeafX, srcport: out, dst: uChkX, dstport: in }\n',
         # uLeafX's own declared variant of xpDpLeaf, unused once the instance
