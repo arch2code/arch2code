@@ -326,6 +326,9 @@ blocks:
   hasMdl: optional(true)
   hasRtl: optional(true)
   hasSkt: optional(false)
+  # The block owns its ports: list, as a reusable-IP boundary does, so make db
+  # does not warn when the list only repeats the connections. Needs ports:.
+  ownsPorts: optional(false)
   isRegHandler: optional(false) # this is used to indicate that this block handles registers
   mdlLeafNode: optional(false)
   dir: auto(blockDir)
@@ -409,6 +412,8 @@ blocks:
   ports:
     _attribs: [optional, multiple, post(validatePortBackpressure)]
     port: key
+    # Documents the port in the YAML; no generator emits it.
+    desc: optional
     interface:
       _type: required
       _validate:

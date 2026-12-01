@@ -42,7 +42,9 @@ blocks:
         hasRtl: false
         # Kept on purpose: this end takes the declared-port layout check in
         # validatePorts, so only the undeclared ends reach the inferred-port
-        # check under test.
+        # check under test. ownsPorts stops make db warning that the list only
+        # repeats the connection.
+        ownsPorts: true
         ports:
             out: { interface: infIf, direction: src }
     xpInfWrap:

@@ -7964,9 +7964,18 @@ class projectCreate:
             })
 
         regMapBlock = {'rw': 'dst', 'ro': 'src', 'ext': 'dst', 'memory': 'dst'}
+        projectName = self.config.getConfig('PROJECTNAME')
+        repeated = dict()
 
         for blockKey, blockRow in blocks_flat.items():
             if 'ports' not in blockRow:
+                if blockRow['ownsPorts']:
+                    self.logError(
+                        f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, "
+                        f"block '{blockRow['block']}' sets ownsPorts: true but declares "
+                        f"no ports:. ownsPorts keeps a ports: list that repeats the "
+                        f"connections, so it means nothing without one. Remove "
+                        f"ownsPorts, or declare the block's ports.")
                 continue
             declared = blockRow['ports']
 
@@ -8119,6 +8128,20 @@ class projectCreate:
                         f"{inferredDir} }}' to the ports: map, or remove the "
                         f"partial declaration to fall back to top-down inference.")
                 exit(warningAndErrorReport())
+
+            # Inference gives these ports the same interface and direction, so
+            # the list adds nothing unless a row sets its own clock or
+            # backpressure. validatePorts drops a block whose port binds at
+            # another Config, which inference would not adapt. A block another
+            # project owns is judged in that project's build.
+            ownedHere = self.contextOwningProject[blockRow['_context']] == projectName
+            if ownedHere and not blockRow['ownsPorts'] and all(
+                    portRow['clock'] == '' and portRow['backpressure'] == ''
+                    and inferred[portName]['_context'] != '_global'
+                    and inferred[portName]['interfaceKey'] == portRow['interfaceKey']
+                    for portName, portRow in declared.items()):
+                repeated[blockKey] = blockRow
+        return repeated
 
     def validateRtlHierarchy(self, blocks_flat, instances_flat):
         for instName, instRow in instances_flat.items():
@@ -8463,7 +8486,7 @@ class projectCreate:
         memories_flat = self.flatData['memories']
         registers_flat = self.flatData['registers']
 
-        self.validateDeclaredPorts(
+        repeated = self.validateDeclaredPorts(
             blocks_flat,
             instances_flat,
             interfaces_flat,
@@ -8621,6 +8644,12 @@ class projectCreate:
                         f"interface {parentIfaceName} to child "
                         f"{instRow['instance']}.{portName} declared as "
                         f"{portIface} (file {blockRow['_context']})")
+                # A port adapted to another interface or Config needs its
+                # declaration.
+                if childIfaceKey != parentIfaceKey or (
+                        conn['isParameterizable']
+                        and any(site != childSite for site in parentBindings)):
+                    repeated.pop(instTypeKey, None)
                 for parentSite in parentBindings:
                     for (parentBindingMap, childBindingMap, parentContainerSite,
                          childContainerSite) in siteIndex.junctionBindings(
@@ -8692,7 +8721,12 @@ class projectCreate:
             # A connectionMap's up side is the container's own boundary port,
             # typed by the container's class template parameter and never by the
             # child instance the map routes to; there are no ends to elect from.
-            for parentSite in _containerBindings(cm['blockKey']):
+            parentSites = _containerBindings(cm['blockKey'])
+            if childIfaceKey != parentIfaceKey or (
+                    cm['isParameterizable']
+                    and any(site != childSite for site in parentSites)):
+                repeated.pop(instTypeKey, None)
+            for parentSite in parentSites:
                 for (parentBindingMap, childBindingMap, parentContainerSite,
                      childContainerSite) in siteIndex.junctionBindings(
                             parentSite, childSite, cm['blockKey']):
@@ -8702,6 +8736,15 @@ class projectCreate:
                         childContext, parentSite,
                         parentBindingMap, childBindingMap, siteIndex,
                         parentContainerSite, childContainerSite)
+
+        for blockRow in repeated.values():
+            printWarning(
+                f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, "
+                f"block '{blockRow['block']}' declares ports: "
+                f"({', '.join(blockRow['ports'])}) that only repeat what its "
+                f"connections give it. Remove ports: so the ports are inferred, "
+                f"or set ownsPorts: true if the block owns its port shape or "
+                f"another project instantiates it.")
 
     def processYamls(self):
         # main outer loop for processing

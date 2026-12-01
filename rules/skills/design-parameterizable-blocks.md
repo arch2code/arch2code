@@ -15,7 +15,7 @@ For regular block hierarchy and wiring, use `design-architecture.md`. For base c
 2.  List the block parameters in the block's `params:` field.
 3.  Bind concrete values in the top-level `parameters:` dictionary by block and variant.
 4.  Use `maxValue` / `maxBitwidth` to describe the largest supported generated shape.
-5.  Declare explicit `ports:` only for a need the `ports` row in `design-architecture.md` lists: a reusable-IP boundary block, which owns its port shape, a block with no instance in its own project, a port adapted to another interface, or a port's own `backpressure` or `clock`. A self-contained block, with or without `params:`, infers its ports top-down from its container and declares none unless one of these applies.
+5.  Declare explicit `ports:` only for a need the `ports` row in `design-architecture.md` lists. A reusable-IP boundary block owns its port shape and sets `ownsPorts: true`. A block with no instance in its own project gets its ports only from `ports:`. A port is adapted when its interface differs from the connection's, or when a payload parameter has a different value at the two ends or comes from the container at one end. Equal values under different variant names bind directly. A port may set its own `backpressure` or `clock`. A self-contained block, with or without `params:`, infers its ports top-down from its container and declares none unless one of these applies. `make db` warns on a list that only repeats the connections.
 6.  Do not write generated metadata such as `isParameterizable`, structure `maxBitwidth`, or register `maxBytes`.
 
 ## `ipParameters`
@@ -61,7 +61,7 @@ For parameterizable structures, address allocation and generated packed forms us
 
 ## Block declaration
 
-A parameterizable block names its parameters with `params:`. A reusable-IP boundary block, such as `ip` below, also declares `ports:` so its reusable YAML carries its external contract. A self-contained block declares no `ports:` (Core rule 5).
+A parameterizable block names its parameters with `params:`. A reusable-IP boundary block, such as `ip` below, also declares `ports:` so its reusable YAML carries its external contract, and sets `ownsPorts: true` so `make db` does not warn where the list repeats a connection. A self-contained block declares no `ports:` (Core rule 5).
 
 ```yaml
 blocks:
@@ -69,6 +69,7 @@ blocks:
     desc: "Parameterized IP"
     params: [IP_DATA_WIDTH, IP_MEM_DEPTH]
     hasVl: true
+    ownsPorts: true
     ports:
       ipDataIf: {interface: ip_data_if, direction: dst}
 ```

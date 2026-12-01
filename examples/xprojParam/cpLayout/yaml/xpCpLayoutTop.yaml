@@ -75,7 +75,9 @@ blocks:
         hasRtl: false
         # Kept on purpose: this end takes the declared-port layout check in
         # validatePorts ("... declared as ..."), not the inferred-port one
-        # ("... undeclared and inferred from the connection").
+        # ("... undeclared and inferred from the connection"). ownsPorts stops
+        # make db warning that the list only repeats the connection.
+        ownsPorts: true
         ports:
             in: { interface: cpIf, direction: dst }
 
