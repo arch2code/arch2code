@@ -254,11 +254,11 @@ EXPECTED_FAILURES = [
 # The _ack BFMs: (family, dst lines, how a dst reset run loses order, src
 # line, how a src reset run loses order).
 ACK_BFMS = (
-    ('pushack', 'push_ack_bfm.h:140-147', 'hs missing, model ok', 'push_ack_bfm.h:56',
+    ('pushack', 'push_ack_bfm.h:142-149', 'hs missing, model ok', 'push_ack_bfm.h:56',
      'hs missing, model missing+duplicate'),
-    ('popack', 'pop_ack_bfm.h:135-150', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:55', 'hs missing, model ok'),
-    ('notifyack', 'notify_ack_bfm.h:132-139', 'hs missing, model ok', 'notify_ack_bfm.h:54', 'hs missing, model ok'),
-    ('reqack', 'req_ack_bfm.h:140-155', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:57',
+    ('popack', 'pop_ack_bfm.h:137-152', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:55', 'hs missing, model ok'),
+    ('notifyack', 'notify_ack_bfm.h:134-141', 'hs missing, model ok', 'notify_ack_bfm.h:54', 'hs missing, model ok'),
+    ('reqack', 'req_ack_bfm.h:142-157', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:57',
      'hs missing, model missing+duplicate'),
 )
 # The fixture asserts the mid-run reset at a falling edge, one step after

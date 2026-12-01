@@ -62,8 +62,10 @@ public:
             m_held.take(hdl_if_p->data.read());
             m_held.inCall_ = true;
             if_p->req(data, rdata);
-            m_held.inCall_ = false;
+            // The request must stay up on an edge that passes while the BFM
+            // waits for its drive point, so the check runs until then.
             m_clock.waitDrivePoint(clk);
+            m_held.inCall_ = false;
             hdl_if_p->ack = true;
             hdl_if_p->rdata = rdata.sc_pack();
             wait(clk.posedge_event());

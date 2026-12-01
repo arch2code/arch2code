@@ -115,10 +115,18 @@ std::string join( const std::vector<std::string> &v )
     return s;
 }
 
+// How long the model of an ack-style port takes to answer. Mode 3's model
+// answers 11 ns after the sample point where the BFM takes the request, in the
+// low phase of the next clock, so the BFM waits for the rising edge after it
+// to drive ack. The others take three clocks.
+int answerNs( int mode ) { return mode == 3 ? 11 : 30; }
+
 // The HDL requester of an ack-style port: 0 holds the request until the ack,
 // 1 drops it one edge after raising it, 2 changes its data one edge after
 // raising it. The model takes three clocks to ack, so both breaks fall inside
-// its call.
+// its call. 3 drops the request for the one edge the BFM waits out for its
+// drive point, after the model answered, and raises it again before the edge
+// that completes it.
 template <typename HDL>
 void ackRequester( sc_in<bool> &clk, sc_in<bool> &rst_n, sc_signal<bool> &req, sc_signal<bool> &ack,
                    int mode, HDL setData )
@@ -130,6 +138,9 @@ void ackRequester( sc_in<bool> &clk, sc_in<bool> &rst_n, sc_signal<bool> &req, s
         wait( clk.posedge_event() );
         if (mode == 1) { req = 0; }
         if (mode == 2) { setData( k + 100 ); }
+        // Low on the one edge that passes while the BFM waits for its drive
+        // point, high again by the edge that completes the request.
+        if (mode == 3) { req = 0; wait( clk.posedge_event() ); req = 1; }
         do { wait( clk.posedge_event() ); } while (!ack);
         req = 0;
         wait( clk.posedge_event() );
@@ -150,7 +161,7 @@ SC_MODULE( pushSrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { wordSt v; in->pushReceive( v ); wait( 30, SC_NS ); in->ack(); } }
+    void model() { while (true) { wordSt v; in->pushReceive( v ); wait( answerNs( mode ), SC_NS ); in->ack(); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.push, hdl.ack, mode, [this]( int k ) { hdl.data = bv( k ); } ); }
 };
 
@@ -168,7 +179,7 @@ SC_MODULE( reqSrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { wordSt r; in->reqReceive( r ); wait( 30, SC_NS ); in->ack( r ); } }
+    void model() { while (true) { wordSt r; in->reqReceive( r ); wait( answerNs( mode ), SC_NS ); in->ack( r ); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.req, hdl.ack, mode, [this]( int k ) { hdl.data = bv( k ); } ); }
 };
 
@@ -186,7 +197,7 @@ SC_MODULE( popSrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { in->popReceive(); wait( 30, SC_NS ); wordSt v; in->ack( v ); } }
+    void model() { while (true) { in->popReceive(); wait( answerNs( mode ), SC_NS ); wordSt v; in->ack( v ); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.pop, hdl.ack, mode, []( int ) {} ); }
 };
 
@@ -204,7 +215,7 @@ SC_MODULE( notifySrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { in->waitNotify(); wait( 30, SC_NS ); in->ack(); } }
+    void model() { while (true) { in->waitNotify(); wait( answerNs( mode ), SC_NS ); in->ack(); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.notify, hdl.ack, mode, []( int ) {} ); }
 };
 
@@ -1160,10 +1171,10 @@ SC_MODULE( probe )
 {
     sc_clock clk;
     sc_signal<bool> rst_n;
-    pushSrc push0, push1, push2;
-    reqSrc req0, req1, req2;
-    popSrc pop0, pop1;
-    notifySrc notify0, notify1;
+    pushSrc push0, push1, push2, push3;
+    reqSrc req0, req1, req2, req3;
+    popSrc pop0, pop1, pop3;
+    notifySrc notify0, notify1, notify3;
     apbSrc apbSrcGood, apbSrcWithdraw;
     apbSrcZero apbSrcZeroWait;
     pushZero pushSameClock;
@@ -1190,9 +1201,10 @@ SC_MODULE( probe )
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ),
-        push0( "push0", 0 ), push1( "push1", 1 ), push2( "push2", 2 ),
-        req0( "req0", 0 ), req1( "req1", 1 ), req2( "req2", 2 ),
-        pop0( "pop0", 0 ), pop1( "pop1", 1 ), notify0( "notify0", 0 ), notify1( "notify1", 1 ),
+        push0( "push0", 0 ), push1( "push1", 1 ), push2( "push2", 2 ), push3( "push3", 3 ),
+        req0( "req0", 0 ), req1( "req1", 1 ), req2( "req2", 2 ), req3( "req3", 3 ),
+        pop0( "pop0", 0 ), pop1( "pop1", 1 ), pop3( "pop3", 3 ),
+        notify0( "notify0", 0 ), notify1( "notify1", 1 ), notify3( "notify3", 3 ),
         apbSrcGood( "apbSrcGood", false ), apbSrcWithdraw( "apbSrcWithdraw", true ), apbSrcZeroWait( "apbSrcZeroWait" ),
         pushSameClock( "pushSameClock" ), reqSameClock( "reqSameClock" ), popSameClock( "popSameClock" ),
         notifySameClock( "notifySameClock" ),
@@ -1212,6 +1224,8 @@ SC_MODULE( probe )
         req0.clk( clk ); req0.rst_n( rst_n ); req1.clk( clk ); req1.rst_n( rst_n ); req2.clk( clk ); req2.rst_n( rst_n );
         pop0.clk( clk ); pop0.rst_n( rst_n ); pop1.clk( clk ); pop1.rst_n( rst_n );
         notify0.clk( clk ); notify0.rst_n( rst_n ); notify1.clk( clk ); notify1.rst_n( rst_n );
+        for (auto *m : { &push3.clk, &req3.clk, &pop3.clk, &notify3.clk }) { (*m)( clk ); }
+        for (auto *m : { &push3.rst_n, &req3.rst_n, &pop3.rst_n, &notify3.rst_n }) { (*m)( rst_n ); }
         apbSrcGood.clk( clk ); apbSrcGood.rst_n( rst_n ); apbSrcWithdraw.clk( clk ); apbSrcWithdraw.rst_n( rst_n );
         apbSrcZeroWait.clk( clk ); apbSrcZeroWait.rst_n( rst_n );
         pushSameClock.clk( clk ); pushSameClock.rst_n( rst_n ); reqSameClock.clk( clk ); reqSameClock.rst_n( rst_n );
@@ -1359,6 +1373,11 @@ def test_bfm_handshake_contract():
                   f"{scenario}: an HDL requester that {how} its request inside the model's call logs the break")
             check(len(queued(output, scenario, HELD)) == 1,
                   f"{scenario}: the break is queued once for the testbench (got {queued(output, scenario, HELD)})")
+        for scenario in ['push3', 'req3', 'pop3', 'notify3']:
+            check(len(logged(output, scenario, HELD)) >= 1 and len(queued(output, scenario, HELD)) == 1,
+                  f"{scenario}: an HDL requester that drops its request on the edge the BFM waits out for its "
+                  f"drive point, after the model answered, logs the break and queues it once "
+                  f"(logged {len(logged(output, scenario, HELD))}, queued {len(queued(output, scenario, HELD))})")
 
         r = rec.get('apbSrcGood', {})
         take, comp, done = ([int(v) for v in r.get('take', [])], [int(v) for v in r.get('comp', [])],
