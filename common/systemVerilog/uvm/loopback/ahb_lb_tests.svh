@@ -1,0 +1,1094 @@
+// ahb agent loopback tests, included in a2c_uvm_loopback_pkg after the
+// scoreboard and the base test.
+
+    typedef logic [31:0] lb_ahb_word_t;
+    typedef ahb_agent #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_agent_t;
+    typedef ahb_agent_t::item_t ahb_item_t;
+    typedef ahb_agent_t::config_t ahb_config_t;
+    typedef virtual ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_vif_t;
+    typedef ahb_base_seq #(lb_ahb_word_t, lb_ahb_word_t) lb_ahb_seq_t;
+
+    function automatic ahb_config_t lb_ahb_cfg(string name, ahb_vif_t vif, virtual a2c_clk_if clk_vif, a2c_role_e role,
+                                               string port);
+        ahb_config_t cfg = ahb_config_t::type_id::create(name);
+        cfg.vif       = vif;
+        cfg.clk_vif   = clk_vif;
+        cfg.role      = role;
+        cfg.port_name = port;
+        return cfg;
+    endfunction
+
+    // The slave's answers predicted from a memory with the same fill: each
+    // transfer applied once, in bus order, with the slave's byte lanes and
+    // error ranges.
+    class lb_ahb_ref;
+        ahb_mem_t        mem;
+        ahb_addr_range_t error_ranges[$];
+
+        function new(ahb_mem_t like);
+            mem      = ahb_mem_t::type_id::create("ref_mem");
+            mem.fill = like.fill;
+            mem.seed = like.seed;
+        endfunction
+
+        function bit in_error_range(bit [31:0] a);
+            foreach (error_ranges[i]) begin
+                if (a >= error_ranges[i].lo && a <= error_ranges[i].hi) return 1;
+            end
+            return 0;
+        endfunction
+
+        // A copy of it with the slave's response, after applying it.
+        function ahb_item_t apply(ahb_item_t it);
+            ahb_item_t   r;
+            int unsigned first = it.haddr % 4;
+            $cast(r, it.clone());
+            r.hrdata = '0;
+            r.hresp  = in_error_range(it.haddr) ? AHB_ERROR : AHB_OKAY;
+            if (r.hresp == AHB_ERROR) return r;
+            for (int unsigned b = 0; b < (1 << it.hsize); b++) begin
+                if (it.hwrite) mem.write(it.haddr + b, it.hwdata[8 * (first + b) +: 8]);
+                else r.hrdata[8 * (first + b) +: 8] = mem.read(it.haddr + b);
+            end
+            return r;
+        endfunction
+    endclass : lb_ahb_ref
+
+    // At least n transfers below limit, in bursts of random direction, size,
+    // hprot and hmastlock: SINGLE, INCR4, WRAP4, INCR8, and INCR of 2 to 5
+    // beats. A burst starts after 0 to 2 idle clocks, and one SEQ beat in
+    // four has a BUSY clock before it.
+    function automatic void lb_ahb_stream(int unsigned n, bit [31:0] limit, ref ahb_item_t items[$]);
+        lb_ahb_seq_t beats   = lb_ahb_seq_t::type_id::create("beats");
+        ahb_burst_e  kinds[] = '{AHB_SINGLE, AHB_INCR, AHB_WRAP4, AHB_INCR4, AHB_INCR8};
+        while (items.size() < n) begin
+            ahb_item_t   it         = ahb_item_t::type_id::create("it");
+            ahb_burst_e  burst_kind = kinds[$urandom_range(kinds.size() - 1, 0)];
+            int unsigned len;
+            if (!it.randomize() with { htrans == AHB_NONSEQ; hburst == burst_kind; haddr < limit - 64; }) begin
+                `uvm_fatal("LB_RAND", "ahb item randomize failed")
+            end
+            it.gap = $urandom_range(2, 0);
+            len = (burst_kind == AHB_INCR) ? $urandom_range(5, 2) : ahb_burst_beats(burst_kind);
+            items.push_back(it);
+            for (int unsigned b = 1; b < len; b++) begin
+                it     = beats.next_beat(it);
+                it.gap = ($urandom_range(3, 0) == 0);
+                items.push_back(it);
+            end
+        end
+    endfunction
+
+    // Sends items and keeps each response in got. With want set, each
+    // response must match want's item of the same index. With follow set,
+    // item hold_at waits until follow has reported that many transfers and
+    // one more, then for hold_clocks clocks.
+    class lb_ahb_check_seq extends lb_ahb_seq_t;
+        ahb_item_t               items[$];
+        ahb_item_t               want[$];
+        ahb_item_t               got[$];
+        virtual a2c_clk_if       clk_vif;
+        lb_arrivals#(ahb_item_t) follow;
+        int                      hold_at = -1;
+        int unsigned             hold_clocks;
+        int unsigned             reads;
+        int unsigned             writes;
+        int unsigned             errors;
+
+        `uvm_object_utils(lb_ahb_check_seq)
+
+        function new(string name = "lb_ahb_check_seq");
+            super.new(name);
+        endfunction
+
+        virtual task body();
+            foreach (items[i]) begin
+                if (i == hold_at) begin
+                    while (follow.items.size() <= i) clk_vif.sample_edge();
+                    repeat (hold_clocks) clk_vif.drive_edge();
+                end
+                send(items[i]);
+            end
+            wait_for_transfers();
+        endtask
+
+        virtual function void transfer_done(ahb_item_t rsp);
+            int unsigned i = got.size();
+            got.push_back(rsp);
+            if (rsp.hresp == AHB_ERROR) errors++;
+            else if (rsp.hwrite) writes++;
+            else reads++;
+            if (i < want.size() && !rsp.compare(want[i])) begin
+                `uvm_error("LB_AHB", $sformatf("transfer %0d: the response is %s, expected %s", i, rsp.convert2string(),
+                                               want[i].convert2string()))
+            end
+        endfunction
+    endclass : lb_ahb_check_seq
+
+    // A master agent drives a slave agent on one bus. The slave's memory has
+    // the random fill, and a reference with the same fill predicts every
+    // response: the master must return it to the sequence, and the slave's
+    // monitor must report every transfer with it. With the default max_wait
+    // of 0 the test expects no wait state, the address phase of one
+    // transfer taken on the clock that ends the data phase of the one
+    // before, and BUSY clocks inside bursts.
+    class ahb_random_test extends lb_base_test;
+        ahb_agent_t                master;
+        ahb_agent_t                slave;
+        ahb_config_t               slave_cfg;
+        ahb_vif_t                  vif;
+        lb_scoreboard#(ahb_item_t) sb;
+        lb_ahb_check_seq           seq;
+        int unsigned               wait_clocks;
+        int unsigned               max_run;
+        int unsigned               overlaps;
+        int unsigned               busy_clocks;
+
+        `uvm_component_utils(ahb_random_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void configure_slave(ahb_config_t cfg);
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            lb_ahb_ref ref_model;
+            super.build_phase(phase);
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            slave_cfg          = lb_ahb_cfg("slave_cfg", vif, clk_vif, A2C_DST, "ahb");
+            slave_cfg.mem      = ahb_mem_t::type_id::create("slave_mem");
+            slave_cfg.mem.fill = A2C_MEM_FILL_RANDOM;
+            configure_slave(slave_cfg);
+            uvm_config_db#(ahb_config_t)::set(this, "master", "cfg", lb_ahb_cfg("master_cfg", vif, clk_vif, A2C_SRC, "ahb"));
+            uvm_config_db#(ahb_config_t)::set(this, "slave", "cfg", slave_cfg);
+            master = ahb_agent_t::type_id::create("master", this);
+            slave  = ahb_agent_t::type_id::create("slave", this);
+            sb     = lb_scoreboard#(ahb_item_t)::type_id::create("sb", this);
+            seq    = lb_ahb_check_seq::type_id::create("seq");
+            ref_model = new(slave_cfg.mem);
+            ref_model.error_ranges = slave_cfg.error_ranges;
+            lb_ahb_stream(n_items, 32'h200, seq.items);
+            foreach (seq.items[i]) begin
+                seq.want.push_back(ref_model.apply(seq.items[i]));
+                sb.expected.push_back(seq.want[i]);
+            end
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            slave.mon.ap.connect(sb.imp);
+        endfunction
+
+        virtual task run_phase(uvm_phase phase);
+            phase.raise_objection(this);
+            clk_vif.wait_reset_release();
+            fork
+                watch();
+            join_none
+            seq.start(master.sqr);
+            repeat (2) clk_vif.sample_edge();
+            disable fork;
+            phase.drop_objection(this);
+        endtask
+
+        // Counts the wait states, in all and per transfer, the address
+        // phases taken as a data phase ends, and the BUSY clocks.
+        protected task watch();
+            bit          in_data;
+            int unsigned run;
+            forever begin
+                clk_vif.sample_edge();
+                if (vif.hsel === 1'b1 && vif.htrans === 2'b01) busy_clocks++;
+                if (vif.hready !== 1'b1) begin
+                    // The first cycle of ERROR is not a wait state.
+                    if (vif.hresp !== 1'b1) begin
+                        wait_clocks++;
+                        run++;
+                        if (run > max_run) max_run = run;
+                    end
+                    continue;
+                end
+                run = 0;
+                if (in_data && vif.hsel === 1'b1 && vif.htrans[1] === 1'b1) overlaps++;
+                in_data = vif.hsel === 1'b1 && vif.htrans[1] === 1'b1;
+            end
+        endtask
+
+        virtual function void check_phase(uvm_phase phase);
+            super.check_phase(phase);
+            `uvm_info("LB_STATS", $sformatf("%0d transfers: %0d reads, %0d writes, %0d errors; %0d reported; %0d wait states, at most %0d in a row; %0d pipelined; %0d BUSY clocks",
+                                            seq.items.size(), seq.reads, seq.writes, seq.errors, sb.matched, wait_clocks, max_run,
+                                            overlaps, busy_clocks), UVM_NONE)
+            if (seq.got.size() != seq.items.size()) begin
+                `uvm_error("LB_AHB", $sformatf("%0d responses to %0d transfers", seq.got.size(), seq.items.size()))
+            end
+            if (sb.matched != seq.items.size()) `uvm_error("LB_AHB", $sformatf("reported %0d of %0d transfers", sb.matched, seq.items.size()))
+            if (overlaps == 0) `uvm_error("LB_AHB", "no address phase was taken as a data phase ended, so pipelining went untested")
+            if (busy_clocks == 0) `uvm_error("LB_AHB", "no BUSY clock, so BUSY went untested")
+            if (seq.reads == 0 || seq.writes == 0) `uvm_error("LB_AHB", "the sequence did not both read and write")
+            check_counts();
+        endfunction
+
+        virtual function void check_counts();
+            if (wait_clocks != 0) `uvm_error("LB_AHB", $sformatf("max_wait 0 but hready held back %0d clocks", wait_clocks))
+            if (seq.errors != 0) `uvm_error("LB_AHB", $sformatf("%0d ERROR responses with no error range", seq.errors))
+        endfunction
+    endclass : ahb_random_test
+
+    // As ahb_random_test, with up to three wait states per transfer and an
+    // error range over 'h100 to 'h13f.
+    class ahb_wait_error_test extends ahb_random_test;
+        `uvm_component_utils(ahb_wait_error_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void configure_slave(ahb_config_t cfg);
+            cfg.max_wait = 3;
+            cfg.error_ranges.push_back('{lo: 64'h100, hi: 64'h13f});
+        endfunction
+
+        virtual function void check_counts();
+            if (wait_clocks == 0) `uvm_error("LB_AHB", "max_wait 3 but hready never held a transfer back")
+            if (max_run > 3) `uvm_error("LB_AHB", $sformatf("max_wait 3 but hready held one transfer back %0d clocks", max_run))
+            if (seq.errors == 0) `uvm_error("LB_AHB", "no transfer fell in the error range")
+        endfunction
+    endclass : ahb_wait_error_test
+
+    // A passive monitor watches pins the test drives by hand, both manager
+    // and subordinate: a clean write, two reads back to back, an address
+    // phase that changes during a wait state, a write's hwdata that changes
+    // during one, an ERROR of one cycle, an ERROR of two cycles whose next
+    // transfer the manager cancels, BUSY and SEQ with no burst, an INCR4 that
+    // an IDLE ends after two beats, an INCR whose SEQ skips an address,
+    // hready low with no data phase, an unaligned address, and an INCR4
+    // write with a BUSY clock. Expects exactly seven A2C_PROTO and two
+    // A2C_HOLD reports, demoted to info, and the 18 transfers reported.
+    class ahb_monitor_checks_test extends lb_base_test;
+        ahb_agent_t                obs;
+        lb_scoreboard#(ahb_item_t) sb;
+        ahb_vif_t                  vif;
+
+        `uvm_component_utils(ahb_monitor_checks_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            ahb_config_t cfg;
+            super.build_phase(phase);
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            cfg = lb_ahb_cfg("cfg", vif, clk_vif, A2C_DST, "ahb");
+            cfg.is_active = UVM_PASSIVE;
+            uvm_config_db#(ahb_config_t)::set(this, "obs", "cfg", cfg);
+            obs = ahb_agent_t::type_id::create("obs", this);
+            sb  = lb_scoreboard#(ahb_item_t)::type_id::create("sb", this);
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            obs.mon.ap.connect(sb.imp);
+            obs.mon.set_report_severity_id_override(UVM_ERROR, "A2C_PROTO", UVM_INFO);
+            obs.mon.set_report_severity_id_override(UVM_ERROR, "A2C_HOLD", UVM_INFO);
+        endfunction
+
+        // One clock per call: the pins as the next rising edge sees them,
+        // with hsize 2, hprot 0 and hmastlock 0.
+        task drive(bit sel, ahb_trans_e trans, bit write, bit [31:0] addr, ahb_burst_e burst, bit [31:0] wdata, bit ready,
+                   bit resp = 0, bit [31:0] rdata = 0);
+            vif.hsel      <= sel;
+            vif.htrans    <= trans;
+            vif.hwrite    <= write;
+            vif.haddr     <= addr;
+            vif.hsize     <= 3'd2;
+            vif.hburst    <= burst;
+            vif.hprot     <= 4'd0;
+            vif.hmastlock <= 1'b0;
+            vif.hwdata    <= wdata;
+            vif.hready    <= ready;
+            vif.hresp     <= resp;
+            vif.hrdata    <= rdata;
+            clk_vif.drive_edge();
+        endtask
+
+        function void expect_transfer(ahb_trans_e trans, bit write, bit [31:0] addr, ahb_burst_e burst, bit [31:0] data,
+                                      ahb_resp_e resp = AHB_OKAY);
+            ahb_item_t it = ahb_item_t::type_id::create("it");
+            it.htrans    = trans;
+            it.hwrite    = write;
+            it.haddr     = addr;
+            it.hsize     = 2;
+            it.hburst    = burst;
+            it.hprot     = 0;
+            it.hmastlock = 0;
+            it.hwdata    = data;
+            it.hrdata    = data;
+            it.hresp     = resp;
+            sb.expected.push_back(it);
+        endfunction
+
+        virtual task run_phase(uvm_phase phase);
+            phase.raise_objection(this);
+            drive(0, AHB_IDLE, 0, 0, AHB_SINGLE, 0, 1);
+            clk_vif.wait_reset_release();
+            clk_vif.drive_edge();
+            expect_transfer(AHB_NONSEQ, 1, 32'h40, AHB_SINGLE, 32'hA5A5_5A5A);
+            expect_transfer(AHB_NONSEQ, 0, 32'h40, AHB_SINGLE, 32'hA5A5_5A5A);
+            expect_transfer(AHB_NONSEQ, 0, 32'h44, AHB_SINGLE, 32'h1234);
+            expect_transfer(AHB_NONSEQ, 1, 32'h50, AHB_SINGLE, 32'h1);
+            expect_transfer(AHB_NONSEQ, 1, 32'h58, AHB_SINGLE, 32'h2);
+            expect_transfer(AHB_NONSEQ, 1, 32'h60, AHB_SINGLE, 32'h4);
+            expect_transfer(AHB_NONSEQ, 0, 32'h70, AHB_SINGLE, 32'h0, AHB_ERROR);
+            expect_transfer(AHB_NONSEQ, 0, 32'h80, AHB_SINGLE, 32'h0, AHB_ERROR);
+            expect_transfer(AHB_SEQ, 0, 32'h94, AHB_SINGLE, 32'h0);
+            expect_transfer(AHB_NONSEQ, 0, 32'hA0, AHB_INCR4, 32'h0);
+            expect_transfer(AHB_SEQ, 0, 32'hA4, AHB_INCR4, 32'h0);
+            expect_transfer(AHB_NONSEQ, 0, 32'hB0, AHB_INCR, 32'h0);
+            expect_transfer(AHB_SEQ, 0, 32'hB8, AHB_INCR, 32'h0);
+            expect_transfer(AHB_NONSEQ, 0, 32'hB2, AHB_SINGLE, 32'h0);
+            expect_transfer(AHB_NONSEQ, 1, 32'hC0, AHB_INCR4, 32'h10);
+            expect_transfer(AHB_SEQ, 1, 32'hC4, AHB_INCR4, 32'h11);
+            expect_transfer(AHB_SEQ, 1, 32'hC8, AHB_INCR4, 32'h12);
+            expect_transfer(AHB_SEQ, 1, 32'hCC, AHB_INCR4, 32'h13);
+            // A clean write, then two reads back to back.
+            drive(1, AHB_NONSEQ, 1, 32'h40, AHB_SINGLE, 32'h0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'hA5A5_5A5A, 1);
+            drive(1, AHB_NONSEQ, 0, 32'h40, AHB_SINGLE, 32'h0, 1);
+            drive(1, AHB_NONSEQ, 0, 32'h44, AHB_SINGLE, 32'h0, 1, 0, 32'hA5A5_5A5A);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1, 0, 32'h1234);
+            // haddr changes during a wait state: A2C_HOLD.
+            drive(1, AHB_NONSEQ, 1, 32'h50, AHB_SINGLE, 32'h0, 1);
+            drive(1, AHB_NONSEQ, 1, 32'h54, AHB_SINGLE, 32'h1, 0);
+            drive(1, AHB_NONSEQ, 1, 32'h58, AHB_SINGLE, 32'h1, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h2, 1);
+            // hwdata changes during a wait state: A2C_HOLD.
+            drive(1, AHB_NONSEQ, 1, 32'h60, AHB_SINGLE, 32'h0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h3, 0);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h4, 1);
+            // An ERROR of one cycle: A2C_PROTO.
+            drive(1, AHB_NONSEQ, 0, 32'h70, AHB_SINGLE, 32'h0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1, 1);
+            // An ERROR of two cycles, and the manager cancels the next
+            // transfer in its second cycle: not a report.
+            drive(1, AHB_NONSEQ, 0, 32'h80, AHB_SINGLE, 32'h0, 1);
+            drive(1, AHB_NONSEQ, 0, 32'h84, AHB_SINGLE, 32'h0, 0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
+            // BUSY with no burst: A2C_PROTO.
+            drive(1, AHB_BUSY, 0, 32'h90, AHB_SINGLE, 32'h0, 1);
+            // SEQ with no burst: A2C_PROTO.
+            drive(1, AHB_SEQ, 0, 32'h94, AHB_SINGLE, 32'h0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
+            // An IDLE ends an INCR4 after two beats: A2C_PROTO.
+            drive(1, AHB_NONSEQ, 0, 32'hA0, AHB_INCR4, 32'h0, 1);
+            drive(1, AHB_SEQ, 0, 32'hA4, AHB_INCR4, 32'h0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
+            // An INCR whose SEQ skips an address: A2C_PROTO.
+            drive(1, AHB_NONSEQ, 0, 32'hB0, AHB_INCR, 32'h0, 1);
+            drive(1, AHB_SEQ, 0, 32'hB8, AHB_INCR, 32'h0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
+            // hready low with no data phase: A2C_PROTO.
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 0);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
+            // An address not aligned to hsize: A2C_PROTO.
+            drive(1, AHB_NONSEQ, 0, 32'hB2, AHB_SINGLE, 32'h0, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
+            // An INCR4 write with a BUSY clock: not a report.
+            drive(1, AHB_NONSEQ, 1, 32'hC0, AHB_INCR4, 32'h0, 1);
+            drive(1, AHB_SEQ, 1, 32'hC4, AHB_INCR4, 32'h10, 1);
+            drive(1, AHB_BUSY, 1, 32'hC8, AHB_INCR4, 32'h11, 1);
+            drive(1, AHB_SEQ, 1, 32'hC8, AHB_INCR4, 32'h0, 1);
+            drive(1, AHB_SEQ, 1, 32'hCC, AHB_INCR4, 32'h12, 1);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h13, 1);
+            repeat (2) drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
+            phase.drop_objection(this);
+        endtask
+
+        virtual function void check_phase(uvm_phase phase);
+            uvm_report_server srv = uvm_report_server::get_server();
+            int unsigned proto = srv.get_id_count("A2C_PROTO");
+            int unsigned hold  = srv.get_id_count("A2C_HOLD");
+            super.check_phase(phase);
+            `uvm_info("LB_STATS", $sformatf("%0d A2C_PROTO, %0d A2C_HOLD, %0d transfers reported", proto, hold, sb.matched),
+                      UVM_NONE)
+            if (proto != 7) `uvm_error("LB_CHECKS", $sformatf("expected 7 A2C_PROTO reports, got %0d", proto))
+            if (hold != 2) `uvm_error("LB_CHECKS", $sformatf("expected 2 A2C_HOLD reports, got %0d", hold))
+            if (sb.matched != 18) `uvm_error("LB_CHECKS", $sformatf("expected 18 transfers reported, got %0d", sb.matched))
+        endfunction
+    endclass : ahb_monitor_checks_test
+
+    // Paired mode with the agent as master: ahb is its DUT lane and
+    // ahb_model its model lane, each served by a slave peer. The peers'
+    // memories have the same random fill and the same error range over
+    // 'h100 to 'h13f. The DUT lane's peer adds up to one wait state per
+    // transfer and the model lane's up to three, so the lanes fall out of
+    // step. Each response must be the DUT lane's, as the reference predicts
+    // it, and model_cmp must pair every transfer with no mismatch.
+    class ahb_paired_test extends lb_paired_base;
+        ahb_agent_t                agent;
+        ahb_agent_t                peer;
+        ahb_agent_t                model_peer;
+        ahb_config_t               peer_cfg;
+        ahb_config_t               model_peer_cfg;
+        ahb_vif_t                  vif;
+        ahb_vif_t                  model_vif;
+        lb_scoreboard#(ahb_item_t) sb;
+        lb_ahb_check_seq           seq;
+        int unsigned               want_pairs;
+        int unsigned               skew;
+
+        `uvm_component_utils(ahb_paired_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            ahb_config_t agent_cfg;
+            lb_ahb_ref   ref_model;
+            super.build_phase(phase);
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb_model'")
+            agent_cfg = lb_ahb_cfg("agent_cfg", vif, clk_vif, A2C_SRC, "ahb");
+            agent_cfg.model_vif = model_vif;
+            peer_cfg       = lb_ahb_cfg("peer_cfg", vif, clk_vif, A2C_DST, "ahb");
+            model_peer_cfg = lb_ahb_cfg("model_peer_cfg", model_vif, clk_vif, A2C_DST, "ahb_model");
+            peer_cfg.mem       = ahb_mem_t::type_id::create("peer_mem");
+            model_peer_cfg.mem = ahb_mem_t::type_id::create("model_peer_mem");
+            peer_cfg.mem.fill       = A2C_MEM_FILL_RANDOM;
+            model_peer_cfg.mem.fill = A2C_MEM_FILL_RANDOM;
+            model_peer_cfg.mem.seed = peer_cfg.mem.seed;
+            peer_cfg.max_wait       = 1;
+            model_peer_cfg.max_wait = 3;
+            peer_cfg.error_ranges.push_back('{lo: 64'h100, hi: 64'h13f});
+            model_peer_cfg.error_ranges = peer_cfg.error_ranges;
+            uvm_config_db#(ahb_config_t)::set(this, "agent", "cfg", agent_cfg);
+            uvm_config_db#(ahb_config_t)::set(this, "peer", "cfg", peer_cfg);
+            uvm_config_db#(ahb_config_t)::set(this, "model_peer", "cfg", model_peer_cfg);
+            agent      = ahb_agent_t::type_id::create("agent", this);
+            peer       = ahb_agent_t::type_id::create("peer", this);
+            model_peer = ahb_agent_t::type_id::create("model_peer", this);
+            sb         = lb_scoreboard#(ahb_item_t)::type_id::create("sb", this);
+            seq        = lb_ahb_check_seq::type_id::create("seq");
+            ref_model  = new(peer_cfg.mem);
+            ref_model.error_ranges = peer_cfg.error_ranges;
+            lb_ahb_stream(n_items, 32'h200, seq.items);
+            foreach (seq.items[i]) begin
+                seq.want.push_back(ref_model.apply(seq.items[i]));
+                sb.expected.push_back(seq.want[i]);
+            end
+            want_pairs = seq.items.size();
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            peer.mon.ap.connect(sb.imp);
+        endfunction
+
+        // Transfers after the checked sequence.
+        virtual task finish();
+        endtask
+
+        virtual task run_phase(uvm_phase phase);
+            phase.raise_objection(this);
+            clk_vif.wait_reset_release();
+            fork
+                forever begin
+                    clk_vif.sample_edge();
+                    if (vif.hready !== model_vif.hready || vif.htrans !== model_vif.htrans) skew++;
+                end
+            join_none
+            seq.start(agent.sqr);
+            finish();
+            repeat (2) clk_vif.sample_edge();
+            disable fork;
+            phase.drop_objection(this);
+        endtask
+
+        virtual function void check_phase(uvm_phase phase);
+            super.check_phase(phase);
+            `uvm_info("LB_STATS", $sformatf("%0d transfers checked against the DUT lane, %0d pairs; the lanes were out of step on %0d clocks",
+                                            seq.got.size(), agent.model_cmp.get_pairs(), skew), UVM_NONE)
+            if (seq.got.size() != seq.items.size()) begin
+                `uvm_error("LB_AHB", $sformatf("%0d responses to %0d transfers", seq.got.size(), seq.items.size()))
+            end
+            if (seq.reads == 0 || seq.writes == 0 || seq.errors == 0) `uvm_error("LB_AHB", "the sequence missed a read, a write or an error")
+            if (agent.model_cmp.get_pairs() != want_pairs) begin
+                `uvm_error("LB_PAIRED", $sformatf("model_cmp paired %0d transfers, expected %0d", agent.model_cmp.get_pairs(), want_pairs))
+            end
+            if (skew == 0) `uvm_error("LB_PAIRED", "the lanes never fell out of step, so per-lane completion went untested")
+        endfunction
+    endclass : ahb_paired_test
+
+    // The model lane's peer alone has an error range over 'h300, which one
+    // more read fetches: one A2C_MODEL_CMP, and the response is the DUT
+    // lane's word with OKAY.
+    class ahb_paired_mismatch_test extends ahb_paired_test;
+        bit [31:0] word;
+
+        `uvm_component_utils(ahb_paired_mismatch_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            super.build_phase(phase);
+            word = $urandom();
+            for (int unsigned b = 0; b < 4; b++) peer_cfg.mem.write(32'h300 + b, word[8 * b +: 8]);
+            model_peer_cfg.error_ranges.push_back('{lo: 64'h300, hi: 64'h303});
+            want_pairs++;
+            want_errors = 1;
+            want_text.push_back($sformatf("uvm_test_top.agent.model_cmp: pair %0d: DUT ", want_pairs));
+        endfunction
+
+        virtual task finish();
+            lb_ahb_check_seq read = lb_ahb_check_seq::type_id::create("read");
+            ahb_item_t       it   = ahb_item_t::type_id::create("it");
+            ahb_item_t       w;
+            it.htrans    = AHB_NONSEQ;
+            it.hwrite    = 0;
+            it.haddr     = 32'h300;
+            it.hsize     = 2;
+            it.hburst    = AHB_SINGLE;
+            it.hprot     = 0;
+            it.hmastlock = 0;
+            it.hwdata    = 0;
+            it.gap       = 0;
+            $cast(w, it.clone());
+            w.hrdata = word;
+            w.hresp  = AHB_OKAY;
+            read.items.push_back(it);
+            read.want.push_back(w);
+            sb.expected.push_back(w);
+            read.start(agent.sqr);
+            if (read.got.size() != 1) `uvm_error("LB_AHB", "no response to the read of 'h300")
+        endtask
+    endclass : ahb_paired_mismatch_test
+
+    // Paired mode with the agent as slave: ahb is its DUT lane and ahb_model
+    // its model lane, each driven by a master peer. The peers send the same
+    // transfers below 'h40, one word of it in an error range, each lane with
+    // its own idle clocks before each burst, so either lane may reach a
+    // transfer first. The agent serves both lanes from one memory with up
+    // to two wait states. A reference applies the transfers once, in order,
+    // to a memory with the same fill. The DUT lane must report every
+    // transfer as the reference answers it, the model lane the same
+    // responses, and the agent's memory must end as the reference does.
+    // model_cmp must pair every transfer with no mismatch, and each lane
+    // must reach the address phase of some transfers first. The DUT lane
+    // applies every transfer, so the model lane must never complete one
+    // before it.
+    class ahb_paired_slave_test extends lb_paired_base;
+        ahb_agent_t              agent;
+        ahb_agent_t              peer;
+        ahb_agent_t              model_peer;
+        ahb_config_t             agent_cfg;
+        ahb_vif_t                vif;
+        ahb_vif_t                model_vif;
+        lb_ahb_ref               ref_model;
+        lb_arrivals#(ahb_item_t) arrivals;
+        lb_arrivals#(ahb_item_t) model_arrivals;
+        lb_ahb_check_seq         seq;
+        lb_ahb_check_seq         model_seq;
+        ahb_slave_driver#(lb_ahb_word_t, lb_ahb_word_t) slave;
+        // The slave's drain settings, applied once its replay log exists.
+        int unsigned             drain_quiet = 1000;
+        int unsigned             drain_deadline = 2000;
+        // Each transfer with the reference's response.
+        ahb_item_t               want[$];
+        // The sample point that took each address phase on each lane, and
+        // the lane that reached it first.
+        realtime                 taken_at[2][$];
+        int unsigned             led[2];
+        bit                      done[2];
+        int unsigned             idle;
+
+        `uvm_component_utils(ahb_paired_slave_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        // Edits model_seq and the expectations.
+        virtual function void build_streams();
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            int unsigned bursts = 0;
+            super.build_phase(phase);
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb_model'")
+            agent_cfg = lb_ahb_cfg("agent_cfg", vif, clk_vif, A2C_DST, "ahb");
+            agent_cfg.model_vif = model_vif;
+            agent_cfg.mem       = ahb_mem_t::type_id::create("slave_mem");
+            agent_cfg.mem.fill  = A2C_MEM_FILL_RANDOM;
+            agent_cfg.max_wait  = 2;
+            agent_cfg.error_ranges.push_back('{lo: 64'h30, hi: 64'h33});
+            ref_model = new(agent_cfg.mem);
+            ref_model.error_ranges = agent_cfg.error_ranges;
+            uvm_config_db#(ahb_config_t)::set(this, "agent", "cfg", agent_cfg);
+            uvm_config_db#(ahb_config_t)::set(this, "peer", "cfg", lb_ahb_cfg("peer_cfg", vif, clk_vif, A2C_SRC, "ahb"));
+            uvm_config_db#(ahb_config_t)::set(this, "model_peer", "cfg",
+                                              lb_ahb_cfg("model_peer_cfg", model_vif, clk_vif, A2C_SRC, "ahb_model"));
+            agent          = ahb_agent_t::type_id::create("agent", this);
+            peer           = ahb_agent_t::type_id::create("peer", this);
+            model_peer     = ahb_agent_t::type_id::create("model_peer", this);
+            arrivals       = lb_arrivals#(ahb_item_t)::type_id::create("arrivals", this);
+            model_arrivals = lb_arrivals#(ahb_item_t)::type_id::create("model_arrivals", this);
+            seq       = lb_ahb_check_seq::type_id::create("seq");
+            model_seq = lb_ahb_check_seq::type_id::create("model_seq");
+            seq.clk_vif       = clk_vif;
+            model_seq.clk_vif = clk_vif;
+            model_seq.follow  = arrivals;
+            lb_ahb_stream(n_items, 32'h80, seq.items);
+            foreach (seq.items[i]) begin
+                ahb_item_t m;
+                $cast(m, seq.items[i].clone());
+                // The model lane's idle clocks run shorter than the DUT
+                // lane's for ten bursts and longer for the next ten, so each
+                // lane leads in turn.
+                if (m.htrans == AHB_NONSEQ) begin
+                    seq.items[i].gap = $urandom_range(3, 0);
+                    m.gap = ((bursts / 10) % 2 == 0) ? 0 : $urandom_range(5, 4);
+                    bursts++;
+                end
+                model_seq.items.push_back(m);
+                want.push_back(ref_model.apply(seq.items[i]));
+            end
+            build_streams();
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            agent.mon.ap.connect(arrivals.analysis_export);
+            agent.model_mon.ap.connect(model_arrivals.analysis_export);
+            if (!$cast(slave, agent.drv)) `uvm_fatal("LB_CFG", "the agent's driver is not an ahb_slave_driver")
+            slave.replay.drain_quiet_cycles    = drain_quiet;
+            slave.replay.drain_deadline_cycles = drain_deadline;
+            tracker.logs.push_back(slave.replay);
+        endfunction
+
+        protected task record_taken();
+            forever begin
+                clk_vif.sample_edge();
+                if (vif.hready === 1'b1 && vif.hsel === 1'b1 && vif.htrans[1] === 1'b1) taken_at[A2C_DUT_LANE].push_back($realtime);
+                if (model_vif.hready === 1'b1 && model_vif.hsel === 1'b1 && model_vif.htrans[1] === 1'b1) begin
+                    taken_at[A2C_MODEL_LANE].push_back($realtime);
+                end
+            end
+        endtask
+
+        virtual task run_phase(uvm_phase phase);
+            phase.raise_objection(this);
+            clk_vif.wait_reset_release();
+            fork
+                record_taken();
+                begin
+                    seq.start(peer.sqr);
+                    done[A2C_DUT_LANE] = 1;
+                end
+                begin
+                    model_seq.start(model_peer.sqr);
+                    done[A2C_MODEL_LANE] = 1;
+                end
+            join_none
+            // A model lane transfer the DUT lane never makes never ends, so
+            // after the DUT lane's last transfer the test waits only while
+            // the model lane completes a transfer at least once every 50
+            // clocks.
+            wait (done[A2C_DUT_LANE]);
+            while (!done[A2C_MODEL_LANE] && idle < 50) begin
+                int unsigned last = model_arrivals.items.size();
+                clk_vif.sample_edge();
+                idle = (model_arrivals.items.size() == last) ? idle + 1 : 0;
+            end
+            repeat (2) clk_vif.sample_edge();
+            disable fork;
+            phase.drop_objection(this);
+        endtask
+
+        virtual function void check_phase(uvm_phase phase);
+            int unsigned bad_bytes = 0;
+            super.check_phase(phase);
+            if (arrivals.items.size() != seq.items.size()) begin
+                `uvm_error("LB_REPLAY", $sformatf("the DUT lane reported %0d transfers, expected %0d", arrivals.items.size(), seq.items.size()))
+            end
+            for (int unsigned i = 0; i < arrivals.items.size() && i < want.size(); i++) begin
+                if (!arrivals.items[i].compare(want[i])) begin
+                    `uvm_error("LB_REPLAY", $sformatf("DUT lane transfer %0d: reported %s, the reference gives %s", i,
+                                                      arrivals.items[i].convert2string(), want[i].convert2string()))
+                end
+            end
+            for (int unsigned i = 0; i < model_arrivals.items.size() && i < want.size(); i++) begin
+                ahb_item_t got = model_arrivals.items[i];
+                if (got.hresp !== want[i].hresp || (!got.hwrite && got.hresp == AHB_OKAY && got.hrdata !== want[i].hrdata)) begin
+                    `uvm_error("LB_REPLAY", $sformatf("model lane transfer %0d: reported %s, the reference gives %s", i, got.convert2string(),
+                                                      want[i].convert2string()))
+                end
+            end
+            for (int unsigned a = 0; a < 32'h80; a++) begin
+                if (ref_model.mem.exists(a) != agent_cfg.mem.exists(a)
+                        || (ref_model.mem.exists(a) && ref_model.mem.read(a) !== agent_cfg.mem.read(a))) begin
+                    bad_bytes++;
+                end
+            end
+            if (bad_bytes != 0) `uvm_error("LB_REPLAY", $sformatf("the agent's memory differs from the reference in %0d bytes", bad_bytes))
+            for (int unsigned i = 0; i < taken_at[A2C_DUT_LANE].size() && i < taken_at[A2C_MODEL_LANE].size(); i++) begin
+                if (taken_at[A2C_MODEL_LANE][i] < taken_at[A2C_DUT_LANE][i]) led[A2C_MODEL_LANE]++;
+                else if (taken_at[A2C_DUT_LANE][i] < taken_at[A2C_MODEL_LANE][i]) led[A2C_DUT_LANE]++;
+            end
+            for (int unsigned i = 0; i < arrivals.at.size() && i < model_arrivals.at.size(); i++) begin
+                if (model_arrivals.at[i] < arrivals.at[i]) begin
+                    `uvm_error("LB_REPLAY", $sformatf("the model lane completed transfer %0d before the DUT lane", i))
+                end
+            end
+            `uvm_info("LB_STATS", $sformatf("%0d pairs; the DUT lane led %0d transfers and the model lane %0d", agent.model_cmp.get_pairs(),
+                                            led[A2C_DUT_LANE], led[A2C_MODEL_LANE]), UVM_NONE)
+            if (agent.model_cmp.get_pairs() != want_pairs()) begin
+                `uvm_error("LB_PAIRED", $sformatf("model_cmp paired %0d transfers, expected %0d", agent.model_cmp.get_pairs(), want_pairs()))
+            end
+            check_led();
+        endfunction
+
+        virtual function int unsigned want_pairs();
+            return seq.items.size();
+        endfunction
+
+        virtual function void check_led();
+            if (led[A2C_DUT_LANE] == 0 || led[A2C_MODEL_LANE] == 0) `uvm_error("LB_PAIRED", "one lane never led, so replay went untested")
+        endfunction
+    endclass : ahb_paired_slave_test
+
+    // The model lane's peer writes different data in one NONSEQ write of the
+    // second half, which it starts only after the DUT lane has completed
+    // it: one A2C_MODEL_CMP, and the memory and every read still match the
+    // reference.
+    class ahb_paired_slave_mismatch_test extends ahb_paired_slave_test;
+        `uvm_component_utils(ahb_paired_slave_mismatch_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void build_streams();
+            int k = -1;
+            for (int unsigned i = seq.items.size() / 2; i < seq.items.size() && k < 0; i++) begin
+                if (seq.items[i].htrans == AHB_NONSEQ && seq.items[i].hwrite && want[i].hresp == AHB_OKAY) k = i;
+            end
+            if (k < 0) `uvm_fatal("LB_RAND", "no NONSEQ write in the second half of the transfers")
+            model_seq.items[k].hwdata = ~model_seq.items[k].hwdata;
+            model_seq.hold_at = k;
+            want_errors = 1;
+            want_text.push_back($sformatf("uvm_test_top.agent.model_cmp: pair %0d: DUT ", k + 1));
+        endfunction
+    endclass : ahb_paired_slave_mismatch_test
+
+    // The model lane's peer sends one read more than the DUT lane's. The DUT
+    // lane never records it, so the model lane waits for it until the
+    // slave's end-of-test drain gives up: one A2C_REPLAY. The model lane's
+    // monitors end the run with the read in its data phase.
+    class ahb_paired_slave_extra_test extends ahb_paired_slave_test;
+        `uvm_component_utils(ahb_paired_slave_extra_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            demote_id = "A2C_REPLAY";
+        endfunction
+
+        virtual function void build_streams();
+            ahb_item_t it = ahb_item_t::type_id::create("it");
+            if (!it.randomize() with { htrans == AHB_NONSEQ; hburst == AHB_SINGLE; hwrite == 0; haddr < 32'h30; }) begin
+                `uvm_fatal("LB_RAND", "ahb item randomize failed")
+            end
+            model_seq.items.push_back(it);
+            want_errors = 1;
+            want_text.push_back($sformatf("uvm_test_top.agent.drv.replay: the model lane waited for transaction %0d, which the DUT lane never recorded",
+                                          seq.items.size() + 1));
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            super.connect_phase(phase);
+            model_peer.mon.set_report_severity_id_override(UVM_ERROR, "A2C_PROTO", UVM_INFO);
+            agent.model_mon.set_report_severity_id_override(UVM_ERROR, "A2C_PROTO", UVM_INFO);
+        endfunction
+    endclass : ahb_paired_slave_extra_test
+
+    // The test ends as a generated paired-mode test does once its outputs are
+    // done: it drops its objection when the DUT lane has completed every
+    // transfer, and the drain of the slave's replay log holds the run phase.
+    // The model lane's peer starts the last burst 50 clocks after the DUT
+    // lane has completed its first transfer, after a quiet window of 20
+    // clocks: the model lane must still replay the burst and model_cmp must
+    // pair it, with no A2C_REPLAY.
+    class ahb_paired_slave_drain_test extends ahb_paired_slave_test;
+        int unsigned clocks;
+        int unsigned dropped_at;
+        int unsigned pending_at_drop;
+
+        `uvm_component_utils(ahb_paired_slave_drain_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void build_streams();
+            drain_quiet    = 20;
+            drain_deadline = 400;
+            for (int i = seq.items.size() - 1; i >= 0; i--) begin
+                if (seq.items[i].htrans != AHB_NONSEQ) continue;
+                model_seq.hold_at = i;
+                break;
+            end
+            model_seq.hold_clocks = 50;
+        endfunction
+
+        // The clock counter runs until the run phase ends.
+        virtual task run_phase(uvm_phase phase);
+            phase.raise_objection(this);
+            clk_vif.wait_reset_release();
+            fork
+                forever begin
+                    clk_vif.sample_edge();
+                    clocks++;
+                end
+                record_taken();
+                seq.start(peer.sqr);
+                model_seq.start(model_peer.sqr);
+            join_none
+            while (arrivals.items.size() < seq.items.size()) clk_vif.sample_edge();
+            pending_at_drop = slave.replay.pending();
+            dropped_at      = clocks;
+            phase.drop_objection(this);
+        endtask
+
+        virtual function void check_led();
+            `uvm_info("LB_STATS", $sformatf("%0d responses unreplayed at the drop; the drain took %0d clocks", pending_at_drop,
+                                            clocks - dropped_at), UVM_NONE)
+            if (pending_at_drop == 0) begin
+                `uvm_error("LB_PAIRED", "the model lane had replayed every response at the drop, so the drain went untested")
+            end
+            if (model_arrivals.items.size() != seq.items.size()) begin
+                `uvm_error("LB_PAIRED", $sformatf("the model lane completed %0d transfers, expected %0d", model_arrivals.items.size(),
+                                                  seq.items.size()))
+            end
+        endfunction
+    endclass : ahb_paired_slave_drain_test
+
+    // As ahb_paired_slave_test, with a passive paired-mode agent watching
+    // the port: it must build no driver, and its model_cmp must pair what
+    // the agent's pairs.
+    class ahb_paired_slave_passive_test extends ahb_paired_slave_test;
+        ahb_agent_t watcher;
+
+        `uvm_component_utils(ahb_paired_slave_passive_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            ahb_config_t cfg;
+            super.build_phase(phase);
+            cfg = lb_ahb_cfg("watcher_cfg", vif, clk_vif, A2C_DST, "ahb");
+            cfg.model_vif = model_vif;
+            cfg.is_active = UVM_PASSIVE;
+            uvm_config_db#(ahb_config_t)::set(this, "watcher", "cfg", cfg);
+            watcher = ahb_agent_t::type_id::create("watcher", this);
+        endfunction
+
+        virtual function void check_phase(uvm_phase phase);
+            super.check_phase(phase);
+            if (watcher.drv != null) `uvm_error("LB_PAIRED", "the passive agent built a driver")
+            if (agent.model_cmp.get_pairs() == 0 || watcher.model_cmp.get_pairs() != agent.model_cmp.get_pairs()) begin
+                `uvm_error("LB_PAIRED", $sformatf("the passive agent's model_cmp paired %0d transfers, the agent's %0d", watcher.model_cmp.get_pairs(),
+                                                  agent.model_cmp.get_pairs()))
+            end
+        endfunction
+    endclass : ahb_paired_slave_passive_test
+
+    // What ahb_paired_late_test varies: the model lane answers transfer
+    // late_at with late_by wait states, more than the skew bound, so the
+    // master declares it dead (AHB_LB_LATE); with 10 wait states against a
+    // model throttle bound of 5, one A2C_MODEL_THROTTLE (AHB_LB_THROTTLE);
+    // or with none against the default bound, no report (AHB_LB_ON_TIME).
+    typedef enum {AHB_LB_LATE, AHB_LB_THROTTLE, AHB_LB_ON_TIME} ahb_lb_late_e;
+
+    // Paired mode with the agent as master, each lane served by a script
+    // that answers every transfer with no wait state, OKAY and read data
+    // derived from the transfer's index, except as the variant says. Even
+    // transfers write and odd ones read. Each response must be the DUT
+    // lane's. A dead model lane still completes the transfer it was late on
+    // and the one whose address phase it held, and then drives IDLE.
+    class ahb_paired_late_test extends lb_paired_base;
+        ahb_lb_late_e      variant = AHB_LB_LATE;
+        ahb_agent_t        agent;
+        ahb_vif_t          vif[2];
+        int unsigned       n_sent = 20;
+        int unsigned       late_at = 5;
+        int unsigned       late_by = 100;
+        int unsigned       lane_skew = 60;
+        a2c_expected_error throttle_err;
+        int unsigned       served[2];
+        lb_ahb_check_seq   seq;
+
+        `uvm_component_utils(ahb_paired_late_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            demote_id = "A2C_SKEW";
+        endfunction
+
+        protected function lb_ahb_word_t answer(int unsigned k);
+            return 32'(k * 37 + 11);
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            ahb_config_t cfg;
+            super.build_phase(phase);
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif[A2C_DUT_LANE])) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", vif[A2C_MODEL_LANE])) begin
+                `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb_model'")
+            end
+            cfg = lb_ahb_cfg("agent_cfg", vif[A2C_DUT_LANE], clk_vif, A2C_SRC, "ahb");
+            cfg.model_vif = vif[A2C_MODEL_LANE];
+            uvm_config_db#(ahb_config_t)::set(this, "agent", "cfg", cfg);
+            agent = ahb_agent_t::type_id::create("agent", this);
+            uvm_config_db#(int unsigned)::set(this, "agent.drv", "a2c_lane_skew_cycles", lane_skew);
+            if (variant != AHB_LB_LATE) begin
+                if (variant == AHB_LB_THROTTLE) late_by = 10;
+                uvm_config_db#(int unsigned)::set(this, "agent.drv", "a2c_model_throttle_cycles",
+                                                  (variant == AHB_LB_THROTTLE) ? 5 : A2C_MODEL_THROTTLE_CYCLES);
+                throttle_err       = a2c_expected_error::type_id::create("throttle_err", this);
+                throttle_err.id    = "A2C_MODEL_THROTTLE";
+                throttle_err.count = (variant == AHB_LB_THROTTLE);
+                throttle_err.text  = "ahb: the master has held its next transfer back for the model lane for 5 clocks";
+            end
+            seq = lb_ahb_check_seq::type_id::create("seq");
+            for (int unsigned i = 0; i < n_sent; i++) begin
+                ahb_item_t it = ahb_item_t::type_id::create("it");
+                ahb_item_t w;
+                it.htrans    = AHB_NONSEQ;
+                it.hwrite    = (i % 2 == 0);
+                it.haddr     = 4 * i;
+                it.hsize     = 2;
+                it.hburst    = AHB_SINGLE;
+                it.hprot     = 0;
+                it.hmastlock = 0;
+                it.hwdata    = 3 * i;
+                it.gap       = 0;
+                $cast(w, it.clone());
+                w.hrdata = it.hwrite ? '0 : answer(i);
+                w.hresp  = AHB_OKAY;
+                seq.items.push_back(it);
+                seq.want.push_back(w);
+            end
+            if (variant == AHB_LB_LATE) begin
+                want_errors = 1;
+                want_text.push_back("ahb: the model lane has not completed the transfer of ");
+            end
+        endfunction
+
+        protected function int unsigned delay(a2c_lane_e l, int unsigned k);
+            return (variant != AHB_LB_ON_TIME && l == A2C_MODEL_LANE && k == late_at) ? late_by : 0;
+        endfunction
+
+        // Lane l's subordinate: the transfer whose address phase the last
+        // clock took gets its wait states, then OKAY with its read data.
+        protected task serve(a2c_lane_e l);
+            bit          in_data;
+            int unsigned k;
+            int unsigned waited;
+            vif[l].hready <= 1'b1;
+            vif[l].hresp  <= 1'b0;
+            vif[l].hrdata <= '0;
+            clk_vif.wait_reset_release();
+            forever begin
+                clk_vif.sample_edge();
+                if (vif[l].hready === 1'b1) begin
+                    if (in_data) served[l]++;
+                    in_data = vif[l].hsel === 1'b1 && vif[l].htrans[1] === 1'b1;
+                    k       = served[l];
+                    waited  = 0;
+                end
+                clk_vif.drive_edge();
+                if (in_data && waited < delay(l, k)) begin
+                    vif[l].hready <= 1'b0;
+                    waited++;
+                end else begin
+                    vif[l].hready <= 1'b1;
+                    vif[l].hrdata <= in_data ? answer(k) : '0;
+                end
+            end
+        endtask
+
+        protected function int unsigned want_served(a2c_lane_e l);
+            return (variant == AHB_LB_LATE && l == A2C_MODEL_LANE) ? late_at + 2 : n_sent;
+        endfunction
+
+        virtual task run_phase(uvm_phase phase);
+            int unsigned clocks;
+            phase.raise_objection(this);
+            fork
+                serve(A2C_DUT_LANE);
+                serve(A2C_MODEL_LANE);
+            join_none
+            clk_vif.wait_reset_release();
+            seq.start(agent.sqr);
+            while ((served[A2C_DUT_LANE] < want_served(A2C_DUT_LANE) || served[A2C_MODEL_LANE] < want_served(A2C_MODEL_LANE))
+                   && clocks < 1000) begin
+                clk_vif.sample_edge();
+                clocks++;
+            end
+            repeat (3) clk_vif.sample_edge();
+            phase.drop_objection(this);
+        endtask
+
+        virtual function void check_phase(uvm_phase phase);
+            ahb_master_driver#(lb_ahb_word_t, lb_ahb_word_t) master;
+            super.check_phase(phase);
+            if (!$cast(master, agent.drv)) `uvm_fatal("LB_CFG", "the agent's driver is not an ahb_master_driver")
+            `uvm_info("LB_STATS", $sformatf("the lanes made %0d and %0d transfers; the master held the next transfer for the model lane on %0d clocks, at most %0d in a row",
+                                            served[A2C_DUT_LANE], served[A2C_MODEL_LANE], master.wd.throttled, master.wd.throttled_max),
+                      UVM_NONE)
+            for (int l = 0; l < 2; l++) begin
+                if (served[l] != want_served(a2c_lane_e'(l))) begin
+                    `uvm_error("LB_PAIRED", $sformatf("the %s lane made %0d transfers, expected %0d", a2c_lane_name(a2c_lane_e'(l)), served[l],
+                                                      want_served(a2c_lane_e'(l))))
+                end
+            end
+            if (master.wd.dead[A2C_DUT_LANE]) `uvm_error("LB_PAIRED", "the DUT lane is dead")
+            if (master.wd.dead[A2C_MODEL_LANE] != (variant == AHB_LB_LATE)) begin
+                `uvm_error("LB_PAIRED", $sformatf("the model lane is %s", a2c_select_str(master.wd.dead[A2C_MODEL_LANE], "dead", "live")))
+            end
+            if (seq.got.size() != n_sent) `uvm_error("LB_AHB", $sformatf("%0d responses to %0d transfers", seq.got.size(), n_sent))
+            // From the clock that ends the DUT lane's data phase of the
+            // transfer after the late one to the clock the model lane takes
+            // its address phase.
+            if (variant == AHB_LB_THROTTLE && (master.wd.throttled != late_by || master.wd.throttled_max != late_by)) begin
+                `uvm_error("LB_PAIRED", $sformatf("the master held the next transfer for the model lane on %0d clocks, at most %0d in a row, expected %0d",
+                                                  master.wd.throttled, master.wd.throttled_max, late_by))
+            end
+            if (variant == AHB_LB_ON_TIME && master.wd.throttled != 0) begin
+                `uvm_error("LB_PAIRED", $sformatf("the master held the next transfer for the model lane on %0d clocks", master.wd.throttled))
+            end
+        endfunction
+    endclass : ahb_paired_late_test
+
+    class ahb_paired_throttle_test extends ahb_paired_late_test;
+        `uvm_component_utils(ahb_paired_throttle_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            variant = AHB_LB_THROTTLE;
+        endfunction
+    endclass : ahb_paired_throttle_test
+
+    class ahb_paired_on_time_test extends ahb_paired_late_test;
+        `uvm_component_utils(ahb_paired_on_time_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            variant = AHB_LB_ON_TIME;
+        endfunction
+    endclass : ahb_paired_on_time_test
