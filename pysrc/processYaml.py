@@ -2032,7 +2032,8 @@ class projectOpen:
 
         def connectionClock(connVal):
             # The block's clock a connection runs on: its clock:, else the
-            # source port's own clock bound through the source instance.
+            # source port's own clock bound through the source instance, or
+            # None when the source block has no clock.
             if connVal['clock']:
                 return connVal['clock']
             childKey = self.data['instances'][connVal['srcKey']]['instanceTypeKey']
@@ -2053,6 +2054,8 @@ class projectOpen:
             if any(self.datatypeRef(b['kind'], b['structureKey'])['isParameterizable']
                    for b in paramBindings if not b['isNull']):
                 reason = 'its payload is local to the module'
+            elif clock is None:
+                reason = 'its source block has no clock'
             elif clock not in clockVifs:
                 reason = 'its clock is not a clock port of the block'
             elif name in portNames:
@@ -3858,8 +3861,10 @@ class projectOpen:
         if portName in persistedClocks:
             return persistedClocks[portName]
         # A block with no clock has no blockClocksResets row and no default.
-        return next((row['itemKey'] for row in self.data['blockClocksResets'].get(blockKey, [])
-                     if row['kind'] == 'clock' and row['isDefault']), None)
+        if blockKey not in self.data['blockClocksResets']:
+            return None
+        return next(row['itemKey'] for row in self.data['blockClocksResets'][blockKey]
+                    if row['kind'] == 'clock' and row['isDefault'])
 
     def getBDPortDomainReset(self, ret, clockName):
         """The selected reset of a boundary port's domain clock.
@@ -6262,6 +6267,12 @@ class projectCreate:
                     f"{where} but has output {', '.join(outputs)}. The UVM testbench "
                     f"drives every clock and reset of the block and samples none. "
                     f"Make them inputs of '{block}', or clear hasUvm.")
+                failed = True
+            if not domain.clocks:
+                printError(
+                    f"{where} but declares clocks: {{}}, so it has no clock. The UVM testbench "
+                    f"drives the block's clock ports and runs each agent on one of them. "
+                    f"Give '{block}' a clock, or clear hasUvm.")
                 failed = True
             for name in [name for name, decl in domain.clocks.items() if decl.direction == 'input']:
                 periodPs = domain.resolvedPeriod[name] * PS_PER_TIME_UNIT[domain.resolvedTimeUnit[name]]
