@@ -9506,9 +9506,12 @@ class projectCreate:
             # the list adds nothing unless a row sets its own clock or
             # backpressure. validatePorts drops a block whose port binds at
             # another Config, which inference would not adapt. A block another
-            # project owns is judged in that project's build.
+            # project owns is judged in that project's build. A hasUvm block
+            # must declare ports: (validateUvmBlocks), so it owns its port
+            # shape whether or not it sets ownsPorts.
             ownedHere = self.contextOwningProject[blockRow['_context']] == projectName
-            if ownedHere and not blockRow['ownsPorts'] and all(
+            ownsShape = blockRow['ownsPorts'] or blockRow['hasUvm']
+            if ownedHere and not ownsShape and all(
                     portRow['clock'] == '' and portRow['backpressure'] == ''
                     and inferred[portName]['_context'] != '_global'
                     and inferred[portName]['interfaceKey'] == portRow['interfaceKey']

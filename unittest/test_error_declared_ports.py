@@ -330,6 +330,31 @@ def test_owns_ports_silences_warning():
         yaml, "ownsPorts: true silences the repeated-ports warning")
 
 
+def hasUvmConsumer(yaml):
+    # The UVM testbench drives the block's HDL wrapper, so a hasUvm block is
+    # hasVl and has a clock with a reset.
+    return yaml.replace(
+        '    desc: "Consumer block"\n',
+        '    desc: "Consumer block"\n    hasVl: true\n    hasUvm: true\n'
+        '    clocks: {clk: {default: true, period: 1, timeUnit: ns}}\n'
+        '    resets: {rst_n: {clock: clk}}\n', 1)
+
+
+def test_has_uvm_does_not_warn():
+    # A hasUvm block must declare ports:, so a list that repeats the
+    # connections is not a warning.
+    yaml = hasUvmConsumer(build_yaml("      inData: {interface: dataIf, direction: dst}", CONNECTION))
+    return test_success_case(
+        yaml, "A hasUvm block whose ports: repeat its connections does not warn")
+
+
+def test_has_uvm_owns_ports_harmless():
+    yaml = hasUvmConsumer(build_yaml("      inData: {interface: dataIf, direction: dst}", CONNECTION))
+    yaml = yaml.replace('    ports:\n', '    ownsPorts: true\n    ports:\n', 1)
+    return test_success_case(
+        yaml, "ownsPorts: true on a hasUvm block builds without a warning")
+
+
 def test_backpressure_row_does_not_warn():
     yaml = build_yaml(
         "      inData: {interface: dataIf, direction: dst, backpressure: false}",
@@ -652,6 +677,8 @@ def run_all_tests():
         test_uninstantiated_declared_ports_ok,
         test_repeated_ports_warn,
         test_owns_ports_silences_warning,
+        test_has_uvm_does_not_warn,
+        test_has_uvm_owns_ports_harmless,
         test_backpressure_row_does_not_warn,
         test_clock_row_does_not_warn,
         test_adapted_interface_does_not_warn,
