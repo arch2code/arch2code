@@ -15,7 +15,7 @@ For regular block hierarchy and wiring, use `design-architecture.md`. For base c
 2.  List the block parameters in the block's `params:` field.
 3.  Bind concrete values in the top-level `parameters:` dictionary by block and variant.
 4.  Use `maxValue` / `maxBitwidth` to describe the largest supported generated shape.
-5.  Declare explicit `ports:` on a reusable-IP boundary block so the block owns its port shape. A self-contained block infers its ports top-down from its container and declares none.
+5.  Declare explicit `ports:` only for a need the `ports` row in `design-architecture.md` lists: a reusable-IP boundary block, which owns its port shape, a block with no instance in its own project, a port adapted to another interface, or a port's own `backpressure` or `clock`. A self-contained block, with or without `params:`, infers its ports top-down from its container and declares none unless one of these applies.
 6.  Do not write generated metadata such as `isParameterizable`, structure `maxBitwidth`, or register `maxBytes`.
 
 ## `ipParameters`
@@ -243,9 +243,6 @@ blocks:
   src:
     desc: "Producer with independently sized outputs"
     params: [OUT0_DATA_WIDTH, OUT1_DATA_WIDTH]
-    ports:
-      out0: {interface: out0_if, direction: src}
-      out1: {interface: out1_if, direction: src}
 ```
 
 Bind both per-port parameters in the selected producer variant.

@@ -86,7 +86,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 
 ### K18. Two example runs fail, cause not yet confirmed
 
-- `examples/ip_test` regression: `bridge_driver` fails at elaboration with `Unknown instance ip_top.uBridgeDriver`. That instance is declared only in the bridge project (`bridge/yaml/bridgeStdTop.yaml:60`), but `rundir/regr_ip_test.json:36` uses it under `ip_top`.
+- `examples/ip_test` regression: `bridge_driver` fails at elaboration with `Unknown instance ip_top.uBridgeDriver`. That instance is declared only in the bridge project (`bridge/yaml/bridgeStdTop.yaml:57`), but `rundir/regr_ip_test.json:36` uses it under `ip_top`.
 - `examples/simple_ip/ip` `run-vl`: `Attempted to create an instance ip of an unregistered block type ip_verif`.
 - The `simple_ip` failure has a known cause: `examples/simple_ip/ip/rundir/Makefile` invokes `run-vl-dut` without `VL_DUT=1`, so the aggregate `run-vl` rebuilds a non-verilated binary; the same tree passes with the flag supplied. The makefile is a project-owned scaffold-once file. The `ip_test` failure is not yet checked against a tree from before branch 155.
 - Source: found on branch 155 while checking the D2 decoder change.
@@ -361,7 +361,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 
 - `examples/twoClk/rtl/twoClkSlowTick.sv:23` imports `twoClk_package` after `GENERATED_CODE_END`. The generated region imports only `twoClkIp_package` (`:8`).
 - `pysrc/textfileHelper.py:39` declares `--importPackages` for `GENERATED_CODE_PARAM`, `pysrc/systemVerilogGenerator.py:54-55` passes it on, and `importPackages` in `pysrc/systemVerilogGeneratorHelper.py:33-36` adds those packages to the generated import list. No shipped file uses the option.
-- `twoClkSlowTick` is declared in `twoClk.yaml` (`:107`), so `twoClk_package` is its own context's package. The generator imports the contexts the generated code uses: types on the block's ports, interface instances, registers, memories and parameterized declarations, constants that child-instance parameter bindings name, and the context of each parameterizable child (`getBDIncludes`, `pysrc/processYaml.py:3415-3534`; `_resolveSvInstanceParams`, `:2141-2171`, `:2249`). Nothing on this block's ports comes from `twoClk`, so the generated region omits the package, and the hand import supplies `TWO_CLK_TICK_DIV` (`twoClkSlowTick.sv:29`). The skills forbid a hand import and route such a package through `--importPackages`.
+- `twoClkSlowTick` is declared in `twoClk.yaml` (`:105`), so `twoClk_package` is its own context's package. The generator imports the contexts the generated code uses: types on the block's ports, interface instances, registers, memories and parameterized declarations, constants that child-instance parameter bindings name, and the context of each parameterizable child (`getBDIncludes`, `pysrc/processYaml.py:3415-3534`; `_resolveSvInstanceParams`, `:2141-2171`, `:2249`). Nothing on this block's ports comes from `twoClk`, so the generated region omits the package, and the hand import supplies `TWO_CLK_TICK_DIV` (`twoClkSlowTick.sv:29`). The skills forbid a hand import and route such a package through `--importPackages`.
 - Possible fix: move the import to `--importPackages twoClk_package` in the file's `GENERATED_CODE_PARAM`.
 - Source: found on branch 155 during the skill review (2026-10-07).
 

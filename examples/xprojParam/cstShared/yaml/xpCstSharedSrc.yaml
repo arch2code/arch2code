@@ -11,5 +11,3 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            out: { interface: cshIf, direction: src }

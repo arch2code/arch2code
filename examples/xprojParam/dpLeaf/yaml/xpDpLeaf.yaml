@@ -44,6 +44,8 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: true
+        # This project has no instance of this block, so its ports come
+        # only from ports:.
         ports:
             in:  { interface: dpIf, direction: dst }
             out: { interface: dpIf, direction: src }

@@ -51,16 +51,12 @@ blocks:
         hasMdl: true
         hasTb: false
         hasRtl: true
-        ports:
-            out0: { interface: ipStdData8If, direction: src }
     ipStdMaster:
         desc: "Standalone APB master stub: feeds the register-bus router upstream"
         hasVl: false
         hasMdl: true
         hasTb: false
         hasRtl: true
-        ports:
-            apbOut: { interface: ipReg, direction: src }
     ipStdDecode:
         desc: "Standalone APB decoder that routes the ip register bus"
         hasVl: false

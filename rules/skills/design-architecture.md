@@ -42,7 +42,7 @@ These hold for every arch2code design. When a design choice is unclear, prefer t
 | `hasVl` | Generate a Verilator wrapper. | `false` |
 | `hasTb` | Generate a testbench. | `false` |
 | `hasSkt` | Generate a Python-socket shell, `<block>Socket.cppm`, and its socket catalog. A parameterizable block with `hasSkt` also needs `hasMdl`. An AXI socket carries a `data_t` of at most 16 bytes, checked at compile time. | `false` |
-| `ports` | Explicit ports keyed by name: `{interface, direction, clock}`. `direction` is `src` or `dst`. A port whose interface differs from the connection's is adapted; see "Cross-parameter connections" in `design-parameterizable-blocks.md`. | inferred from connections |
+| `ports` | Explicit ports keyed by name: `{interface, direction, clock, backpressure}`. `direction` is `src` or `dst`. Most blocks declare no `ports:`. Their ports are inferred from their connections, and a list that repeats them adds nothing. Declare `ports:` only in these cases. A reusable-IP boundary block owns its port shape. A block with no instance in its own project, such as one a definitions-only project exports, gets its ports only from `ports:`. A port whose interface differs from its connection's is adapted by the generator; see "Cross-parameter connections" in `design-parameterizable-blocks.md`. A port that needs its own `backpressure` sets it on its row; see `systemc-interfaces.md`. A port of a block with several clocks that only a connection map reaches, and that must run on a clock other than the block default, declares that `clock`. A connection-map port takes its domain from inside the block, so a connection's `clock:` can only check it, not set it. Once a block has `ports:`, `make db` rejects the list if it leaves out a port the block's connections give it. The block's own `connectionMaps:` boundary ports, its `registerPorts:` and its register and memory connections are exempt. | inferred from connections |
 | `clocks`, `resets` | The block's clock and reset ports. See [Clocks and resets](#7-clocks-and-resets). | one input `clk`, and `rst_n` on it |
 | `addressBlock` | Makes the block a register-bus router. | |
 | `registerPorts` | The block's own register-bus port. | |
@@ -59,10 +59,7 @@ blocks:
     desc: "DMA Controller"
     hasVl: true
   stream_filter:
-    desc: "Filter with explicit ports"
-    ports:
-      in_data:  {interface: stream_if, direction: dst}
-      out_data: {interface: stream_if, direction: src}
+    desc: "Stream filter"
 ```
 
 ## 2. Instances (`instances:`)
