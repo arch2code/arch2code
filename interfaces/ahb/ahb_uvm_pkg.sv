@@ -44,15 +44,19 @@
 //     the monitor, and the subordinate drives one hready. ahb_if is a
 //     point-to-point link with no decoder, and a subordinate with HREADY and
 //     HREADYOUT ties them together in its own wrapper.
-//   - The master never cancels the transfer after an ERROR response, which
-//     AHB-Lite allows but does not require, and never changes an IDLE
-//     address phase into a transfer during a wait state; it waits for
-//     HREADY. The monitor accepts both from a design.
+//   - The master never cancels the rest of a burst after an ERROR response,
+//     which AHB-Lite allows but does not require. ahb_dst_bfm never cancels
+//     either, and the agent drives what the model's BFM drives, so the two
+//     lanes of paired mode see the same transfers. The monitor accepts a
+//     cancel from a design.
 //   - The slave answers ERROR only for cfg.error_ranges and has no RETRY or
 //     SPLIT, which AHB-Lite does not have.
-//   - HMASTLOCK is an item field the sequence sets per transfer. The agent
-//     does not insert the IDLE transfer that the protocol recommends after a
-//     locked sequence.
+//   - HMASTLOCK is an item field the sequence sets per transfer, and keeps
+//     its value through the BUSY and IDLE cycles after it, so the agent
+//     inserts no IDLE with HMASTLOCK low after a locked sequence, which AMBA
+//     AHB (IHI 0033C, 3.3) recommends. ahb_dst_bfm drives HMASTLOCK the
+//     same way, and the agent matches it; a sequence ends a lock with an
+//     unlocked transfer.
 //   - The agent has no register adapter: ahb is not a register bus in a2c.
 //
 // Paired mode. With cfg.model_vif set the agent drives the model DUT's pin
@@ -66,12 +70,13 @@
 // both lanes have ended its data phase, with the DUT lane's HRDATA and
 // HRESP. A lane that trails the other by lane_skew_cycles clocks, or stalls,
 // is declared dead as for the AXI masters (a2c_lane_watchdog), and the
-// other lane serves the sequence alone. The slave serves both lanes from
-// the one cfg.mem. The DUT lane applies each transfer and records its
-// response and wait states, and the model lane's transfer n gets that
-// response after the same wait states and writes nothing; a model lane that
-// reaches transfer n first holds HREADY low until the DUT lane has taken
-// it. The replay log holds the end of the run phase while the model lane
+// other lane serves the sequence alone. A dead lane ends the transfers it
+// holds and then drives IDLE, though the other lane's burst goes on. The
+// slave serves both lanes from the one cfg.mem. The DUT lane applies each
+// transfer and records its response and wait states, and the model lane's
+// transfer n gets that response after the same wait states and writes
+// nothing; a model lane that reaches transfer n first holds HREADY low
+// until the DUT lane has taken it. The replay log holds the end of the run phase while the model lane
 // catches up (a2c_replay_drain). What the DUT produces that is not compared:
 //   DUT ahb dst port, A2C_SRC master: wait states and their timing
 //   DUT ahb src port, A2C_DST slave: IDLE and BUSY cycles and their timing
@@ -289,17 +294,25 @@ package ahb_uvm_pkg;
         endfunction
 
         // The SEQ beat after prev in prev's burst, with the same control and
-        // random hwdata.
+        // random hwdata. An incrementing burst cannot cross a 1KB boundary,
+        // so a beat that would start a new 1KB block is a NONSEQ, starting a
+        // new burst there.
         function item_t next_beat(item_t prev, string name = "beat");
-            item_t it = item_t::type_id::create(name);
-            it.htrans    = AHB_SEQ;
-            it.haddr     = ahb_next_addr(64'(prev.haddr), prev.hsize, prev.hburst);
+            item_t     it   = item_t::type_id::create(name);
+            bit [63:0] addr = ahb_next_addr(64'(prev.haddr), prev.hsize, prev.hburst);
+            it.htrans    = (!ahb_is_wrap(prev.hburst) && addr[9:0] == 10'd0) ? AHB_NONSEQ : AHB_SEQ;
+            it.haddr     = addr;
             it.hwrite    = prev.hwrite;
             it.hsize     = prev.hsize;
             it.hburst    = prev.hburst;
             it.hprot     = prev.hprot;
             it.hmastlock = prev.hmastlock;
-            void'(std::randomize(it.hwdata));
+            // Xcelium's scope randomize takes only a simple identifier.
+            begin
+                logic [item_t::DATA_W-1:0] wdata;
+                void'(std::randomize(wdata));
+                it.hwdata = wdata;
+            end
             it.gap       = 0;
             return it;
         endfunction
@@ -352,7 +365,7 @@ package ahb_uvm_pkg;
         function new(string name, uvm_component parent);
             super.new(name, parent);
             unit      = "transfer";
-            none_left = "every open and later transfer completes at once, a read with the data it was sent with";
+            none_left = "every open and later transfer completes at once with OKAY, a read with hrdata 0";
         endfunction
 
         virtual function void build_phase(uvm_phase phase);
@@ -374,6 +387,8 @@ package ahb_uvm_pkg;
             cur        = null;
             driven     = 0;
             beats_left = 0;
+            // The pins start the next run unlocked.
+            burst.hmastlock = 0;
         endfunction
 
         protected function void idle_pins(int l);
@@ -389,9 +404,10 @@ package ahb_uvm_pkg;
 
         // BUSY inside a burst that goes on, IDLE otherwise. An INCR burst
         // goes on while the driver holds an item, which may be its next beat,
-        // and an IDLE ends it.
+        // and an IDLE ends it. beats_left follows the live lanes' burst, so a
+        // dead lane, which gets no new transfer, always idles.
         protected function void fill(int l);
-            if (beats_left > 0 || (beats_left < 0 && holding && !wd.dead[l])) begin
+            if (!wd.dead[l] && (beats_left > 0 || (beats_left < 0 && holding))) begin
                 lane[l].hsel      <= 1'b1;
                 lane[l].haddr     <= addr_t'(next_addr[ADDR_W-1:0]);
                 lane[l].htrans    <= AHB_BUSY;
@@ -759,7 +775,7 @@ package ahb_uvm_pkg;
         protected logic      prev_ready;
         protected bit        prev_xfer;
         protected bit        prev_error1;
-        protected logic [ADDR_W+13:0] prev_ctrl;
+        protected logic [ADDR_W+14:0] prev_ctrl;
         protected logic [DATA_W-1:0]  prev_hwdata;
 
         `uvm_component_param_utils(ahb_monitor#(addr_t, data_t))
@@ -793,9 +809,9 @@ package ahb_uvm_pkg;
             `uvm_error("A2C_PROTO", $sformatf("%s: %s", cfg.port_name, what))
         endfunction
 
-        // The address phase and its control, for the hold rule.
-        protected function logic [ADDR_W+13:0] ctrl();
-            return {vif.haddr, vif.htrans, vif.hwrite, vif.hsize, vif.hburst, vif.hprot, vif.hmastlock};
+        // The address phase, its control and hsel, for the hold rule.
+        protected function logic [ADDR_W+14:0] ctrl();
+            return {vif.haddr, vif.htrans, vif.hwrite, vif.hsize, vif.hburst, vif.hprot, vif.hmastlock, vif.hsel};
         endfunction
 
         // A burst that ends with beats left breaks AHB-Lite, unless one of
@@ -852,15 +868,16 @@ package ahb_uvm_pkg;
         // Each clock: the response rules on the data phase, the hold rules
         // on what a wait state kept, then the data phase that HREADY ends
         // and the address phase it takes. An address phase held by a wait
-        // state gives one A2C_HOLD on each clock that changes it, except an
-        // IDLE in the second cycle of ERROR, which cancels the transfer. A
-        // write's hwdata gives one on each clock that changes it during a
-        // wait state.
+        // state gives one A2C_HOLD on each clock that changes it, except to
+        // IDLE or hsel low in the second cycle of ERROR, which cancels the
+        // transfer. A write's hwdata gives one on each clock that changes it
+        // during a wait state.
         virtual task run_from_reset();
             logic ready;
             logic resp;
             bit   xfer;
             bit   error1;
+            bit   cancel;
             on_reset();
             cfg.clk_vif.wait_reset_release();
             forever begin
@@ -870,6 +887,7 @@ package ahb_uvm_pkg;
                 resp   = vif.hresp;
                 xfer   = vif.hsel === 1'b1 && vif.htrans[1] === 1'b1;
                 error1 = resp === 1'b1 && ready !== 1'b1;
+                cancel = vif.hsel !== 1'b1 || vif.htrans === AHB_IDLE;
                 if (dp == null) begin
                     if (ready !== 1'b1) proto("hready is low with no transfer in its data phase, where IDLE and BUSY get a zero-wait OKAY");
                     if (resp === 1'b1) proto("hresp is ERROR with no transfer in its data phase");
@@ -878,9 +896,9 @@ package ahb_uvm_pkg;
                 end else if (!prev_error1 && resp === 1'b1 && ready === 1'b1) begin
                     proto($sformatf("the ERROR response to haddr 0x%0h took one cycle; its first cycle has hready low", dp.haddr));
                 end
-                if (prev_ready !== 1'b1 && prev_xfer && !(prev_error1 && !xfer) && ctrl() !== prev_ctrl) begin
+                if (prev_ready !== 1'b1 && prev_xfer && !(prev_error1 && cancel) && ctrl() !== prev_ctrl) begin
                     `uvm_error("A2C_HOLD", $sformatf("%s: the address phase of haddr 0x%0h changed while hready was low",
-                                                     cfg.port_name, prev_ctrl[ADDR_W+13:14]))
+                                                     cfg.port_name, prev_ctrl[ADDR_W+14:15]))
                 end
                 if (prev_ready !== 1'b1 && dp != null && dp.hwrite && vif.hwdata !== prev_hwdata) begin
                     `uvm_error("A2C_HOLD", $sformatf("%s: hwdata of the write to haddr 0x%0h changed while hready was low",
@@ -907,7 +925,7 @@ package ahb_uvm_pkg;
                     if (cfg.joint_watch) a2c_joint_watch::handshake();
                     take_transfer();
                 end else if (vif.hsel === 1'b1 && vif.htrans === AHB_BUSY) begin
-                    if (beats_left == 0 && died_at == 0) proto($sformatf("BUSY at haddr 0x%0h with no burst in progress", vif.haddr));
+                    if (beats_left == 0) proto($sformatf("BUSY at haddr 0x%0h with no burst in progress", vif.haddr));
                 end else begin
                     end_burst("an IDLE");
                 end

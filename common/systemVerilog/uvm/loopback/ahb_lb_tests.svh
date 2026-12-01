@@ -128,7 +128,8 @@
     // A master agent drives a slave agent on one bus. The slave's memory has
     // the random fill, and a reference with the same fill predicts every
     // response: the master must return it to the sequence, and the slave's
-    // monitor must report every transfer with it. With the default max_wait
+    // monitor must report every transfer with it. The last burst is an INCR
+    // across the 1KB boundary at 'h400. With the default max_wait
     // of 0 the test expects no wait state, the address phase of one
     // transfer taken on the clock that ends the data phase of the one
     // before, and BUSY clocks inside bursts.
@@ -170,9 +171,28 @@
             ref_model = new(slave_cfg.mem);
             ref_model.error_ranges = slave_cfg.error_ranges;
             lb_ahb_stream(n_items, 32'h200, seq.items);
+            add_boundary_burst();
             foreach (seq.items[i]) begin
                 seq.want.push_back(ref_model.apply(seq.items[i]));
                 sb.expected.push_back(seq.want[i]);
+            end
+        endfunction
+
+        // Four beats of an INCR burst from 'h3f8, built with next_beat(),
+        // which must start a new burst with a NONSEQ at 'h400, as an
+        // incrementing burst cannot cross a 1KB boundary.
+        protected function void add_boundary_burst();
+            ahb_item_t it = ahb_item_t::type_id::create("it");
+            if (!it.randomize() with { htrans == AHB_NONSEQ; hburst == AHB_INCR; hsize == 2; haddr == 32'h3f8; }) begin
+                `uvm_fatal("LB_RAND", "ahb item randomize failed")
+            end
+            seq.items.push_back(it);
+            for (int unsigned b = 1; b < 4; b++) begin
+                it = seq.next_beat(it);
+                seq.items.push_back(it);
+                if (it.htrans != ((it.haddr == 32'h400) ? AHB_NONSEQ : AHB_SEQ)) begin
+                    `uvm_error("LB_AHB", $sformatf("next_beat() gave %s at haddr 0x%0h", it.htrans.name(), it.haddr))
+                end
             end
         endfunction
 
@@ -260,12 +280,13 @@
     // A passive monitor watches pins the test drives by hand, both manager
     // and subordinate: a clean write, two reads back to back, an address
     // phase that changes during a wait state, a write's hwdata that changes
-    // during one, an ERROR of one cycle, an ERROR of two cycles whose next
+    // during one, an address phase that hsel withdraws during one, an ERROR
+    // of one cycle, an ERROR of two cycles whose next
     // transfer the manager cancels, BUSY and SEQ with no burst, an INCR4 that
     // an IDLE ends after two beats, an INCR whose SEQ skips an address,
     // hready low with no data phase, an unaligned address, and an INCR4
-    // write with a BUSY clock. Expects exactly seven A2C_PROTO and two
-    // A2C_HOLD reports, demoted to info, and the 18 transfers reported.
+    // write with a BUSY clock. Expects exactly seven A2C_PROTO and three
+    // A2C_HOLD reports, demoted to info, and the 19 transfers reported.
     class ahb_monitor_checks_test extends lb_base_test;
         ahb_agent_t                obs;
         lb_scoreboard#(ahb_item_t) sb;
@@ -340,6 +361,7 @@
             expect_transfer(AHB_NONSEQ, 1, 32'h50, AHB_SINGLE, 32'h1);
             expect_transfer(AHB_NONSEQ, 1, 32'h58, AHB_SINGLE, 32'h2);
             expect_transfer(AHB_NONSEQ, 1, 32'h60, AHB_SINGLE, 32'h4);
+            expect_transfer(AHB_NONSEQ, 0, 32'h68, AHB_SINGLE, 32'h5);
             expect_transfer(AHB_NONSEQ, 0, 32'h70, AHB_SINGLE, 32'h0, AHB_ERROR);
             expect_transfer(AHB_NONSEQ, 0, 32'h80, AHB_SINGLE, 32'h0, AHB_ERROR);
             expect_transfer(AHB_SEQ, 0, 32'h94, AHB_SINGLE, 32'h0);
@@ -367,6 +389,12 @@
             drive(1, AHB_NONSEQ, 1, 32'h60, AHB_SINGLE, 32'h0, 1);
             drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h3, 0);
             drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h4, 1);
+            // hsel falls during a wait state, withdrawing a pending address
+            // phase: A2C_HOLD.
+            drive(1, AHB_NONSEQ, 0, 32'h68, AHB_SINGLE, 32'h0, 1);
+            drive(1, AHB_NONSEQ, 0, 32'h6C, AHB_SINGLE, 32'h0, 0);
+            drive(0, AHB_NONSEQ, 0, 32'h6C, AHB_SINGLE, 32'h0, 1, 0, 32'h5);
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
             // An ERROR of one cycle: A2C_PROTO.
             drive(1, AHB_NONSEQ, 0, 32'h70, AHB_SINGLE, 32'h0, 1);
             drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1, 1);
@@ -414,8 +442,8 @@
             `uvm_info("LB_STATS", $sformatf("%0d A2C_PROTO, %0d A2C_HOLD, %0d transfers reported", proto, hold, sb.matched),
                       UVM_NONE)
             if (proto != 7) `uvm_error("LB_CHECKS", $sformatf("expected 7 A2C_PROTO reports, got %0d", proto))
-            if (hold != 2) `uvm_error("LB_CHECKS", $sformatf("expected 2 A2C_HOLD reports, got %0d", hold))
-            if (sb.matched != 18) `uvm_error("LB_CHECKS", $sformatf("expected 18 transfers reported, got %0d", sb.matched))
+            if (hold != 3) `uvm_error("LB_CHECKS", $sformatf("expected 3 A2C_HOLD reports, got %0d", hold))
+            if (sb.matched != 19) `uvm_error("LB_CHECKS", $sformatf("expected 19 transfers reported, got %0d", sb.matched))
         endfunction
     endclass : ahb_monitor_checks_test
 
@@ -907,44 +935,92 @@
         endfunction
     endclass : ahb_paired_slave_passive_test
 
-    // What ahb_paired_late_test varies: the model lane answers transfer
-    // late_at with late_by wait states, more than the skew bound, so the
-    // master declares it dead (AHB_LB_LATE); with 10 wait states against a
-    // model throttle bound of 5, one A2C_MODEL_THROTTLE (AHB_LB_THROTTLE);
-    // or with none against the default bound, no report (AHB_LB_ON_TIME).
-    typedef enum {AHB_LB_LATE, AHB_LB_THROTTLE, AHB_LB_ON_TIME} ahb_lb_late_e;
+    // What ahb_paired_late_test varies, the lanes' scripts answering
+    // transfer late_at late_by clocks late:
+    //   - AHB_LB_LATE: the model lane, past the skew bound, so the master
+    //     declares it dead;
+    //   - AHB_LB_DUT_LATE: the DUT lane, past the skew bound, so the master
+    //     declares it dead and the model lane serves the rest;
+    //   - AHB_LB_JOINT: both lanes, so neither trails and both die in one
+    //     A2C_JOINT_STALL;
+    //   - AHB_LB_BOTH_DEAD: the DUT lane, which dies as in AHB_LB_DUT_LATE,
+    //     and then the model lane, alone, never answers transfer late_alone
+    //     and dies under the lone lane bound. The run ends with its data
+    //     phase open;
+    //   - AHB_LB_THROTTLE: the model lane, 10 clocks against a model
+    //     throttle bound of 5, so one A2C_MODEL_THROTTLE;
+    //   - AHB_LB_ON_TIME: no lane, against the default bound, so no report.
+    typedef enum {AHB_LB_LATE, AHB_LB_DUT_LATE, AHB_LB_JOINT, AHB_LB_BOTH_DEAD, AHB_LB_THROTTLE, AHB_LB_ON_TIME} ahb_lb_late_e;
 
     // Paired mode with the agent as master, each lane served by a script
     // that answers every transfer with no wait state, OKAY and read data
-    // derived from the transfer's index, except as the variant says. Even
-    // transfers write and odd ones read. Each response must be the DUT
-    // lane's. A dead model lane still completes the transfer it was late on
-    // and the one whose address phase it held, and then drives IDLE.
+    // derived from the transfer's index, except as the variant says. The
+    // transfers are INCR4 bursts, writes and reads in turn, with no idle
+    // clock. Each response must be the DUT lane's, or the model lane's once
+    // the DUT lane is dead, and once both are dead an OKAY with hrdata 0.
+    // A dead lane completes the transfer it was late on and the one whose
+    // address phase it held, and from then on must drive IDLE with hsel low
+    // on every clock, though the live lane's burst goes on.
     class ahb_paired_late_test extends lb_paired_base;
         ahb_lb_late_e      variant = AHB_LB_LATE;
         ahb_agent_t        agent;
         ahb_vif_t          vif[2];
-        int unsigned       n_sent = 20;
+        int unsigned       n_sent = 40;
         int unsigned       late_at = 5;
-        int unsigned       late_by = 100;
+        int unsigned       late_alone = 13;
+        // Just past the skew bound, so a lane that dies of it ends its
+        // transfers while the live lane's bursts go on.
+        int unsigned       late_by = 70;
         int unsigned       lane_skew = 60;
+        int unsigned       joint = 30;
+        int unsigned       lone = 30;
         a2c_expected_error throttle_err;
         int unsigned       served[2];
+        // Per lane, the clocks seen after its last transfer, and those of
+        // them that were not IDLE with hsel low.
+        int unsigned       after_last[2];
+        int unsigned       not_idle[2];
         lb_ahb_check_seq   seq;
 
         `uvm_component_utils(ahb_paired_late_test)
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
-            demote_id = "A2C_SKEW";
         endfunction
 
         protected function lb_ahb_word_t answer(int unsigned k);
             return 32'(k * 37 + 11);
         endfunction
 
+        protected function bit dies(a2c_lane_e l);
+            case (variant)
+                AHB_LB_LATE:     return l == A2C_MODEL_LANE;
+                AHB_LB_DUT_LATE: return l == A2C_DUT_LANE;
+                AHB_LB_JOINT, AHB_LB_BOTH_DEAD: return 1;
+            endcase
+            return 0;
+        endfunction
+
+        // Whether lane l completes its last transfer and then idles: a dead
+        // lane, except the AHB_LB_BOTH_DEAD model lane, which holds the next
+        // address phase while its last data phase never ends.
+        protected function bit idles_at_end(a2c_lane_e l);
+            return dies(l) && !(variant == AHB_LB_BOTH_DEAD && l == A2C_MODEL_LANE);
+        endfunction
+
+        // The first transfer that completes at once because both lanes are
+        // dead, or n_sent.
+        protected function int unsigned none_left_at();
+            case (variant)
+                AHB_LB_JOINT:     return late_at;
+                AHB_LB_BOTH_DEAD: return late_alone;
+            endcase
+            return n_sent;
+        endfunction
+
         virtual function void build_phase(uvm_phase phase);
             ahb_config_t cfg;
+            demote_id = a2c_select_str(variant == AHB_LB_JOINT, "A2C_JOINT_STALL", "A2C_SKEW");
             super.build_phase(phase);
             if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif[A2C_DUT_LANE])) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
             if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", vif[A2C_MODEL_LANE])) begin
@@ -955,7 +1031,9 @@
             uvm_config_db#(ahb_config_t)::set(this, "agent", "cfg", cfg);
             agent = ahb_agent_t::type_id::create("agent", this);
             uvm_config_db#(int unsigned)::set(this, "agent.drv", "a2c_lane_skew_cycles", lane_skew);
-            if (variant != AHB_LB_LATE) begin
+            if (variant == AHB_LB_JOINT) uvm_config_db#(int unsigned)::set(this, "agent.drv", "a2c_joint_stall_cycles", joint);
+            if (variant == AHB_LB_BOTH_DEAD) uvm_config_db#(int unsigned)::set(this, "agent.drv", "a2c_lone_lane_cycles", lone);
+            if (variant inside {AHB_LB_THROTTLE, AHB_LB_ON_TIME}) begin
                 if (variant == AHB_LB_THROTTLE) late_by = 10;
                 uvm_config_db#(int unsigned)::set(this, "agent.drv", "a2c_model_throttle_cycles",
                                                   (variant == AHB_LB_THROTTLE) ? 5 : A2C_MODEL_THROTTLE_CYCLES);
@@ -968,29 +1046,56 @@
             for (int unsigned i = 0; i < n_sent; i++) begin
                 ahb_item_t it = ahb_item_t::type_id::create("it");
                 ahb_item_t w;
-                it.htrans    = AHB_NONSEQ;
-                it.hwrite    = (i % 2 == 0);
+                it.htrans    = (i % 4 == 0) ? AHB_NONSEQ : AHB_SEQ;
+                it.hwrite    = ((i / 4) % 2 == 0);
                 it.haddr     = 4 * i;
                 it.hsize     = 2;
-                it.hburst    = AHB_SINGLE;
+                it.hburst    = AHB_INCR4;
                 it.hprot     = 0;
                 it.hmastlock = 0;
                 it.hwdata    = 3 * i;
                 it.gap       = 0;
                 $cast(w, it.clone());
-                w.hrdata = it.hwrite ? '0 : answer(i);
+                w.hrdata = (it.hwrite || i >= none_left_at()) ? '0 : answer(i);
                 w.hresp  = AHB_OKAY;
                 seq.items.push_back(it);
                 seq.want.push_back(w);
             end
-            if (variant == AHB_LB_LATE) begin
-                want_errors = 1;
-                want_text.push_back("ahb: the model lane has not completed the transfer of ");
-            end
+            case (variant)
+                AHB_LB_LATE: begin
+                    want_errors = 1;
+                    want_text.push_back("ahb: the model lane has not completed the transfer of ");
+                end
+                AHB_LB_DUT_LATE: begin
+                    want_errors = 1;
+                    want_text.push_back("ahb: the DUT lane has not completed the transfer of ");
+                    want_text.push_back("The model lane serves every transfer from now on.");
+                end
+                AHB_LB_JOINT: begin
+                    want_errors = 1;
+                    want_text.push_back($sformatf("ahb: no port has made a handshake on any lane for %0d of this port's clocks", joint));
+                end
+                AHB_LB_BOTH_DEAD: begin
+                    want_errors = 2;
+                    want_text.push_back("ahb: the DUT lane has not completed the transfer of ");
+                    want_text.push_back($sformatf("ahb: the model lane, alone since the DUT lane died, has completed nothing for %0d clocks", lone));
+                    want_text.push_back("No lane is left, so every open and later transfer completes at once with OKAY, a read with hrdata 0.");
+                end
+                default: ;
+            endcase
         endfunction
 
         protected function int unsigned delay(a2c_lane_e l, int unsigned k);
-            return (variant != AHB_LB_ON_TIME && l == A2C_MODEL_LANE && k == late_at) ? late_by : 0;
+            case (variant)
+                AHB_LB_LATE, AHB_LB_THROTTLE: return (l == A2C_MODEL_LANE && k == late_at) ? late_by : 0;
+                AHB_LB_DUT_LATE:              return (l == A2C_DUT_LANE && k == late_at) ? late_by : 0;
+                AHB_LB_JOINT:                 return (k == late_at) ? late_by : 0;
+                AHB_LB_BOTH_DEAD: begin
+                    if (l == A2C_DUT_LANE && k == late_at) return late_by;
+                    if (l == A2C_MODEL_LANE && k == late_alone) return 32'hffff_ffff;
+                end
+            endcase
+            return 0;
         endfunction
 
         // Lane l's subordinate: the transfer whose address phase the last
@@ -1011,6 +1116,10 @@
                     k       = served[l];
                     waited  = 0;
                 end
+                if (served[l] >= want_served(l) && idles_at_end(l)) begin
+                    after_last[l]++;
+                    if (vif[l].hsel !== 1'b0 || vif[l].htrans !== AHB_IDLE) not_idle[l]++;
+                end
                 clk_vif.drive_edge();
                 if (in_data && waited < delay(l, k)) begin
                     vif[l].hready <= 1'b0;
@@ -1023,7 +1132,13 @@
         endtask
 
         protected function int unsigned want_served(a2c_lane_e l);
-            return (variant == AHB_LB_LATE && l == A2C_MODEL_LANE) ? late_at + 2 : n_sent;
+            case (variant)
+                AHB_LB_LATE:      return (l == A2C_MODEL_LANE) ? late_at + 2 : n_sent;
+                AHB_LB_DUT_LATE:  return (l == A2C_DUT_LANE) ? late_at + 2 : n_sent;
+                AHB_LB_JOINT:     return late_at + 2;
+                AHB_LB_BOTH_DEAD: return (l == A2C_DUT_LANE) ? late_at + 2 : late_alone;
+            endcase
+            return n_sent;
         endfunction
 
         virtual task run_phase(uvm_phase phase);
@@ -1040,7 +1155,7 @@
                 clk_vif.sample_edge();
                 clocks++;
             end
-            repeat (3) clk_vif.sample_edge();
+            repeat (10) clk_vif.sample_edge();
             phase.drop_objection(this);
         endtask
 
@@ -1052,14 +1167,21 @@
                                             served[A2C_DUT_LANE], served[A2C_MODEL_LANE], master.wd.throttled, master.wd.throttled_max),
                       UVM_NONE)
             for (int l = 0; l < 2; l++) begin
-                if (served[l] != want_served(a2c_lane_e'(l))) begin
-                    `uvm_error("LB_PAIRED", $sformatf("the %s lane made %0d transfers, expected %0d", a2c_lane_name(a2c_lane_e'(l)), served[l],
-                                                      want_served(a2c_lane_e'(l))))
+                a2c_lane_e lane = a2c_lane_e'(l);
+                if (served[l] != want_served(lane)) begin
+                    `uvm_error("LB_PAIRED", $sformatf("the %s lane made %0d transfers, expected %0d", a2c_lane_name(lane), served[l],
+                                                      want_served(lane)))
                 end
-            end
-            if (master.wd.dead[A2C_DUT_LANE]) `uvm_error("LB_PAIRED", "the DUT lane is dead")
-            if (master.wd.dead[A2C_MODEL_LANE] != (variant == AHB_LB_LATE)) begin
-                `uvm_error("LB_PAIRED", $sformatf("the model lane is %s", a2c_select_str(master.wd.dead[A2C_MODEL_LANE], "dead", "live")))
+                if (master.wd.dead[l] != dies(lane)) begin
+                    `uvm_error("LB_PAIRED", $sformatf("the %s lane is %s", a2c_lane_name(lane), a2c_select_str(master.wd.dead[l], "dead", "live")))
+                end
+                if (idles_at_end(lane) && after_last[l] == 0) begin
+                    `uvm_error("LB_PAIRED", $sformatf("no clock after the dead %s lane's last transfer, so its pins went unchecked", a2c_lane_name(lane)))
+                end
+                if (not_idle[l] != 0) begin
+                    `uvm_error("LB_PAIRED", $sformatf("the dead %s lane drove other than IDLE with hsel low on %0d of the %0d clocks after its last transfer",
+                                                      a2c_lane_name(lane), not_idle[l], after_last[l]))
+                end
             end
             if (seq.got.size() != n_sent) `uvm_error("LB_AHB", $sformatf("%0d responses to %0d transfers", seq.got.size(), n_sent))
             // From the clock that ends the DUT lane's data phase of the
@@ -1074,6 +1196,33 @@
             end
         endfunction
     endclass : ahb_paired_late_test
+
+    class ahb_paired_dut_late_test extends ahb_paired_late_test;
+        `uvm_component_utils(ahb_paired_dut_late_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            variant = AHB_LB_DUT_LATE;
+        endfunction
+    endclass : ahb_paired_dut_late_test
+
+    class ahb_paired_joint_test extends ahb_paired_late_test;
+        `uvm_component_utils(ahb_paired_joint_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            variant = AHB_LB_JOINT;
+        endfunction
+    endclass : ahb_paired_joint_test
+
+    class ahb_paired_both_dead_test extends ahb_paired_late_test;
+        `uvm_component_utils(ahb_paired_both_dead_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            variant = AHB_LB_BOTH_DEAD;
+        endfunction
+    endclass : ahb_paired_both_dead_test
 
     class ahb_paired_throttle_test extends ahb_paired_late_test;
         `uvm_component_utils(ahb_paired_throttle_test)

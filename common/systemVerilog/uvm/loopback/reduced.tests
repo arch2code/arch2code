@@ -117,6 +117,8 @@ ahb_paired_test
 ahb_paired_mismatch_test
 ahb_paired_slave_test
 ahb_paired_slave_passive_test
+# the only test to end with a data phase open on a dead lane
+ahb_paired_both_dead_test
 
 # apb_lb_tests.svh
 apb_random_test

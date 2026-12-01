@@ -473,14 +473,52 @@
         endtask
     endclass : lb_reset_held_apb_seq
 
+    // Sends first, when set, and waits for its response; then sends it, with
+    // the reset requested lead drive points after the driver takes it. rsp
+    // is its response.
+    class lb_reset_held_ahb_seq extends lb_ahb_seq_t;
+        ahb_item_t         first;
+        ahb_item_t         it;
+        ahb_item_t         rsp;
+        virtual a2c_clk_if clk_vif;
+        int unsigned       lead;
+
+        `uvm_object_utils(lb_reset_held_ahb_seq)
+
+        function new(string name = "lb_reset_held_ahb_seq");
+            super.new(name);
+        endfunction
+
+        virtual task body();
+            if (first != null) begin
+                send(first);
+                wait_for_transfers();
+                rsp = null;
+            end
+            start_item(it);
+            lb_reset_after(clk_vif, lead);
+            finish_item(it);
+            sent++;
+            wait_for_transfers();
+        endtask
+
+        virtual function void transfer_done(ahb_item_t rsp);
+            this.rsp = rsp;
+        endfunction
+    endclass : lb_reset_held_ahb_seq
+
     // A reset while a master's driver holds an item: a memory read in its
     // gap and in its enable clock, an axi_read and an axi_write burst in its
-    // gap before the address goes out, and an apb read in its setup phase.
-    // Each sequence must end within a few clocks of the reset, as one that
-    // waits for its response would otherwise hang until the run timeout:
-    // the memory read with data 0, each AXI burst with no beats, and the
-    // apb read with slverr set, so a register read reports UVM_NOT_OK. The
-    // pins at the reset's edge show which point each reset hit.
+    // gap before the address goes out, an apb read in its setup phase, an
+    // ahb read in its gap after a locked write, and an ahb read in its data
+    // phase, in the first cycle of an ERROR response. Each sequence must end
+    // within a few clocks of the reset, as one that waits for its response
+    // would otherwise hang until the run timeout: the memory read with data
+    // 0, each AXI burst with no beats, the apb read with slverr set, so a
+    // register read reports UVM_NOT_OK, and each ahb read with ERROR. The
+    // pins at the reset's edge show which point each reset hit. The ahb
+    // master holds hmastlock high after a locked transfer, and must drive
+    // it low from the reset on.
     class lb_reset_held_test extends lb_base_test;
         mem_agent_t   mem_src;
         mem_agent_t   mem_dst;
@@ -490,13 +528,19 @@
         axw_agent_t   axw_slave;
         apb_agent_t   apb_master;
         apb_agent_t   apb_slave;
+        ahb_agent_t   ahb_master;
+        ahb_agent_t   ahb_slave;
         mem_vif_t     mem_vif;
         axr_vif_t     axr_vif;
         axw_vif_t     axw_vif;
         apb_vif_t     apb_vif;
+        ahb_vif_t     ahb_vif;
         int unsigned  resets;
-        // At each reset's first sampled edge: enable, arvalid, awvalid, psel.
-        bit           pins_at_reset[4];
+        // At each reset's first sampled edge: enable, arvalid, awvalid, psel,
+        // ahb hsel, hready and hmastlock.
+        bit           pins_at_reset[7];
+        // hmastlock was high on a clock in reset or at its release.
+        bit           locked_in_reset;
 
         `uvm_component_utils(lb_reset_held_test)
 
@@ -513,11 +557,17 @@
             axw_config_t axw_slave_cfg = axw_config_t::type_id::create("axw_slave_cfg");
             apb_config_t apb_master_cfg = apb_config_t::type_id::create("apb_master_cfg");
             apb_config_t apb_slave_cfg = apb_config_t::type_id::create("apb_slave_cfg");
+            ahb_config_t ahb_slave_cfg;
             super.build_phase(phase);
             if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem", mem_vif)) `uvm_fatal("LB_CFG", "no virtual memory_if 'mem'")
             if (!uvm_config_db#(axr_vif_t)::get(this, "", "axr", axr_vif)) `uvm_fatal("LB_CFG", "no virtual axi_read_if 'axr'")
             if (!uvm_config_db#(axw_vif_t)::get(this, "", "axw", axw_vif)) `uvm_fatal("LB_CFG", "no virtual axi_write_if 'axw'")
             if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", apb_vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", ahb_vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            ahb_slave_cfg = lb_ahb_cfg("ahb_slave_cfg", ahb_vif, clk_vif, A2C_DST, "ahb");
+            ahb_slave_cfg.error_ranges.push_back('{lo: 64'h80, hi: 64'h83});
+            uvm_config_db#(ahb_config_t)::set(this, "ahb_master", "cfg", lb_ahb_cfg("ahb_master_cfg", ahb_vif, clk_vif, A2C_SRC, "ahb"));
+            uvm_config_db#(ahb_config_t)::set(this, "ahb_slave", "cfg", ahb_slave_cfg);
             mem_src_cfg.vif = mem_vif;
             mem_dst_cfg.vif = mem_vif;
             mem_dst_cfg.mem = lb_word_mem_t::type_id::create("mem");
@@ -566,6 +616,8 @@
             axw_slave  = axw_agent_t::type_id::create("axw_slave", this);
             apb_master = apb_agent_t::type_id::create("apb_master", this);
             apb_slave  = apb_agent_t::type_id::create("apb_slave", this);
+            ahb_master = ahb_agent_t::type_id::create("ahb_master", this);
+            ahb_slave  = ahb_agent_t::type_id::create("ahb_slave", this);
         endfunction
 
         // Runs seq on sqr and fails unless it ends within 50 clocks of its
@@ -608,6 +660,36 @@
             end
         endtask
 
+        protected function ahb_item_t ahb_read(bit [31:0] addr, int unsigned gap);
+            ahb_item_t it = ahb_item_t::type_id::create("it");
+            it.htrans    = AHB_NONSEQ;
+            it.hwrite    = 1'b0;
+            it.haddr     = addr;
+            it.hsize     = 2;
+            it.hburst    = AHB_SINGLE;
+            it.hprot     = 0;
+            it.hmastlock = 0;
+            it.hwdata    = 0;
+            it.gap       = gap;
+            return it;
+        endfunction
+
+        protected task ahb_case(ahb_item_t first, ahb_item_t it, int unsigned lead, bit hsel, bit hready, bit hmastlock,
+                                string what);
+            lb_reset_held_ahb_seq seq = lb_reset_held_ahb_seq::type_id::create("ahb_seq");
+            seq.first   = first;
+            seq.it      = it;
+            seq.clk_vif = clk_vif;
+            seq.lead    = lead;
+            run_case(seq, ahb_master.sqr, what);
+            want_pin(4, hsel, "hsel", what);
+            want_pin(5, hready, "hready", what);
+            want_pin(6, hmastlock, "hmastlock", what);
+            if (seq.rsp == null || seq.rsp.hresp != AHB_ERROR) begin
+                `uvm_error("LB_RESET", $sformatf("%s: the read did not return with ERROR", what))
+            end
+        endtask
+
         virtual task run_phase(uvm_phase phase);
             lb_reset_held_axr_seq axr_seq = lb_reset_held_axr_seq::type_id::create("axr_seq");
             lb_reset_held_axw_seq axw_seq = lb_reset_held_axw_seq::type_id::create("axw_seq");
@@ -618,8 +700,13 @@
                 forever begin
                     clk_vif.wait_reset_assert();
                     pins_at_reset = '{mem_vif.enable === 1'b1, axr_vif.arvalid === 1'b1, axw_vif.awvalid === 1'b1,
-                                      apb_vif.psel === 1'b1};
+                                      apb_vif.psel === 1'b1, ahb_vif.hsel === 1'b1, ahb_vif.hready === 1'b1,
+                                      ahb_vif.hmastlock === 1'b1};
                     resets++;
+                    do begin
+                        clk_vif.sample_edge();
+                        if (ahb_vif.hmastlock !== 1'b0) locked_in_reset = 1;
+                    end while (clk_vif.in_reset());
                 end
             join_none
             mem_case(6, 0, 0, "memory read in its gap");
@@ -654,11 +741,20 @@
             if (apb_seq.it.slverr !== 1'b1) begin
                 `uvm_error("LB_RESET", "apb read in its setup phase: completed with slverr 0, so a register read would report UVM_IS_OK")
             end
+
+            begin
+                ahb_item_t locked = ahb_read('h40, 0);
+                locked.hwrite    = 1'b1;
+                locked.hmastlock = 1'b1;
+                ahb_case(locked, ahb_read('h44, 6), 0, 0, 1, 1, "ahb read in its gap after a locked write");
+            end
+            ahb_case(null, ahb_read('h80, 0), 0, 0, 0, 0, "ahb read in the first cycle of its ERROR response");
             phase.drop_objection(this);
         endtask
 
         virtual function void check_phase(uvm_phase phase);
             super.check_phase(phase);
-            if (resets != 5) `uvm_error("LB_RESET", $sformatf("%0d resets seen, expected 5", resets))
+            if (resets != 7) `uvm_error("LB_RESET", $sformatf("%0d resets seen, expected 7", resets))
+            if (locked_in_reset) `uvm_error("LB_RESET", "the ahb master drove hmastlock high in reset or at its release")
         endfunction
     endclass : lb_reset_held_test
