@@ -68,20 +68,23 @@ bvhSnk::bvhSnk(sc_module_name blockName, const char * variant, blockBaseMode bbM
     SC_THREAD(receive);
 };
 
-// Waits for the first rising edge after `near`, a time 3 ns before the edge
-// meant, so the times hold on any clock phase. The Verilated wrapper's clock
-// rises at k x 10 ns, and a 4-state wrapper's clock starts low and rises at
-// 5 + k x 10 ns. near falls inside a clock phase on both. The port's channel
-// is served by the BFM of the Verilated FIFO, whose clock this waits on.
-inline void waitEdgeAfter(const char *who, sc_interface *chnl, const sc_time &near)
+// Waits for the first rising edge after `near`, a time 3 ns before an edge one
+// clock ahead of the one meant, so the times hold on any clock phase. The
+// Verilated wrapper's clock rises at k x 10 ns, and a 4-state wrapper's clock
+// starts low and rises at 5 + k x 10 ns. near falls inside a clock phase on
+// both. The caller then waits a timed 10 ns plus its offset, which resumes in
+// the first delta of the edge meant, before the clock changes, as a model
+// call in an edge's timestep does. The port's channel is served by the BFM of
+// the Verilated FIFO, whose clock this waits on and returns.
+inline const sc_in<bool> *waitEdgeAfter(const char *who, sc_interface *chnl, const sc_time &near)
 {
     wait(near - sc_time_stamp());
     const sc_in<bool> *clk = bfmClocks::of(chnl);
     Q_ASSERT_CTX_MSG(clk != nullptr, who, "no BFM serves the port; run with --vlInst", "");
-    if (clk == nullptr) {
-        return;
+    if (clk != nullptr) {
+        wait(clk->posedge_event());
     }
-    wait(clk->posedge_event());
+    return clk;
 }
 
 // BVH_MODE picks the run, see test_bfm_vl_handover.py. hold starts reading 2 ns
@@ -106,10 +109,12 @@ void bvhSnk::receive(void)
     const unsigned beats = (mode == "single" || mode == "poweron") ? 1 : 16;
     const sc_time shift = std::getenv("BVH_ON_EDGE") ? sc_time(2, SC_NS) : SC_ZERO_TIME;
     if (mode == "hold") {
-        waitEdgeAfter(name(), in.get_interface(), sc_time(497, SC_NS));
-        if (!std::getenv("BVH_ON_EDGE")) {
-            wait(sc_time(2, SC_NS));
-        }
+        const sc_in<bool> *clk = waitEdgeAfter(name(), in.get_interface(), sc_time(487, SC_NS));
+        const bool onEdge = std::getenv("BVH_ON_EDGE") != nullptr;
+        wait(sc_time(onEdge ? 10 : 12, SC_NS));
+        // On an edge the hold read runs before the clock rises, in the clock's
+        // low phase; otherwise it runs in the high phase.
+        Q_ASSERT(clk == nullptr || clk->read() != onEdge, "the hold read is not in the clock phase its mode means");
     }
     for (unsigned k = 0; k < beats; k++) {
         bvhBeat beat;

@@ -722,6 +722,30 @@ python3 test_rdy_vld_peek.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: rdy_vld read() returns the beat transferred, whichever side runs first"
+echo "------------------------------------------------------------------------"
+python3 test_rdy_vld_read_latch.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: ack-style, APB and AXI BFMs hold no transfer of their own, and their contract checks fire"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_handshake_contract.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: memory BFMs return the right read word and count the accesses they skip"
+echo "------------------------------------------------------------------------"
+python3 test_memory_bfms.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: generated sc_pack(), sc_unpack(), pack() and unpack() put every field at the RTL's bit"
+echo "------------------------------------------------------------------------"
+python3 test_sc_pack_word_path.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: dst BFM pins change only in the high phase; a ready lowered after the sample point fails the run"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_pin_timing.py || FAILED=1
