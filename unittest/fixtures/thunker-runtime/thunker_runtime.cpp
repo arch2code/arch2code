@@ -1765,11 +1765,11 @@ struct axiWriteConsumerHarness : sc_core::sc_module
 };
 
 // ===========================================================================
-// ahb - manager and subordinate each run one thread per phase. The subordinate
-// answers transfer N only after it has taken the address of transfer N+1, so
-// the two overlap across the adapter. The manager's data thread starts first,
-// so write data reaches the channel before its address. data_t crosses as
-// write data toward the subordinate and as read data back.
+// ahb - manager and subordinate each run one thread for addresses and one for
+// responses. The subordinate answers transfer N only after it has taken the
+// address of transfer N+1, so the two overlap across the adapter. data_t
+// crosses as write data, inside the address call, toward the subordinate and
+// as read data back.
 // ===========================================================================
 template <class UpA, class UpD, class DownA, class DownD, bool DirectAddr, bool DirectData>
 struct ahbChecks
@@ -1803,16 +1803,19 @@ struct ahbChecks
         expectEqual( label, a.hmastlock ? 1u : 0u, t == 1 ? 1u : 0u );
     }
 
-    // Manager data phases: write data, then the response, in address order.
-    template <class Out, class D, class Resp>
+    template <class D>
+    static D wdataOf( int t )
+    {
+        D d;
+        d.value = write( t ) ? dataVal( t / 2 ) : 0;
+        return d;
+    }
+
+    // Manager responses, in address order.
+    template <class Out, class Resp>
     static void managerData( const char* label, Out& out )
     {
         for (int t = 0; t < 2 * TRANSFERS; ++t) {
-            if (write( t )) {
-                D d;
-                d.value = dataVal( t / 2 );
-                out.sendData( d );
-            }
             Resp r;
             out.receiveResp( r );
             expectEqual( label, r.hresp ? 1u : 0u, error( t ) ? 1u : 0u );
@@ -1820,15 +1823,18 @@ struct ahbChecks
         }
     }
 
-    // Subordinate address phases, counted for the beat total.
-    template <class In, class Addr>
+    // Subordinate address phases with their write data, counted for the beat
+    // total.
+    template <class In, class Addr, class D>
     static void subordinateAddr( const char* label, In& in, std::deque<Addr>& pending, sc_core::sc_event& taken, int& beats )
     {
         for (int t = 0;; ++t) {
             Addr a;
-            in.receiveAddr( a );
+            D d;
+            in.receiveAddr( a, d );
             ++beats;
             if (t < 2 * TRANSFERS) checkAddr( label, a, t );
+            if (t < 2 * TRANSFERS && a.hwrite) expectEqual( label, d.value, bridged( dataVal( t / 2 ), DirectData ) );
             pending.push_back( a );
             taken.notify( SC_ZERO_TIME );
         }
@@ -1836,18 +1842,13 @@ struct ahbChecks
 
     // Subordinate data phases, in address order. Each response but the last
     // goes out only once the next address has been taken.
-    template <class In, class Addr, class D, class Resp>
+    template <class In, class Addr, class Resp>
     static void subordinateData( const char* label, In& in, std::deque<Addr>& pending, sc_core::sc_event& taken, const int& beats )
     {
         for (int t = 0;; ++t) {
             while (pending.empty()) wait( taken );
             const Addr a = pending.front();
             pending.pop_front();
-            if (a.hwrite) {
-                D d;
-                in.receiveData( d );
-                if (t < 2 * TRANSFERS) expectEqual( label, d.value, bridged( dataVal( t / 2 ), DirectData ) );
-            }
             pace();
             if (t < 2 * TRANSFERS - 1) expectEqual( label, beats >= t + 2 ? 1u : 0u, 1u );
             Resp r;
@@ -1884,14 +1885,18 @@ struct ahbConsumerHarness : sc_core::sc_module
     void driveAddr()
     {
         for (int t = 0; t < 2 * TRANSFERS; ++t) {
-            upChan.sendAddr( C::template addrOf<ahbAddrSt<UpA>>( t ), std::nullopt );
+            upChan.sendAddr( C::template addrOf<ahbAddrSt<UpA>>( t ), C::template wdataOf<UpD>( t ), std::nullopt );
         }
     }
-    void driveData() { C::template managerData<ahb_channel<UpA, UpD>, UpD, ahbRespSt<UpD>>( label, upChan ); }
-    void sinkAddr() { C::subordinateAddr( label, *childPort.operator->(), pending, taken, beats ); }
+    void driveData() { C::template managerData<ahb_channel<UpA, UpD>, ahbRespSt<UpD>>( label, upChan ); }
+    void sinkAddr()
+    {
+        C::template subordinateAddr<ahb_in_if<DownA, DownD>, ahbAddrSt<DownA>, DownD>( label, *childPort.operator->(), pending,
+                                                                                     taken, beats );
+    }
     void sinkData()
     {
-        C::template subordinateData<ahb_in_if<DownA, DownD>, ahbAddrSt<DownA>, DownD, ahbRespSt<DownD>>(
+        C::template subordinateData<ahb_in_if<DownA, DownD>, ahbAddrSt<DownA>, ahbRespSt<DownD>>(
             label, *childPort.operator->(), pending, taken, beats );
     }
 };
@@ -1922,17 +1927,17 @@ struct ahbProducerHarness : sc_core::sc_module
     void driveAddr()
     {
         for (int t = 0; t < 2 * TRANSFERS; ++t) {
-            childPort->sendAddr( C::template addrOf<ahbAddrSt<DownA>>( t ), std::nullopt );
+            childPort->sendAddr( C::template addrOf<ahbAddrSt<DownA>>( t ), C::template wdataOf<DownD>( t ), std::nullopt );
         }
     }
     void driveData()
     {
-        C::template managerData<ahb_out_if<DownA, DownD>, DownD, ahbRespSt<DownD>>( label, *childPort.operator->() );
+        C::template managerData<ahb_out_if<DownA, DownD>, ahbRespSt<DownD>>( label, *childPort.operator->() );
     }
-    void sinkAddr() { C::subordinateAddr( label, upChan, pending, taken, beats ); }
+    void sinkAddr() { C::template subordinateAddr<ahb_channel<UpA, UpD>, ahbAddrSt<UpA>, UpD>( label, upChan, pending, taken, beats ); }
     void sinkData()
     {
-        C::template subordinateData<ahb_channel<UpA, UpD>, ahbAddrSt<UpA>, UpD, ahbRespSt<UpD>>(
+        C::template subordinateData<ahb_channel<UpA, UpD>, ahbAddrSt<UpA>, ahbRespSt<UpD>>(
             label, upChan, pending, taken, beats );
     }
 };

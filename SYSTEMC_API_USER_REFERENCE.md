@@ -1032,20 +1032,18 @@ void myBlock::ctrlThread(void)
 
 ### 4.14 ahb_channel - AHB-Lite
 
-AHB-Lite between one manager and one subordinate, with an address phase (`ahbAddrSt`: `haddr`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`, `hmastlock`), write data, and a response (`ahbRespSt`: `hrdata`, `hresp`). `hresp` true is ERROR. Each phase has its own sub-channel, so a manager that sends addresses and write data from one thread and takes responses from another overlaps the address of transfer N+1 with the data phase of transfer N. Sending write data from the response thread serializes back-to-back writes, because `ahb_dst_bfm` drives a write's address only once it has the data. `rules/skills/systemc-interfaces.md` has a two-thread example. `ahb_dst_bfm` does not support reset after start-up and asserts if `rst_n` is low at a clock edge while a transfer is in its address or data phase.
+AHB-Lite between one manager and one subordinate, with an address phase (`ahbAddrSt`: `haddr`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`, `hmastlock`), write data, and a response (`ahbRespSt`: `hrdata`, `hresp`). `hresp` true is ERROR. A write carries its data in the address call, since an AHB manager cannot stall its data phase. The address and the response each have a sub-channel, so a manager that sends addresses from one thread and takes responses from another overlaps the address of transfer N+1 with the data phase of transfer N. `rules/skills/systemc-interfaces.md` has a two-thread example. Behind `ahb_dst_bfm` the manager must have called `receiveResp()` for a response by the end of the time step of the sample point (one resolution step before the falling edge) that ended its data phase, a single-thread pipelined manager one delta late inside the `sendAddr()` that completed there. While the manager has a `sendAddr()` that the HDL has not yet taken, the deadline moves to the end of the time step in which the HDL takes it. Otherwise the BFM keeps the response and reports `SystemC was not waiting for a response when the HDL ended the data phase`, which fails the run. `--delay` delays the manager's `sendAddr()`, which the BFM shows on the pins as IDLE or BUSY; it never delays a response, since an AHB manager cannot stall one, so `setTimed()` on the response sub-channel is ignored with `setTimed(...) ignored: no backpressure`. Behind `ahb_src_bfm` `--delay` delays the subordinate's `sendResp()`, which the BFM shows as wait states. `ahb_dst_bfm` does not support reset after start-up and asserts if `rst_n` is low at a clock edge while a transfer is in its address or data phase.
 
 #### Source side (manager)
 
 **API:**
-- `myPort->sendAddr(addr)` - Send an address phase. `addr.htrans` must be `AHBTRANS_NONSEQ` or `AHBTRANS_SEQ`
-- `myPort->sendData(data)` - Send the write data, once per write, in address order
+- `myPort->sendAddr(addr, data)` - Send an address phase with a write's data. `data` is ignored on a read. `addr.htrans` must be `AHBTRANS_NONSEQ` or `AHBTRANS_SEQ`
 - `myPort->receiveResp(resp)` - Blocking read of the response to the oldest transfer
 
 #### Sink side (subordinate)
 
 **API:**
-- `myPort->receiveAddr(addr)` - Blocking wait for an address phase
-- `myPort->receiveData(data)` - Blocking read of the write data, writes only
+- `myPort->receiveAddr(addr, data)` - Blocking wait for an address phase and, on a write, its data
 - `myPort->sendResp(resp)` - Complete the oldest transfer
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether an address phase is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` to the address sub-channel

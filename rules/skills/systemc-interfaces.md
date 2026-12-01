@@ -58,7 +58,7 @@ uBlockD->rwArr(rwArr[2]);
 | `axi_read` | `sendAddr(a)`, `receiveData(r)` | `receiveAddr(a)`, `sendData(r)` |
 | `axi_write` | `sendAddr(a)`, `sendData(d)`, `receiveResp(b)` | `receiveAddr(a)`, `receiveData(d)`, `sendResp(b)` |
 | `axi4_stream` | `sendInfo(i)` | `receiveInfo(i)` |
-| `ahb` | `sendAddr(a)`, `sendData(d)` on writes only, `receiveResp(r)` | `receiveAddr(a)`, `receiveData(d)` on writes only, `sendResp(r)` |
+| `ahb` | `sendAddr(a, d)`, `d` ignored on reads, then `receiveResp(r)` | `receiveAddr(a, d)`, then `sendResp(r)` |
 | `status` | `write(v)` | `readNonBlocking()` or `read()`, see below |
 | `external_reg` | `reg_write_cmd(v)`, `readNonBlocking()`, see below | `read(v)`, `update_mirror(v)`, see below |
 | `raw` | `write(v)` | `read(v)` |
@@ -85,8 +85,10 @@ Multi-cycle bursts (`writeClocked`, `readClocked`, `sendDataCycle`) are in **sys
 `ahb` is AHB-Lite with one manager and one subordinate. The manager is the src side, with port type `ahb_out<A, D>`. The subordinate is the dst side, `ahb_in<A, D>`.
 *   `ahbAddrSt<A>` carries `haddr`, `htrans`, `hwrite`, `hsize`, `hburst` (`AHBBURST_*`), `hprot` and `hmastlock`. `htrans` must be `AHBTRANS_NONSEQ` or `AHBTRANS_SEQ`, because IDLE and BUSY carry no transfer. `sendAddr` asserts on any other value.
 *   `ahbRespSt<D>` carries `hrdata` and `hresp`. `hresp` true is ERROR.
-*   Call `sendData` once per write, in address order, and `receiveResp` once per transfer. The subordinate mirrors this with `receiveData` and `sendResp`.
-*   The address and data phases run on separate sub-channels. A manager that calls `sendAddr`, and `sendData` for a write, from one thread and `receiveResp` from another can send the address of transfer N+1 while transfer N is in its data phase. Do not send write data from the response thread. `ahb_dst_bfm` drives a write's address only once it has the data, so data that waits for the previous response serializes back-to-back writes.
+*   `sendAddr(a, d)` carries a write's data with its address, because an AHB manager cannot stall its data phase and so has the data when it issues the address. `d` is ignored on a read. Call `receiveResp` once per transfer, in address order. The subordinate mirrors this with `receiveAddr(a, d)` and `sendResp`.
+*   The address and the response run on separate sub-channels, so a manager that calls `sendAddr` from one thread and `receiveResp` from another sends the address of transfer N+1 while transfer N is in its data phase.
+*   Behind `ahb_dst_bfm` the manager must have called `receiveResp` for a response by the end of the time step of the sample point, one resolution step before the falling edge, that ended its data phase. While the manager has a `sendAddr` the HDL has not yet taken, the deadline moves to the end of the time step in which the HDL takes it. A manager whose response thread is always waiting meets this, and so does one thread that calls `receiveResp` for N right after the `sendAddr` for N+1 returns, with or without `--delay`. A manager that collects responses later holds a response buffer the RTL does not have. The BFM keeps the response and reports `SystemC was not waiting for a response when the HDL ended the data phase`, which fails the run and which a UVM run also raises as `A2C_BFM_CONTRACT`. Give the model that buffer itself, for example a response thread that writes a `registeredFifo`.
+*   Under `--delay`, behind `ahb_dst_bfm` the delay falls on the manager's `sendAddr`, which the BFM shows on the pins as IDLE or, inside a burst, BUSY. It never falls on a response, because an AHB manager cannot stall one: the response sub-channel logs `setTimed(...) ignored: no backpressure`. Behind `ahb_src_bfm` the delay falls on the subordinate's `sendResp`, which the BFM shows as wait states.
 
 Here `busAddrSt` and `busDataSt` are the structures the interface binds:
 
@@ -99,12 +101,9 @@ void blk::addrThread(void)
     for (uint32_t i = 0; i < 4; i++) {
         a.haddr.addr = 0x100 + 4 * i;
         a.hwrite = (i < 2);
-        ahbOut->sendAddr(a);
-        if (a.hwrite) {
-            busDataSt d;
-            d.data = 0xA5;
-            ahbOut->sendData(d);
-        }
+        busDataSt d;
+        d.data = 0xA5;                  // ignored on a read
+        ahbOut->sendAddr(a, d);
     }
 }
 
@@ -125,11 +124,10 @@ void blk::subThread(void)
 {
     while (true) {
         ahbAddrSt<busAddrSt> a;
-        ahbIn->receiveAddr(a);
+        busDataSt d;
+        ahbIn->receiveAddr(a, d);
         ahbRespSt<busDataSt> r;
         if (a.hwrite) {
-            busDataSt d;
-            ahbIn->receiveData(d);
             // store d at a.haddr
         } else {
             // fill r.hrdata from a.haddr
@@ -172,6 +170,7 @@ The YAML decides which channels take a delay:
 | :--- | :--- |
 | `status`, `memory`, `raw`, `external_reg` (`timing: fixed`) | Never. The channel ignores `setTimed`. |
 | `rdy_vld`, `axi4_stream` | Yes, unless backpressure is off on any port the channel joins. |
+| `ahb` | Yes, except on the response sub-channel when `ahb_dst_bfm` drives an RTL subordinate. See `ahb` above. |
 | Every other type | Always. |
 
 RTL on the far side of a channel that ignores `setTimed` cannot wait for a delayed call, so a delay there loses beats or accesses. For a Pro or project interface type, read `timing:` and `backpressure:` in its `_if.yaml`.

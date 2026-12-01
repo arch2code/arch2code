@@ -126,25 +126,23 @@ private:
         sc_core::sc_port<UpIf>* m_up_port = nullptr;
     };
 
-    // Consumer child: the child receives the address and write data and sends
-    // the response.
+    // Consumer child: the child receives the address with its write data and
+    // sends the response.
     class inAdapter final : public sc_core::sc_prim_channel, public DownIn, public forwardPortBase<UpIn>
     {
     public:
         inAdapter( const char* name_, sc_core::sc_port<UpIn>& upPort ) : sc_core::sc_prim_channel( name_ ) { this->m_up_port = &upPort; }
         inAdapter( const char* name_, UpIn& up ) : sc_core::sc_prim_channel( name_ ) { this->m_up = &up; }
 
-        void receiveAddr( DownAddr& addr_ ) override
+        void receiveAddr( DownAddr& addr_, DownD& wdata_ ) override
         {
             UpAddr up;
-            this->m_up->receiveAddr( up );
+            UpD upData;
+            this->m_up->receiveAddr( up, upData );
             copyAddr( addr_, up );
-        }
-        void receiveData( DownD& data_ ) override
-        {
-            UpD up;
-            this->m_up->receiveData( up );
-            copyPayload<DirectData>( data_, up );
+            if (up.hwrite) {
+                copyPayload<DirectData>( wdata_, upData );
+            }
         }
         void sendResp( const DownResp& resp_ ) override
         {
@@ -166,25 +164,24 @@ private:
         }
     };
 
-    // Producer child: the child sends the address and write data and receives
-    // the response.
+    // Producer child: the child sends the address with its write data and
+    // receives the response.
     class outAdapter final : public sc_core::sc_prim_channel, public DownOut, public forwardPortBase<UpOut>
     {
     public:
         outAdapter( const char* name_, sc_core::sc_port<UpOut>& upPort ) : sc_core::sc_prim_channel( name_ ) { this->m_up_port = &upPort; }
         outAdapter( const char* name_, UpOut& up ) : sc_core::sc_prim_channel( name_ ) { this->m_up = &up; }
 
-        void sendAddr( const DownAddr& addr_, std::optional<std::string> str ) override
+        void sendAddr( const DownAddr& addr_, const DownD& wdata_, std::optional<std::string> str ) override
         {
             UpAddr up;
+            UpD upData;
             copyAddr( up, addr_ );
-            this->m_up->sendAddr( up, std::move( str ) );
-        }
-        void sendData( const DownD& data_ ) override
-        {
-            UpD up;
-            copyPayload<DirectData>( up, data_ );
-            this->m_up->sendData( up );
+            // A read's data is unset, and packing it could trip a field range check.
+            if (addr_.hwrite) {
+                copyPayload<DirectData>( upData, wdata_ );
+            }
+            this->m_up->sendAddr( up, upData, std::move( str ) );
         }
         void receiveResp( DownResp& resp_ ) override
         {

@@ -46,7 +46,6 @@ constexpr unsigned int AHB_PROT_WIDTH = 4;
 
 // One transfer between its address phase and its data phase, in address order.
 struct _ahb_transfer_st {
-    bool write = false;
     uint64_t transactionNo = 0;
     std::optional<std::string> transactionStr;
 };

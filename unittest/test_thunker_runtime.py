@@ -43,11 +43,10 @@ and pinned here so a future edit that weakens it is visible:
 - `axi_read` and `axi_write` run with the same optional user type on both
   sides and a non-default id width, the combination the AXI harness below
   does not cover.
-- `ahb` runs manager and subordinate with one thread per phase. The
-  subordinate answers each transfer only after the next address has crossed
-  the adapter, and checks that it has. The manager's data thread starts first,
-  so write data reaches the channel before its address. Every fourth transfer
-  returns ERROR.
+- `ahb` runs manager and subordinate with one thread for addresses, which
+  carry a write's data, and one for responses. The subordinate answers each
+  transfer only after the next address has crossed the adapter, and checks
+  that it has. Every fourth transfer returns ERROR.
 
 `fixtures/thunker-runtime/axi_thunker_runtime.cpp` does the same for `axi_read` and
 `axi_write`. Each case runs one traffic pattern through a thunker and again over a

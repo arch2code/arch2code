@@ -13,6 +13,16 @@
 //   errContinue  the same ERROR, after which the manager finishes the burst
 //   docWrites    the documented two-thread manager -> ahb_dst_bfm -> zero-wait pin subordinate
 //   docMixed     the same with two writes then two reads
+//   oneThread*   one-thread managers -> ahb_dst_bfm -> zero-wait or wait-state pin
+//                subordinate: pipelined (sendAddr N+1 before receiveResp N) or
+//                sequential, with no delay and with chan.setTimed() fixed or
+//                random, set before or after elaboration
+//   lateResp     a manager that issues three transfers before it takes a response,
+//                also under a fixed and a random delay
+//   heldData, heldAddr, heldRaise
+//                a pin manager that changes hwdata, changes the pending address
+//                phase, or raises a transfer on a pending IDLE during a wait
+//                state -> ahb_src_bfm
 //
 // `ahb_bfm_runtime resetAssert` runs only resetMidTransfer, reset during a
 // write's wait states, which ends the simulation with an assert.
@@ -230,6 +240,7 @@ public:
     struct accepted
     {
         uint64_t edge;
+        sc_time at;
         bool sel;
         unsigned trans;
         uint64_t addr;
@@ -447,7 +458,7 @@ private:
                 if (s.sel && s.trans == AHBTRANS_BUSY) ++busyAccepted;
                 if (s.sel && s.trans == AHBTRANS_IDLE) ++idleAccepted;
                 if (acc.size() < MAX_RECORDS) {
-                    acc.push_back({edge, s.sel, s.trans, s.addr, s.write, s.size, s.burst, s.prot});
+                    acc.push_back({edge, sc_time_stamp(), s.sel, s.trans, s.addr, s.write, s.size, s.burst, s.prot});
                 }
                 burstRules(s, b, edge);
                 lockRules(s, lastLock, lockDropped, edge);
@@ -510,10 +521,9 @@ static void checkMonitorClean(const std::string &name, const ahbPinMonitor &mon)
     expect(name + " protocol violations", mon.tags.size(), 0);
 }
 
-// Model manager with one thread per phase, so the address of the next
-// transfer goes out while the current one is in its data phase. The data
-// thread is registered first, so its first sendData() waits in the channel
-// for the write's address.
+// Model manager with one thread for addresses and one for responses, so the
+// address of the next transfer goes out while the current one is in its data
+// phase.
 class modelMgr : public sc_module
 {
 public:
@@ -522,7 +532,6 @@ public:
     modelMgr(sc_module_name n, ahb_channel<A, D> &c, std::vector<beat> s)
         : sc_module(n), chan(c), script(std::move(s))
     {
-        SC_THREAD(dataPhase);
         SC_THREAD(addrPhase);
         SC_THREAD(respPhase);
     }
@@ -542,16 +551,9 @@ private:
             a.hprot = PROT;
             a.htrans = b.trans;
             a.hmastlock = b.lock;
-            chan.sendAddr(a, std::nullopt);
-        }
-    }
-    void dataPhase()
-    {
-        for (const beat &b : script) {
-            if (!b.write) continue;
             D d;
-            d.value = b.data;
-            chan.sendData(d);
+            d.value = b.write ? b.data : 0;
+            chan.sendAddr(a, d, std::nullopt);
         }
     }
     void respPhase()
@@ -598,12 +600,9 @@ private:
             a.hprot = PROT;
             a.htrans = b.trans;
             a.hmastlock = b.lock;
-            chan.sendAddr(a, std::nullopt);
-            if (b.write) {
-                D d;
-                d.value = b.data;
-                chan.sendData(d);
-            }
+            D d;
+            d.value = b.write ? b.data : 0;
+            chan.sendAddr(a, d, std::nullopt);
             ahbRespSt<D> r;
             chan.receiveResp(r);
             const std::string at = std::format("{} response {}", name(), i);
@@ -641,7 +640,8 @@ private:
             const beat &b = script[i];
             const std::string at = std::format("{} transfer {}", name(), i);
             ahbAddrSt<A> a;
-            chan.receiveAddr(a);
+            D d;
+            chan.receiveAddr(a, d);
             expect(at + " haddr", a.haddr.value, b.addr);
             expect(at + " hwrite", a.hwrite, b.write);
             expect(at + " hsize", a.hsize, SIZE);
@@ -651,8 +651,6 @@ private:
             ahbRespSt<D> r;
             r.hresp = b.error;
             if (a.hwrite) {
-                D d;
-                chan.receiveData(d);
                 expect(at + " hwdata", d.value, b.data);
                 if (!b.error) mem[b.addr] = uint32_t(d.value);
             } else {
@@ -666,14 +664,17 @@ private:
 };
 
 // Pin-level manager for ahb_src_bfm. It presents one script item per accepted
-// cycle and holds every output while hready is low.
+// cycle and holds every output while hready is low, unless `change` makes it
+// change one thing at the first edge that finds hready low.
+enum heldChange { HOLD_ALL, CHANGE_WDATA, CHANGE_ADDR, RAISE_XFER };
 class pinMgr : public sc_module
 {
 public:
     sc_in<bool> clk;
     sc_in<bool> rst_n;
     SC_HAS_PROCESS(pinMgr);
-    pinMgr(sc_module_name n, pins_t &p, std::vector<beat> s) : sc_module(n), pins(p), script(std::move(s))
+    pinMgr(sc_module_name n, pins_t &p, std::vector<beat> s, heldChange c = HOLD_ALL)
+        : sc_module(n), pins(p), script(std::move(s)), change(c)
     {
         SC_THREAD(run);
     }
@@ -682,6 +683,7 @@ private:
     pins_t &pins;
     const std::vector<beat> script;
     const beat idleBeat = idle(false);
+    const heldChange change;
     size_t next = 0;
 
     const beat *pick() { return next < script.size() ? &script[next++] : &idleBeat; }
@@ -716,9 +718,21 @@ private:
         const beat *ap = pick();
         const beat *dp = nullptr;
         drive(*ap);
+        bool changed = false;
         while (true) {
             wait(clk.posedge_event());
-            if (!pins.hready.read()) continue;
+            if (!pins.hready.read()) {
+                if (change != HOLD_ALL && !changed) {
+                    changed = true;
+                    if (change == CHANGE_WDATA) pins.hwdata = VD(dp->data + 1);
+                    if (change == CHANGE_ADDR) pins.haddr = VA(ap->addr + 8);
+                    if (change == RAISE_XFER) {
+                        ap = pick();
+                        drive(*ap);
+                    }
+                }
+                continue;
+            }
             dp = ap;
             ap = pick();
             drive(*ap);
@@ -1212,6 +1226,7 @@ class docMgr : public sc_module
 public:
     ahb_out<A, D> ahbOut;
     unsigned responses = 0;
+    std::vector<sc_time> returned; // when each sendAddr() returned
     SC_HAS_PROCESS(docMgr);
     docMgr(sc_module_name n, unsigned w) : sc_module(n), writes(w)
     {
@@ -1231,12 +1246,10 @@ private:
         for (uint32_t i = 0; i < 4; i++) {
             a.haddr.value = 0x100 + 4 * i;
             a.hwrite = (i < writes);
-            ahbOut->sendAddr(a);
-            if (a.hwrite) {
-                D d;
-                d.value = 0xA5000000 + i;
-                ahbOut->sendData(d);
-            }
+            D d;
+            d.value = a.hwrite ? 0xA5000000 + i : 0;
+            ahbOut->sendAddr(a, d);
+            returned.push_back(sc_time_stamp());
         }
     }
     void respThread()
@@ -1297,10 +1310,21 @@ public:
             if (i < nWrites) expect(std::format("{} transfer {} hwdata", nm, i), sub.log[i].wdata, 0xA5000000 + i);
         }
         std::vector<uint64_t> edges;
+        std::vector<sc_time> takenAt;
         for (const ahbPinMonitor::accepted &a : mon.acc) {
-            if (a.sel && isXferTrans(a.trans)) edges.push_back(a.edge);
+            if (a.sel && isXferTrans(a.trans)) {
+                edges.push_back(a.edge);
+                takenAt.push_back(a.at);
+            }
         }
         expect(nm + " address phases", edges.size(), 4);
+        // The 10 ns clock is high for 5 ns, so the sample point is 5 ns and one
+        // resolution step before the edge that takes the address.
+        expect(nm + " sendAddr() returns", mgr.returned.size(), 4);
+        for (size_t i = 0; i < takenAt.size() && i < mgr.returned.size(); ++i) {
+            expect(std::format("{} sendAddr() {} returns at the sample point before its edge (ps)", nm, i),
+                   uint64_t((takenAt[i] - mgr.returned[i]).value()), uint64_t(sc_time(5001, SC_PS).value()));
+        }
         std::string list;
         for (size_t i = 0; i < edges.size(); ++i) {
             list += (i ? "," : "") + std::to_string(edges[i]);
@@ -1319,6 +1343,341 @@ private:
         for (unsigned i = 0; i < 4; ++i) {
             s.push_back(i < writes ? wr(0x100 + 4 * i, 0xA5000000 + i, N, SG) : rd(0x100 + 4 * i, 0, N, SG));
         }
+        return s;
+    }
+};
+
+// A single-thread manager that issues three transfers, then takes the three
+// responses 50 ns later. The first data phase ends while it is still issuing,
+// so ahb_dst_bfm reports one break, keeps the responses and delivers each in
+// order, and with no delay still takes the address phases back to back.
+class lateRespMgr : public sc_module
+{
+public:
+    ahb_out<A, D> ahbOut;
+    unsigned responses = 0;
+    SC_HAS_PROCESS(lateRespMgr);
+    lateRespMgr(sc_module_name n) : sc_module(n) { SC_THREAD(run); }
+
+private:
+    void run()
+    {
+        for (const beat &b : lateScript()) {
+            ahbAddrSt<A> a;
+            a.haddr.value = b.addr;
+            a.hwrite = b.write;
+            a.htrans = AHBTRANS_NONSEQ;
+            a.hsize = SIZE;
+            a.hprot = PROT;
+            D d;
+            d.value = b.write ? b.data : 0;
+            ahbOut->sendAddr(a, d);
+        }
+        wait(50, SC_NS);
+        for (const beat &b : lateScript()) {
+            ahbRespSt<D> r;
+            ahbOut->receiveResp(r);
+            const std::string at = std::format("{} response {}", name(), responses);
+            expect(at + " hresp", r.hresp, 0);
+            if (!b.write) expect(at + " hrdata", r.hrdata.value, b.data);
+            ++responses;
+        }
+    }
+
+public:
+    static std::vector<beat> lateScript()
+    {
+        return {wr(0x100, 0xB0, N, SG), wr(0x104, 0xB1, N, SG), rd(0x100, 0xB0, N, SG)};
+    }
+};
+
+class lateRespScenario : public sc_module
+{
+public:
+    sc_clock clk{"clk", 10, SC_NS};
+    sc_signal<bool> rst_n{"rst_n"};
+    ahb_channel<A, D> chan{"chan", "tb"};
+    pins_t pins;
+    ahb_dst_bfm<A, D, VA, VD> bfm{"bfm"};
+    lateRespMgr mgr{"mgr"};
+    pinSub sub{"sub", pins, lateRespMgr::lateScript()};
+    ahbPinMonitor mon{"mon", pins};
+
+    SC_HAS_PROCESS(lateRespScenario);
+    lateRespScenario(sc_module_name n, int delayNs = 0, timedDelayMode mode = TIMED_DELAY_FIXED_INIT)
+        : sc_module(n), delayed(delayNs != 0)
+    {
+        if (delayed) chan.setTimed(delayNs, mode);
+        mgr.ahbOut(chan);
+        bfm.if_p(chan);
+        bfm.hdl_if_p(pins);
+        bfm.clk(clk);
+        bfm.rst_n(rst_n);
+        sub.clk(clk);
+        sub.rst_n(rst_n);
+        mon.clk(clk);
+        mon.rst_n(rst_n);
+        SC_THREAD(reset);
+    }
+    void reset()
+    {
+        rst_n = false;
+        wait(35, SC_NS);
+        rst_n = true;
+    }
+    void verify()
+    {
+        const std::string nm = name();
+        expect(nm + " manager responses", mgr.responses, 3);
+        expect(nm + " subordinate transfers", sub.log.size(), 3);
+        std::vector<uint64_t> edges;
+        for (const ahbPinMonitor::accepted &a : mon.acc) {
+            if (a.sel && isXferTrans(a.trans)) edges.push_back(a.edge);
+        }
+        expect(nm + " address phases", edges.size(), 3);
+        for (size_t i = 1; i < edges.size() && !delayed; ++i) {
+            expect(std::format("{} address phase {} one edge after the one before", nm, i), edges[i] - edges[i - 1], 1);
+        }
+        checkMonitorClean(nm, mon);
+        std::printf("scenario %s responses:%u violations:%zu\n", nm.c_str(), mgr.responses, mon.tags.size());
+    }
+
+private:
+    const bool delayed;
+};
+
+// One-thread model manager. Pipelined, it sends transfer N+1 before it takes
+// response N, as a manager that overlaps address and data phases does;
+// sequential, it takes each response before it sends the next transfer.
+class oneThreadMgr : public sc_module
+{
+public:
+    ahb_out<A, D> ahbOut;
+    unsigned responses = 0;
+    std::vector<sc_time> sent;     // when each sendAddr() returned
+    std::vector<sc_time> answered; // when each receiveResp() returned
+    SC_HAS_PROCESS(oneThreadMgr);
+    oneThreadMgr(sc_module_name n, std::vector<beat> s, bool p) : sc_module(n), script(std::move(s)), pipelined(p)
+    {
+        SC_THREAD(run);
+    }
+
+private:
+    const std::vector<beat> script;
+    const bool pipelined;
+
+    void send(const beat &b)
+    {
+        ahbAddrSt<A> a;
+        a.haddr.value = b.addr;
+        a.hwrite = b.write;
+        a.htrans = AHBTRANS_NONSEQ;
+        a.hsize = SIZE;
+        a.hprot = PROT;
+        D d;
+        d.value = b.write ? b.data : 0;
+        ahbOut->sendAddr(a, d);
+        sent.push_back(sc_time_stamp());
+    }
+    void take(const beat &b)
+    {
+        ahbRespSt<D> r;
+        ahbOut->receiveResp(r);
+        answered.push_back(sc_time_stamp());
+        const std::string at = std::format("{} response {}", name(), responses);
+        expect(at + " hresp", r.hresp, 0);
+        if (!b.write) expect(at + " hrdata", r.hrdata.value, b.data);
+        ++responses;
+    }
+    void run()
+    {
+        for (size_t i = 0; i < script.size(); ++i) {
+            send(script[i]);
+            if (!pipelined) {
+                take(script[i]);
+            } else if (i > 0) {
+                take(script[i - 1]);
+            }
+        }
+        if (pipelined) take(script.back());
+    }
+};
+
+// oneThreadMgr through ahb_dst_bfm into a pin subordinate. With no delay each
+// address phase is taken at the edge that ends the data phase before, the
+// sequential manager's too, since a transfer offered in a later delta of the
+// sample point still goes out in that clock. Under a delay the manager's IDLE
+// cycles must break no contract, and every response reaches the model at a
+// sample point, as the delay does not apply to responses.
+class oneThreadScenario : public sc_module
+{
+public:
+    sc_clock clk{"clk", 10, SC_NS};
+    sc_signal<bool> rst_n{"rst_n"};
+    ahb_channel<A, D> chan{"chan", "tb"};
+    pins_t pins;
+    ahb_dst_bfm<A, D, VA, VD> bfm{"bfm"};
+    oneThreadMgr mgr;
+    pinSub sub;
+    ahbPinMonitor mon{"mon", pins};
+
+    SC_HAS_PROCESS(oneThreadScenario);
+    oneThreadScenario(sc_module_name n, bool pipelined, bool waits, int delayNs = 0,
+                      timedDelayMode mode = TIMED_DELAY_FIXED_INIT, bool setAfterElab = false)
+        : sc_module(n), mgr("mgr", script(waits), pipelined), sub("sub", pins, script(waits)), items(script(waits)),
+          delayNs(delayNs), mode(mode), setAfterElab(setAfterElab)
+    {
+        if (delayNs != 0 && !setAfterElab) chan.setTimed(delayNs, mode);
+        mgr.ahbOut(chan);
+        bfm.if_p(chan);
+        bfm.hdl_if_p(pins);
+        bfm.clk(clk);
+        bfm.rst_n(rst_n);
+        sub.clk(clk);
+        sub.rst_n(rst_n);
+        mon.clk(clk);
+        mon.rst_n(rst_n);
+        SC_THREAD(reset);
+    }
+    void reset()
+    {
+        // At time 0, after ahb_dst_bfm::end_of_elaboration().
+        if (delayNs != 0 && setAfterElab) chan.setTimed(delayNs, mode);
+        rst_n = false;
+        wait(35, SC_NS);
+        rst_n = true;
+    }
+    void verify()
+    {
+        const std::string nm = name();
+        expect(nm + " manager responses", mgr.responses, items.size());
+        expect(nm + " subordinate transfers", sub.log.size(), items.size());
+        for (size_t i = 0; i < sub.log.size() && i < items.size(); ++i) {
+            const std::string at = std::format("{} subordinate transfer {}", nm, i);
+            expect(at + " haddr", sub.log[i].addr, items[i].addr);
+            expect(at + " write", sub.log[i].write, items[i].write);
+            if (items[i].write) expect(at + " hwdata", sub.log[i].wdata, items[i].data);
+        }
+        std::vector<uint64_t> edges;
+        std::vector<sc_time> takenAt;
+        for (const ahbPinMonitor::accepted &a : mon.acc) {
+            if (a.sel && isXferTrans(a.trans)) {
+                edges.push_back(a.edge);
+                takenAt.push_back(a.at);
+            }
+        }
+        expect(nm + " address phases", edges.size(), items.size());
+        for (size_t i = 0; i < takenAt.size() && i < mgr.sent.size(); ++i) {
+            expect(std::format("{} sendAddr() {} returns at the sample point before its edge (ps)", nm, i),
+                   uint64_t((takenAt[i] - mgr.sent[i]).value()), uint64_t(sc_time(5001, SC_PS).value()));
+        }
+        const uint64_t period = sc_time(10, SC_NS).value();
+        for (size_t i = 0; i < mgr.answered.size(); ++i) {
+            expect(std::format("{} receiveResp() {} returns at a sample point (ps into the clock)", nm, i),
+                   mgr.answered[i].value() % period, sc_time(4999, SC_PS).value());
+        }
+        std::string list;
+        for (size_t i = 0; i < edges.size(); ++i) {
+            list += (i ? "," : "") + std::to_string(edges[i]);
+            if (i && delayNs == 0) {
+                expect(std::format("{} address phase {} taken as the data phase before ends", nm, i),
+                       edges[i] - edges[i - 1], 1 + items[i - 1].waits);
+            }
+        }
+        if (delayNs == 0) expect(nm + " transfers pipelined", mon.pipelined, items.size() - 1);
+        checkMonitorClean(nm, mon);
+        std::printf("scenario %s edges:%s violations:%zu\n", nm.c_str(), list.c_str(), mon.tags.size());
+    }
+
+private:
+    const std::vector<beat> items;
+    const int delayNs;
+    const timedDelayMode mode;
+    const bool setAfterElab;
+
+    static std::vector<beat> script(bool waits)
+    {
+        return {wr(0x100, 0xD0, N, SG, waits ? 1 : 0), wr(0x104, 0xD1, N, SG, waits ? 2 : 0),
+                rd(0x100, 0xD0, N, SG), rd(0x104, 0xD1, N, SG, waits ? 3 : 0),
+                wr(0x108, 0xD2, N, SG), rd(0x108, 0xD2, N, SG, waits ? 1 : 0)};
+    }
+};
+
+// Model subordinate for the held-request scenarios: it answers OKAY after the
+// scripted wait cycles and checks nothing.
+class plainSub : public sc_module
+{
+public:
+    sc_in<bool> clk;
+    unsigned served = 0;
+    SC_HAS_PROCESS(plainSub);
+    plainSub(sc_module_name n, ahb_channel<A, D> &c, std::vector<beat> s) : sc_module(n), chan(c), script(std::move(s))
+    {
+        SC_THREAD(serve);
+    }
+
+private:
+    ahb_channel<A, D> &chan;
+    const std::vector<beat> script;
+
+    void serve()
+    {
+        for (const beat &b : script) {
+            if (!isXfer(b)) continue;
+            ahbAddrSt<A> a;
+            D d;
+            chan.receiveAddr(a, d);
+            for (unsigned w = 0; w < b.waits; ++w) wait(clk.posedge_event());
+            chan.sendResp(ahbRespSt<D>());
+            ++served;
+        }
+    }
+};
+
+// A write held for two wait states with a read, or an IDLE then the read,
+// behind it, through a pin manager that makes one change at the first wait
+// state.
+class heldScenario : public sc_module
+{
+public:
+    sc_clock clk{"clk", 10, SC_NS};
+    sc_signal<bool> rst_n{"rst_n"};
+    ahb_channel<A, D> chan{"chan", "tb"};
+    pins_t pins;
+    ahb_src_bfm<A, D, VA, VD> bfm{"bfm"};
+    pinMgr mgr;
+    plainSub sub;
+
+    SC_HAS_PROCESS(heldScenario);
+    heldScenario(sc_module_name n, heldChange c)
+        : sc_module(n), mgr("mgr", pins, script(c), c), sub("sub", chan, script(c))
+    {
+        bfm.if_p(chan);
+        bfm.hdl_if_p(pins);
+        bfm.clk(clk);
+        bfm.rst_n(rst_n);
+        mgr.clk(clk);
+        mgr.rst_n(rst_n);
+        sub.clk(clk);
+        SC_THREAD(reset);
+    }
+    void reset()
+    {
+        rst_n = false;
+        wait(35, SC_NS);
+        rst_n = true;
+    }
+    void verify()
+    {
+        expect(std::string(name()) + " subordinate transfers", sub.served, 2);
+    }
+
+private:
+    static std::vector<beat> script(heldChange c)
+    {
+        std::vector<beat> s = {wr(0x100, 0xC0, N, SG, 2)};
+        if (c == RAISE_XFER) s.push_back(idle(true));
+        s.push_back(rd(0x104, 0, N, SG));
         return s;
     }
 };
@@ -1414,10 +1773,9 @@ private:
         a.haddr.value = 0x100;
         a.hsize = SIZE;
         a.hwrite = true;
-        chan.sendAddr(a, std::nullopt);
         D d;
         d.value = 0x12345678;
-        chan.sendData(d);
+        chan.sendAddr(a, d, std::nullopt);
         ahbRespSt<D> r;
         chan.receiveResp(r);
         ++responses;
@@ -1451,6 +1809,45 @@ private:
     }
 };
 
+// The first break of each check, queued for UVM: each lateResp scenario's
+// unwaited response, and heldData's and heldAddr's changed request. No other
+// scenario may break the contract, heldRaise's legal raise of a transfer and
+// the one-thread managers under a delay included. The unwaited response also
+// fails the run; a held-request break does not.
+static void verifyContractBreaks()
+{
+    const std::string unwaited = "SystemC was not waiting for a response when the HDL ended the data phase";
+    const std::string held = "HDL dropped or changed a request";
+    unsigned late = 0, lateFixed = 0, lateRand = 0, heldData = 0, heldAddr = 0, other = 0;
+    for (const std::string &b : bfmContractCheck::uvmBreaks()) {
+        std::printf("  contract break: %s\n", b.c_str());
+        if (b.find("lateResp.bfm") != std::string::npos && b.find(unwaited) != std::string::npos) {
+            ++late;
+        } else if (b.find("lateRespFixed.bfm") != std::string::npos && b.find(unwaited) != std::string::npos) {
+            ++lateFixed;
+        } else if (b.find("lateRespRand.bfm") != std::string::npos && b.find(unwaited) != std::string::npos) {
+            ++lateRand;
+        } else if (b.find("heldData.bfm") != std::string::npos && b.find(held) != std::string::npos) {
+            ++heldData;
+        } else if (b.find("heldAddr.bfm") != std::string::npos && b.find(held) != std::string::npos) {
+            ++heldAddr;
+        } else {
+            ++other;
+        }
+    }
+    expect("lateResp unwaited-response break", late, 1);
+    expect("lateRespFixed unwaited-response break", lateFixed, 1);
+    expect("lateRespRand unwaited-response break", lateRand, 1);
+    expect("heldData held-request break", heldData, 1);
+    expect("heldAddr held-request break", heldAddr, 1);
+    expect("other contract breaks", other, 0);
+    expect("unwaited response fails the run", errorCode::getExitCode(), 1);
+    expect("run failed for an unwaited response", errorCode::getErrorString().find(unwaited) != std::string::npos, 1);
+    std::printf("scenario contractBreaks lateResp:%u lateRespFixed:%u lateRespRand:%u heldData:%u heldAddr:%u other:%u "
+                "exitCode:%d\n",
+                late, lateFixed, lateRand, heldData, heldAddr, other, errorCode::getExitCode());
+}
+
 int sc_main(int argc, char *argv[])
 {
     if (argc > 1 && std::string(argv[1]) == "resetAssert") {
@@ -1460,6 +1857,8 @@ int sc_main(int argc, char *argv[])
         std::printf("checks:%d failures:%d\n", g_checks, g_fail);
         return g_fail ? 1 : 0;
     }
+    // Contract breaks queue for UVM, where the fixture counts them.
+    bfmContractCheck::toUvm = true;
     checkRespDataDefined<genArrayPayload>("array _packedSt");
     checkRespDataDefined<genScalarPayload>("scalar _packedSt");
     loopback lb("lb");
@@ -1471,6 +1870,21 @@ int sc_main(int argc, char *argv[])
     pinScript cont("errContinue", errorContinueRows());
     docMgrScenario docWrites("docWrites", 4);
     docMgrScenario docMixed("docMixed", 2);
+    oneThreadScenario pipeZero("oneThreadPipeZero", true, false);
+    oneThreadScenario pipeWait("oneThreadPipeWait", true, true);
+    oneThreadScenario seqZero("oneThreadSeqZero", false, false);
+    oneThreadScenario seqWait("oneThreadSeqWait", false, true);
+    oneThreadScenario pipeZeroFixed("oneThreadPipeZeroFixed", true, false, 15, TIMED_DELAY_FIXED_INIT);
+    oneThreadScenario pipeWaitFixed("oneThreadPipeWaitFixed", true, true, 15, TIMED_DELAY_FIXED_INIT, true);
+    oneThreadScenario pipeZeroRand("oneThreadPipeZeroRand", true, false, 25, TIMED_DELAY_RAND_FULL, true);
+    oneThreadScenario pipeWaitRand("oneThreadPipeWaitRand", true, true, 25, TIMED_DELAY_RAND_FULL);
+    oneThreadScenario seqWaitRand("oneThreadSeqWaitRand", false, true, 25, TIMED_DELAY_RAND_FULL);
+    lateRespScenario late("lateResp");
+    lateRespScenario lateFixed("lateRespFixed", 15, TIMED_DELAY_FIXED_INIT);
+    lateRespScenario lateRand("lateRespRand", 25, TIMED_DELAY_RAND_FULL);
+    heldScenario heldData("heldData", CHANGE_WDATA);
+    heldScenario heldAddr("heldAddr", CHANGE_ADDR);
+    heldScenario heldRaise("heldRaise", RAISE_XFER);
     sc_start(5, SC_US);
     lb.verify();
     src.verify();
@@ -1481,6 +1895,22 @@ int sc_main(int argc, char *argv[])
     verifyBurstError("errContinue", cont, 4);
     docWrites.verify();
     docMixed.verify();
+    pipeZero.verify();
+    pipeWait.verify();
+    seqZero.verify();
+    seqWait.verify();
+    pipeZeroFixed.verify();
+    pipeWaitFixed.verify();
+    pipeZeroRand.verify();
+    pipeWaitRand.verify();
+    seqWaitRand.verify();
+    late.verify();
+    lateFixed.verify();
+    lateRand.verify();
+    heldData.verify();
+    heldAddr.verify();
+    heldRaise.verify();
+    verifyContractBreaks();
     std::printf("checks:%d failures:%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

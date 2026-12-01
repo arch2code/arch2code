@@ -18,17 +18,16 @@
 #include <format>
 #include "ahbCommon.h"
 
-// sendAddr( A )
-//          -------> receiveAddr( &A )
-// sendData( D )                          writes only
-//          -------> receiveData( &D )
+// sendAddr( A, D )
+//          -------> receiveAddr( &A, &D )
 //                   sendResp( R )
 // receiveResp( &R ) <-------
 //
-// Each transfer has an address phase (sendAddr) and a data phase (sendData for a
-// write, then receiveResp). The phases run on separate sub-channels, so a manager
-// with one thread per phase can issue the address of transfer N+1 while transfer
-// N is in its data phase. Data phases complete in address order.
+// A write carries its data in the address call, because an AHB manager cannot
+// stall its own data phase and so has the data when it issues the address. D is
+// ignored on a read. The address and the response run on separate sub-channels,
+// so a manager with one thread for each can issue the address of transfer N+1
+// while transfer N is in its data phase. Data phases complete in address order.
 
 template <typename A>
 struct ahbAddrSt
@@ -222,6 +221,27 @@ struct ahbRespSt
 
 };
 
+// The address sub-channel's value: an address phase and, on a write, its data.
+template <typename A, typename D>
+struct ahbXferSt
+{
+    ahbAddrSt<A> addr;
+    D            wdata;
+
+    std::string prt(bool all=false) const
+    {
+        return addr.hwrite ? addr.prt(all) + " hwdata:" + wdata.prt(all) : addr.prt(all);
+    }
+    static const char * getValueType(void)
+    {
+        return( A::getValueType() );
+    }
+    inline uint64_t getStructValue(void) const
+    {
+        return( addr.getStructValue() );
+    }
+};
+
 template <class A, class D>
 class ahb_in_if
 : virtual public sc_interface, virtual public portBase
@@ -229,8 +249,7 @@ class ahb_in_if
 public:
 
     // subordinate interfaces
-    virtual void receiveAddr( ahbAddrSt<A>& ) = 0;
-    virtual void receiveData( D& ) = 0; // write data, once per write in address order
+    virtual void receiveAddr( ahbAddrSt<A>&, D& ) = 0; // D is the write data, meaningless on a read
     virtual void sendResp( const ahbRespSt<D>& ) = 0; // completes the oldest data phase
     // arbitration: reflects the address sub-channel, since the arbitration
     // decision on the dst side is made at the address phase
@@ -256,8 +275,7 @@ class ahb_out_if
 {
 public:
     // manager interfaces
-    virtual void sendAddr( const ahbAddrSt<A>&, std::optional<std::string> str=std::nullopt ) = 0;
-    virtual void sendData( const D& ) = 0; // write data, once per write in address order, waits for the write's sendAddr
+    virtual void sendAddr( const ahbAddrSt<A>&, const D&, std::optional<std::string> str=std::nullopt ) = 0; // D is ignored on a read
     virtual void receiveResp( ahbRespSt<D>& ) = 0; // response of the oldest data phase
 
 protected:
@@ -288,28 +306,21 @@ public:
     explicit ahb_channel( const char* name_, std::string block_, INTERFACE_AUTO_MODE autoMode=INTERFACE_AUTO_OFF)
       : sc_prim_channel( name_ ),
         m_addr_channel((std::string(name_) + "addr").c_str(), block_, BACKPRESSURE_ALLOWED),
-        m_data_channel((std::string(name_) + "data").c_str(), block_, BACKPRESSURE_ALLOWED),
         m_resp_channel((std::string(name_) + "resp").c_str(), block_, BACKPRESSURE_ALLOWED),
         m_addr_out((std::string(name_) + "addrOut").c_str()),
-        m_data_out((std::string(name_) + "dataOut").c_str()),
         m_resp_out((std::string(name_) + "respOut").c_str()),
         m_addr_in((std::string(name_) + "addrIn").c_str()),
-        m_data_in((std::string(name_) + "dataIn").c_str()),
         m_resp_in((std::string(name_) + "respIn").c_str()),
         m_reader(nullptr),
         m_writer(nullptr),
         m_logQueueAddr(std::make_shared<stringPingPong>()),
-        m_logQueueData(std::make_shared<stringPingPong>()),
         m_logQueueResp(std::make_shared<stringPingPong>())
         {
             m_addr_in( m_addr_channel );
             m_addr_out( m_addr_channel );
-            m_data_in( m_data_channel );
-            m_data_out( m_data_channel );
             m_resp_in( m_resp_channel );
             m_resp_out( m_resp_channel );
             m_addr_channel.setLogQueue(m_logQueueAddr);
-            m_data_channel.setLogQueue(m_logQueueData);
             m_resp_channel.setLogQueue(m_logQueueResp);
             logging::GetInstance().registerInterfaceStatus(std::string(name_), [this](void){ status();});
         }
@@ -321,17 +332,42 @@ public:
     virtual void register_port( sc_port_base&, const char* ) override;
 
     // out interfaces
-    virtual void sendAddr( const ahbAddrSt<A>&, std::optional<std::string> str ) override;
-    virtual void sendData( const D& ) override;
+    virtual void sendAddr( const ahbAddrSt<A>&, const D&, std::optional<std::string> str ) override;
     virtual void receiveResp( ahbRespSt<D>& ) override;
 
     // in interfaces
-    virtual void receiveAddr( ahbAddrSt<A>& ) override;
-    virtual void receiveData( D& ) override;
+    virtual void receiveAddr( ahbAddrSt<A>&, D& ) override;
     virtual void sendResp( const ahbRespSt<D>& ) override;
     virtual bool isActive() override { return m_addr_in->isActive(); }
     virtual bool isNotActive() override { return m_addr_in->isNotActive(); }
     virtual void setExternalEvent( sc_event *event ) override { m_addr_in->setExternalEvent(event); }
+    // The transfer the manager offers and the subordinate has not taken. Its
+    // sendAddr() still blocks, so a BFM can drive it on the pins and take it
+    // with receiveAddr() only when the HDL does.
+    bool offered( ahbAddrSt<A> &addr_, D &wdata_ ) const
+    {
+        ahbXferSt<A, D> xfer;
+        if (!m_addr_channel.offered(xfer)) {
+            return false;
+        }
+        addr_ = xfer.addr;
+        wdata_ = xfer.wdata;
+        return true;
+    }
+    // receiveResp() calls counted and notified as each starts, so a BFM can
+    // tell whether the manager was waiting for a response.
+    uint64_t respEntered() const { return m_resp_entered; }
+    const sc_event &respEnteredEvent() const { return m_resp_entered_event; }
+    // sendAddr() calls counted as each starts, before its timed delay, and
+    // transfers counted, stamped and notified as receiveAddr() takes each, so
+    // a BFM can tell whether the manager has a sendAddr() outstanding.
+    uint64_t addrEntered() const { return m_addr_entered; }
+    uint64_t addrTaken() const { return m_addr_taken; }
+    const sc_time &addrTakenTime() const { return m_addr_taken_time; }
+    const sc_event &addrTakenEvent() const { return m_addr_taken_event; }
+    // A manager cannot refuse or slow a response, so once a BFM sends the
+    // responses, --delay no longer applies to them.
+    void setRespHdlWriter() { m_resp_channel.setNoBackpressure(); }
 
     // other methods
     void trace( sc_trace_file* tf ) const override;
@@ -351,20 +387,17 @@ public:
     // every transfer, read or write, ends on the response sub-channel
     std::shared_ptr<trackerBase> getTracker(void) override { return (m_resp_in->getTracker());}
     virtual void setTeeBusy(bool busy) override { m_resp_in->setTeeBusy(busy); }
-    virtual void setTandem(void) override { m_addr_channel.setTandem(); m_data_channel.setTandem(); m_resp_channel.setTandem(); }
-    virtual void setLogging(verbosity_e verbosity) override { m_addr_channel.setLogging(verbosity); m_data_channel.setLogging(verbosity); m_resp_channel.setLogging(verbosity); }
-    virtual void setTimed(int nsec, timedDelayMode mode) override { m_addr_channel.setTimed(nsec, mode); m_data_channel.setTimed(nsec, mode); m_resp_channel.setTimed(nsec, mode); }
+    virtual void setTandem(void) override { m_addr_channel.setTandem(); m_resp_channel.setTandem(); }
+    virtual void setLogging(verbosity_e verbosity) override { m_addr_channel.setLogging(verbosity); m_resp_channel.setLogging(verbosity); }
+    virtual void setTimed(int nsec, timedDelayMode mode) override { m_addr_channel.setTimed(nsec, mode); m_resp_channel.setTimed(nsec, mode); }
     virtual sc_prim_channel* getChannel(void) override { return this; }
 protected:
-    rdy_vld_channel<ahbAddrSt<A>> m_addr_channel;
-    rdy_vld_channel<D> m_data_channel;
+    rdy_vld_channel<ahbXferSt<A, D>> m_addr_channel;
     rdy_vld_channel<ahbRespSt<D>> m_resp_channel;
 public: // make these public for the tees/verif
-    rdy_vld_out <ahbAddrSt<A>> m_addr_out; // for sending address (ahb_out)
-    rdy_vld_out <D> m_data_out; // for sending write data (ahb_out)
+    rdy_vld_out <ahbXferSt<A, D>> m_addr_out; // for sending address and write data (ahb_out)
     rdy_vld_out <ahbRespSt<D>> m_resp_out; // for sending response (ahb_in)
-    rdy_vld_in <ahbAddrSt<A>> m_addr_in; // for receiving address (ahb_in)
-    rdy_vld_in <D> m_data_in; // for receiving write data (ahb_in)
+    rdy_vld_in <ahbXferSt<A, D>> m_addr_in; // for receiving address and write data (ahb_in)
     rdy_vld_in <ahbRespSt<D>> m_resp_in; // for receiving response (ahb_out)
 
 protected:
@@ -372,14 +405,17 @@ protected:
     sc_port_base* m_writer; // used for static design rule checking
 
 private:
-    std::queue<_ahb_transfer_st> m_data_transfers; // writes waiting for sendData, in address order
-    sc_event m_write_addr_event; // a write joined m_data_transfers
     std::queue<_ahb_transfer_st> m_resp_transfers; // transfers waiting for sendResp, in address order
+    uint64_t m_resp_entered = 0;
+    sc_event m_resp_entered_event;
+    uint64_t m_addr_entered = 0;
+    uint64_t m_addr_taken = 0;
+    sc_time m_addr_taken_time;
+    sc_event m_addr_taken_event;
     // disabled
     ahb_channel( const ahb_channel<A, D>& );
     ahb_channel& operator = ( const ahb_channel<A, D>& );
     std::shared_ptr<stringPingPong> m_logQueueAddr;
-    std::shared_ptr<stringPingPong> m_logQueueData;
     std::shared_ptr<stringPingPong> m_logQueueResp;
     void pushTransactionLog(interfaceBase &ifb, std::shared_ptr<stringPingPong> &queue, const _ahb_transfer_st &txn);
 };
@@ -427,49 +463,35 @@ inline void ahb_channel<A, D>::pushTransactionLog(interfaceBase &ifb, std::share
 }
 
 template <class A, class D>
-inline void ahb_channel<A, D>::sendAddr( const ahbAddrSt<A>& addr_, std::optional<std::string> str )
+inline void ahb_channel<A, D>::sendAddr( const ahbAddrSt<A>& addr_, const D& wdata_, std::optional<std::string> str )
 {
     // IDLE and BUSY carry no transfer, so they stay on the pins.
     Q_ASSERT(addr_.htrans == AHBTRANS_NONSEQ || addr_.htrans == AHBTRANS_SEQ, "ahb sendAddr htrans must be NONSEQ or SEQ");
-    _ahb_transfer_st txn{addr_.hwrite, transactionNo++, std::move(str)};
+    m_addr_entered++;
+    _ahb_transfer_st txn{transactionNo++, std::move(str)};
     pushTransactionLog(m_addr_channel, m_logQueueAddr, txn);
-    if (txn.write) {
-        m_data_transfers.push(txn);
-        m_write_addr_event.notify();
-    }
     m_resp_transfers.push(std::move(txn));
-    m_addr_out->write(addr_);
-}
-
-template <class A, class D>
-inline void ahb_channel<A, D>::sendData( const D& data_ )
-{
-    // A manager may run its data phase on its own thread, so the write data can
-    // arrive before its address.
-    while (m_data_transfers.empty()) {
-        wait(m_write_addr_event);
-    }
-    pushTransactionLog(m_data_channel, m_logQueueData, m_data_transfers.front());
-    m_data_transfers.pop();
-    m_data_out->write(data_);
+    m_addr_out->write(ahbXferSt<A, D>{addr_, wdata_});
 }
 
 template <class A, class D>
 inline void ahb_channel<A, D>::receiveResp( ahbRespSt<D>& resp_ )
 {
+    m_resp_entered++;
+    m_resp_entered_event.notify();
     m_resp_in->read(resp_);
 }
 
 template <class A, class D>
-inline void ahb_channel<A, D>::receiveAddr( ahbAddrSt<A> &addr_ )
+inline void ahb_channel<A, D>::receiveAddr( ahbAddrSt<A> &addr_, D &wdata_ )
 {
-    m_addr_in->read(addr_);
-}
-
-template <class A, class D>
-inline void ahb_channel<A, D>::receiveData( D &data_ )
-{
-    m_data_in->read(data_);
+    ahbXferSt<A, D> xfer;
+    m_addr_in->read(xfer);
+    m_addr_taken++;
+    m_addr_taken_time = sc_time_stamp();
+    m_addr_taken_event.notify();
+    addr_ = xfer.addr;
+    wdata_ = xfer.wdata;
 }
 
 template <class A, class D>
@@ -489,8 +511,7 @@ void ahb_channel<A, D>::status(void)
 {
     if (!m_resp_transfers.empty()) {
         m_resp_channel.log_.logPrint(
-            std::format("{} has {} transfers without a response, {} writes without data",
-                        name(), m_resp_transfers.size(), m_data_transfers.size()),
+            std::format("{} has {} transfers without a response", name(), m_resp_transfers.size()),
             LOG_IMPORTANT);
     }
 }
@@ -506,7 +527,6 @@ template <class A, class D>
 inline void ahb_channel<A, D>::print( ::std::ostream& os ) const
 {
     m_addr_channel.print(os);
-    m_data_channel.print(os);
     m_resp_channel.print(os);
 }
 

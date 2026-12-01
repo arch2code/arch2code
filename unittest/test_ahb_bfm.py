@@ -22,8 +22,8 @@ The scenarios:
   subordinate. A 23-transfer script covers single, INCR4 and WRAP4 bursts
   (NONSEQ then SEQ, wrap 0x238 -> 0x23c -> 0x230 -> 0x234), read data matching
   written data, wait states, and two back-to-back ERROR responses. The model
-  manager runs one thread per phase with its data thread registered first, so
-  write data reaches the channel before its address.
+  manager runs one thread for addresses, each write carrying its data, and one
+  for responses.
 - `srcBfm`: a scripted pin manager drives the same transfers with IDLE (hsel
   low and high) and BUSY cycles in between, against `ahb_src_bfm`. Its first
   NONSEQ is on the bus at the edge that releases reset.
@@ -33,7 +33,7 @@ The scenarios:
   two cycles before the next, through `ahb_dst_bfm` into the scripted pin
   subordinate. It runs a locked INCR4 write, a WRAP4 read, an INCR write and
   locked single reads, so the BFM must fill the gaps with BUSY inside each
-  burst (9 gaps of 4 cycles) and hold hmastlock between the locked reads. Its last
+  burst (9 gaps of 2 cycles) and hold hmastlock between the locked reads. Its last
   burst is an INCR write at 0x3f8 and 0x3fc, after which the next beat would
   cross the 1KB boundary at 0x400, so the BFM must drive IDLE in that gap.
 - `selfTest`: scripted illegal traffic. The monitor must report exactly one
@@ -46,10 +46,42 @@ The scenarios:
 - `docWrites` and `docMixed`: a model manager written as the two-thread example
   in `rules/skills/systemc-interfaces.md`, with four writes and with two writes
   then two reads, through `ahb_dst_bfm` into a zero-wait pin subordinate. Each
-  address phase must be taken at the edge after the one before.
+  address phase must be taken at the edge after the one before, the first at
+  the second edge after reset, and each `sendAddr()` must return at the sample
+  point, 5 ns and one resolution step, before the edge that takes it.
+- `oneThread*`: a single-thread model manager through `ahb_dst_bfm` into a
+  zero-wait or a wait-state pin subordinate, six transfers that read back what
+  they wrote. Pipelined, it calls `sendAddr()` for transfer N+1 before
+  `receiveResp()` for N; sequential, it takes each response before the next
+  `sendAddr()`. With no delay, each address phase must be taken at the edge
+  that ends the data phase before, the sequential manager's too, as a transfer
+  offered in a later delta of the sample point still goes out in that clock.
+  The pipelined manager also runs under `chan.setTimed()` fixed (15 ns) and
+  random (`TIMED_DELAY_RAND_FULL`, up to 25 ns), the delay set before
+  elaboration in some scenarios and at time 0 in others, and so does the
+  sequential manager with wait states under the random delay. None may break
+  the contract. Every `sendAddr()` must return at the sample point before the
+  edge that takes it, and every `receiveResp()` at a sample point, since the
+  delay does not apply to the responses `ahb_dst_bfm` sends.
+- `lateResp`, `lateRespFixed`, `lateRespRand`: a single-thread manager issues
+  three transfers through `ahb_dst_bfm` before it takes any response, with no
+  delay, a fixed delay and a random delay. The first data phase ends while it
+  is still issuing, so the BFM must report `SystemC was not waiting for a
+  response when the HDL ended the data phase` once per scenario and deliver
+  every response in order; with no delay it must still take the address phases
+  back to back.
+- `heldData`, `heldAddr` and `heldRaise`: a pin manager holds a write for two
+  wait states against `ahb_src_bfm` and, at the first, changes hwdata, changes
+  the pending read's address, or raises the read on a pending IDLE. The first
+  two must each report `HDL dropped or changed a request` once; the third is
+  legal AHB and must report nothing.
 - `resetAssert`, run on its own because its assert stops the simulation: reset
   asserted while a write waits in its data phase. `ahb_dst_bfm` must assert
   rather than return OKAY for a write the subordinate dropped.
+
+Every contract break goes to the UVM queue, so the fixture counts them and no
+other scenario may raise one. The unwaited-response break also fails the run,
+so the fixture expects `errorCode` to hold exit code 1 and that break's text.
 
 Before the scenarios run, the fixture builds an `ahbRespSt` in storage full of
 0xff and checks `hrdata` packs to zero, for generated-style payloads with an
@@ -78,17 +110,30 @@ FIXTURE = os.path.join(test_dir, 'fixtures', 'ahb-bfm', 'ahb_bfm_runtime.cpp')
 
 # The fixture's own accounting, pinned so a scenario or check that stopped
 # running fails here instead of shrinking the evidence silently.
-EXPECTED_CHECKS = 1540
+EXPECTED_CHECKS = 1971
 EXPECTED_SCENARIOS = [
     'scenario loopback transfers:23 pipelined:22 waitCycles:12 errors:2 violations:0',
     'scenario srcBfm transfers:23 pipelined:18 waitCycles:12 errors:2 busy:2 violations:0',
     'scenario dstBfm transfers:23 pipelined:22 waitCycles:12 errors:2 violations:0',
-    'scenario slowMgr transfers:16 busy:36 busyZeroWait:36 violations:0',
+    'scenario slowMgr transfers:16 busy:18 busyZeroWait:18 violations:0',
     'scenario selfTest violations:STABLE,WDATA,ERR1,SEQ,WRAP,CTRL,LEN,BURSTIDLE,LOCK,ERR2,ERRIDLE,ZEROWAIT,BUSY,STABLE,WRAP',
     'scenario errCancel transfers:1 errors:1 violations:0',
     'scenario errContinue transfers:4 errors:1 violations:0',
-    'scenario docWrites edges:3,4,5,6 violations:0',
-    'scenario docMixed edges:3,4,5,6 violations:0',
+    'scenario docWrites edges:2,3,4,5 violations:0',
+    'scenario docMixed edges:2,3,4,5 violations:0',
+    'scenario oneThreadPipeZero edges:2,3,4,5,6,7 violations:0',
+    'scenario oneThreadPipeWait edges:2,4,7,8,12,13 violations:0',
+    'scenario oneThreadSeqZero edges:2,3,4,5,6,7 violations:0',
+    'scenario oneThreadSeqWait edges:2,4,7,8,12,13 violations:0',
+    'scenario oneThreadPipeZeroFixed edges:2,4,6,8,10,12 violations:0',
+    'scenario oneThreadPipeWaitFixed edges:2,4,7,9,13,15 violations:0',
+    'scenario oneThreadPipeZeroRand edges:2,3,5,6,8,9 violations:0',
+    'scenario oneThreadPipeWaitRand edges:2,4,7,9,13,15 violations:0',
+    'scenario oneThreadSeqWaitRand edges:2,6,10,13,18,21 violations:0',
+    'scenario lateResp responses:3 violations:0',
+    'scenario lateRespFixed responses:3 violations:0',
+    'scenario lateRespRand responses:3 violations:0',
+    'scenario contractBreaks lateResp:1 lateRespFixed:1 lateRespRand:1 heldData:1 heldAddr:1 other:0 exitCode:1',
 ]
 RESET_ASSERT = '[Q_ASSERT][reset.bfm] ahb reset during a transfer is not supported'
 RESET_SCENARIO = 'scenario resetAssert responses:0 exitCode:1'
@@ -119,7 +164,7 @@ def test_ahb_bfms_drive_and_answer_the_pins_correctly():
     assert failed == 'failures:0', output
     count = int(checks.split(':')[1])
     assert count == EXPECTED_CHECKS, f"expected {EXPECTED_CHECKS} checks, got {count}:\n{output}"
-    print(f"  {count} pin, cycle and data checks across 9 scenarios, 0 failures, 0 protocol violations")
+    print(f"  {count} pin, cycle and data checks across 24 scenarios, 0 failures, 0 protocol violations")
 
     reset_output = reset.stdout + reset.stderr
     reset_lines = reset_output.splitlines()
