@@ -76,8 +76,7 @@ public:
         bool taken = false;
         while (true) {
             if (sample || m_everyEdge) {
-                // The drive point, one step after the edge.
-                m_clock.leaveRise(m_clk);
+                wait(sc_get_time_resolution());
                 setRdy(m_ready());
                 if (!m_ready() && taken && m_held && !m_offered && m_rst_n.read()) {
                     offer(m_heldBeat);
