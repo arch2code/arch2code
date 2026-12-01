@@ -48,6 +48,7 @@ build/run <testbench> --vlInst <instance path>
 *   `make run VL_DUT=1` runs with `--vlInst $(HDL_TOP_MODULE)`, which replaces the DUT top. Projects that verify every RTL instance add their own targets, such as `run-vl` in `examples/clkGen/rundir/Makefile`.
 *   Plusargs go on the same command line, for example `build/run <testbench> --vlInst <instance path> +myflag +depth=4`. The RTL reads them with `$test$plusargs` and `$value$plusargs`, and the testbench's own option parser ignores them.
 *   The named instance and everything below it run as RTL. The rest stays as models, so to check each block against model neighbours, run once per instance.
+*   A co-simulation run proves a timing requirement, such as throughput or latency, with requests back to back. Run it again with `--delay` to check that the design still works when its neighbours act late. With `--vlInst`, `--delay` delays only the channels on the named instance's ports. `systemc-interfaces.md`, section "Timed delays", lists which of those take it.
 
 ## Clocks and resets
 The SC wrapper drives the RTL's input clocks and resets itself. It toggles each clock at the period declared in the YAML, holds each reset for that reset's `releaseCycles` edges of its own clock, then releases it. A clock or reset the RTL drives out is observed, not generated. The testbench drives none of them. For a block with `clocks: {}` the wrapper generates the project's default testbench clock and reset only to time its BFMs; the RTL gets neither.

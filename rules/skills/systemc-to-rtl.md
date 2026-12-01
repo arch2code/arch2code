@@ -34,6 +34,7 @@ Convert a SystemC model (`model/<block>.cppm`) into synthesizable SystemVerilog 
 A model often handles one transaction per loop iteration in zero time. RTL has to spread the work over cycles.
 *   Break deep math into stages. `(a+b+c+d)/4` becomes `sum1 = a+b` and `sum2 = c+d`, then `total = sum1 + sum2`, then the divide (see step 5 for signed values).
 *   A heavy calculation at a batch boundary, such as end of frame, cannot finish in one cycle. Serialize it with an FSM (`rtl-core.md`), for example `RDY`, `CALC1`, `CALC2`, `DONE`.
+*   Spread over clocks, a write lands some clocks after its read. List the state that work writes. If another state machine uses that state, put one arbiter on it and hold the grant until the write lands. Send the ack in the clock the write lands, with the result. `review-rtl.md`, item "Shared state", gives the rule.
 
 ### 2. Declare pipeline registers
 Use the `_INST` flop macros. `` `DFF_INST(type, name) `` declares `name`, the flop output, and `n_name`, which you drive.

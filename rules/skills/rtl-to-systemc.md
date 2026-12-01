@@ -24,7 +24,7 @@ Write a behavioral SystemC model (`model/<block>.cppm`) that matches an existing
 *   Memories: see [Memories](#memories).
 
 ### 3. Model the function
-Do not model pipeline stages cycle by cycle unless latency matching needs it. An RTL FSM that walks `RDY` -> `CALC` -> `DONE` over 20 cycles becomes one C++ calculation at the batch boundary.
+Do not model pipeline stages or RTL latency. The model takes no time unless the wait is one **review-model** section 3 allows. If the RTL block counts time and also sequences, split it first (design kernel 13 in `design-architecture.md`). An RTL FSM that walks `RDY` -> `CALC` -> `DONE` over 20 cycles becomes one C++ calculation at the batch boundary.
 
 ### 4. Match the math bit for bit
 *   Use the arch2code-generated types. The generated regions already import the context modules the ports use. **systemc-core** shows how to import a context only the body uses.

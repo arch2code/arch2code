@@ -21,7 +21,9 @@ Instantiate the modules after `// GENERATED_CODE_END`. Pack each request vector 
 Round-robin arbiter, used inside the others.
 *   Parameters: `NUM_ARB`.
 *   `gnt` is a one-hot grant of `req`, combinational. `gntIdx` is its index and `gntVld` is `|req`.
-*   Pulse `next` when the granted requester is served. If `gnt` has been stable for a cycle, priority moves past that requester. If `next` comes in the grant's first cycle, the pointer advances one position from where it was, so the order is only approximately round-robin.
+*   Order. `gnt` goes to the first requester at or after a pointer, in rising index order, wrapping from `NUM_ARB-1` to 0. After reset the pointer is at index 0.
+*   Pulse `next` when the granted requester is served. If `gnt` has held for a cycle, the pointer has moved to that requester, and `next` moves it one past, so the order is plain round robin. If `next` comes in the grant's first cycle and the pointer was not already on that requester, the pointer moves one position from where it was. That leaves it at or before the requester just served, which can then win again while a requester further on waits.
+*   Longest wait. A requester that holds `req` is granted after at most `NUM_ARB-1` grants to others. In the first-cycle case all of them can go to one requester. In cycles, the wait is that many grants times the longest any holder takes to pulse `next`.
 
 ### 2. `memArb`
 Several readers and writers share one `memory_if` port.
@@ -29,8 +31,9 @@ Several readers and writers share one `memory_if` port.
 *   Each requester holds `rdReq[i]` and `rdAddr[i]`, or `wrReq[i]`, `wrAddr[i]` and `wrData[i]`, until its ack.
 *   `rdAck` and `wrAck` are combinational, one-hot, and high in the cycle the memory is accessed.
 *   `rdData` is one shared bus, not one per reader. It is valid the cycle after `rdAck`, for the reader that was acked.
-*   With `WRITE_PRIORITY = 1` any write request beats every read, so continuous writes starve reads. With `0` writes go only when no read is requested.
-*   `rdLock[i]` makes a read also take a lock on its address through `lockLocation`. The read is acked only when the lock is granted. The lock holds while `rdLock[i]` stays high and releases when it drops. Tie `rdLock` to `'0` when no reader locks.
+*   Order. One access per cycle. With `WRITE_PRIORITY = 1` any write request beats every read, so a read goes only in a cycle with no write request. With `0` writes go only when no read is requested. Writers among themselves, and readers among themselves, go through an `rrArb` each, which gets `next` in the cycle of each access. That is `rrArb`'s first-cycle case, so one requester can win up to `NUM_ARB_WR-1` times in a row as a writer, or `NUM_ARB_RD-1` as a reader.
+*   Longest wait. With `WRITE_PRIORITY = 1` a writer waits at most `NUM_ARB_WR-1` cycles. A reader waits at most `NUM_ARB_RD-1` read cycles plus every cycle a write takes, so continuous writes starve reads. The specification must limit the write rate, or reads have no bound. With `0` the same holds the other way round: the specification must limit the read rate, or writes have no bound. With `0`, a locking read that waits for another reader's lock keeps `rdReq` high, so no write goes while it waits. If the lock holder must write before it drops `rdLock`, as in a read-modify-write, the two wait on each other forever. Use `1` when any reader locks.
+*   `rdLock[i]` makes a read also take a lock on its address through `lockLocation`. The read is acked only when the lock is granted. A locking read whose lock another reader holds uses its cycle with no ack and tries again at its next turn, so its wait also includes how long the holder keeps the lock. The lock holds while `rdLock[i]` stays high and releases when it drops. Tie `rdLock` to `'0` when no reader locks.
 *   A lock blocks only other locking reads (`rdLock` high) of the same address. Writes and non-locking reads ignore it. To make a read-modify-write atomic, every writer of the address must first take the lock through a locking read.
 
 ```systemverilog
@@ -61,6 +64,8 @@ Several sources share one valid/ack destination, such as a `push_ack_if`.
 *   Parameters: `dataSt`, `NUM_ARB`.
 *   Each source holds `arbVld[i]` and `arbData[i]` until `arbAck[i]`.
 *   `vld` is high while any source is valid, and `data` is the granted source's data. `arbAck[i]` is high in the cycle the destination's `ack` meets `vld` for source `i`.
+*   Order. Round robin through `rrArb` on `arbVld`, starting at index 0 after reset, with `next` on each `arbAck`. If the destination acks in a source's first granted cycle, that is `rrArb`'s first-cycle case. If it holds `ack` low for a cycle or more, the order is plain round robin.
+*   Longest wait. A source that holds `arbVld` is acked after at most `NUM_ARB-1` acks to other sources. In cycles, that is those acks times the longest the destination takes to ack, so the specification must bound the destination's ack time too.
 
 ```systemverilog
 vldAckArb #(
