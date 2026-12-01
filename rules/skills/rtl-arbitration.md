@@ -14,6 +14,8 @@ These modules ship only with A2C Pro, in `builder/pro/common/systemVerilog`. `a2
 
 Instantiate the modules after `// GENERATED_CODE_END`. Pack each request vector and array with a concatenation. The rightmost element is index 0.
 
+In a block that runs in Tandem, the RTL publishes each grant so the model replays it. **systemc-synchlock** section 4 shows the lock name, the site values, the wrapper's `registerLock` call and the publishing block.
+
 ### Clock and reset
 `.*` binds `clk` and `rst_n`, which is the block's default domain (`rtl-core.md`). An arbiter on another clock binds that clock and its own reset explicitly: `.clk(clkSlow), .rst_n(rstSlow_n)`.
 
