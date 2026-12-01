@@ -508,7 +508,7 @@ void runProbe( int delayNs, const std::string &mode )
 //           RTL lowers vld on the first beat it holds with rdy low, keeps it
 //           low for two edges, then offers the beat again; rv, axis, ar
 //           and aw), arbdroplate (arbdrop, with vld lowered 7 ns after the
-//           edge, so after the falling edge that offered the beat)
+//           edge, so after the sample point that offered the beat)
 //           A bus runs four operations, write, read, write, read: always,
 //           reset, slow (the RTL completer adds two wait states, or the
 //           RTL master two idle edges), error (apb and ahb: operations 1
@@ -695,9 +695,9 @@ struct handoverBase : sc_module
                         wait( SC_ZERO_TIME );
                         if (rst_n && active()) { logEv( "actr", 0 ); }
                     }
-                    // This observer and the BFM wake in the same falling-edge
-                    // delta, in either order. Reading a delta later sees the
-                    // BFM's offer whichever ran first.
+                    // The BFM offers or withdraws a beat at the sample point,
+                    // one step before this falling edge, so the observer sees
+                    // the result here.
                     wait( clk.negedge_event() );
                     wait( SC_ZERO_TIME );
                     if (resetEdge && active()) { logEv( "rstact", 0 ); }

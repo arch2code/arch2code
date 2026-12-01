@@ -31,6 +31,10 @@ public:
     virtual void read( T& ) = 0;
     virtual T read() = 0;
     virtual void readClocked( T& ) = 0;  // for multi cycle channels, gets one burst
+    // Blocks until a beat is offered and copies it without taking it. A later
+    // read() or readClocked() takes it. A model calls this to look at a request
+    // before it accepts it.
+    virtual void peek( T& ) = 0;
     virtual uint8_t * getReadPtr(void) = 0;
     virtual int getReadCycle(void) = 0;
     virtual bool get_rdy() const = 0;
@@ -190,6 +194,7 @@ public:
     }
     virtual uint8_t * getWritePtr(void) override;
 
+    virtual void peek( T& ) override;
     virtual bool get_rdy() const override
     { return ( m_ready ); }
     virtual const sc_event& readEnteredEvent() const override { return m_read_entered_event; }
@@ -281,6 +286,7 @@ protected:
     sc_port_base* m_writer; // used for static design rule checking
     bool m_ready = false;   // can we write the value
     bool m_valid = false;   // can we read the value
+    sc_event m_valid_event; // m_valid rose, for peek()
     bool m_value_written = false; // does m_value contain data not this is seperated from the ready/valid for optimization of the task switches
     bool m_offered = false; // m_value is a beat the RTL holds, and no write() has sent it yet
     bool m_wait_event = false;
@@ -426,6 +432,7 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     m_value = val_;
     m_valid = true;
     m_offered = false;
+    m_valid_event.notify();
     // for external arb case, the reader is scanning isActive() rather than
     // waiting on m_channel_sync_event, so it must be notified separately
     if (m_external_arb) {
@@ -539,12 +546,38 @@ void rdy_vld_channel<T>::readClocked( T& val_)
     }
 }
 
+// A burst beat after the first is already in the read buffer, so it returns
+// at once. Otherwise peek waits for a writer or a BFM's offer, and the first
+// beat of a burst comes from the writer's buffer.
+template <class T>
+void rdy_vld_channel<T>::peek( T& val_ )
+{
+    if (m_multicycle == nullptr) {
+        while (!offered(val_)) {
+            sc_core::wait(m_valid_event);
+        }
+        return;
+    }
+    if (!m_multicycle->isNewReadTransaction()) {
+        val_ = m_read_value;
+        m_multicycle->copyReadData(m_get_struct_value ? m_read_value.getStructValue() : m_read_context, (uint8_t *)&val_);
+        return;
+    }
+    while (!m_valid) {
+        sc_core::wait(m_valid_event);
+    }
+    val_ = m_value;
+    int64_t tag = m_get_struct_value ? m_value.getStructValue() : m_write_context;
+    memcpy((uint8_t *)&val_, m_multicycle->getWritePtr(tag), sizeof(T));
+}
+
 template <class T>
 void rdy_vld_channel<T>::offer( const T& val_ )
 {
     m_value = val_;
     m_valid = true;
     m_offered = true;
+    m_valid_event.notify();
     if (m_external_arb) {
         m_external_event_ptr->notify(SC_ZERO_TIME);
     }

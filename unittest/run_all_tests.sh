@@ -716,6 +716,12 @@ python3 test_registered_fifo.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: rdy_vld peek() shows the next beat without taking it, model to model and through the src BFM"
+echo "------------------------------------------------------------------------"
+python3 test_rdy_vld_peek.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: dst BFM pins change only in the high phase; a ready lowered after the sample point fails the run"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_pin_timing.py || FAILED=1

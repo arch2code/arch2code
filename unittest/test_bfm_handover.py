@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
-"""A BFM hands each beat over at the RTL's handshake edge, with no beat of its own.
+"""A BFM moves each beat between the model and the RTL with no beat of its own.
 
-Rule 1, no hidden buffer. Model to RTL (dst): the model's write returns in the
-timestep of the edge where the RTL samples vld && rdy, so write returns never
-run ahead of handshakes. RTL to model (src): the RTL sees rdy high at an edge
-only if the model was already blocked in read() before that edge, and each
+The BFMs follow the sample-point contract. The sample point is one
+time-resolution step before the falling edge. A dst BFM drives a model call
+only while the clock is high: at once if the call reaches it then, or one step
+after the next rising edge if the call comes while the clock is low.
+
+Rule 1, no hidden buffer. Model to RTL (dst): the model's write returns at the
+sample point of the clock whose closing edge is the handshake, where vld and
+rdy are both high and the transfer is certain. A write never returns ahead of
+that sample point. RTL to model (src): the RTL sees rdy high at an edge only
+if the model called read() by the sample point before that edge, and each
 read returns at its handshake.
 
-Rule 2, no lost throughput and no added clock. With the RTL always ready, or
-the model reading back to back, there is one handshake per clock. dst drives
-vld in the timestep of the model's send and the RTL takes the first beat at
-the next edge. src hands the first beat over at the first edge after the
-model calls read() with vld up. A read that starts in an edge's own timestep
-reaches the RTL at the next edge, so the RTL takes the beat there.
+Rule 2, no lost throughput. With the RTL always ready, or the model reading
+back to back, there is one handshake per clock. dst drives vld at once if the
+model sends while the clock is high, and the RTL takes the first beat at the
+next edge. A send made while the clock is low, which includes one after the
+sample point and one in an edge's own timestep before the clock changes, goes
+on the pins one step after the next rising edge and costs that clock. src
+hands the first beat over at the first edge after vld rises and the model's
+read() starts by the sample point; a read() after the sample point raises rdy
+one step after the next edge.
 
 A src model that waits on setExternalEvent() and reads only an active port
 (rtl=arb) must not deadlock, and moves as fast as a model that waits in
-read(). The BFM offers it a beat at the falling edge after vld rises, so the
+read(). The BFM offers it a beat at the sample point after vld rises, so the
 RTL takes the first beat at the next rising edge. In rtl=arbreset such a
 model must not see a beat that reset took off the wire, and in rtl=arbdrop a
 beat the RTL dropped with no handshake. rtl=arbdroplate drops it after the
-falling edge, so the BFM withdraws it at the rising edge instead.
+sample point, so the BFM withdraws it at the rising edge instead.
 
 Every run also checks that it ends without a hang or a Q_ASSERT, that order
 holds and no beat is lost, and, with no delay, that no model call returns on
@@ -31,8 +40,9 @@ request as vld and ack as rdy; their src handshake must follow the model's
 ack, on the next edge.
 
 memory, apb and ahb run four operations each way. Each is served once with
-the right data, a dst call that waits returns at its completion edge and a
-posted write at its call, a src completes on the edge after the model, and
+the right data, a dst call that waits returns at the sample point before its
+completion edge (a memory read at the sample point after its access edge) and
+a posted write at its call, a src completes on the edge after the model, and
 first-write and first-read latency and throughput meet the protocol minimum.
 The mid-run reset meets an operation in flight. In error runs an apb PSLVERR
 or ahb HRESP ERROR reaches the model, or the RTL, on its own transfer and not
@@ -132,7 +142,7 @@ CASES += [Case(f, 'src', 'arbreset', 25, 'allowed', d) for f in ('rv', 'axis', '
 # The same busy model, with an RTL that lowers vld on an offered beat for two
 # edges, with no handshake.
 CASES += [Case(f, 'src', 'arbdrop', 25, 'allowed', 0) for f in ('rv', 'axis', 'ar', 'aw')]
-# The same, with vld lowered after the falling edge that offered the beat.
+# The same, with vld lowered after the sample point that offered the beat.
 CASES += [Case(f, 'src', 'arbdroplate', 25, 'allowed', 0) for f in ('rv', 'axis', 'ar', 'aw')]
 CASES += [Case(f, dr, m, 0, 'allowed', d) for f in BUS for dr in BUS_MODES for m in BUS_MODES[dr] for d in DELAYS
           if not (m == 'error' and f == 'mem') and not (m == 'slow' and f == 'mem' and dr == 'dst')
@@ -255,6 +265,8 @@ ACK_BFMS = (
 # the sample point where an _ack src BFM takes a request.
 ACK_SRC_RESET = ("takes the request at the sample point, one step before the falling edge where reset asserts, so "
                  "the model has a request the RTL drops at the reset edge. Only power-on reset is supported")
+ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the request taken at the 74999 ps sample "
+                         "point, one step before reset asserts at 75000 ps, reaches the model at 89999 ps, inside reset")
 for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'dst', DST_RULE_1, inReset, None, f"{dstLines} {RESET_DST}"),
@@ -262,7 +274,7 @@ for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
         XFail((fam,), 'src', (ORDER,), lambda c: inReset(c) and c.delay == 0, srcOrder, f"{srcLine} {ACK_SRC_RESET}"),
         XFail((fam,), 'src', (ACK_RULE_1, ACK_RETURN), lambda c: inReset(c) and c.delay == 0, 'count',
               f"{srcLine} {ACK_SRC_RESET}"),
-        XFail((fam,), 'src', (RESET_CALL,), resetDelayed, None, f"{srcLine} {ACK_SRC_RESET}"),
+        XFail((fam,), 'src', (RESET_CALL,), resetDelayed, None, f"{srcLine} {ACK_SRC_RESET_DELAYED}"),
     ]
 
 MEM_RESET = "reads rst_n only before the first reset, never in its loop"
@@ -392,7 +404,8 @@ def handshakeChecks(case, ev, output):
     hs, calls, rets, vld = (ev.get(k, []) for k in ('hs', 'call', 'ret', 'vld'))
     if case.rtl == 'arbreset':
         r0 = min(t for _, t in ev['rst'])
-        # The model sees the beat active half a clock before the reset edge.
+        # The BFM offers the beat at the sample point, so the model sees it
+        # active at the falling edge, half a clock before the reset edge.
         check(case, 'the reset meets a beat offered to the model',
               r0 in {t for _, t in ev.get('rstvld', [])} - {t for _, t in ev.get('rsths', [])}
               and r0 - PERIOD // 2 in {t for _, t in ev.get('act', [])},
@@ -401,9 +414,10 @@ def handshakeChecks(case, ev, output):
         check(case, 'an arbitrating reader sees no beat reset took off the wire', not ev.get('rstact'),
               f"isActive() mid-clock after a reset edge at {[t for _, t in ev.get('rstact', [])]}")
     if case.rtl == 'arbdrop':
-        # The model sees the beat active half a clock before the RTL lowers
-        # vld. The BFM sees vld low at the next falling edge and withdraws
-        # the beat, so it is not active then.
+        # The model sees the beat active at the falling edge, half a clock
+        # before the RTL lowers vld. The BFM sees vld low at the next sample
+        # point and withdraws the beat, so it is not active at that falling
+        # edge.
         drops, act = ev.get('drop', []), {t for _, t in ev.get('act', [])}
         check(case, 'the RTL drops a beat offered to the model', bool(drops) and drops[0][1] - PERIOD // 2 in act,
               f"drops {drops}, active {sorted(act)}")
@@ -413,12 +427,13 @@ def handshakeChecks(case, ev, output):
                   f"drop at {drops[0][1]}, active at {gap}: {gap in act}")
     if case.rtl == 'arbdroplate':
         # The model sees the beat active at the falling edge before the RTL
-        # lowers vld. The BFM sees vld low at the next rising edge and
+        # lowers vld, after the sample point. The BFM sees vld low at the
+        # next rising edge and
         # withdraws the beat, so it is not active just after that edge.
         drops, act = ev.get('drop', []), {t for _, t in ev.get('act', [])}
         actr = {t for _, t in ev.get('actr', [])}
         offered = drops[0][1] // PERIOD * PERIOD + PERIOD // 2 if drops else None
-        check(case, 'the RTL drops a beat offered to the model after the falling edge',
+        check(case, 'the RTL drops a beat offered to the model after the sample point',
               bool(drops) and drops[0][1] > offered and offered in act, f"drops {drops}, active {sorted(act)}")
         if drops:
             edge = nextEdge(drops[0][1])

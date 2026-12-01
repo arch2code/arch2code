@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The rdy_vld BFMs hand each beat over at the RTL's handshake edge, on a Verilated FIFO.
+"""The rdy_vld BFMs move each beat to and from a Verilated FIFO under the sample-point contract.
 
 test_bfm_handover.py drives the BFMs against RTL written in C++. This test runs
 them against Verilated RTL. `unittest/fixtures/bfm-vl-handover` has a model
@@ -12,8 +12,10 @@ it up, and its in.rdy follows its fill level only.
 The rule any BFM fix keeps: no lost throughput, no added clock of latency,
 back-to-back beats one per clock, and the first beat's vld driven in the
 timestep of the model's send. A send returns at the sample point, one step
-before the falling edge ahead of the handshake, as the BFM contract sets. The model logs every call and return with its
-simulation time. `--vlTrace` gives the RTL pins, and the handshakes are the
+before the falling edge ahead of the handshake, as the BFM contract sets.
+Every send here is made while the clock is high, so none pays the extra
+clock of a send made after the sample point. The model logs every call and
+return with its simulation time. `--vlTrace` gives the RTL pins, and the handshakes are the
 posedges where vld and rdy were both high just before the edge.
 
 Runs, picked with BVH_MODE:
