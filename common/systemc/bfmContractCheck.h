@@ -296,10 +296,16 @@ struct bfmSameClockAnswer {
     // An answer the model gives while the clock is high goes on the pins at
     // once, before the falling edge. A later one goes on them one step after
     // the next rising edge, so the pins never change between a falling edge
-    // and the rising edge after it.
+    // and the rising edge after it. One that comes in the timestep of a rising
+    // edge, after the clock rose, also waits one step: an HDL simulator may
+    // run the RTL's edge processes after it in that timestep, and they must
+    // not see the new pins. posedge() covers the delta where the clock rose,
+    // and rise_, which the BFM's edge method sets, the deltas after it.
     void waitDrivePoint(const sc_in<bool> &clk) {
         if (!clk.read()) {
             wait(clk.posedge_event());
+            wait(sc_get_time_resolution());
+        } else if (clk.posedge() || sc_time_stamp() == rise_) {
             wait(sc_get_time_resolution());
         }
         driving();

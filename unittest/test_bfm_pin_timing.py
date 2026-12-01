@@ -26,8 +26,10 @@ standing in for the RTL, outside UVM, and expects:
 - with a model writer that sends in the high phase, the same BFMs put the
   burst's first beat on the pins at once, so the fix costs no clock;
 - a memory_dst_bfm puts a read the model makes in the low phase on the
-  pins one step after the next rising edge, and one made in the high phase
-  at once;
+  pins one step after the next rising edge, one made in the high phase at
+  once, and one made in a rising edge's timestep, after the clock rose, one
+  step after that edge, so an HDL edge process in that timestep cannot see
+  it;
 - a push_ack dst BFM that raises push at its own sample point, because a
   src BFM handed the model its input there, against a destination whose ack
   follows push combinationally, as a UVM same-clock responder's does, reads
@@ -298,11 +300,18 @@ SC_MODULE( memPhase )
     }
     void watch() { if (hdl.enable.read()) rise.push_back( ps() ); }
     void memory() { if (hdl.enable) hdl.read_data = bv( 300 + hdl.addr.read().to_uint64() ); }
+    // Read 2 comes from a thread woken by the rising edge at 400 ns, after
+    // the clock rose, in that edge's timestep.
     void model()
     {
-        for (int k = 0; k < 2; k++) {
-            wait( sc_time( 300 + 50 * k, SC_NS ) - sc_time_stamp() );
-            wait( k == 0 ? 7 : 2, SC_NS );
+        for (int k = 0; k < 3; k++) {
+            if (k < 2) {
+                wait( sc_time( 300 + 50 * k, SC_NS ) - sc_time_stamp() );
+                wait( k == 0 ? 7 : 2, SC_NS );
+            } else {
+                wait( sc_time( 395, SC_NS ) - sc_time_stamp() );
+                wait( clk.posedge_event() );
+            }
             sent.push_back( ps() );
             wordSt a, d;
             a.w = k;
@@ -570,9 +579,11 @@ def test_bfm_pin_timing():
         mm = re.search(r'^rec mem (.*)$', output, re.M)
         mem = dict(re.findall(r'(\w+)=([\d,]*)', mm.group(1))) if mm else {}
         sent, rise = nums(mem, 'sent'), nums(mem, 'rise')
-        check(sent == [307000, 352000] and rise == [310001, 352000] and mem.get('data') == '300,301,',
+        check(sent == [307000, 352000, 400000] and rise == [310001, 352000, 400001]
+              and mem.get('data') == '300,301,302,',
               f"memory: a read made in the low phase drives enable one step after the next rising edge, one made in "
-              f"the high phase at once, and both return their data (sent={sent} rise={rise} data={mem.get('data')})")
+              f"the high phase at once, one made in a rising edge's timestep after the clock rose one step after "
+              f"that edge, and all return their data (sent={sent} rise={rise} data={mem.get('data')})")
         mf = re.search(r'^rec follow (.*)$', output, re.M)
         fol = dict(re.findall(r'(\w+)=([\d,]*)', mf.group(1))) if mf else {}
         pushed, taken = nums(fol, 'pushed'), nums(fol, 'taken')

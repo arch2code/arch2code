@@ -456,19 +456,24 @@ def handshakeChecks(case, ev, output):
         # A burst crosses the ping-pong buffer as one transaction. The dst
         # BFM takes it from the writer when the first beat goes on the pins
         # and reads the other beats from the buffer, so the write that ends a
-        # burst returns there. The src BFM writes the beats into the buffer
-        # and hands the transaction over with the last one.
+        # burst returns there. A burst taken in the timestep of a rising edge
+        # goes on the pins one step later, so its write returns one step
+        # before the pins change. The src BFM writes the beats into the
+        # buffer and hands the transaction over with the last one.
         starts = range(0, BEATS, BURST)
         if case.dir == 'dst':
             firstVld = {}
             for v, t in vld:
                 firstVld.setdefault(v, t)
-            name, got, want = ('a burst write returns as its first beat goes on the pins',
+            name, got, want = ('a burst write returns as its first beat goes on the pins, or one step before '
+                               'when the pins change one step after an edge',
                                [rets[k + BURST - 1][1] for k in starts], [firstVld.get(k) for k in starts])
+            ok = all(w is not None and (g == w or (g == w - STEP and w % PERIOD == STEP)) for g, w in zip(got, want))
         else:
             name, got, want = ('a burst read returns at the handshake of its last beat',
                                [rets[k][1] for k in starts], [hsTimes[k + BURST - 1] for k in starts])
-        check(case, name, got == want, f"returns {got}, handshakes {want}")
+            ok = got == want
+        check(case, name, ok, f"returns {got}, handshakes {want}")
     if judged and case.dir == 'dst':
         # A dst BFM completes the model's write at the sample point before the
         # edge that transfers the beat, where the transfer is certain, or at

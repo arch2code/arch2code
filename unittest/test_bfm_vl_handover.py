@@ -11,11 +11,12 @@ it up, and its in.rdy follows its fill level only.
 
 The rule any BFM fix keeps: no lost throughput, no added clock of latency,
 back-to-back beats one per clock, and the first beat's vld driven in the
-timestep of the model's send. A send returns at the sample point, one step
-before the falling edge ahead of the handshake, as the BFM contract sets.
-Every send here is made while the clock is high, so none pays the extra
-clock of a send made after the sample point. The model logs every call and
-return with its simulation time. `--vlTrace` gives the RTL pins, and the handshakes are the
+timestep of the model's send, or one step after a send on a rising edge. A
+send returns at the sample point, one step before the falling edge ahead of
+the handshake, as the BFM contract sets. Every send here is made in a high
+phase or on a rising edge, so none pays the extra clock of a send made after
+the sample point. The model logs every call and return with its simulation
+time. `--vlTrace` gives the RTL pins, and the handshakes are the
 posedges where vld and rdy were both high just before the edge.
 
 Runs, picked with BVH_MODE:
@@ -84,7 +85,7 @@ SIGNALS = ('in_vld', 'in_rdy', 'out_vld', 'out_rdy', 'clk', 'rst_n')
 # The checks, by name. Two runs use the same words only where they check the same thing.
 RUN_CLEAN = "run exits 0 with no Q_ASSERT"
 COMPLETE = "every beat is sent, returned, handshaken and received"
-FIRST_VLD = "first beat's vld rises in the timestep of the send"
+FIRST_VLD = "first beat's vld rises in the timestep of the send, or one step after a send on an edge"
 FIRST_EDGE = "the RTL takes the first beat at the first edge after the send"
 SEND_RETURN = "send returns at the sample point before the RTL's handshake edge"
 RTL_LATENCY = "the FIFO gives a beat up one clock after it takes it"
@@ -275,7 +276,10 @@ def checkRecvEdge(mode, recv, outHs):
 def singleChecks(log, changes, inHs, outHs, mode='single'):
     call, ret, recv = log['src call'][0][1], log['src ret'][0][1], log['snk recv'][0][1]
     vld = firstChange(changes, 'in_vld', 1)
-    check(mode, FIRST_VLD, vld == call, f"send at {call} ps, vld rose at {vld} ps")
+    # A send in the timestep of a rising edge goes on the pins one step after
+    # it, so the RTL cannot sample it at that edge on any simulator.
+    want = call + STEP if call % PERIOD == 0 else call
+    check(mode, FIRST_VLD, vld == want, f"send at {call} ps, vld rose at {vld} ps, expected {want} ps")
     check(mode, FIRST_EDGE, inHs[0] == nextEdge(call), f"send at {call} ps, RTL took the beat at {inHs[0]} ps")
     if ret == call:
         how = 'at the call'
