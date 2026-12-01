@@ -259,7 +259,9 @@
     // A good pipe of depth 8 under random sink ready and random input gaps,
     // with all three rules on. The sink's ready-low clocks never count: not
     // as gap, not against the lag, and the refusals of a full pipe on the
-    // clocks the sink stalls the output are excluded.
+    // clocks the sink stalls the output are excluded. The lag can read below
+    // the pipe's 5 by the input gaps inside the pipe when a hold begins,
+    // which vary with the seed, so only a lag above 5 fails.
     class rt_rv_good_test extends lb_rt_rv_base;
         `uvm_component_utils(rt_rv_good_test)
 
@@ -284,7 +286,7 @@
 
         virtual function void check();
             if (rt.units_checked() != 4) `uvm_error("LB_RT", $sformatf("%0d units checked, expected 4", rt.units_checked()))
-            if (rt.worst_lag() != 5) `uvm_error("LB_RT", $sformatf("worst lag %0d, expected the pipe's 5", rt.worst_lag()))
+            if (rt.worst_lag() > 5) `uvm_error("LB_RT", $sformatf("worst lag %0d, expected at most the pipe's 5", rt.worst_lag()))
         endfunction
     endclass : rt_rv_good_test
 
