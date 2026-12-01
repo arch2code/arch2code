@@ -14,6 +14,7 @@ module;
 #include <iostream>
 #include <string>
 #include "q_assert.h"
+#include "bfmContractCheck.h"
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmVlHandover_bvhSrc.block;
 import bfmVlHandover_bvhSrc.base;
@@ -67,6 +68,22 @@ bvhSrc::bvhSrc(sc_module_name blockName, const char * variant, blockBaseMode bbM
     SC_THREAD(send);
 };
 
+// Waits for the first rising edge after `near`, a time 3 ns before the edge
+// meant, so the times hold on any clock phase. The Verilated wrapper's clock
+// rises at k x 10 ns, and a 4-state wrapper's clock starts low and rises at
+// 5 + k x 10 ns. near falls inside a clock phase on both. The port's channel
+// is served by the BFM of the Verilated FIFO, whose clock this waits on.
+inline void waitEdgeAfter(const char *who, sc_interface *chnl, const sc_time &near)
+{
+    wait(near - sc_time_stamp());
+    const sc_in<bool> *clk = bfmClocks::of(chnl);
+    Q_ASSERT_CTX_MSG(clk != nullptr, who, "no BFM serves the port; run with --vlInst", "");
+    if (clk == nullptr) {
+        return;
+    }
+    wait(clk->posedge_event());
+}
+
 // BVH_MODE picks the run, see test_bfm_vl_handover.py. Every call and return is
 // logged with its simulation time in picoseconds. A beat carries its index.
 void bvhSrc::send(void)
@@ -84,11 +101,14 @@ void bvhSrc::send(void)
         return;
     }
     const unsigned beats = (mode == "single" || mode == "poweron") ? 1 : 16;
-    // 103 ns is 3 ns after a clock edge, and 73 ns after reset releases, so the
-    // BFM is already waiting for a beat. BVH_ON_EDGE moves the send onto the
-    // edge at 100 ns.
+    // The send is 3 ns after the rising edge at 100 ns (105 ns on a clock
+    // that starts low), long after reset releases, so the BFM is already
+    // waiting for a beat. BVH_ON_EDGE moves the send onto that edge.
     if (mode != "poweron") {
-        wait(sc_time(103, SC_NS) - (std::getenv("BVH_ON_EDGE") ? sc_time(3, SC_NS) : SC_ZERO_TIME));
+        waitEdgeAfter(name(), out.get_interface(), sc_time(97, SC_NS));
+        if (!std::getenv("BVH_ON_EDGE")) {
+            wait(sc_time(3, SC_NS));
+        }
     }
     for (unsigned k = 0; k < beats; k++) {
         bvhBeat beat;
