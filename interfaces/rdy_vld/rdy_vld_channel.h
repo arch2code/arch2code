@@ -547,8 +547,10 @@ void rdy_vld_channel<T>::readClocked( T& val_)
 }
 
 // A burst beat after the first is already in the read buffer, so it returns
-// at once. Otherwise peek waits for a writer or a BFM's offer, and the first
-// beat of a burst comes from the writer's buffer.
+// at once. Otherwise peek waits for a writer or a BFM's offer. The first beat
+// of a written burst comes from the writer's buffer. A src BFM offers a
+// burst's first beat as the RTL holds it, before it writes any beat, so the
+// writer's buffer is not set up yet and the offered value is that beat.
 template <class T>
 void rdy_vld_channel<T>::peek( T& val_ )
 {
@@ -567,6 +569,9 @@ void rdy_vld_channel<T>::peek( T& val_ )
         sc_core::wait(m_valid_event);
     }
     val_ = m_value;
+    if (m_offered) {
+        return;
+    }
     int64_t tag = m_get_struct_value ? m_value.getStructValue() : m_write_context;
     memcpy((uint8_t *)&val_, m_multicycle->getWritePtr(tag), sizeof(T));
 }
