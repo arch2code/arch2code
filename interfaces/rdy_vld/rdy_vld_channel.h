@@ -518,6 +518,13 @@ void rdy_vld_channel<T>::readClocked( T& val_)
     // detect if we need to perform a transaction
     if (m_multicycle->isNewReadTransaction()) {
         read(m_read_value); // perform transaction
+        // The writer may have declared its side cycle based while this read
+        // waited, which drops the tracker (setCycleTransaction): the beat
+        // came as a plain transaction then, so it is the value.
+        if (m_multicycle == nullptr) {
+            val_ = m_read_value;
+            return;
+        }
         m_value_written = true; //override the transactional read setting of value being valid to ensure writer waits
         if (m_get_struct_value) {
             tag = m_read_value.getStructValue();
