@@ -361,6 +361,9 @@ public:
 
     // receiver interfaces
     virtual void receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW>& ) = 0;
+    // The address waiting at the port, without taking it: a block that must set
+    // up before it accepts reads the request here first.
+    virtual void peekAddr( axiWriteAddressSt<A, AWU, ID, IDW>& ) = 0;
     virtual void receiveData( axiWriteDataSt<D, S, WU, ID, IDW>& ) = 0;
     virtual void receiveDataCycle(  axiWriteDataSt<D, S, WU, ID, IDW>& ) = 0;  // for multi cycle channels, gets one burst
     virtual void sendResp( const axiWriteRespSt<BU, ID, IDW>& ) = 0;
@@ -516,6 +519,7 @@ public:
 
     // in interfaces
     virtual void receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW>& ) override;
+    virtual void peekAddr( axiWriteAddressSt<A, AWU, ID, IDW>& ) override;
     virtual void receiveData( axiWriteDataSt<D, S, WU, ID, IDW>& ) override;
     virtual void receiveDataCycle( axiWriteDataSt<D, S, WU, ID, IDW>& ) override;
     virtual void sendResp( const axiWriteRespSt<BU, ID, IDW>& ) override;
@@ -698,6 +702,12 @@ template <class A, class D, class S, class AWU, class WU, class BU, class ID, un
 inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW> &addr_ )
 {
     m_addr_in->read(addr_);
+}
+
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::peekAddr( axiWriteAddressSt<A, AWU, ID, IDW> &addr_ )
+{
+    m_addr_in->peek(addr_);
 }
 
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>

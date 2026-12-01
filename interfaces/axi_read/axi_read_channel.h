@@ -263,6 +263,9 @@ public:
 
     // blocking read
     virtual void receiveAddr( axiReadAddressSt<A, ARU, ID, IDW>& ) = 0;
+    // The address waiting at the port, without taking it: a block that must set
+    // up before it accepts reads the request here first.
+    virtual void peekAddr( axiReadAddressSt<A, ARU, ID, IDW>& ) = 0;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>& ) = 0;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>&, int burst_count ) = 0;
     virtual void sendDataCycle( const axiReadRespSt<D, RU, ID, IDW>& ) = 0;
@@ -401,6 +404,7 @@ public:
 
     // in interfaces
     virtual void receiveAddr( axiReadAddressSt<A, ARU, ID, IDW>& ) override;
+    virtual void peekAddr( axiReadAddressSt<A, ARU, ID, IDW>& ) override;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>& ) override;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>&, int burst_count ) override;
     virtual void sendDataCycle( const axiReadRespSt<D, RU, ID, IDW>& ) override;
@@ -538,6 +542,12 @@ template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveAddr( axiReadAddressSt<A, ARU, ID, IDW> &addr_ )
 {
     m_addr_in->read(addr_);
+}
+
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::peekAddr( axiReadAddressSt<A, ARU, ID, IDW> &addr_ )
+{
+    m_addr_in->peek(addr_);
 }
 
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>

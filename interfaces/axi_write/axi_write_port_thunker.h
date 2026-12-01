@@ -181,6 +181,12 @@ private:
             this->m_up->receiveAddr( up );
             copyAddr( addr_, up );
         }
+        void peekAddr( DownAddr& addr_ ) override
+        {
+            UpAddr up;
+            this->m_up->peekAddr( up );
+            copyAddr( addr_, up );
+        }
         void receiveData( DownData& data_ ) override
         {
             UpData up;
