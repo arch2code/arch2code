@@ -86,6 +86,24 @@ What this means for common layouts:
     router, no registers and one register consumer inside is an ordinary
     passthrough (§11).
 
+### A register that starts a command
+
+A firmware command that another block carries out uses two registers, both on
+the block that issues the request to it:
+*   **The command register is `regType: ext`.** The write completes in its own
+    access. The block takes the command into a flop, sets busy and issues the
+    request. A write that arrives while busy is dropped, and with `regBusErrorResponses` (§7) it
+    also gets PSLVERR.
+*   **The response register is `regType: ro`.** It shows busy, done and the
+    result. The block writes it when the answer returns.
+*   **The answer also sets a done interrupt cause.** Firmware takes the
+    interrupt, reads the result and clears the cause. `design-architecture.md` §3, "`status`
+    carries state, never control", covers the interrupt level.
+
+Both registers are in the YAML register map, so the register database, the
+docs and the firmware headers are generated. `rtl-registers.md` §5 shows the
+RTL and `systemc-core.md` §3 the model.
+
 ---
 
 ## 2. Recipe

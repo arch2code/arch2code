@@ -114,6 +114,42 @@ assign extA.pslverr = (extA.wdata.fa == 8'hEE); // refuse this value
 The model returns the same error from a handler set on the register, for
 example `extA.setWriteErrorHandler([](uint64_t, uint32_t v) { return (v >> 24) == 0xEE; });`.
 
+#### A register that starts a command
+Take the command into a flop, run it, and report the result in an `ro` register (`design-register-decode.md` §1, "A register that starts a command"). Here `cmd` is an `ext` register of `cmdSt`, `rsp` is an `ro` register of `rspSt` with fields `busy`, `done` and `result`, and `doCmd` is a `req_ack_if.src` port to the block that carries out the command. `doCmd.rdata` and `rsp.result` are both `resultSt`. The example is for a project with `regBusErrorResponses`, so it drives `cmd.pslverr`:
+
+```systemverilog
+`DFF_INST(logic, busy)
+`DFF_INST(logic, done)
+`DFF_INST(cmdSt, cmdQ)
+`DFF_INST(resultSt, resultQ)
+
+always_comb begin
+    n_busy    = busy;
+    n_done    = done;
+    n_cmdQ    = cmdQ;
+    n_resultQ = resultQ;
+    if (|cmd.write && !busy) begin
+        // Take the command. The write completes in this access.
+        n_busy = 1'b1;
+        n_done = 1'b0;
+        n_cmdQ = cmd.wdata;
+    end else if (doCmd.req && doCmd.ack) begin
+        // The answer came back. Report it.
+        n_busy    = 1'b0;
+        n_done    = 1'b1;
+        n_resultQ = doCmd.rdata;
+    end
+end
+
+assign doCmd.req   = busy;
+assign doCmd.data  = cmdQ;
+assign cmd.rdata   = cmdQ;
+assign cmd.pslverr = busy;   // refuse a command while one is running
+assign rsp.data    = '{busy: busy, done: done, result: resultQ};
+```
+
+`busy` falls at the handshake edge, so `doCmd.req` ends with the handshake. A write in the handshake clock still sees `busy` and is refused, and firmware that waits for done never writes then. `done` stays high until the next command write. Set the block's done interrupt cause in the same branch as the answer.
+
 ### 6. Unused memory ports
 A block-side memory port your RTL does not use, such as the read port of a table only firmware touches, still needs driving. Tie it off after the generated region:
 
