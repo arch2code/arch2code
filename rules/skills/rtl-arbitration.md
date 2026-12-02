@@ -103,3 +103,33 @@ lockLocation #(
     .*
 );
 ```
+
+### Combinational grants and boundary readies
+`rrArb` `gnt`, `vldAckArb` `arbAck`, and `memArb` `rdAck` and `wrAck` are combinational. Each follows the requests in the same clock. Inside a block that is fine. Driving a boundary ready or ack straight from one of them breaks the boundary rule in `rtl-interfaces.md`, section 5. A request on one port could then lower the ready of another port after its beat was taken.
+
+Register the grant instead. Hold it in a flop, so a port's ready changes only at a clock edge, and keep it with one port at all times:
+*   Drive each port's ready from the grant flop. On an `_ack` port, use `ack = <grant flop> && <own request>`, because `ack` is high only while the request is high (`rtl-interfaces.md`, section 4). A `pop_ack` or `req_ack` port must also have its `rdata` ready in that cycle. If it cannot, ack one clock later.
+*   At each edge, hand the grant to the next waiting port. If no other port is waiting, leave it where it is.
+
+The holder's ready is already high, so a holder that streams alone loses no clock. Ports that all wait take turns at one beat per clock. With two ports, a port that does not hold the grant waits one clock for it. Two ports need only one flop:
+
+```systemverilog
+// inA and inB are rdy_vld_if.dst ports of cmdSt. beatVld and beatData go to
+// logic that accepts every cycle.
+logic beatVld;
+cmdSt beatData;
+
+// gntB low: port A holds the grant. gntB high: port B holds it.
+`DFF_INST(logic, gntB)
+
+always_comb begin
+    inA.rdy  = !gntB;
+    inB.rdy  = gntB;
+    beatVld  = gntB ? inB.vld  : inA.vld;
+    beatData = gntB ? inB.data : inA.data;
+    // At the edge, hand the grant to the other port if it is waiting.
+    n_gntB   = gntB ? !inA.vld : inB.vld;
+end
+```
+
+For more ports, hold the grant as a one-hot flop. Compute the next holder with `rrArb`, with `req` set to the valids of every port but the holder. Load it at the edge when that `rrArb` has a grant. Tie `next` low. `rrArb`'s pointer then follows its grant, which is the new holder, so the order is plain round robin. A waiting port gets the grant within N-1 clocks. Pulsing `next` on the load would step the old pointer instead, the first-cycle case in section 1, and one port could win twice while another waits.

@@ -133,3 +133,4 @@ Run `make lint` from the project's `rtl/` directory until it is clean. Lint need
 *   Never edit between `GENERATED_CODE_BEGIN` and `GENERATED_CODE_END`.
 *   Use a flop macro for every flop. Use the bare form on the default clock and `_DOM` on any other clock (`rtl-core.md`).
 *   Use `logic` and `always_comb`.
+*   Do not port a model that checks port B before it reads port A as a combinational interlock, where B's request holds off A's ready in the same clock. Port that decision as registered state, such as a busy flop or a registered grant (`rtl-interfaces.md`, section 5).
