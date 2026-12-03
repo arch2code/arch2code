@@ -46,7 +46,9 @@ and pinned here so a future edit that weakens it is visible:
 - `ahb` runs manager and subordinate with one thread for addresses, which
   carry a write's data, and one for responses. The subordinate answers each
   transfer only after the next address has crossed the adapter, and checks
-  that it has. Every fourth transfer returns ERROR.
+  that it has. Every fourth transfer returns ERROR. The manager locks one
+  transfer, so its lock bit, the subordinate's lock level and one release,
+  seen before the next transfer, must cross the adapter.
 
 `fixtures/thunker-runtime/axi_thunker_runtime.cpp` does the same for `axi_read` and
 `axi_write`. Each case runs one traffic pattern through a thunker and again over a
@@ -102,7 +104,7 @@ LIBS = ['-ldl', '-lrt', '-lsystemc', '-pthread']
 # two axi_read/axi_write harnesses with the optional parameters. Pinned so a
 # harness that stopped being constructed fails here rather than reducing the
 # evidence silently.
-EXPECTED_CHECKS = 1197
+EXPECTED_CHECKS = 1209
 # Twenty-eight axi_read and fifty axi_write cases, each with its direct-connection
 # control run.
 AXI_EXPECTED_CASES = 78

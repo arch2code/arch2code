@@ -1769,7 +1769,8 @@ struct axiWriteConsumerHarness : sc_core::sc_module
 // responses. The subordinate answers transfer N only after it has taken the
 // address of transfer N+1, so the two overlap across the adapter. data_t
 // crosses as write data, inside the address call, toward the subordinate and
-// as read data back.
+// as read data back. The manager locks transfer 1 alone, so its lock bit, the
+// level and exactly one release, seen before transfer 2, cross the adapter.
 // ===========================================================================
 template <class UpA, class UpD, class DownA, class DownD, bool DirectAddr, bool DirectData>
 struct ahbChecks
@@ -1787,8 +1788,26 @@ struct ahbChecks
         a.hsize = 2;
         a.hburst = AHBBURST_INCR4;
         a.hprot = (_ahbProtT)( t & 0xF );
-        a.hmastlock = ( t == 1 );
         return a;
+    }
+
+    template <class Out, class Addr, class D>
+    static void managerAddr( Out& out )
+    {
+        for (int t = 0; t < 2 * TRANSFERS; ++t) {
+            if (t == 1) out.hmastLock();
+            out.sendAddr( addrOf<Addr>( t ), wdataOf<D>( t ), std::nullopt );
+            if (t == 1) out.hmastUnlock();
+        }
+    }
+
+    template <class In>
+    static void countUnlocks( In& in, int& unlocks )
+    {
+        while (true) {
+            wait( in.hmastUnlockEvent() );
+            ++unlocks;
+        }
     }
 
     template <class Addr>
@@ -1800,7 +1819,6 @@ struct ahbChecks
         expectEqual( label, a.hsize, 2u );
         expectEqual( label, a.hburst, AHBBURST_INCR4 );
         expectEqual( label, a.hprot, (std::uint32_t)( t & 0xF ) );
-        expectEqual( label, a.hmastlock ? 1u : 0u, t == 1 ? 1u : 0u );
     }
 
     template <class D>
@@ -1826,14 +1844,21 @@ struct ahbChecks
     // Subordinate address phases with their write data, counted for the beat
     // total.
     template <class In, class Addr, class D>
-    static void subordinateAddr( const char* label, In& in, std::deque<Addr>& pending, sc_core::sc_event& taken, int& beats )
+    static void subordinateAddr( const char* label, In& in, std::deque<Addr>& pending, sc_core::sc_event& taken, int& beats,
+                                 const int& unlocks )
     {
         for (int t = 0;; ++t) {
             Addr a;
             D d;
-            in.receiveAddr( a, d );
+            bool lock;
+            in.receiveAddr( a, d, lock );
             ++beats;
             if (t < 2 * TRANSFERS) checkAddr( label, a, t );
+            if (t < 2 * TRANSFERS) expectEqual( label, lock ? 1u : 0u, t == 1 ? 1u : 0u );
+            if (t == 2) {
+                expectEqual( label, in.hmastLocked() ? 1u : 0u, 0u );
+                expectEqual( label, unlocks, 1 );
+            }
             if (t < 2 * TRANSFERS && a.hwrite) expectEqual( label, d.value, bridged( dataVal( t / 2 ), DirectData ) );
             pending.push_back( a );
             taken.notify( SC_ZERO_TIME );
@@ -1868,6 +1893,7 @@ struct ahbConsumerHarness : sc_core::sc_module
     ahb_port_thunker<UpA, UpD, DownA, DownD, DirectAddr, DirectData> thunker;
     const char* label;
     int beats = 0;
+    int unlocks = 0;
     std::deque<ahbAddrSt<DownA>> pending;
     sc_core::sc_event taken;
 
@@ -1880,20 +1906,17 @@ struct ahbConsumerHarness : sc_core::sc_module
         SC_THREAD( driveAddr );
         SC_THREAD( sinkAddr );
         SC_THREAD( sinkData );
+        SC_THREAD( watchUnlock );
     }
 
-    void driveAddr()
-    {
-        for (int t = 0; t < 2 * TRANSFERS; ++t) {
-            upChan.sendAddr( C::template addrOf<ahbAddrSt<UpA>>( t ), C::template wdataOf<UpD>( t ), std::nullopt );
-        }
-    }
+    void driveAddr() { C::template managerAddr<ahb_channel<UpA, UpD>, ahbAddrSt<UpA>, UpD>( upChan ); }
     void driveData() { C::template managerData<ahb_channel<UpA, UpD>, ahbRespSt<UpD>>( label, upChan ); }
     void sinkAddr()
     {
         C::template subordinateAddr<ahb_in_if<DownA, DownD>, ahbAddrSt<DownA>, DownD>( label, *childPort.operator->(), pending,
-                                                                                     taken, beats );
+                                                                                     taken, beats, unlocks );
     }
+    void watchUnlock() { C::countUnlocks( *childPort.operator->(), unlocks ); }
     void sinkData()
     {
         C::template subordinateData<ahb_in_if<DownA, DownD>, ahbAddrSt<DownA>, ahbRespSt<DownD>>(
@@ -1910,6 +1933,7 @@ struct ahbProducerHarness : sc_core::sc_module
     ahb_port_thunker<UpA, UpD, DownA, DownD, DirectAddr, DirectData> thunker;
     const char* label;
     int beats = 0;
+    int unlocks = 0;
     std::deque<ahbAddrSt<UpA>> pending;
     sc_core::sc_event taken;
 
@@ -1922,19 +1946,19 @@ struct ahbProducerHarness : sc_core::sc_module
         SC_THREAD( driveAddr );
         SC_THREAD( sinkAddr );
         SC_THREAD( sinkData );
+        SC_THREAD( watchUnlock );
     }
 
-    void driveAddr()
-    {
-        for (int t = 0; t < 2 * TRANSFERS; ++t) {
-            childPort->sendAddr( C::template addrOf<ahbAddrSt<DownA>>( t ), C::template wdataOf<DownD>( t ), std::nullopt );
-        }
-    }
+    void driveAddr() { C::template managerAddr<ahb_out_if<DownA, DownD>, ahbAddrSt<DownA>, DownD>( *childPort.operator->() ); }
+    void watchUnlock() { C::countUnlocks( upChan, unlocks ); }
     void driveData()
     {
         C::template managerData<ahb_out_if<DownA, DownD>, ahbRespSt<DownD>>( label, *childPort.operator->() );
     }
-    void sinkAddr() { C::template subordinateAddr<ahb_channel<UpA, UpD>, ahbAddrSt<UpA>, UpD>( label, upChan, pending, taken, beats ); }
+    void sinkAddr()
+    {
+        C::template subordinateAddr<ahb_channel<UpA, UpD>, ahbAddrSt<UpA>, UpD>( label, upChan, pending, taken, beats, unlocks );
+    }
     void sinkData()
     {
         C::template subordinateData<ahb_channel<UpA, UpD>, ahbAddrSt<UpA>, ahbRespSt<UpD>>(
@@ -2120,6 +2144,10 @@ int sc_main( int, char*[] )
     expectEqual( "ahbC1 beats", ahbC1.beats, 2 * TRANSFERS );
     expectEqual( "ahbP0 beats", ahbP0.beats, 2 * TRANSFERS );
     expectEqual( "ahbP1 beats", ahbP1.beats, 2 * TRANSFERS );
+    expectEqual( "ahbC0 unlocks", ahbC0.unlocks, 1 );
+    expectEqual( "ahbC1 unlocks", ahbC1.unlocks, 1 );
+    expectEqual( "ahbP0 unlocks", ahbP0.unlocks, 1 );
+    expectEqual( "ahbP1 unlocks", ahbP1.unlocks, 1 );
     expectEqual( "rawUpC beats", rawUpC.beats, TRANSFERS );
     expectEqual( "rawUpP beats", rawUpP.beats, TRANSFERS );
     expectEqual( "statusCmdC0 reference", statusCmdC0.refBeats, STATUS_SEQUENCE_NOTIFICATIONS );

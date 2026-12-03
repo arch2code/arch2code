@@ -23,8 +23,20 @@
 // transfers the master drives BUSY, with the next beat's address and the
 // burst's control, inside a fixed-length burst with beats left and inside an
 // undefined-length INCR burst while it holds an item, and IDLE with hsel low
-// otherwise, which ends an INCR burst. HMASTLOCK keeps the last transfer's
-// value through BUSY and IDLE, as ahb_dst_bfm drives it.
+// otherwise, which ends an INCR burst.
+//
+// HMASTLOCK is set per item. A locked item holds the lock through the BUSY and
+// IDLE cycles after it until the next unlocked item, unless it sets
+// unlock_after: the cycles after it are then unlocked, and the next locked item
+// starts a new locked sequence. The bus stays locked until a cycle with
+// HMASTLOCK low and HREADY high, so if no such cycle came between, the master
+// puts one unlocked IDLE before that item. BUSY carries its burst's lock, and
+// a release ends an INCR burst with IDLE. ahb_dst_bfm drives a model's
+// hmastLock() and hmastUnlock() the same way. A burst's beats share one lock,
+// so the master refuses, with an A2C_CFG error, a SEQ whose hmastlock differs
+// from its burst's, a SEQ after a beat that set unlock_after, and
+// unlock_after on a locked beat with beats of its burst left. It drives no
+// part of a refused item and returns it with hresp ERROR.
 //
 // The slave serves cfg.mem, an a2c_mem_model of bytes at byte addresses,
 // with 0 to cfg.max_wait wait states per transfer. A narrow transfer uses
@@ -51,12 +63,11 @@
 //     cancel from a design.
 //   - The slave answers ERROR only for cfg.error_ranges and has no RETRY or
 //     SPLIT, which AHB-Lite does not have.
-//   - HMASTLOCK is an item field the sequence sets per transfer, and keeps
-//     its value through the BUSY and IDLE cycles after it, so the agent
-//     inserts no IDLE with HMASTLOCK low after a locked sequence, which AMBA
-//     AHB (IHI 0033C, 3.3) recommends. ahb_dst_bfm drives HMASTLOCK the
-//     same way, and the agent matches it; a sequence ends a lock with an
-//     unlocked transfer.
+//   - unlock_after, the item's mark for the last transfer of a locked
+//     sequence, has no pin of its own. The monitor cannot tell it from the
+//     pins at the transfer, since the release shows only in the cycles after
+//     it, so the monitor leaves it 0 and do_compare() ignores it. A SystemC
+//     model marks the same point with hmastUnlock().
 //   - The agent has no register adapter: ahb is not a register bus in a2c.
 //
 // Paired mode. With cfg.model_vif set the agent drives the model DUT's pin
@@ -143,6 +154,10 @@ package ahb_uvm_pkg;
         rand ahb_burst_e      hburst;
         rand bit [3:0]        hprot;
         rand bit              hmastlock;
+        // src role, with hmastlock: this transfer ends its locked sequence,
+        // so the cycles after it are unlocked.
+        rand bit              unlock_after;
+        constraint c_unlock_after { soft unlock_after == 0; }
         // A write's data.
         rand logic [DATA_W-1:0] hwdata;
         // The response, filled by the driver and the monitor: a read's data
@@ -193,15 +208,17 @@ package ahb_uvm_pkg;
             hburst    = rhs_.hburst;
             hprot     = rhs_.hprot;
             hmastlock = rhs_.hmastlock;
+            unlock_after = rhs_.unlock_after;
             hwdata    = rhs_.hwdata;
             hrdata    = rhs_.hrdata;
             hresp     = rhs_.hresp;
             gap       = rhs_.gap;
         endfunction
 
-        // gap is stimulus timing, not payload. hwdata counts on a write
-        // only, and hrdata on a read answered OKAY only, as a read's data is
-        // undefined on ERROR.
+        // gap is stimulus timing, not payload, and the monitor cannot rebuild
+        // unlock_after from the pins. hwdata counts on a write only, and
+        // hrdata on a read answered OKAY only, as a read's data is undefined
+        // on ERROR.
         virtual function bit do_compare(uvm_object rhs, uvm_comparer comparer);
             ahb_item#(addr_t, data_t) rhs_;
             bit same = 1;
@@ -359,6 +376,11 @@ package ahb_uvm_pkg;
         protected item_t     burst;
         protected int        beats_left;
         protected bit [63:0] next_addr;
+        // HMASTLOCK of the IDLE cycles, and per lane HMASTLOCK as driven in
+        // this clock and in the last clock HREADY ended.
+        protected bit        lock_idle;
+        protected bit        lock_drv[2];
+        protected bit        last_locked[2];
 
         `uvm_component_param_utils(ahb_master_driver#(addr_t, data_t))
 
@@ -389,6 +411,8 @@ package ahb_uvm_pkg;
             beats_left = 0;
             // The pins start the next run unlocked.
             burst.hmastlock = 0;
+            lock_idle   = 0;
+            last_locked = '{0, 0};
         endfunction
 
         protected function void idle_pins(int l);
@@ -399,7 +423,8 @@ package ahb_uvm_pkg;
             lane[l].hsize     <= '0;
             lane[l].hburst    <= '0;
             lane[l].hprot     <= '0;
-            lane[l].hmastlock <= burst.hmastlock;
+            lane[l].hmastlock <= lock_idle;
+            lock_drv[l]       = lock_idle;
         endfunction
 
         // BUSY inside a burst that goes on, IDLE otherwise. An INCR burst
@@ -407,6 +432,7 @@ package ahb_uvm_pkg;
         // and an IDLE ends it. beats_left follows the live lanes' burst, so a
         // dead lane, which gets no new transfer, always idles.
         protected function void fill(int l);
+            if (beats_left < 0 && lock_idle != burst.hmastlock) beats_left = 0;
             if (!wd.dead[l] && (beats_left > 0 || (beats_left < 0 && holding))) begin
                 lane[l].hsel      <= 1'b1;
                 lane[l].haddr     <= addr_t'(next_addr[ADDR_W-1:0]);
@@ -416,6 +442,7 @@ package ahb_uvm_pkg;
                 lane[l].hburst    <= burst.hburst;
                 lane[l].hprot     <= burst.hprot;
                 lane[l].hmastlock <= burst.hmastlock;
+                lock_drv[l]       = burst.hmastlock;
             end else begin
                 idle_pins(l);
                 if (!holding) beats_left = 0;
@@ -431,20 +458,50 @@ package ahb_uvm_pkg;
             lane[l].hburst    <= it.hburst;
             lane[l].hprot     <= it.hprot;
             lane[l].hmastlock <= it.hmastlock;
+            lock_drv[l]       = it.hmastlock;
+        endfunction
+
+        // A locked item that starts a new sequence while a live lane's last
+        // clock was locked would join the sequence before it.
+        protected function bit unlock_first(item_t it);
+            if (it.htrans != AHB_NONSEQ || !it.hmastlock || lock_idle) return 0;
+            for (int l = 0; l < lanes; l++) begin
+                if (!wd.dead[l] && last_locked[l]) return 1;
+            end
+            return 0;
+        endfunction
+
+        // The beats its burst has left once it is driven, as note_burst()
+        // keeps them.
+        protected function int beats_after(item_t it);
+            int        n    = beats_left;
+            bit [63:0] next = ahb_next_addr(64'(it.haddr), it.hsize, it.hburst);
+            if (it.htrans == AHB_NONSEQ) n = (it.hburst == AHB_INCR) ? -1 : int'(ahb_burst_beats(it.hburst)) - 1;
+            else if (n > 0) n--;
+            // An incrementing burst never crosses a 1KB boundary.
+            if (!ahb_is_wrap(it.hburst) && next[9:0] == 10'd0) n = 0;
+            return n;
         endfunction
 
         // Keeps the burst state of the transfer just driven, as the monitor
         // and ahb_dst_bfm track it.
         protected function void note_burst(item_t it);
-            if (it.htrans == AHB_NONSEQ) begin
-                beats_left = (it.hburst == AHB_INCR) ? -1 : int'(ahb_burst_beats(it.hburst)) - 1;
-            end else if (beats_left > 0) begin
-                beats_left--;
-            end
+            beats_left = beats_after(it);
             burst.copy(it);
             next_addr = ahb_next_addr(64'(it.haddr), it.hsize, it.hburst);
-            // An incrementing burst never crosses a 1KB boundary.
-            if (!ahb_is_wrap(it.hburst) && next_addr[9:0] == 10'd0) beats_left = 0;
+        endfunction
+
+        // AHB-Lite keeps a SEQ's control identical to the beat before it, and
+        // HMASTLOCK has control timing, so a burst's beats share one lock and
+        // a locked sequence can end only after a burst's last beat. Returns
+        // why the item breaks that, or "".
+        protected function string lock_refusal(item_t it);
+            if (it.htrans == AHB_SEQ && it.hmastlock != burst.hmastlock) return "changes hmastlock inside its burst";
+            if (it.htrans == AHB_SEQ && lock_idle != burst.hmastlock) return "follows a beat that set unlock_after";
+            if (it.hmastlock && it.unlock_after && beats_after(it) > 0) begin
+                return "sets unlock_after on a beat that is not the last of its burst";
+            end
+            return "";
         endfunction
 
         protected function open_t new_open(item_t it);
@@ -496,10 +553,19 @@ package ahb_uvm_pkg;
                 if (!holding) begin
                     try_item();
                     if (req != null) begin
+                        string why = lock_refusal(req);
                         cur      = new_open(req);
                         driven   = 0;
                         gap_left = req.gap;
                         opens.push_back(cur);
+                        if (why != "") begin
+                            `uvm_error("A2C_CFG", $sformatf("%s: %s %s, so it is not driven", cfg.port_name,
+                                                            req.convert2string(), why))
+                            cur.rsp.hresp = AHB_ERROR;
+                            cur = null;
+                            item_finished();
+                            return_settled();
+                        end
                     end
                 end
                 if (holding && !driven && wd.all_dead()) begin
@@ -507,7 +573,7 @@ package ahb_uvm_pkg;
                     cur = null;
                     item_finished();
                     return_settled();
-                end else if (holding && !driven && gap_left == 0) begin
+                end else if (holding && !driven && gap_left == 0 && !unlock_first(req)) begin
                     driven = 1;
                     wd.begin_item();
                     for (int l = 0; l < lanes; l++) begin
@@ -517,7 +583,8 @@ package ahb_uvm_pkg;
                         cur.owed[l] = 1;
                     end
                     note_burst(req);
-                end else if (holding && !driven) begin
+                    lock_idle = req.hmastlock && !req.unlock_after;
+                end else if (holding && !driven && gap_left > 0) begin
                     gap_left--;
                 end
                 for (int l = 0; l < lanes; l++) begin
@@ -531,6 +598,7 @@ package ahb_uvm_pkg;
                     took[l] = 0;
                     outstanding |= (ap[l] != null || dp[l] != null) && !wd.dead[l];
                     if (lane[l].hready !== 1'b1) continue;
+                    last_locked[l] = lock_drv[l];
                     if (dp[l] != null) begin
                         dp[l].ended[l]  = 1;
                         dp[l].owed[l]   = 0;

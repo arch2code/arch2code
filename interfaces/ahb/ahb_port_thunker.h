@@ -95,7 +95,6 @@ private:
         out.hsize = in.hsize;
         out.hburst = in.hburst;
         out.hprot = in.hprot;
-        out.hmastlock = in.hmastlock;
     }
 
     template <class To, class From>
@@ -134,11 +133,12 @@ private:
         inAdapter( const char* name_, sc_core::sc_port<UpIn>& upPort ) : sc_core::sc_prim_channel( name_ ) { this->m_up_port = &upPort; }
         inAdapter( const char* name_, UpIn& up ) : sc_core::sc_prim_channel( name_ ) { this->m_up = &up; }
 
-        void receiveAddr( DownAddr& addr_, DownD& wdata_ ) override
+        using DownIn::receiveAddr;
+        void receiveAddr( DownAddr& addr_, DownD& wdata_, bool& hmastlock_ ) override
         {
             UpAddr up;
             UpD upData;
-            this->m_up->receiveAddr( up, upData );
+            this->m_up->receiveAddr( up, upData, hmastlock_ );
             copyAddr( addr_, up );
             if (up.hwrite) {
                 copyPayload<DirectData>( wdata_, upData );
@@ -150,6 +150,8 @@ private:
             copyResp( up, resp_ );
             this->m_up->sendResp( up );
         }
+        bool hmastLocked() override { return this->m_up->hmastLocked(); }
+        const sc_event& hmastUnlockEvent() override { return this->m_up->hmastUnlockEvent(); }
         bool isActive() override { return this->m_up->isActive(); }
         bool isNotActive() override { return this->m_up->isNotActive(); }
         void setExternalEvent( sc_event* event ) override { this->m_up->setExternalEvent( event ); }
@@ -189,6 +191,8 @@ private:
             this->m_up->receiveResp( up );
             copyResp( resp_, up );
         }
+        void hmastLock() override { this->m_up->hmastLock(); }
+        void hmastUnlock() override { this->m_up->hmastUnlock(); }
         const char* kind() const override { return "ahb_port_thunker"; }
 
     private:

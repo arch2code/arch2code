@@ -23,9 +23,20 @@
 //                a pin manager that changes hwdata, changes the pending address
 //                phase, or raises a transfer on a pending IDLE during a wait
 //                state -> ahb_src_bfm
+//   casWrite, casAbort, lateUnlock, backToBack, backToBackWait, incrRelease,
+//   lockDelay, timedLock
+//                a one-thread manager making lock calls -> ahb_dst_bfm -> pin
+//                subordinate, with the HMASTLOCK trace pinned
+//   srcLock      a pin manager with locked IDLE cycles and two locked
+//                sequences -> ahb_src_bfm -> model subordinate that records the
+//                lock bits, the releases and the level
+//   chanLock     model manager -> channel -> model subordinate, for the release
+//                timing and the documented test-then-wait
 //
 // `ahb_bfm_runtime resetAssert` runs only resetMidTransfer, reset during a
-// write's wait states, which ends the simulation with an assert.
+// write's wait states, which ends the simulation with an assert. `lockSplit`
+// and `relock` each run only a locked INCR4 split by hmastUnlock(), which
+// ends it with the burst-lock assert.
 //
 // The script tables below are the pinned expectations. Every check goes through
 // expect(), and the summary line carries the check count so a skipped scenario
@@ -246,6 +257,7 @@ public:
         uint64_t addr;
         bool write;
         unsigned size, burst, prot;
+        bool lock;
     };
     struct completed
     {
@@ -368,17 +380,15 @@ private:
         b.active = false;
     }
 
-    // Consecutive locked transfers are one locked sequence, so hmastlock stays
-    // high on the IDLE cycles between them.
-    void lockRules(const snap &s, bool &lastLock, bool &lockDropped, uint64_t edge)
+    // A locked IDLE or BUSY right after an unlocked cycle starts a locked
+    // sequence before its first transfer. AHB permits it but does not
+    // recommend it, and ahb_dst_bfm never drives one.
+    void lockRules(const snap &s, bool &lastLock, uint64_t edge)
     {
-        if (s.sel && isXferTrans(s.trans)) {
-            if (s.lock && lockDropped) flag("LOCK", "hmastlock dropped between two locked transfers", edge);
-            lastLock = s.lock;
-            lockDropped = false;
-        } else if (lastLock && !s.lock) {
-            lockDropped = true;
+        if (s.lock && !lastLock && !(s.sel && isXferTrans(s.trans))) {
+            flag("LOCKIDLE", "locked IDLE or BUSY before the first transfer of a locked sequence", edge);
         }
+        lastLock = s.lock;
     }
 
     void run()
@@ -390,7 +400,7 @@ private:
         bool dpWrite = false;
         bool errSecond = false;
         burstState b;
-        bool lastLock = false, lockDropped = false;
+        bool lastLock = false;
         uint64_t edge = 0;
         while (true) {
             wait(clk.posedge_event());
@@ -399,7 +409,7 @@ private:
                 dp = DP_NONE;
                 errSecond = false;
                 b.active = false;
-                lastLock = lockDropped = false;
+                lastLock = false;
                 continue;
             }
             ++edge;
@@ -458,10 +468,10 @@ private:
                 if (s.sel && s.trans == AHBTRANS_BUSY) ++busyAccepted;
                 if (s.sel && s.trans == AHBTRANS_IDLE) ++idleAccepted;
                 if (acc.size() < MAX_RECORDS) {
-                    acc.push_back({edge, sc_time_stamp(), s.sel, s.trans, s.addr, s.write, s.size, s.burst, s.prot});
+                    acc.push_back({edge, sc_time_stamp(), s.sel, s.trans, s.addr, s.write, s.size, s.burst, s.prot, s.lock});
                 }
                 burstRules(s, b, edge);
-                lockRules(s, lastLock, lockDropped, edge);
+                lockRules(s, lastLock, edge);
                 dp = xfer ? DP_XFER : (s.sel && s.trans == AHBTRANS_BUSY) ? DP_BUSY : (s.sel ? DP_IDLE : DP_NONE);
                 dpWrite = s.write;
             }
@@ -521,6 +531,63 @@ static void checkMonitorClean(const std::string &name, const ahbPinMonitor &mon)
     expect(name + " protocol violations", mon.tags.size(), 0);
 }
 
+// HMASTLOCK of each address phase that hready took, from the one before the
+// first transfer to `after` past the last, as the htrans letter and the lock
+// bit, for example I0,N1,I1,N1,I0.
+static std::string lockTrace(const ahbPinMonitor &mon, size_t after)
+{
+    size_t first = mon.acc.size(), last = 0;
+    for (size_t i = 0; i < mon.acc.size(); ++i) {
+        if (mon.acc[i].sel && isXferTrans(mon.acc[i].trans)) {
+            first = std::min(first, i);
+            last = i;
+        }
+    }
+    if (first == mon.acc.size()) return "none";
+    std::string out;
+    for (size_t i = first ? first - 1 : 0; i < mon.acc.size() && i <= last + after; ++i) {
+        const ahbPinMonitor::accepted &a = mon.acc[i];
+        const char *t = !a.sel || a.trans == AHBTRANS_IDLE ? "I" : a.trans == AHBTRANS_BUSY ? "B"
+                       : a.trans == AHBTRANS_NONSEQ ? "N" : "S";
+        out += std::format("{}{}{}", out.empty() ? "" : ",", t, int(a.lock));
+    }
+    return out;
+}
+
+// Address phases with HMASTLOCK high before the first transfer.
+static size_t lockedBeforeFirst(const ahbPinMonitor &mon)
+{
+    size_t n = 0;
+    for (const ahbPinMonitor::accepted &a : mon.acc) {
+        if (a.sel && isXferTrans(a.trans)) break;
+        n += a.lock;
+    }
+    return n;
+}
+
+// For a manager that unlocks as the last locked transfer's sendAddr() returns:
+// each transfer carries its script bit, and a cycle between two transfers is
+// locked exactly when both are.
+static void checkLockRule(const std::string &name, const ahbPinMonitor &mon, const std::vector<beat> &script)
+{
+    size_t k = 0;
+    bool started = false;
+    for (const ahbPinMonitor::accepted &a : mon.acc) {
+        const bool xfer = a.sel && isXferTrans(a.trans);
+        if (xfer) {
+            const size_t at = started ? k + 1 : 0;
+            if (at < script.size()) expect(std::format("{} transfer {} hmastlock", name, at), a.lock, script[at].lock);
+            k = at;
+            started = true;
+            continue;
+        }
+        const bool want = started && k + 1 < script.size() && script[k].lock && script[k + 1].lock;
+        expect(std::format("{} {} cycle at edge {} after transfer {} hmastlock", name,
+                           a.trans == AHBTRANS_BUSY ? "BUSY" : "IDLE", a.edge, k),
+               a.lock, want);
+    }
+}
+
 // Model manager with one thread for addresses and one for responses, so the
 // address of the next transfer goes out while the current one is in its data
 // phase.
@@ -550,7 +617,6 @@ private:
             a.hburst = b.burst;
             a.hprot = PROT;
             a.htrans = b.trans;
-            a.hmastlock = b.lock;
             D d;
             d.value = b.write ? b.data : 0;
             chan.sendAddr(a, d, std::nullopt);
@@ -573,7 +639,8 @@ private:
 
 // Model manager with one thread that finishes each beat before it starts the
 // next and pauses two cycles in between, so ahb_dst_bfm has nothing to send
-// inside a burst.
+// inside a burst. It locks before the first locked beat of a run and unlocks
+// as the last one's sendAddr() returns.
 class slowMgr : public sc_module
 {
 public:
@@ -599,10 +666,11 @@ private:
             a.hburst = b.burst;
             a.hprot = PROT;
             a.htrans = b.trans;
-            a.hmastlock = b.lock;
             D d;
             d.value = b.write ? b.data : 0;
+            if (b.lock && (i == 0 || !script[i - 1].lock)) chan.hmastLock();
             chan.sendAddr(a, d, std::nullopt);
+            if (b.lock && (i + 1 == script.size() || !script[i + 1].lock)) chan.hmastUnlock();
             ahbRespSt<D> r;
             chan.receiveResp(r);
             const std::string at = std::format("{} response {}", name(), i);
@@ -706,7 +774,7 @@ private:
             pins.hburst = b.burst;
             pins.hprot = PROT;
         }
-        pins.hmastlock = false;
+        pins.hmastlock = b.lock;
     }
 
     void run()
@@ -1020,6 +1088,7 @@ public:
             if (script[i].write) expect(at + " hwdata", sub.log[i].wdata, script[i].data);
         }
         expect("slowMgr data phases", mon.dn.size(), SLOW_XFERS);
+        checkLockRule("slowMgr", mon, script);
         checkMonitorClean("slowMgr", mon);
         expect("slowMgr hsel low with htrans not IDLE", mon.unselNotIdle, 0);
         std::printf("scenario slowMgr transfers:%zu busy:%u busyZeroWait:%u violations:%zu\n", mon.dn.size(),
@@ -1139,9 +1208,8 @@ static std::vector<pinRow> selfTestRows()
         {true, N, 0x700, false, I4, 0, true, false, 0},
         {true, I, 0, false, SG, 0, true, false, 0},         // BURSTIDLE: IDLE with three beats left
         idleRow,
+        {false, I, 0, false, SG, 0, true, false, 0, true},  // LOCKIDLE: a locked IDLE starts the sequence
         {true, N, 0x800, false, SG, 0, true, false, 0, true},
-        idleRow,                                            // hmastlock dropped
-        {true, N, 0x804, false, SG, 0, true, false, 0, true}, // LOCK: locked again
         idleRow,
         {true, N, 0x900, false, SG, 0, true, false, 0},
         {false, I, 0, false, SG, 0, false, true, 0},        // first ERROR cycle
@@ -1163,7 +1231,7 @@ static std::vector<pinRow> selfTestRows()
     };
 }
 static const std::vector<std::string> SELF_TEST_TAGS = {"STABLE", "WDATA", "ERR1",  "SEQ",     "WRAP",
-                                                        "CTRL",   "LEN",   "BURSTIDLE", "LOCK", "ERR2",
+                                                        "CTRL",   "LEN",   "BURSTIDLE", "LOCKIDLE", "ERR2",
                                                         "ERRIDLE", "ZEROWAIT", "BUSY", "STABLE", "WRAP"};
 
 // An INCR4 read whose first beat answers ERROR. The manager drives the second
@@ -1682,6 +1750,422 @@ private:
     }
 };
 
+// One-thread model manager that runs a list of port calls.
+enum stepKind { ST_LOCK, ST_UNLOCK, ST_SEND, ST_RECV, ST_PAUSE };
+struct step
+{
+    stepKind kind;
+    beat b{};
+    unsigned ns = 0;
+};
+static step stLock() { return {ST_LOCK}; }
+static step stUnlock() { return {ST_UNLOCK}; }
+static step stSend(const beat &b) { return {ST_SEND, b}; }
+static step stRecv() { return {ST_RECV}; }
+static step stPause(unsigned ns) { return {ST_PAUSE, beat{}, ns}; }
+
+class stepMgr : public sc_module
+{
+public:
+    ahb_out<A, D> ahbOut;
+    unsigned responses = 0;
+    SC_HAS_PROCESS(stepMgr);
+    stepMgr(sc_module_name n, std::vector<step> s) : sc_module(n), steps(std::move(s)) { SC_THREAD(run); }
+
+private:
+    const std::vector<step> steps;
+
+    void run()
+    {
+        std::vector<beat> outstanding;
+        for (const step &st : steps) {
+            if (st.kind == ST_LOCK) ahbOut->hmastLock();
+            if (st.kind == ST_UNLOCK) ahbOut->hmastUnlock();
+            if (st.kind == ST_PAUSE) wait(st.ns, SC_NS);
+            if (st.kind == ST_SEND) {
+                ahbAddrSt<A> a;
+                a.haddr.value = st.b.addr;
+                a.hwrite = st.b.write;
+                a.htrans = st.b.trans;
+                a.hburst = st.b.burst;
+                a.hsize = SIZE;
+                a.hprot = PROT;
+                D d;
+                d.value = st.b.write ? st.b.data : 0;
+                ahbOut->sendAddr(a, d);
+                outstanding.push_back(st.b);
+            }
+            if (st.kind == ST_RECV) {
+                ahbRespSt<D> r;
+                ahbOut->receiveResp(r);
+                const beat b = outstanding.front();
+                outstanding.erase(outstanding.begin());
+                const std::string at = std::format("{} response {}", name(), responses);
+                expect(at + " hresp", r.hresp, 0);
+                if (!b.write) expect(at + " hrdata", r.hrdata.value, b.data);
+                ++responses;
+            }
+        }
+    }
+};
+
+static std::vector<beat> sendsOf(const std::vector<step> &steps)
+{
+    std::vector<beat> b;
+    for (const step &st : steps) {
+        if (st.kind == ST_SEND) b.push_back(st.b);
+    }
+    return b;
+}
+
+// stepMgr through ahb_dst_bfm into a zero-wait pin subordinate, with the
+// HMASTLOCK trace pinned.
+class lockDstScenario : public sc_module
+{
+public:
+    sc_clock clk{"clk", 10, SC_NS};
+    sc_signal<bool> rst_n{"rst_n"};
+    ahb_channel<A, D> chan{"chan", "tb"};
+    pins_t pins;
+    ahb_dst_bfm<A, D, VA, VD> bfm{"bfm"};
+    stepMgr mgr;
+    pinSub sub;
+    ahbPinMonitor mon{"mon", pins};
+
+    SC_HAS_PROCESS(lockDstScenario);
+    lockDstScenario(sc_module_name n, std::vector<step> steps, std::string trace, int delayNs = 0)
+        : sc_module(n), mgr("mgr", steps), sub("sub", pins, sendsOf(steps)), sends(sendsOf(steps)), want(std::move(trace))
+    {
+        if (delayNs != 0) chan.setTimed(delayNs, TIMED_DELAY_FIXED_INIT);
+        mgr.ahbOut(chan);
+        bfm.if_p(chan);
+        bfm.hdl_if_p(pins);
+        bfm.clk(clk);
+        bfm.rst_n(rst_n);
+        sub.clk(clk);
+        sub.rst_n(rst_n);
+        mon.clk(clk);
+        mon.rst_n(rst_n);
+        SC_THREAD(reset);
+    }
+    void reset()
+    {
+        rst_n = false;
+        wait(35, SC_NS);
+        rst_n = true;
+    }
+    void verify()
+    {
+        const std::string nm = name();
+        expect(nm + " manager responses", mgr.responses, sends.size());
+        expect(nm + " subordinate transfers", sub.log.size(), sends.size());
+        for (size_t i = 0; i < sub.log.size() && i < sends.size(); ++i) {
+            expect(std::format("{} subordinate transfer {} haddr", nm, i), sub.log[i].addr, sends[i].addr);
+        }
+        expect(nm + " locked address phases before the first transfer", lockedBeforeFirst(mon), 0);
+        unsigned waits = 0;
+        for (const beat &b : sends) waits += b.waits;
+        expect(nm + " wait states", mon.waitCycles, waits);
+        const std::string got = lockTrace(mon, 2);
+        ++g_checks;
+        if (got != want) {
+            ++g_fail;
+            std::printf("FAIL %s hmastlock trace %s, want %s\n", nm.c_str(), got.c_str(), want.c_str());
+        }
+        checkMonitorClean(nm, mon);
+        std::printf("scenario %s trace:%s violations:%zu\n", nm.c_str(), got.c_str(), mon.tags.size());
+    }
+
+private:
+    const std::vector<beat> sends;
+    const std::string want;
+};
+
+static beat locked(beat b)
+{
+    b.lock = true;
+    return b;
+}
+
+// Model subordinate behind ahb_src_bfm that records each transfer's lock bit,
+// the releases seen before it, the release times and the lock level once a
+// clock, at the falling edge.
+class lockSub : public sc_module
+{
+public:
+    sc_in<bool> clk;
+    sc_in<bool> rst_n;
+    std::vector<int> bits;
+    std::vector<size_t> releasesBefore;
+    std::vector<sc_time> releases;
+    std::string levels;
+    SC_HAS_PROCESS(lockSub);
+    lockSub(sc_module_name n, ahb_channel<A, D> &c, size_t xfers) : sc_module(n), chan(c), n(xfers)
+    {
+        SC_THREAD(serve);
+        SC_THREAD(watch);
+        SC_THREAD(level);
+    }
+
+private:
+    ahb_channel<A, D> &chan;
+    const size_t n;
+    std::map<uint32_t, uint32_t> mem;
+
+    void serve()
+    {
+        for (size_t i = 0; i < n; ++i) {
+            ahbAddrSt<A> a;
+            D d;
+            bool lock;
+            chan.receiveAddr(a, d, lock);
+            bits.push_back(lock);
+            releasesBefore.push_back(releases.size());
+            ahbRespSt<D> r;
+            if (a.hwrite) {
+                mem[uint32_t(a.haddr.value)] = uint32_t(d.value);
+            } else {
+                r.hrdata.value = mem[uint32_t(a.haddr.value)];
+            }
+            chan.sendResp(r);
+        }
+    }
+    void watch()
+    {
+        while (true) {
+            wait(chan.hmastUnlockEvent());
+            releases.push_back(sc_time_stamp());
+        }
+    }
+    void level()
+    {
+        while (!rst_n.read()) wait(rst_n.value_changed_event());
+        while (levels.size() < 12) {
+            wait(clk.negedge_event());
+            levels += chan.hmastLocked() ? '1' : '0';
+        }
+    }
+};
+
+// A pin manager with locked IDLE cycles before its first locked transfer, a
+// compare-and-set read and write with a locked IDLE between them, an unlocked
+// IDLE, then a locked read followed at once by an unlocked one.
+static std::vector<beat> srcLockScript()
+{
+    beat lockedIdle = idle(true);
+    lockedIdle.lock = true;
+    return {lockedIdle, lockedIdle, locked(rd(0x100, 0, N, SG)), lockedIdle, locked(wr(0x100, 0x77, N, SG)), idle(true),
+            locked(rd(0x104, 0, N, SG)), rd(0x100, 0x77, N, SG), idle(true)};
+}
+
+class srcLockScenario : public sc_module
+{
+public:
+    sc_clock clk{"clk", 10, SC_NS};
+    sc_signal<bool> rst_n{"rst_n"};
+    ahb_channel<A, D> chan{"chan", "tb"};
+    pins_t pins;
+    ahb_src_bfm<A, D, VA, VD> bfm{"bfm"};
+    pinMgr mgr{"mgr", pins, srcLockScript()};
+    lockSub sub{"sub", chan, 4};
+    ahbPinMonitor mon{"mon", pins};
+
+    SC_CTOR(srcLockScenario)
+    {
+        bfm.if_p(chan);
+        bfm.hdl_if_p(pins);
+        bfm.clk(clk);
+        bfm.rst_n(rst_n);
+        mgr.clk(clk);
+        mgr.rst_n(rst_n);
+        sub.clk(clk);
+        sub.rst_n(rst_n);
+        mon.clk(clk);
+        mon.rst_n(rst_n);
+        mon.quiet = true;
+        SC_THREAD(reset);
+    }
+    void reset()
+    {
+        rst_n = false;
+        wait(35, SC_NS);
+        rst_n = true;
+    }
+    void verify()
+    {
+        const std::vector<int> wantBits = {1, 1, 1, 0};
+        expect("srcLock transfers", sub.bits.size(), wantBits.size());
+        for (size_t i = 0; i < sub.bits.size() && i < wantBits.size(); ++i) {
+            expect(std::format("srcLock transfer {} hmastlock", i), sub.bits[i], wantBits[i]);
+        }
+        // The releases come at the edges that end the unlocked IDLE after the
+        // write and the unlocked read's address phase, each before the next
+        // transfer reaches the subordinate.
+        std::vector<sc_time> unlockedEnds;
+        for (const ahbPinMonitor::accepted &a : mon.acc) {
+            if (!a.lock && unlockedEnds.size() < 2 && a.at > sc_time(60, SC_NS)) unlockedEnds.push_back(a.at);
+        }
+        expect("srcLock releases", sub.releases.size(), 2);
+        for (size_t i = 0; i < sub.releases.size() && i < unlockedEnds.size(); ++i) {
+            expect(std::format("srcLock release {} at the edge that ends an unlocked cycle (ps)", i),
+                   sub.releases[i].value(), unlockedEnds[i].value());
+        }
+        const std::vector<size_t> wantBefore = {0, 0, 1, 2};
+        for (size_t i = 0; i < sub.releasesBefore.size() && i < wantBefore.size(); ++i) {
+            expect(std::format("srcLock releases before transfer {}", i), sub.releasesBefore[i], wantBefore[i]);
+        }
+        expect("srcLock monitor reports only the RTL's leading locked IDLE",
+               mon.tags.size() == 1 && mon.tags[0] == "LOCKIDLE", 1);
+        std::string rel;
+        for (const sc_time &t : sub.releases) rel += std::format("{}{}", rel.empty() ? "" : ",", t.value() / 1000);
+        std::printf("scenario srcLock bits:%d%d%d%d releasesNs:%s levels:%s violations:%s\n", sub.bits.size() > 0 ? sub.bits[0] : -1,
+                    sub.bits.size() > 1 ? sub.bits[1] : -1, sub.bits.size() > 2 ? sub.bits[2] : -1,
+                    sub.bits.size() > 3 ? sub.bits[3] : -1, rel.c_str(), sub.levels.c_str(),
+                    mon.tags.empty() ? "none" : mon.tags[0].c_str());
+    }
+};
+
+// Model to model through the channel. Each phase starts at a fixed time:
+//   0 ns  hmastUnlock() from a second thread while a locked transfer is still
+//         offered: the release waits for the take at 10 ns;
+//   20 ns hmastUnlock() with no lock held, and hmastLock() then hmastUnlock()
+//         with no transfer: no release;
+//   40 ns hmastUnlock() in the time step the locked sendAddr() returns: the
+//         subordinate's test-then-wait goes on at 40 ns;
+//   60 ns hmastUnlock() 20 ns after the locked sendAddr() returns: the
+//         subordinate waits until 80 ns;
+//   100 ns a locked transfer then an unlocked one, and two locked sequences
+//         back to back: each release reaches the subordinate before the
+//         transfer after it.
+class chanLockScenario : public sc_module
+{
+public:
+    ahb_channel<A, D> chan{"chan", "tb"};
+    std::vector<int> bits;
+    std::vector<sc_time> resumed;      // when the subordinate went on after each transfer
+    std::vector<size_t> releasesBefore; // releases seen as each transfer arrived
+    std::vector<sc_time> releases;
+    bool lateUnlockLevel = true;       // the level just after the 5 ns hmastUnlock()
+
+    SC_CTOR(chanLockScenario)
+    {
+        SC_THREAD(manager);
+        SC_THREAD(lateUnlocker);
+        SC_THREAD(subordinate);
+        SC_THREAD(watch);
+    }
+
+    void verify()
+    {
+        const std::vector<int> wantBits = {1, 0, 1, 1, 1, 0, 1, 1};
+        const std::vector<uint64_t> wantResumedNs = {10, 20, 40, 80, 100, 100, 100, 100};
+        const std::vector<uint64_t> wantReleasesNs = {10, 40, 80, 100, 100, 100};
+        const std::vector<size_t> wantBefore = {0, 1, 1, 2, 3, 4, 4, 5};
+        expect("chanLock transfers", bits.size(), wantBits.size());
+        for (size_t i = 0; i < bits.size() && i < wantBits.size(); ++i) {
+            expect(std::format("chanLock transfer {} hmastlock", i), bits[i], wantBits[i]);
+            expect(std::format("chanLock transfer {} subordinate went on (ns)", i), resumed[i].value() / 1000,
+                   wantResumedNs[i]);
+            expect(std::format("chanLock releases before transfer {}", i), releasesBefore[i], wantBefore[i]);
+        }
+        expect("chanLock releases", releases.size(), wantReleasesNs.size());
+        for (size_t i = 0; i < releases.size() && i < wantReleasesNs.size(); ++i) {
+            expect(std::format("chanLock release {} (ns)", i), releases[i].value() / 1000, wantReleasesNs[i]);
+        }
+        expect("chanLock level after an hmastUnlock() that waits for its transfer", lateUnlockLevel, 0);
+        std::string rel;
+        for (const sc_time &t : releases) rel += std::format("{}{}", rel.empty() ? "" : ",", t.value() / 1000);
+        std::printf("scenario chanLock transfers:%zu releasesNs:%s\n", bits.size(), rel.c_str());
+    }
+
+private:
+    sc_event unlockAt5;
+
+    void send(uint32_t addr)
+    {
+        ahbAddrSt<A> a;
+        a.haddr.value = addr;
+        a.hsize = SIZE;
+        a.hprot = PROT;
+        chan.sendAddr(a, D(), std::nullopt);
+        ahbRespSt<D> r;
+        chan.receiveResp(r);
+    }
+    void sendOnly(uint32_t addr)
+    {
+        ahbAddrSt<A> a;
+        a.haddr.value = addr;
+        a.hsize = SIZE;
+        a.hprot = PROT;
+        chan.sendAddr(a, D(), std::nullopt);
+    }
+    void manager()
+    {
+        chan.hmastLock();
+        unlockAt5.notify(5, SC_NS);
+        send(0x100);
+        wait(sc_time(20, SC_NS) - sc_time_stamp());
+        chan.hmastUnlock();
+        chan.hmastLock();
+        chan.hmastUnlock();
+        send(0x104);
+        wait(sc_time(40, SC_NS) - sc_time_stamp());
+        chan.hmastLock();
+        send(0x108);
+        chan.hmastUnlock();
+        wait(sc_time(60, SC_NS) - sc_time_stamp());
+        chan.hmastLock();
+        send(0x10c);
+        wait(20, SC_NS);
+        chan.hmastUnlock();
+        wait(sc_time(100, SC_NS) - sc_time_stamp());
+        ahbRespSt<D> r;
+        chan.hmastLock();
+        sendOnly(0x110);
+        chan.hmastUnlock();
+        chan.receiveResp(r);
+        send(0x114);
+        chan.hmastLock();
+        sendOnly(0x118);
+        chan.hmastUnlock();
+        chan.hmastLock();
+        chan.receiveResp(r);
+        sendOnly(0x11c);
+        chan.hmastUnlock();
+        chan.receiveResp(r);
+    }
+    void lateUnlocker()
+    {
+        wait(unlockAt5);
+        chan.hmastUnlock();
+        lateUnlockLevel = chan.hmastLocked();
+    }
+    // Takes the first transfer at 10 ns and the rest as offered, and after
+    // each runs the documented test-then-wait.
+    void subordinate()
+    {
+        wait(10, SC_NS);
+        while (true) {
+            ahbAddrSt<A> a;
+            D d;
+            bool lock;
+            chan.receiveAddr(a, d, lock);
+            bits.push_back(lock);
+            releasesBefore.push_back(releases.size());
+            chan.sendResp(ahbRespSt<D>());
+            if (chan.hmastLocked()) wait(chan.hmastUnlockEvent());
+            resumed.push_back(sc_time_stamp());
+        }
+    }
+    void watch()
+    {
+        while (true) {
+            wait(chan.hmastUnlockEvent());
+            releases.push_back(sc_time_stamp());
+        }
+    }
+};
+
 // Generated structures have an empty constructor, so a field starts with
 // whatever its storage held. These two mimic them, one with the array
 // _packedSt of a structure over 64 bits and one with a scalar _packedSt.
@@ -1857,6 +2341,23 @@ int sc_main(int argc, char *argv[])
         std::printf("checks:%d failures:%d\n", g_checks, g_fail);
         return g_fail ? 1 : 0;
     }
+    // A locked INCR4 whose second beat is sent after hmastUnlock(), unlocked
+    // or after a fresh hmastLock(): either way the beats would not share one
+    // lock, so ahb_dst_bfm asserts.
+    if (argc > 1 && (std::string(argv[1]) == "lockSplit" || std::string(argv[1]) == "relock")) {
+        const std::string which = argv[1];
+        std::vector<step> steps{stLock(), stSend(wr(0x300, 0xE0, N, I4)), stUnlock()};
+        if (which == "relock") steps.push_back(stLock());
+        steps.push_back(stSend(wr(0x304, 0xE1, S, I4)));
+        lockDstScenario split(which.c_str(), steps, "");
+        sc_start(1, SC_US);
+        expect(which + " exit code", errorCode::getExitCode(), 1);
+        expect(which + " message",
+               errorCode::getErrorString().find("between the beats of a burst") != std::string::npos, 1);
+        std::printf("scenario %s exitCode:%d\n", which.c_str(), errorCode::getExitCode());
+        std::printf("checks:%d failures:%d\n", g_checks, g_fail);
+        return g_fail ? 1 : 0;
+    }
     // Contract breaks queue for UVM, where the fixture counts them.
     bfmContractCheck::toUvm = true;
     checkRespDataDefined<genArrayPayload>("array _packedSt");
@@ -1885,6 +2386,49 @@ int sc_main(int argc, char *argv[])
     heldScenario heldData("heldData", CHANGE_WDATA);
     heldScenario heldAddr("heldAddr", CHANGE_ADDR);
     heldScenario heldRaise("heldRaise", RAISE_XFER);
+    // A compare-and-set that writes after a pause, one that finds the
+    // semaphore taken and does not write, an unlock 30 ns after the read's
+    // response, two locked sequences back to back, and hmastLock() 30 ns
+    // before its sendAddr().
+    lockDstScenario casWrite("casWrite",
+                             {stLock(), stSend(rd(0x100, 0, N, SG)), stRecv(), stPause(10), stSend(wr(0x100, 0x5E, N, SG)),
+                              stUnlock(), stRecv()},
+                             "I0,N1,I1,N1,I0,I0");
+    lockDstScenario casAbort("casAbort",
+                             {stLock(), stSend(rd(0x100, 0, N, SG)), stRecv(), stUnlock(), stPause(20),
+                              stSend(rd(0x104, 0, N, SG)), stRecv()},
+                             "I0,N1,I1,I0,N0,I0,I0");
+    lockDstScenario lateUnlock("lateUnlock",
+                               {stLock(), stSend(rd(0x100, 0, N, SG)), stRecv(), stPause(30), stUnlock(), stPause(20),
+                                stSend(rd(0x104, 0, N, SG)), stRecv()},
+                               "I0,N1,I1,I1,I1,I1,I0,N0,I0,I0");
+    lockDstScenario backToBack("backToBack",
+                               {stLock(), stSend(wr(0x100, 0xA1, N, SG)), stUnlock(), stLock(), stSend(wr(0x104, 0xA2, N, SG)),
+                                stUnlock(), stRecv(), stRecv()},
+                               "I0,N1,I0,N1,I0,I0");
+    // As backToBack with two wait states on the first write: the unlocked
+    // IDLE between the sequences must complete with hready high.
+    lockDstScenario backToBackWait("backToBackWait",
+                                   {stLock(), stSend(wr(0x100, 0xA1, N, SG, 2)), stUnlock(), stLock(),
+                                    stSend(wr(0x104, 0xA2, N, SG)), stUnlock(), stRecv(), stRecv()},
+                                   "I0,N1,I0,N1,I0,I0");
+    // A locked INCR released after its last beat, then an unlocked read
+    // 30 ns later: the release ends the burst with IDLE instead of BUSY.
+    lockDstScenario incrRelease("incrRelease",
+                                {stLock(), stSend(wr(0x300, 0xC0, N, AHBBURST_INCR)), stSend(wr(0x304, 0xC1, S, AHBBURST_INCR)), stRecv(),
+                                 stUnlock(), stRecv(), stPause(30), stSend(rd(0x300, 0xC0, N, SG)), stRecv()},
+                                "I0,N1,S1,I0,I0,I0,N0,I0,I0");
+    lockDstScenario lockDelay("lockDelay", {stLock(), stPause(30), stSend(rd(0x100, 0, N, SG)), stRecv(), stUnlock()}, "I0,N1,I1,I0");
+    // A locked INCR4 write and a locked read from a pipelined manager whose
+    // sendAddr() calls are delayed 15 ns, so BUSY and IDLE cycles fall inside
+    // the sequence.
+    lockDstScenario timedLock("timedLock",
+                              {stLock(), stSend(wr(0x200, 0xB0, N, I4)), stSend(wr(0x204, 0xB1, S, I4)), stRecv(),
+                               stSend(wr(0x208, 0xB2, S, I4)), stRecv(), stSend(wr(0x20c, 0xB3, S, I4)), stRecv(),
+                               stSend(rd(0x200, 0xB0, N, SG)), stUnlock(), stRecv(), stRecv()},
+                              "I0,N1,B1,S1,B1,S1,B1,S1,I1,N1,I0,I0", 15);
+    srcLockScenario srcLock("srcLock");
+    chanLockScenario chanLock("chanLock");
     sc_start(5, SC_US);
     lb.verify();
     src.verify();
@@ -1910,6 +2454,16 @@ int sc_main(int argc, char *argv[])
     heldData.verify();
     heldAddr.verify();
     heldRaise.verify();
+    casWrite.verify();
+    casAbort.verify();
+    lateUnlock.verify();
+    backToBack.verify();
+    backToBackWait.verify();
+    incrRelease.verify();
+    lockDelay.verify();
+    timedLock.verify();
+    srcLock.verify();
+    chanLock.verify();
     verifyContractBreaks();
     std::printf("checks:%d failures:%d\n", g_checks, g_fail);
     return g_fail ? 1 : 0;

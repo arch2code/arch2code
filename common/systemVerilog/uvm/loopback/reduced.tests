@@ -113,6 +113,8 @@ txn_digest_test
 # ahb_lb_tests.svh
 ahb_random_test
 ahb_monitor_checks_test
+# the only test to print the master's A2C_CFG lock refusal
+ahb_lock_refusal_test
 ahb_paired_test
 ahb_paired_mismatch_test
 ahb_paired_slave_test

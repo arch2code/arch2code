@@ -28,6 +28,13 @@
 // ignored on a read. The address and the response run on separate sub-channels,
 // so a manager with one thread for each can issue the address of transfer N+1
 // while transfer N is in its data phase. Data phases complete in address order.
+//
+// HMASTLOCK is protocol state that spans transfers and the cycles between them,
+// so it is not a field of the address. The manager brackets a locked sequence
+// with hmastLock() and hmastUnlock(), and each transfer carries the lock that
+// held when its sendAddr() was called. The subordinate gets that bit from
+// receiveAddr(), and the level, which a manager's release drops, from
+// hmastLocked() and hmastUnlockEvent().
 
 template <typename A>
 struct ahbAddrSt
@@ -38,7 +45,6 @@ struct ahbAddrSt
     _ahbSizeT   hsize;     // Bytes in transfer, encoded as log2
     _ahbBurstT  hburst;    // Burst type and length
     _ahbProtT   hprot;     // Protection control
-    bool        hmastlock; // Locked sequence
 
     static constexpr unsigned int addrWidth = A::_bitWidth; // number of bits in haddr
     static constexpr unsigned int transWidth = AHB_TRANS_WIDTH; // number of bits in htrans
@@ -46,15 +52,14 @@ struct ahbAddrSt
     static constexpr unsigned int sizeWidth = AHB_SIZE_WIDTH; // number of bits in hsize
     static constexpr unsigned int burstWidth = AHB_BURST_WIDTH; // number of bits in hburst
     static constexpr unsigned int protWidth = AHB_PROT_WIDTH; // number of bits in hprot
-    static constexpr unsigned int mastlockWidth = 1; // number of bits in hmastlock
 
-    static constexpr unsigned int _bitWidth = addrWidth + transWidth + writeWidth + sizeWidth + burstWidth + protWidth + mastlockWidth;
+    static constexpr unsigned int _bitWidth = addrWidth + transWidth + writeWidth + sizeWidth + burstWidth + protWidth;
     static constexpr unsigned int _byteWidth = (_bitWidth + 7)>>3;
     static constexpr unsigned int _packedSize = (_byteWidth + 7)>>3;
 
     typedef uint64_t _packedSt[_packedSize];
 
-    ahbAddrSt() : htrans(AHBTRANS_NONSEQ), hwrite(false), hsize(0), hburst(AHBBURST_SINGLE), hprot(0), hmastlock(false) {}
+    ahbAddrSt() : htrans(AHBTRANS_NONSEQ), hwrite(false), hsize(0), hburst(AHBBURST_SINGLE), hprot(0) {}
 
     inline bool operator == (const ahbAddrSt< A > & rhs) const {
         return (
@@ -63,8 +68,7 @@ struct ahbAddrSt
             rhs.hwrite == hwrite &&
             rhs.hsize == hsize &&
             rhs.hburst == hburst &&
-            rhs.hprot == hprot &&
-            rhs.hmastlock == hmastlock
+            rhs.hprot == hprot
         );
     }
     inline friend void sc_trace(sc_trace_file *tf, const ahbAddrSt< A > & v, const std::string & NAME ) {
@@ -74,7 +78,6 @@ struct ahbAddrSt
         sc_trace(tf,v.hsize, NAME + ".hsize");
         sc_trace(tf,v.hburst, NAME + ".hburst");
         sc_trace(tf,v.hprot, NAME + ".hprot");
-        sc_trace(tf,v.hmastlock, NAME + ".hmastlock");
     }
     inline friend ostream& operator << ( ostream& os, ahbAddrSt< A > const & v ) {
         os << "("
@@ -83,8 +86,7 @@ struct ahbAddrSt
            << (int)v.hwrite << ", "
            << (int)v.hsize << ", "
            << _ahbBurstT_prt(v.hburst) << ", "
-           << (int)v.hprot << ", "
-           << (int)v.hmastlock << ");";
+           << (int)v.hprot << ");";
         return os;
     }
     std::string prt(bool all=false) const
@@ -95,8 +97,7 @@ struct ahbAddrSt
            << " hwrite:0x" << std::hex << std::setw(1) << (int)hwrite
            << " hsize:0x" << std::hex << std::setw(1) << (int)hsize
            << " hburst:" << _ahbBurstT_prt(hburst)
-           << " hprot:0x" << std::hex << std::setw(1) << (int)hprot
-           << " hmastlock:0x" << std::hex << std::setw(1) << (int)hmastlock;
+           << " hprot:0x" << std::hex << std::setw(1) << (int)hprot;
         return(ss.str());
     }
     static const char * getValueType(void)
@@ -123,8 +124,6 @@ struct ahbAddrSt
         _pos += burstWidth;
         pack_bits((uint64_t *)&_ret, _pos, hprot, protWidth);
         _pos += protWidth;
-        pack_bits((uint64_t *)&_ret, _pos, hmastlock, mastlockWidth);
-        _pos += mastlockWidth;
     }
     inline void unpack(_packedSt &_src)
     {
@@ -141,8 +140,6 @@ struct ahbAddrSt
         _pos += burstWidth;
         unpack_scalar_bits(hprot, _src, _pos, protWidth);
         _pos += protWidth;
-        unpack_scalar_bits(hmastlock, _src, _pos, mastlockWidth);
-        _pos += mastlockWidth;
     }
 
 };
@@ -227,10 +224,12 @@ struct ahbXferSt
 {
     ahbAddrSt<A> addr;
     D            wdata;
+    bool         hmastlock = false;
 
     std::string prt(bool all=false) const
     {
-        return addr.hwrite ? addr.prt(all) + " hwdata:" + wdata.prt(all) : addr.prt(all);
+        const std::string lock = std::format(" hmastlock:0x{:x}", int(hmastlock));
+        return addr.hwrite ? addr.prt(all) + lock + " hwdata:" + wdata.prt(all) : addr.prt(all) + lock;
     }
     static const char * getValueType(void)
     {
@@ -249,8 +248,24 @@ class ahb_in_if
 public:
 
     // subordinate interfaces
-    virtual void receiveAddr( ahbAddrSt<A>&, D& ) = 0; // D is the write data, meaningless on a read
+    // D is the write data, meaningless on a read. hmastlock is HMASTLOCK as
+    // sampled with this transfer's address phase.
+    virtual void receiveAddr( ahbAddrSt<A>&, D&, bool& hmastlock ) = 0;
+    // For a subordinate that ignores HMASTLOCK, as RTL may.
+    void receiveAddr( ahbAddrSt<A>& addr_, D& wdata_ )
+    {
+        bool hmastlock;
+        receiveAddr(addr_, wdata_, hmastlock);
+    }
     virtual void sendResp( const ahbRespSt<D>& ) = 0; // completes the oldest data phase
+    // Whether the manager's lock is held now. It rises as the subordinate takes
+    // a locked transfer and falls as the manager releases the lock. A lock
+    // always arrives with a transfer, so the event fires only on release, and
+    // before any later transfer of that manager reaches the subordinate. Test
+    // the level before waiting on the event, since the release can come before
+    // the wait.
+    virtual bool hmastLocked() = 0;
+    virtual const sc_event& hmastUnlockEvent() = 0;
     // arbitration: reflects the address sub-channel, since the arbitration
     // decision on the dst side is made at the address phase
     virtual bool isActive() = 0;
@@ -277,6 +292,12 @@ public:
     // manager interfaces
     virtual void sendAddr( const ahbAddrSt<A>&, const D&, std::optional<std::string> str=std::nullopt ) = 0; // D is ignored on a read
     virtual void receiveResp( ahbRespSt<D>& ) = 0; // response of the oldest data phase
+    // Transfers sent after hmastLock() are locked, so HMASTLOCK rises with the
+    // first of them and not before. After hmastUnlock() they are unlocked, and
+    // the lock is released once every transfer sent before the call has been
+    // taken. hmastUnlock() with no lock held does nothing.
+    virtual void hmastLock() = 0;
+    virtual void hmastUnlock() = 0;
 
 protected:
     // constructor
@@ -334,17 +355,22 @@ public:
     // out interfaces
     virtual void sendAddr( const ahbAddrSt<A>&, const D&, std::optional<std::string> str ) override;
     virtual void receiveResp( ahbRespSt<D>& ) override;
+    virtual void hmastLock() override { m_lock_req = true; }
+    virtual void hmastUnlock() override;
 
     // in interfaces
-    virtual void receiveAddr( ahbAddrSt<A>&, D& ) override;
+    using ahb_in_if<A, D>::receiveAddr;
+    virtual void receiveAddr( ahbAddrSt<A>&, D&, bool& hmastlock ) override;
     virtual void sendResp( const ahbRespSt<D>& ) override;
+    virtual bool hmastLocked() override { return m_locked; }
+    virtual const sc_event& hmastUnlockEvent() override { return m_unlock_event; }
     virtual bool isActive() override { return m_addr_in->isActive(); }
     virtual bool isNotActive() override { return m_addr_in->isNotActive(); }
     virtual void setExternalEvent( sc_event *event ) override { m_addr_in->setExternalEvent(event); }
     // The transfer the manager offers and the subordinate has not taken. Its
     // sendAddr() still blocks, so a BFM can drive it on the pins and take it
     // with receiveAddr() only when the HDL does.
-    bool offered( ahbAddrSt<A> &addr_, D &wdata_ ) const
+    bool offered( ahbAddrSt<A> &addr_, D &wdata_, bool &hmastlock_ ) const
     {
         ahbXferSt<A, D> xfer;
         if (!m_addr_channel.offered(xfer)) {
@@ -352,6 +378,7 @@ public:
         }
         addr_ = xfer.addr;
         wdata_ = xfer.wdata;
+        hmastlock_ = xfer.hmastlock;
         return true;
     }
     // receiveResp() calls counted and notified as each starts, so a BFM can
@@ -412,6 +439,13 @@ private:
     uint64_t m_addr_taken = 0;
     sc_time m_addr_taken_time;
     sc_event m_addr_taken_event;
+    bool m_lock_req = false; // between the manager's hmastLock() and hmastUnlock()
+    bool m_locked = false;   // the level the subordinate sees
+    // For each hmastUnlock() still waiting, the number of transfers sent
+    // before it, which must all be taken before the release.
+    std::queue<uint64_t> m_release_after;
+    sc_event m_unlock_event;
+    void releaseTaken();
     // disabled
     ahb_channel( const ahb_channel<A, D>& );
     ahb_channel& operator = ( const ahb_channel<A, D>& );
@@ -471,7 +505,35 @@ inline void ahb_channel<A, D>::sendAddr( const ahbAddrSt<A>& addr_, const D& wda
     _ahb_transfer_st txn{transactionNo++, std::move(str)};
     pushTransactionLog(m_addr_channel, m_logQueueAddr, txn);
     m_resp_transfers.push(std::move(txn));
-    m_addr_out->write(ahbXferSt<A, D>{addr_, wdata_});
+    m_addr_out->write(ahbXferSt<A, D>{addr_, wdata_, m_lock_req});
+}
+
+template <class A, class D>
+inline void ahb_channel<A, D>::hmastUnlock()
+{
+    if (!m_lock_req) {
+        return;
+    }
+    m_lock_req = false;
+    m_release_after.push(m_addr_entered);
+    releaseTaken();
+}
+
+// The event is notified immediately, so a process waiting on it runs in the
+// release's delta. A later transfer reaches the subordinate a delta after the
+// release at the earliest, because the manager sends it after hmastUnlock() and
+// a read returns a delta after the write it takes.
+template <class A, class D>
+inline void ahb_channel<A, D>::releaseTaken()
+{
+    while (!m_release_after.empty() && m_addr_taken >= m_release_after.front()) {
+        m_release_after.pop();
+        if (m_locked) {
+            m_locked = false;
+            m_addr_channel.log_.logPrint("hmastlock released");
+            m_unlock_event.notify();
+        }
+    }
 }
 
 template <class A, class D>
@@ -483,15 +545,20 @@ inline void ahb_channel<A, D>::receiveResp( ahbRespSt<D>& resp_ )
 }
 
 template <class A, class D>
-inline void ahb_channel<A, D>::receiveAddr( ahbAddrSt<A> &addr_, D &wdata_ )
+inline void ahb_channel<A, D>::receiveAddr( ahbAddrSt<A> &addr_, D &wdata_, bool &hmastlock_ )
 {
     ahbXferSt<A, D> xfer;
     m_addr_in->read(xfer);
     m_addr_taken++;
     m_addr_taken_time = sc_time_stamp();
     m_addr_taken_event.notify();
+    if (xfer.hmastlock) {
+        m_locked = true;
+    }
+    releaseTaken();
     addr_ = xfer.addr;
     wdata_ = xfer.wdata;
+    hmastlock_ = xfer.hmastlock;
 }
 
 template <class A, class D>
@@ -512,6 +579,12 @@ void ahb_channel<A, D>::status(void)
     if (!m_resp_transfers.empty()) {
         m_resp_channel.log_.logPrint(
             std::format("{} has {} transfers without a response", name(), m_resp_transfers.size()),
+            LOG_IMPORTANT);
+    }
+    if (m_locked || m_lock_req || !m_release_after.empty()) {
+        m_addr_channel.log_.logPrint(
+            std::format("{} hmastlock level:{} requested:{} pending releases:{}", name(), int(m_locked),
+                        int(m_lock_req), m_release_after.size()),
             LOG_IMPORTANT);
     }
 }

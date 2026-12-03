@@ -277,6 +277,209 @@
         endfunction
     endclass : ahb_wait_error_test
 
+    // HMASTLOCK on the pins for a script of locked sequences, with no wait
+    // states. A locked write and a locked read two IDLE clocks apart form one
+    // sequence, so the IDLEs stay locked. The read sets unlock_after, and a
+    // locked INCR4 with a BUSY clock follows at once, so the master puts one
+    // unlocked IDLE first. The INCR4's last beat sets unlock_after and a
+    // locked SINGLE follows at once, which needs another. That SINGLE's lock
+    // holds through one IDLE until an unlocked read releases it. Last, a
+    // locked INCR whose last beat sets unlock_after is followed two clocks
+    // later by an unlocked read, so the release ends the INCR with IDLE rather
+    // than BUSY. Each clock is its htrans letter and HMASTLOCK, with "w" after
+    // a clock hready held, from the first transfer to the last.
+    class ahb_lock_test extends lb_base_test;
+        ahb_agent_t                master;
+        ahb_agent_t                slave;
+        ahb_vif_t                  vif;
+        lb_scoreboard#(ahb_item_t) sb;
+        lb_ahb_check_seq           seq;
+        a2c_error_demoter          demoter;
+        // Per item of seq: whether the master must refuse it.
+        bit                        refuse[$];
+        int unsigned               refused;
+        string                     want;
+        string                     trace;
+        int unsigned               locked_before;
+
+        `uvm_component_utils(ahb_lock_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        function void add(ahb_trans_e trans, bit write, bit [31:0] addr, ahb_burst_e burst, bit lock, int unsigned gap,
+                          bit unlock_after = 0, bit refused_item = 0);
+            ahb_item_t it = ahb_item_t::type_id::create("it");
+            if (!it.randomize() with { htrans == trans; hwrite == write; haddr == addr; hsize == 2; hburst == burst;
+                                       hprot == 4'h3; hmastlock == lock; }) begin
+                `uvm_fatal("LB_RAND", "ahb item randomize failed")
+            end
+            it.gap          = gap;
+            it.unlock_after = unlock_after;
+            seq.items.push_back(it);
+            refuse.push_back(refused_item);
+            refused += refused_item;
+        endfunction
+
+        virtual function void script();
+            add(AHB_NONSEQ, 1, 32'h10, AHB_SINGLE, 1, 0);
+            add(AHB_NONSEQ, 0, 32'h10, AHB_SINGLE, 1, 2, 1);
+            add(AHB_NONSEQ, 1, 32'h20, AHB_INCR4, 1, 0);
+            add(AHB_SEQ, 1, 32'h24, AHB_INCR4, 1, 0);
+            add(AHB_SEQ, 1, 32'h28, AHB_INCR4, 1, 1);
+            add(AHB_SEQ, 1, 32'h2c, AHB_INCR4, 1, 0, 1);
+            add(AHB_NONSEQ, 0, 32'h24, AHB_SINGLE, 1, 0);
+            add(AHB_NONSEQ, 0, 32'h28, AHB_SINGLE, 0, 1);
+            add(AHB_NONSEQ, 1, 32'h30, AHB_SINGLE, 0, 0);
+            add(AHB_NONSEQ, 1, 32'h40, AHB_INCR, 1, 0);
+            add(AHB_SEQ, 1, 32'h44, AHB_INCR, 1, 0, 1);
+            add(AHB_NONSEQ, 0, 32'h40, AHB_SINGLE, 0, 2);
+            want = "N1,I1,I1,N1,I0,N1,S1,B1,S1,S1,I0,N1,I1,N0,N0,N1,S1,I0,I0,N0";
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            ahb_config_t slave_cfg;
+            lb_ahb_ref   ref_model;
+            super.build_phase(phase);
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            slave_cfg          = lb_ahb_cfg("slave_cfg", vif, clk_vif, A2C_DST, "ahb");
+            slave_cfg.mem      = ahb_mem_t::type_id::create("slave_mem");
+            slave_cfg.mem.fill = A2C_MEM_FILL_RANDOM;
+            uvm_config_db#(ahb_config_t)::set(this, "master", "cfg", lb_ahb_cfg("master_cfg", vif, clk_vif, A2C_SRC, "ahb"));
+            uvm_config_db#(ahb_config_t)::set(this, "slave", "cfg", slave_cfg);
+            master = ahb_agent_t::type_id::create("master", this);
+            slave  = ahb_agent_t::type_id::create("slave", this);
+            sb     = lb_scoreboard#(ahb_item_t)::type_id::create("sb", this);
+            seq    = lb_ahb_check_seq::type_id::create("seq");
+            script();
+            ref_model = new(slave_cfg.mem);
+            foreach (seq.items[i]) begin
+                ahb_item_t w;
+                if (refuse[i]) begin
+                    $cast(w, seq.items[i].clone());
+                    w.hrdata = '0;
+                    w.hresp  = AHB_ERROR;
+                    seq.want.push_back(w);
+                    continue;
+                end
+                w = ref_model.apply(seq.items[i]);
+                seq.want.push_back(w);
+                sb.expected.push_back(w);
+            end
+            demoter = a2c_error_demoter::type_id::create("demoter");
+            demoter.demote_id = "A2C_CFG";
+            uvm_report_cb::add(null, demoter);
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            slave.mon.ap.connect(sb.imp);
+        endfunction
+
+        virtual task run_phase(uvm_phase phase);
+            phase.raise_objection(this);
+            clk_vif.wait_reset_release();
+            fork
+                watch();
+            join_none
+            seq.start(master.sqr);
+            repeat (2) clk_vif.sample_edge();
+            disable fork;
+            phase.drop_objection(this);
+        endtask
+
+        protected task watch();
+            string letters = "IBNS";
+            forever begin
+                clk_vif.sample_edge();
+                if (trace.len() == 0 && (vif.hready !== 1'b1 || vif.htrans === 2'b00)) begin
+                    if (vif.hmastlock !== 1'b0) locked_before++;
+                    continue;
+                end
+                trace = {trace, a2c_select_str(trace.len() > 0, ",", ""), string'(letters[vif.htrans]),
+                         a2c_select_str(vif.hmastlock === 1'b1, "1", "0"), a2c_select_str(vif.hready !== 1'b1, "w", "")};
+            end
+        endtask
+
+        virtual function void check_phase(uvm_phase phase);
+            string got = trace;
+            super.check_phase(phase);
+            // The clocks after the last transfer are unlocked IDLEs.
+            while (got.len() >= 3 && got.substr(got.len() - 3, got.len() - 1) == ",I0") got = got.substr(0, got.len() - 4);
+            `uvm_info("LB_STATS", $sformatf("%0d items, %0d refused, %0d reported; trace %s", seq.items.size(),
+                                            demoter.demoted, sb.matched, trace), UVM_NONE)
+            if (got != want) `uvm_error("LB_AHB", $sformatf("HMASTLOCK trace %s, expected %s", trace, want))
+            if (locked_before != 0) `uvm_error("LB_AHB", $sformatf("%0d locked IDLE clocks before the first transfer", locked_before))
+            if (demoter.demoted != refused) begin
+                `uvm_error("LB_AHB", $sformatf("expected %0d A2C_CFG refusals, caught %0d", refused, demoter.demoted))
+            end
+            if (seq.got.size() != seq.items.size()) begin
+                `uvm_error("LB_AHB", $sformatf("%0d responses to %0d items", seq.got.size(), seq.items.size()))
+            end
+            if (sb.matched != seq.items.size() - refused) begin
+                `uvm_error("LB_AHB", $sformatf("reported %0d of %0d transfers", sb.matched, seq.items.size() - refused))
+            end
+        endfunction
+    endclass : ahb_lock_test
+
+    // As ahb_lock_test, for two locked writes back to back, the first with
+    // unlock_after and two wait states. The unlocked IDLE between the
+    // sequences must last until a clock with hready high, so the wait states
+    // cannot merge the sequences.
+    class ahb_lock_wait_test extends ahb_lock_test;
+        `uvm_component_utils(ahb_lock_wait_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void script();
+            add(AHB_NONSEQ, 1, 32'h10, AHB_SINGLE, 1, 0, 1);
+            add(AHB_NONSEQ, 1, 32'h14, AHB_SINGLE, 1, 0, 1);
+            want = "N1,I0w,I0w,I0,N1";
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            a2c_ready_policy::type_id::set_inst_override(a2c_pattern_ready_policy::get_type(), "slave.drv.policy", this);
+            super.build_phase(phase);
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            ahb_slave_driver#(lb_ahb_word_t, lb_ahb_word_t) d;
+            a2c_pattern_ready_policy                       p;
+            super.connect_phase(phase);
+            if (!$cast(d, slave.drv) || !$cast(p, d.policy)) `uvm_fatal("LB_POLICY", "the slave driver has no pattern policy")
+            p.delay_pattern = '{2, 0};
+        endfunction
+    endclass : ahb_lock_wait_test
+
+    // Items the master must refuse with A2C_CFG and return with ERROR, never
+    // driving them: inside a locked INCR4, an unlocked SEQ and a SEQ with
+    // unlock_after and beats left; after a locked INCR whose NONSEQ set
+    // unlock_after, a locked SEQ. Between them the INCR4 goes on with BUSY,
+    // ends on its last beat's unlock_after, and the release ends the INCR
+    // with IDLE.
+    class ahb_lock_refusal_test extends ahb_lock_test;
+        `uvm_component_utils(ahb_lock_refusal_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void script();
+            add(AHB_NONSEQ, 1, 32'h40, AHB_INCR4, 1, 0);
+            add(AHB_SEQ, 1, 32'h44, AHB_INCR4, 0, 0, 0, 1);
+            add(AHB_SEQ, 1, 32'h44, AHB_INCR4, 1, 0, 1, 1);
+            add(AHB_SEQ, 1, 32'h44, AHB_INCR4, 1, 0);
+            add(AHB_SEQ, 1, 32'h48, AHB_INCR4, 1, 0);
+            add(AHB_SEQ, 1, 32'h4c, AHB_INCR4, 1, 0, 1);
+            add(AHB_NONSEQ, 1, 32'h80, AHB_INCR, 1, 0, 1);
+            add(AHB_SEQ, 1, 32'h84, AHB_INCR, 1, 0, 0, 1);
+            add(AHB_NONSEQ, 0, 32'h90, AHB_SINGLE, 0, 0);
+            want = "N1,B1,B1,S1,S1,S1,I0,N1,I0,N0";
+        endfunction
+    endclass : ahb_lock_refusal_test
+
     // A passive monitor watches pins the test drives by hand, both manager
     // and subordinate: a clean write, two reads back to back, an address
     // phase that changes during a wait state, a write's hwdata that changes

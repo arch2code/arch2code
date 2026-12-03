@@ -1032,21 +1032,40 @@ void myBlock::ctrlThread(void)
 
 ### 4.14 ahb_channel - AHB-Lite
 
-AHB-Lite between one manager and one subordinate, with an address phase (`ahbAddrSt`: `haddr`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`, `hmastlock`), write data, and a response (`ahbRespSt`: `hrdata`, `hresp`). `hresp` true is ERROR. A write carries its data in the address call, since an AHB manager cannot stall its data phase. The address and the response each have a sub-channel, so a manager that sends addresses from one thread and takes responses from another overlaps the address of transfer N+1 with the data phase of transfer N. `rules/skills/systemc-interfaces.md` has a two-thread example. Behind `ahb_dst_bfm` the manager must have called `receiveResp()` for a response by the end of the time step of the sample point (one resolution step before the falling edge) that ended its data phase, a single-thread pipelined manager one delta late inside the `sendAddr()` that completed there. While the manager has a `sendAddr()` that the HDL has not yet taken, the deadline moves to the end of the time step in which the HDL takes it. Otherwise the BFM keeps the response and reports `SystemC was not waiting for a response when the HDL ended the data phase`, which fails the run. `--delay` delays the manager's `sendAddr()`, which the BFM shows on the pins as IDLE or BUSY; it never delays a response, since an AHB manager cannot stall one, so `setTimed()` on the response sub-channel is ignored with `setTimed(...) ignored: no backpressure`. Behind `ahb_src_bfm` `--delay` delays the subordinate's `sendResp()`, which the BFM shows as wait states. `ahb_dst_bfm` does not support reset after start-up and asserts if `rst_n` is low at a clock edge while a transfer is in its address or data phase.
+AHB-Lite between one manager and one subordinate, with an address phase (`ahbAddrSt`: `haddr`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`), write data, and a response (`ahbRespSt`: `hrdata`, `hresp`). `hresp` true is ERROR. A write carries its data in the address call, since an AHB manager cannot stall its data phase. The address and the response each have a sub-channel, so a manager that sends addresses from one thread and takes responses from another overlaps the address of transfer N+1 with the data phase of transfer N. `rules/skills/systemc-interfaces.md` has a two-thread example. Behind `ahb_dst_bfm` the manager must have called `receiveResp()` for a response by the end of the time step of the sample point (one resolution step before the falling edge) that ended its data phase, a single-thread pipelined manager one delta late inside the `sendAddr()` that completed there. While the manager has a `sendAddr()` that the HDL has not yet taken, the deadline moves to the end of the time step in which the HDL takes it. Otherwise the BFM keeps the response and reports `SystemC was not waiting for a response when the HDL ended the data phase`, which fails the run. `--delay` delays the manager's `sendAddr()`, which the BFM shows on the pins as IDLE or BUSY; it never delays a response, since an AHB manager cannot stall one, so `setTimed()` on the response sub-channel is ignored with `setTimed(...) ignored: no backpressure`. Behind `ahb_src_bfm` `--delay` delays the subordinate's `sendResp()`, which the BFM shows as wait states. `ahb_dst_bfm` does not support reset after start-up and asserts if `rst_n` is low at a clock edge while a transfer is in its address or data phase.
 
 #### Source side (manager)
 
 **API:**
 - `myPort->sendAddr(addr, data)` - Send an address phase with a write's data. `data` is ignored on a read. `addr.htrans` must be `AHBTRANS_NONSEQ` or `AHBTRANS_SEQ`
 - `myPort->receiveResp(resp)` - Blocking read of the response to the oldest transfer
+- `myPort->hmastLock()` - Lock the transfers sent from now on. HMASTLOCK rises with the first of them, not at the call
+- `myPort->hmastUnlock()` - End the locked sequence. Later transfers are unlocked, and the subordinate sees the release once it has taken every transfer sent before the call. A call with no lock held does nothing
 
 #### Sink side (subordinate)
 
 **API:**
 - `myPort->receiveAddr(addr, data)` - Blocking wait for an address phase and, on a write, its data
+- `myPort->receiveAddr(addr, data, hmastlock)` - As above, and `hmastlock` is the transfer's HMASTLOCK
+- `myPort->hmastLocked()` - Whether the manager's lock is held now. It rises when the subordinate takes a locked transfer and falls at the release
+- `myPort->hmastUnlockEvent()` - Notified at the release, before any later transfer from the manager arrives
 - `myPort->sendResp(resp)` - Complete the oldest transfer
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether an address phase is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` to the address sub-channel
+
+#### Locked sequences
+
+HMASTLOCK is not part of `ahbAddrSt`. It belongs to the sequence of transfers and to the cycles between them. The manager calls `hmastLock()` before the first transfer of a sequence and `hmastUnlock()` after the last one's `sendAddr()`. Each transfer carries the lock state at its `sendAddr()`. Calling `hmastUnlock()` and then `hmastLock()` straight away starts a second sequence. The subordinate sees the release between the two, and `ahb_dst_bfm` puts an unlocked IDLE cycle between them on the pins.
+
+A subordinate that waits for the release tests the level first, because the release may already have happened:
+
+```cpp
+while (myPort->hmastLocked()) {
+    wait(myPort->hmastUnlockEvent());
+}
+```
+
+Behind `ahb_dst_bfm`, a transfer drives its own HMASTLOCK. IDLE cycles drive the level, and a release shows from the next address phase. AHB-Lite keeps a SEQ's control identical to the beat before it, and HMASTLOCK has control timing, so a burst's beats share one lock and BUSY drives its burst's lock. The BFM asserts `ahb hmastLock() or hmastUnlock() between the beats of a burst` on a SEQ whose lock differs from its burst's, and on a locked SEQ sent after an `hmastUnlock()` inside the burst, even when `hmastLock()` came before it. A release while an undefined-length INCR burst is idle ends the burst with IDLE. Behind `ahb_src_bfm`, the subordinate sees the lock from the first locked transfer the RTL sends. Locked IDLE cycles before that transfer do not raise the level. The release comes at the rising edge that ends a cycle with HMASTLOCK low and HREADY high, before the transfer sampled at that edge arrives. The transaction log prints each transfer's `hmastlock` and a `hmastlock released` line at each release.
 
 ### Channel Selection Guide
 

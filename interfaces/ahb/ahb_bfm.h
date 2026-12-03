@@ -32,6 +32,13 @@ struct ahb_hdl_if: public sc_interface {
 // manager on the model channel. It takes a transfer at a clock edge where
 // hready is high, hsel is high and htrans is NONSEQ or SEQ, and holds hready low
 // until the model responds. IDLE and BUSY get a zero-wait OKAY.
+//
+// HMASTLOCK becomes the model manager's calls. The BFM calls hmastLock() before
+// it forwards a taken transfer with HMASTLOCK high, so locked IDLE cycles the
+// RTL drives before its first locked transfer leave hmastLocked() low until
+// that transfer. It calls hmastUnlock() at the rising edge that ends a cycle
+// with HMASTLOCK low and hready high, where AHB unlocks the bus, so the model
+// subordinate sees the release at that edge and before the next transfer.
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T>
 class ahb_src_bfm: public sc_module {
 
@@ -80,6 +87,16 @@ public:
         while (true) {
             const _ahbTransT htrans = (_ahbTransT) hdl_if_p->htrans.read().to_uint();
             const bool taken = rst_n && hdl_if_p->hsel && (htrans == AHBTRANS_NONSEQ || htrans == AHBTRANS_SEQ);
+            const bool hmastlock = hdl_if_p->hmastlock;
+            // hready is high at every edge this loop starts on.
+            if (m_locked && !hmastlock) {
+                if_p->hmastUnlock();
+                m_locked = false;
+            }
+            if (taken && hmastlock && !m_locked) {
+                if_p->hmastLock();
+                m_locked = true;
+            }
             if (taken) {
                 m_addr.haddr.sc_unpack(hdl_if_p->haddr);
                 m_addr.htrans = htrans;
@@ -87,7 +104,6 @@ public:
                 m_addr.hsize = (_ahbSizeT) hdl_if_p->hsize.read().to_uint();
                 m_addr.hburst = (_ahbBurstT) hdl_if_p->hburst.read().to_uint();
                 m_addr.hprot = (_ahbProtT) hdl_if_p->hprot.read().to_uint();
-                m_addr.hmastlock = hdl_if_p->hmastlock;
                 if (!m_addr.hwrite) {
                     m_complete.start();
                 }
@@ -214,6 +230,7 @@ private:
     ahbAddrSt<ADDR_T> m_addr;
     DATA_T m_wdata;
     ahbRespSt<DATA_T> m_resp;
+    bool m_locked = false; // between the BFM's hmastLock() and hmastUnlock()
     bfmSameClockAnswer m_clock;
     bfmHeldRequest<pinsT> m_held;
     bfmCompleter m_complete;
@@ -226,8 +243,19 @@ private:
 // and hwdata while hready is low, and carries on after an ERROR response.
 // When the model has no transfer ready it drives BUSY inside a burst that has
 // beats left or is an open INCR, with the burst's control and the next beat's
-// address, and IDLE with hsel low otherwise. hmastlock keeps the value of the
-// last transfer, so a locked sequence stays locked across those cycles.
+// address, and IDLE with hsel low otherwise.
+//
+// A transfer's address phase carries the lock bit it was sent with. IDLE
+// carries the level of hmastLocked(), which rises as the HDL takes a locked
+// transfer and falls when the model's hmastUnlock() releases the lock. A release
+// shows from the next address phase the BFM drives. The bus stays locked until a
+// cycle with HMASTLOCK low and hready high, so a locked transfer that starts a
+// new sequence right after a locked cycle waits behind one IDLE with HMASTLOCK
+// low. AHB-Lite keeps a SEQ's control identical to the beat before it, and
+// HMASTLOCK has the timing of the control signals, so the lock is constant
+// across a burst. BUSY carries the burst's lock bit, a SEQ whose lock differs
+// from its burst's asserts, and a release ends an undefined-length burst with
+// IDLE.
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T>
 class ahb_dst_bfm: public sc_module {
 
@@ -278,11 +306,11 @@ public:
     // same sample point. --delay on sendAddr() shows on the pins as IDLE or
     // BUSY, the stalls AHB lets a manager make.
     void bfm_driver_thread() {
-        m_burst.hmastlock = false;
         driveAddr();
         hdl_if_p->hwdata = VL_DATA_T(0);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
+        lockEdge();
         auto ready = [this] { return hdl_if_p->hready.read(); };
         while (true) {
             if (!m_ap) {
@@ -292,12 +320,7 @@ public:
             hdl_if_p->hwdata = m_dp && m_dp->addr.hwrite ? VL_DATA_T(m_dp->wdata.sc_pack()) : VL_DATA_T(0);
             m_clock.driving();
             if (!m_ap && !m_dp) {
-                ahbAddrSt<ADDR_T> addr;
-                DATA_T wdata;
-                while (!m_chnl->offered(addr, wdata)) {
-                    wait(m_offer);
-                }
-                m_clock.waitDrivePoint(clk);
+                waitIdle();
                 continue;
             }
             const bool certain = waitReady();
@@ -325,7 +348,9 @@ public:
                 if_p->receiveAddr(addr, wdata);
             }
             if (certain) {
-                if (m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered)) {
+                const bool taken = m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered);
+                lockEdge();
+                if (taken) {
                     if (ended && rst_n.read()) {
                         m_readChanged.check(&m_clock, readPins());
                     }
@@ -333,6 +358,7 @@ public:
                     do {
                         wait(clk.posedge_event());
                         m_clock.rose();
+                        lockEdge();
                     } while (!ready());
                 }
                 resetCheck();
@@ -374,6 +400,7 @@ public:
 
     void edge_monitor() {
         m_clock.rose();
+        lockEdge();
     }
 
     void clock_fall() {
@@ -385,6 +412,7 @@ private:
     struct transfer {
         ahbAddrSt<ADDR_T> addr;
         DATA_T wdata;
+        bool hmastlock = false;
     };
     struct pendingResp {
         ahbRespSt<DATA_T> resp;
@@ -416,9 +444,55 @@ private:
 
     void takeOffered() {
         transfer t;
-        if (m_chnl->offered(t.addr, t.wdata)) {
+        if (m_chnl->offered(t.addr, t.wdata, t.hmastlock) && !unlockFirst(t)) {
             m_ap = t;
-            startBeat(t.addr);
+            startBeat(t);
+        }
+    }
+
+    // A locked NONSEQ after a release, while the last cycle was still locked,
+    // would join the previous sequence on the bus.
+    bool unlockFirst(const transfer &t) const {
+        return t.hmastlock && t.addr.htrans == AHBTRANS_NONSEQ && !m_chnl->hmastLocked() && m_lastCycleLocked;
+    }
+
+    // Records HMASTLOCK of the cycle a rising edge ends, if hready ends it.
+    // Called by edge_monitor and by the driver as each wakes at the edge, in its
+    // first delta, where the pins still hold that cycle; later calls at the
+    // same edge change nothing.
+    void lockEdge() {
+        const sc_time now = sc_time_stamp();
+        if (m_lockEdgeSeen && m_lockEdge == now) {
+            return;
+        }
+        m_lockEdgeSeen = true;
+        m_lockEdge = now;
+        if (hdl_if_p->hready.read()) {
+            m_lastCycleLocked = hdl_if_p->hmastlock.read();
+        }
+    }
+
+    // With nothing in an address or data phase. Returns at the drive point for
+    // a transfer to drive, or at the rising edge after a release, so the IDLE
+    // cycles from that edge on drop HMASTLOCK.
+    void waitIdle() {
+        while (true) {
+            transfer t;
+            const bool has = m_chnl->offered(t.addr, t.wdata, t.hmastlock);
+            if (has && !unlockFirst(t)) {
+                m_clock.waitDrivePoint(clk);
+                return;
+            }
+            if (has || m_drivenLock != idleLock()) {
+                wait(clk.posedge_event());
+                m_clock.rose();
+                lockEdge();
+                if (m_drivenLock != idleLock()) {
+                    return;
+                }
+                continue;
+            }
+            wait(m_offer | m_chnl->hmastUnlockEvent());
         }
     }
 
@@ -463,6 +537,7 @@ private:
             }
             wait(clk.posedge_event());
             m_clock.rose();
+            lockEdge();
             resetCheck();
             if (hdl_if_p->hready) {
                 return false;
@@ -497,7 +572,8 @@ private:
         return addr;
     }
 
-    void startBeat(const ahbAddrSt<ADDR_T> &addr) {
+    void startBeat(const transfer &t) {
+        const ahbAddrSt<ADDR_T> &addr = t.addr;
         if (addr.htrans == AHBTRANS_NONSEQ) {
             switch (addr.hburst) {
                 case AHBBURST_SINGLE: m_beats_left = 0; break;
@@ -508,11 +584,14 @@ private:
             }
         } else {
             Q_ASSERT(m_beats_left != 0, "ahb SEQ with no burst in progress");
+            Q_ASSERT(t.hmastlock == m_burstLock && (!t.hmastlock || m_chnl->hmastLocked()),
+                     "ahb hmastLock() or hmastUnlock() between the beats of a burst");
             if (m_beats_left > 0) {
                 m_beats_left--;
             }
         }
         m_burst = addr;
+        m_burstLock = t.hmastlock;
         m_next_addr = beatAfter(addr.haddr.sc_pack(), addr.hsize, addr.hburst);
         // A burst never crosses a 1KB boundary, so an incrementing burst whose
         // next beat would start a new 1KB block has no next beat.
@@ -522,7 +601,17 @@ private:
         }
     }
 
+    // HMASTLOCK of a BUSY or IDLE cycle. A release ends an undefined-length
+    // burst. A fixed-length one keeps its lock on BUSY, and a SEQ sent after
+    // the release asserts.
+    bool idleLock() const {
+        return m_beats_left > 0 ? m_burstLock : m_chnl->hmastLocked();
+    }
+
     void driveAddr() {
+        if (!m_ap && m_beats_left < 0 && m_chnl->hmastLocked() != m_burstLock) {
+            m_beats_left = 0;
+        }
         if (m_ap) {
             hdl_if_p->hsel = true;
             hdl_if_p->haddr = m_ap->addr.haddr.sc_pack();
@@ -531,7 +620,7 @@ private:
             hdl_if_p->hsize = m_ap->addr.hsize;
             hdl_if_p->hburst = m_ap->addr.hburst;
             hdl_if_p->hprot = m_ap->addr.hprot;
-            hdl_if_p->hmastlock = m_ap->addr.hmastlock;
+            m_drivenLock = m_ap->hmastlock;
         } else if (m_beats_left != 0) {
             hdl_if_p->hsel = true;
             hdl_if_p->haddr = m_next_addr;
@@ -540,7 +629,7 @@ private:
             hdl_if_p->hsize = m_burst.hsize;
             hdl_if_p->hburst = m_burst.hburst;
             hdl_if_p->hprot = m_burst.hprot;
-            hdl_if_p->hmastlock = m_burst.hmastlock;
+            m_drivenLock = idleLock();
         } else {
             hdl_if_p->hsel = false;
             hdl_if_p->haddr = VL_ADDR_T(0);
@@ -549,8 +638,9 @@ private:
             hdl_if_p->hsize = 0;
             hdl_if_p->hburst = 0;
             hdl_if_p->hprot = 0;
-            hdl_if_p->hmastlock = m_burst.hmastlock;
+            m_drivenLock = idleLock();
         }
+        hdl_if_p->hmastlock = m_drivenLock;
     }
 
     ahb_channel<ADDR_T, DATA_T> *m_chnl = nullptr;
@@ -563,8 +653,14 @@ private:
 
     // The burst of the last transfer driven.
     ahbAddrSt<ADDR_T> m_burst;   // its control signals
+    bool m_burstLock = false;    // its lock bit
     int m_beats_left = 0;        // beats still to come, -1 for INCR
     VL_ADDR_T m_next_addr;       // address of its next beat
+
+    bool m_drivenLock = false;      // HMASTLOCK as last driven
+    bool m_lastCycleLocked = false; // HMASTLOCK of the last cycle hready ended
+    bool m_lockEdgeSeen = false;
+    sc_time m_lockEdge;             // the edge lockEdge() last recorded
 
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
