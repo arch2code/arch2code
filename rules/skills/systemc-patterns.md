@@ -8,7 +8,7 @@ description: Reference for common SystemC implementation patterns including prod
 Pick the established pattern for a common modelling problem, and find the skill that owns its details.
 
 ## 1. Producer-consumer
-The producer calls `port->write(v)` and the consumer calls `port->read(v)` on a `rdy_vld` port. Both calls block, so neither loop needs its own `wait()`. Calls for the other families are in **systemc-interfaces**. For control flow between blocks, queue at one end rather than stall the producer (**review-model** section 3).
+The producer calls `port->write(v)` and the consumer calls `port->read(v)` on a `rdy_vld` port. Both calls block, so neither loop needs its own `wait()`. Calls for the other families are in **systemc-interfaces**. For control flow between blocks, hold off only for a short critical step that waits on no other block or device, and queue longer work (**review-model** section 3).
 
 ## 2. Register access
 The generated register handler, owned registers and memories, and the one allowed hand-written register thread are in **systemc-core** section 3.

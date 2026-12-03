@@ -1,11 +1,11 @@
 ---
 name: systemc-synchronization
-description: Guide for using shared events and arbitration in SystemC models, to service several ports from one thread and choose between them as the RTL does
+description: Guide for using shared events and arbitration in SystemC models, to service several ports from one thread and choose between them under the policy the specification states
 ---
 # Skill: SystemC synchronization
 
 ## Purpose
-Service several ports from one thread, and choose between them the way the RTL does. Guard shared state with a busy flag or an `sc_event`. In A2C Pro, **systemc-synchlock** records these choices for Tandem.
+Service several ports from one thread, and choose between them under the policy the specification states. Shared state that several threads use, with at least one of them writing, goes through one arbiter (**design-architecture**, design kernel 14). In A2C Pro, **systemc-synchlock** records these choices for Tandem.
 
 Where this code goes in `model/<block>.cppm` is in **systemc-core**. The calls on each port family are in **systemc-interfaces**.
 
@@ -50,7 +50,7 @@ void blk::serviceThread(void)
 Which ports are active when the thread wakes depends on timing. Choose between them as in section 2.
 
 ## 2. Arbitration
-The order in which a thread services active ports is a decision. Make it where the RTL arbitrates, with plain code that models the RTL policy, such as priority or round-robin, and branch on the result. Never leave it to thread scheduling order. `src_t` is a YAML enum with the values `SRC_*`, because the RTL declares the grant too.
+The order in which a thread services active ports is a decision. Make it where the design arbitrates, with plain code that implements the stated policy (**design-architecture**, design kernel 8), and branch on the result. Never leave it to thread scheduling order. `src_t` is a YAML enum with the values `SRC_*`, because the RTL declares the grant too.
 
 ```cpp
 src_t winner = SRC_NONE;

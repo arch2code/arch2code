@@ -1651,7 +1651,7 @@ void producer::outAXI0Rd(void) {
 
 `synchLock` records a block's ordering decisions so Tandem (A2C Pro) can replay them. Outside Tandem, `lock()` and `unlock()` are a plain mutex and `arb(v)` returns `v`. The **systemc-synchlock** skill (A2C Pro) has the full rules, and **systemc-synchronization** section 2 has the arbitration code that picks each value.
 
-**Purpose:** Record the decisions the RTL makes, such as an arbiter's winner, so both Tandem copies take the same branch. It is not a way to share state between threads. review-model FAILs a mutex added for convenience and asks for a busy flag or an `sc_event`.
+**Purpose:** Record the decisions the RTL makes, such as an arbiter's winner, so both Tandem copies take the same branch. It is not a way to share state between threads. review-model FAILs a mutex added for convenience and asks for one arbiter or the writer's message.
 
 **Note:** Memory RMW operations use a row lock internally (see section 3.2).
 
@@ -1671,7 +1671,7 @@ std::shared_ptr<synchLock<>> srcArb;
 
 void myModule::serve(void)
 {
-    src_t winner = pickNext();                         // the RTL's arbitration policy
+    src_t winner = pickNext();                         // the stated arbitration policy
     winner = static_cast<src_t>(srcArb->arb(winner));  // Tandem replays the first copy's choice
     switch (winner) { /* ... */ }
 }
