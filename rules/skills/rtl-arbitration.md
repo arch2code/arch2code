@@ -107,11 +107,11 @@ lockLocation #(
 ### Combinational grants and boundary readies
 `rrArb` `gnt`, `vldAckArb` `arbAck`, and `memArb` `rdAck` and `wrAck` are combinational. Each follows the requests in the same clock. Inside a block that is fine. Driving a boundary ready or ack straight from one of them breaks the boundary rule in `rtl-interfaces.md`, section 5. A request on one port could then lower the ready of another port after its beat was taken.
 
-Register the grant instead. Hold it in a flop, so a port's ready changes only at a clock edge, and keep it with one port at all times:
-*   Drive each port's ready from the grant flop. On an `_ack` port, use `ack = <grant flop> && <own request>`, because `ack` is high only while the request is high (`rtl-interfaces.md`, section 4). A `pop_ack` or `req_ack` port must also have its `rdata` ready in that cycle. If it cannot, ack one clock later.
+On `rdy_vld_if` and `axi4_stream_if` ports, register the grant instead. Hold it in a flop, so a port's ready changes only at a clock edge, and keep it with one port at all times:
+*   Drive each port's ready from the grant flop.
 *   At each edge, hand the grant to the next waiting port. If no other port is waiting, leave it where it is.
 
-The holder's ready is already high, so a holder that streams alone loses no clock. Ports that all wait take turns at one beat per clock. With two ports, a port that does not hold the grant waits one clock for it. Two ports need only one flop:
+On `rdy_vld_if` and `axi4_stream_if` ports, the holder's ready is already high, so a holder that streams alone loses no clock. Ports that all wait take turns at one beat per clock. With two ports, a port that does not hold the grant waits one clock for it. Two ports need only one flop:
 
 ```systemverilog
 // inA and inB are rdy_vld_if.dst ports of cmdSt. beatVld and beatData go to
@@ -133,3 +133,30 @@ end
 ```
 
 For more ports, hold the grant as a one-hot flop. Compute the next holder with `rrArb`, with `req` set to the valids of every port but the holder. Load it at the edge when that `rrArb` has a grant. Tie `next` low. `rrArb`'s pointer then follows its grant, which is the new holder, so the order is plain round robin. A waiting port gets the grant within N-1 clocks. Pulsing `next` on the load would step the old pointer instead, the first-cycle case in section 1, and one port could win twice while another waits.
+
+On `_ack` ports, the registered `ack` flops of `rtl-interfaces.md`, section 4, are the grant. At most one port's `ack` is high at a time. The arbiter picks which `ack` rises next, and the block takes the data of the port whose `ack` is high. A port holds the grant from the edge its `ack` rises to the edge that takes its request. The ports share one transfer every 2 clocks. With both ports waiting they alternate, and a request is taken within 4 clocks. A `pop_ack` or `req_ack` port must also have its `rdata` ready in the `ack` cycle. If it cannot, raise its `ack` one clock later. Two ports:
+
+```systemverilog
+// inA and inB are push_ack_if.dst ports of cmdSt. beatVld and beatData go to
+// logic that accepts every cycle.
+logic beatVld;
+cmdSt beatData;
+logic pickA;
+
+`DFF_INST(logic, ackA)
+`DFF_INST(logic, ackB)
+// lastB high: the last ack went to port B.
+`DFF_INST(logic, lastB)
+
+always_comb begin
+    // With both waiting, the port not served last goes next.
+    pickA    = inA.push && (!inB.push || lastB);
+    n_ackA   = inA.push && !ackA && !ackB && pickA;
+    n_ackB   = inB.push && !ackA && !ackB && !pickA;
+    n_lastB  = n_ackB || (lastB && !n_ackA);
+    beatVld  = ackA || ackB;
+    beatData = ackB ? inB.data : inA.data;
+end
+assign inA.ack = ackA;
+assign inB.ack = ackB;
+```
