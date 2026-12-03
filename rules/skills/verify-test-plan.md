@@ -11,6 +11,7 @@ Decide what to test before writing tests. A passing test shows only that the cas
 *   **verify-testbench**: how to write a SystemC test.
 *   **verify-uvm**: how to write a UVM test.
 *   **review-model** sections 3 and 4: what makes a test sound, such as a negative control, and which time waits a test may use.
+*   **run-regression-tests**, "Choosing what to run": which runs to repeat after a change, and when.
 
 ## 1. The test list
 Keep the list with the specification. Each row names the requirement, the case, the test that covers it, the runs it passes in, and for a UVM test the reason (section 4). A requirement with no row is untested. A row with no test yet says so.

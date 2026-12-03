@@ -118,6 +118,32 @@ The Verilator flow runs every test on one binary. VCS and Xcelium fix the System
 *   `--seq` queues all runs of one test before the next test. The default is round-robin.
 *   `--attr <section>.<key>=<value>` overrides a key that already exists at the top level of `session`, `build` or `run`, and `<key>+=` appends to it. It ignores an unknown key with a warning. `--attr` takes every argument after it up to the next option but applies only the first. Give one assignment per `--attr`, and never put the regression file or group directly after it.
 
+## Choosing what to run
+Run only what a change can break. A run that cannot fail adds time and finds nothing.
+
+1.  **Pick the runs from what changed.**
+
+    | What changed | What to run |
+    | :--- | :--- |
+    | Only files no build reads, such as `.md` and skill files | Nothing. Check with `git diff --stat`, and cite the last passing run on the same code. |
+    | Only `lint_off` and `lint_on` pragmas in an RTL file | `make lint` from `rtl/`. |
+    | One block's model | The tests, co-simulation, Tandem and `--uvmDut model` and `both` UVM runs of that block, of each container that holds it, and of every block that receives its traffic, directly or through other models. |
+    | One block's RTL | `make lint` from `rtl/`, then the tests, co-simulation, Tandem and `--uvmDut rtl` and `both` UVM runs of that block and of each container that holds it. |
+    | Anything else, including any YAML change | The full regression. |
+
+    A comment in YAML, a template or source code is a change to that file, because the build reads it. A change that fits several rows runs all their sets. Say in the commit or report which set ran and why.
+2.  **Three levels.**
+    *   Per change: the set from rule 1.
+    *   Before a commit: that set, one model run of the whole design and, once the top block has RTL, one RTL run of it.
+    *   Before merge: the full regression, once, on the commit being merged. That is every regression file: `make regr`, each simulator file and each UVM file.
+3.  **One instance per block type and Config**, per change and before a commit. Add another instance only where its parameters, clocks, boundary connections or traffic differ. The full regression keeps every instance.
+4.  **Run co-simulation and Tandem with and without `--delay`** (**verify-cosimulation**, "Build and run"; **review-model-tandem** section 1). Give every Tandem run `--tandemStatusFatal`, so its exit status is the verdict and the mismatch count needs no reading (**run-tandem**, "Build and run").
+5.  **Run a negative control when its check is written or the code it guards changes** (**review-model** section 4).
+6.  **Build once.** One `make VL_DUT=1` binary runs the model, co-simulation and Tandem. VCS and Xcelium build one snapshot per topology ("Simulator regressions").
+7.  **Set jobs to the CPUs you may use.** A container's CPU quota can be lower than `nproc`. Read `cpu.max` (cgroup v2) or `cpu.cfs_quota_us` and `cpu.cfs_period_us` (v1) for your group and its parents. Set `REGR_JOBS` and the `-j` in `build.command` to the smallest quota divided by its period, rounded down. Builds that run at the same time share those CPUs. Simulator files set `session.jobs` instead ("Simulator regressions").
+8.  **Seeds.** Use a fixed seed list with `--count 0` per change and before a commit. Add a random sweep, such as `--attr run.seed=random --count 20`, before merge or when the change touches random timing. `run.args` must pass `--seed ${RL_SEED}`, or every run uses the default seed ("Seeds, counts and filters").
+9.  **Put every test in a regression file**, with a label or group per block type, so a rule 1 set is one filter: `--labels <block>`, or a group such as `/*/block[AB]/*` for two blocks.
+
 ## Rules and failure triage
 Rules files parse each run's log. `examples/apbDecode/rundir/default.json` is a working rules file to copy.
 
