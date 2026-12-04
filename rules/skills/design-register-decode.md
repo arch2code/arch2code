@@ -376,9 +376,11 @@ have the generated RTL and model raise PSLVERR for the two unmapped cases
 below, the address space no instance fills and the address no register or
 memory claims, and for an `ext` register write its owner refuses
 (`rtl-registers.md` §5). A write to an `ro` register or an `ro` memory is
-still dropped without PSLVERR. The option covers the whole build. A model
-master sees PSLVERR only through `requestWithResponse()`. A plain `request()`
-write is posted and ignores it.
+still dropped without PSLVERR. The option covers the whole build. `make db`
+rejects the option when a `registerConnections` row gives an `ext` register to
+an instance of a `hasVl` block, because the model/RTL wrapper does not carry
+pslverr yet. A model master sees PSLVERR only through `requestWithResponse()`.
+A plain `request()` write is posted and ignores it.
 
 The read value depends on who answers:
 
