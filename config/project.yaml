@@ -51,7 +51,6 @@ templates:
   # Earlier name of regBusDecodeModule, still named by existing router files
   apbDecodeModule: $a2c/templates/systemVerilog/regBusDecodeModule.py
   moduleRegs: $a2c/templates/systemVerilog/moduleRegs.py
-  constantsTypesEnumsStructures: $a2c/templates/systemVerilog/constantsTypesEnumsStructures.py
   package: $a2c/templates/systemVerilog/package.py
   module_hdl_sv_wrapper: $a2c/templates/systemVerilog/module_hdl_wrapper.py
   encoder: $a2c/templates/systemVerilog/encoder.py
