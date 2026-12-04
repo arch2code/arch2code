@@ -274,6 +274,9 @@ public:
     {
         ahbAddrSt<A> addr;
         receiveAddr(addr, data_);
+        // The register-bus calls carry whole words, so a narrower transfer
+        // stops the run rather than reach the registers as a word.
+        Q_ASSERT_CTX(addr.hsize == ahbWordSize<D>(), sc_get_current_process_handle().name(), std::format("ahb reqReceive needs a whole-word transfer, got hsize {}", int(addr.hsize)));
         isWrite = addr.hwrite;
         addr_ = addr.haddr;
         m_regWrite = addr.hwrite;

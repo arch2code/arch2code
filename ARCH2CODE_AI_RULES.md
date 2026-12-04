@@ -605,7 +605,7 @@ Based on the `builder/base/interfaces/` directory (`lmmi` is in `builder/pro/int
 | `axi4_stream` | AXI4-Stream | High-performance streaming |
 | `axi_read` | AXI4 read channel | Memory read transactions |
 | `axi_write` | AXI4 write channel | Memory write transactions |
-| `ahb` | AMBA AHB-Lite, one manager, point to point | Memory-mapped access to AHB IP. Cannot feed `apbDecode` |
+| `ahb` | AMBA AHB-Lite, one manager, point to point | Memory-mapped access to AHB IP. A register bus: it can feed `apbDecode` |
 | `status` | Status signal (no handshake) | State only (config, mode, enable, lock, lifecycle, register mirrors, monitoring, boundary pin levels). Never control |
 | `notify_ack` | Notify-acknowledge | Event notifications |
 | `memory` | Memory interface | SRAM/ROM access |

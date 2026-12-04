@@ -57,12 +57,11 @@ uBlockD->rwArr(rwArr[2]);
 | `req_ack` | `req(reqV, ackV)` | `reqReceive(reqV)`, then `ack(ackV)` |
 | `notify_ack` | `notify()` | `waitNotify()`, then `ack()` |
 | `apb` | `request(isWrite, addr, data)` (a write is posted); `requestWithResponse(...)` waits and returns `PSLVERR` | `reqReceive(isWrite, addr, data)`, then `complete(data, slverr)`; required for reads and response-aware writes, ignored for posted writes |
-| `ahb` | As `apb`; `requestWithResponse(...)` returns the AHB ERROR response | As `apb` |
 | `memory` | `request(isWrite, addr, data)` | `reqReceive(isWrite, addr, data)`, then `complete(data)` on reads only |
 | `axi_read` | `sendAddr(a)`, `receiveData(r)` | `receiveAddr(a)`, `sendData(r)` |
 | `axi_write` | `sendAddr(a)`, `sendData(d)`, `receiveResp(b)` | `receiveAddr(a)`, `receiveData(d)`, `sendResp(b)` |
 | `axi4_stream` | `sendInfo(i)` | `receiveInfo(i)` |
-| `ahb` | `sendAddr(a, d)`, `d` ignored on reads, then `receiveResp(r)` | `receiveAddr(a, d)`, then `sendResp(r)` |
+| `ahb` | `sendAddr(a, d)`, `d` ignored on reads, then `receiveResp(r)`; as a register bus, `request(...)` and `requestWithResponse(...)` as `apb`, but every write waits for its response | `receiveAddr(a, d)`, then `sendResp(r)`; as a register bus, `reqReceive(...)`, then `complete(data, error)` for every request |
 | `status` | `write(v)` | `readNonBlocking()` or `read()`, see below |
 | `external_reg` | `reg_write_cmd(v)`, `readNonBlocking()`, see below | `read(v)`, `update_mirror(v)`, see below |
 | `raw` | `write(v)` | `read(v)` |
@@ -76,7 +75,7 @@ These BFMs drive a model call only while the clock is high. A call that reaches 
 
 A model can look at the next beat with `peek()` before it accepts it with `read()`. `peek()` blocks until a beat is offered and does not raise `rdy`, so the RTL keeps the beat until the model reads. Behind a src BFM, `peek()` returns at the sample point, and a `read()` made at once still takes the beat on the next rising edge. The beat stays the same only while it stays offered: if reset asserts or the RTL lowers `vld` with no handshake, the BFM withdraws it, and `read()` takes the next beat instead. On a burst channel `peek()` returns the burst's first beat, and during a burst the next beat `readClocked()` will give.
 
-A model that reads a port only while `isActive()` is true moves as fast against RTL as one that waits in `read()`, with or without a `--delay`. The src BFM shows it a beat at the sample point after the RTL raises `vld`, so its `read()` raises `rdy` in time for the next rising edge. The `_ack` src BFMs also take the request at the sample point. The `ahb` src BFM reads a write's HWDATA at the falling edge, with no fallback.
+A model that reads a port only while `isActive()` is true moves as fast against RTL as one that waits in `read()`, with or without a `--delay`. The src BFM shows it a beat at the sample point after the RTL raises `vld`, so its `read()` raises `rdy` in time for the next rising edge. The `_ack` src BFMs also take the request at the sample point. The `ahb` src BFM reads a write's HWDATA at the sample point of its data phase, with no fallback.
 
 A model that sends A and then does something the RTL needs before it can accept A deadlocks against that RTL. For example, the model writes a command and then writes the data, but the RTL takes the command only once the data is there. That is a model bug. Do the other work first, or in another thread.
 
@@ -103,6 +102,8 @@ A model that sends A and then does something the RTL needs before it can accept 
 `ahb` is AHB-Lite with one manager and one subordinate. The manager is the src side, with port type `ahb_out<A, D>`. The subordinate is the dst side, `ahb_in<A, D>`.
 *   `ahbAddrSt<A>` carries `haddr`, `htrans`, `hwrite`, `hsize`, `hburst` (`AHBBURST_*`) and `hprot`. `htrans` must be `AHBTRANS_NONSEQ` or `AHBTRANS_SEQ`, because IDLE and BUSY carry no transfer. `sendAddr` asserts on any other value.
 *   `ahbRespSt<D>` carries `hrdata` and `hresp`. `hresp` true is ERROR.
+*   `ahb` is a register bus. It can feed an `apbDecode` router and be a block's register bus, and the generated register handler and register API call the `apb` register-bus calls on it. `request` and `requestWithResponse` send one SINGLE NONSEQ transfer of a whole data word, unlocked, with HPROT `0b0011`, and wait for its response, so an AHB write is never posted. `requestWithResponse` returns true on ERROR. `reqReceive` takes the transfer and `complete(data, error)` answers it, HRDATA zero on a write. `receivedWantsResponse()` is always true. The two sets of calls share the channel, so a register-bus manager meets a subordinate that calls `receiveAddr`, and the other way round.
+*   The subordinate drives HREADYOUT. HREADY is the bus's ready, which a point-to-point manager ties to HREADYOUT. `ahb_dst_bfm` does that tie for an RTL subordinate. `ahb_src_bfm` drives HREADYOUT and takes a transfer only when the RTL manager's HREADY is high.
 *   HMASTLOCK belongs to a sequence of transfers, not to one address. The manager calls `hmastLock()` before the first transfer of a locked sequence and `hmastUnlock()` after the last one's `sendAddr`. Each transfer carries the lock state at its `sendAddr`. `hmastUnlock()` followed at once by `hmastLock()` starts a new sequence, and `ahb_dst_bfm` puts an unlocked IDLE between the two. Do not call `hmastLock()` or `hmastUnlock()` between a burst's beats. The BFM asserts on a SEQ whose lock differs from its burst's, and on a locked SEQ sent after an `hmastUnlock()` inside the burst.
 *   The subordinate reads a transfer's lock with `receiveAddr(a, d, hmastlock)`. `hmastLocked()` is the current level, and `hmastUnlockEvent()` fires at the release, before any later transfer arrives. Test the level before waiting, because the release can come first: `while (ahbIn->hmastLocked()) wait(ahbIn->hmastUnlockEvent());`. A subordinate that ignores the lock keeps calling `receiveAddr(a, d)`.
 *   `sendAddr(a, d)` carries a write's data with its address, because an AHB manager cannot stall its data phase and so has the data when it issues the address. `d` is ignored on a read. Call `receiveResp` once per transfer, in address order. The subordinate mirrors this with `receiveAddr(a, d)` and `sendResp`.

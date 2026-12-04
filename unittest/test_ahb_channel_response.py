@@ -17,7 +17,9 @@ return:
 - requestWithResponse() returns HRESP ERROR for reads and writes, and a read
   returns the completer's data;
 - complete() on a write sends hrdata zero, as a manager that calls
-  receiveResp() directly sees.
+  receiveResp() directly sees;
+- reqReceive() stops the run on a transfer narrower than the data word, as a
+  second run of the probe shows.
 """
 
 import os
@@ -165,6 +167,7 @@ SC_MODULE( harness )
         check( resp.hrdata.value == 0 && !resp.hresp, "complete() on a write sends hrdata zero and OKAY" );
         ahbAddrSt<addrSt> ra;
         ra.haddr.value = ERR_ADDR;
+        ra.hsize = 2;
         chan.sendAddr( ra, wdata, std::nullopt );
         chan.receiveResp( resp );
         check( resp.hresp && resp.hrdata.value == READ_DATA, "complete() on a read sends its data and its error" );
@@ -179,8 +182,48 @@ SC_MODULE( harness )
     }
 };
 
-int sc_main( int, char*[] )
+SC_MODULE( narrow )
 {
+    ahb_channel<addrSt, dataSt> chan;
+
+    SC_HAS_PROCESS( narrow );
+    narrow( sc_module_name n ) : sc_module( n ), chan( "chan", "tb" )
+    {
+        SC_THREAD( requester );
+        SC_THREAD( completer );
+    }
+
+    void requester()
+    {
+        ahbAddrSt<addrSt> a;
+        a.haddr.value = 0x10;
+        a.hwrite = true;
+        a.hsize = 0;
+        dataSt d;
+        chan.sendAddr( a, d, std::nullopt );
+        ahbRespSt<dataSt> resp;
+        chan.receiveResp( resp );
+        std::cout << "narrow write answered\n";
+        sc_stop();
+    }
+
+    void completer()
+    {
+        bool isWrite = false;
+        addrSt addr;
+        dataSt data;
+        chan.reqReceive( isWrite, addr, data );
+        chan.complete( data );
+    }
+};
+
+int sc_main( int argc, char* argv[] )
+{
+    if (argc > 1 && std::string( argv[1] ) == "narrow") {
+        narrow n( "n" );
+        sc_start();
+        return errorCode::getExitCode() > 0 ? errorCode::getExitCode() : 0;
+    }
     harness h( "h" );
     sc_start();
     return g_failures == 0 ? 0 : 1;
@@ -214,6 +257,17 @@ def test_ahb_channel_response():
         check(run.returncode == 0, f"the probe exits with status 0 (got {run.returncode})")
         check(output.count('PASS: ') == EXPECTED_PASSES and 'failures=0' in output,
               f"all {EXPECTED_PASSES} channel checks pass")
+        try:
+            narrow = subprocess.run([binPath, 'narrow'], capture_output=True, text=True, timeout=60,
+                                    env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
+        except subprocess.TimeoutExpired:
+            check(False, "the narrow-transfer run finishes within 60 s")
+            return
+        narrowOutput = narrow.stdout + narrow.stderr
+        check(narrow.returncode != 0 and 'ahb reqReceive needs a whole-word transfer, got hsize 0' in narrowOutput
+              and 'narrow write answered' not in narrowOutput,
+              "reqReceive() stops the run on a byte transfer")
+        output += narrowOutput
         if FAILURES:
             print(output)
     finally:

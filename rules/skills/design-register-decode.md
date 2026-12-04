@@ -570,9 +570,13 @@ interfaces:
   ahbReg:
     interfaceType: ahb
     structures:
-      - {structure: ahbAddrSt, structureType: addr_t}
-      - {structure: ahbDataSt, structureType: data_t}
+      - {structure: ahbRegAddrSt, structureType: addr_t}
+      - {structure: ahbRegDataSt, structureType: data_t}
 ```
+
+Do not name a structure `ahbAddrSt` or `ahbRespSt`. Those are the channel's
+own templates in `ahb_channel.h`, and a generated structure of the same name
+collides with them.
 
 What the generated RTL does with AHB-Lite transfers:
 
@@ -591,8 +595,10 @@ What the generated RTL does with AHB-Lite transfers:
     it returns, so every nested router adds more.
 
 A model master or slave on AHB uses the `apb` calls (`systemc-interfaces.md`).
-The Verilator BFM stops the run with an assertion when RTL masters a model AHB
-slave with an `hsize` other than a word.
+Each master call is one SINGLE NONSEQ word transfer with HPROT `0b0011`, and a
+write waits for its response. `reqReceive()` stops the run with an assertion on
+a transfer narrower than the data word, as when RTL masters a model register
+handler with a byte write.
 
 ---
 
