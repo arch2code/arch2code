@@ -10,21 +10,28 @@ Define hardware architecture in arch2code YAML: blocks, instances, interfaces, c
 ## References
 *   `ARCH2CODE_AI_RULES.md`, sections "Low-Level Architecture Elements", "Interfaces & Interface Types", "Blocks & Instances" and "Connections & Connection Maps".
 
+## What a block is
+
+A leaf block is one function of the chip, with its own state. It usually has several interfaces and several state machines. A FIFO, a counter or one state machine is a part inside a block. The block that drives a device's pins, and counts its waits, is its own block (design kernel 13, below). Keep together the parts that decide on the same state or gate the same transaction. Split where the parts can talk by messages alone.
+
 ## Design kernels
 
 These hold for every arch2code design. When a design choice is unclear, prefer the one that keeps them true. The numbers are for citing in reviews, not an order of importance.
 
-1.  **The block that owns the facts makes the decision.** If a block needs a signal from another block to decide when to act, the decision is probably in the wrong place. Move it to the block that issues the work or receives the requests.
-2.  **Every action is a transaction, and every completion is its response.** Completion is the end-to-end response to the request and carries the result. A block knows its work is done when the answer comes back, not when a side-band level changes.
-3.  **An event is a message.** Deliver each occurrence once, in order, with its cause as payload. An event folded into a level change can be merged, missed or raised again.
+1.  **The block that owns the facts makes the decision.** The block that changes a fact owns it. If a block needs a signal from another block to decide when to act, the decision is probably in the wrong place. Move it to the block that issues the work or receives the requests. Make each decision once. A second check that reads its own copy of the facts can disagree with the first. If a second check is wanted, it reads the same message. The exception is a specification that requires two separate checks for security or safety and says what happens when they disagree.
+2.  **Every request gets one reply, and the reply is the result.** When a block finishes a request, it replies with the result, done or which error. Every request gets exactly one reply, even one that fails or times out. A requesting block learns the result from that reply alone, never from a status level afterwards. A success reply goes only after the block has checked that the work happened. A posted write, which the writer does not wait on, and a stream beat end at their handshake and need no reply. The block that drives the pins (kernel 13) bounds each wait on a device outside the design, and replies with an error when the bound runs out. When requests overlap, the requester tags each one with an ID, and the reply returns the tag. The specification states the order of the replies, or gives it to an arbiter.
+3.  **An event is a message.** Deliver each occurrence once and in order. Its payload is the cause the receiver acts on. An event folded into a level change can be merged, missed or raised again. When the receiver needs what changed but not how often, the sender may merge changes (**review-model**, "Avoid long backpressure between blocks").
 4.  **Wait for your own work.** A block that must not act while its earlier work is in flight tracks that work itself, from the moment it accepts it to its final response, and gates on that. It never asks downstream whether it is busy.
 5.  **Counts are tokens.** The block that issues or receives credits, occupancy or outstanding work counts them, one transaction per unit. A count is never carried as a level.
 6.  **State is a value, not a message.** `status` carries what is true now. It may gate a decision when read, but it never triggers one. See [`status` carries state, never control](#status-carries-state-never-control).
 7.  **Correctness does not depend on latency.** The design stays correct if any hop takes more or fewer cycles. If it does not, a handshake is missing. `--delay` runs and tandem (A2C Pro) expose this.
-8.  **Arbitrate where the requests meet, and record choices that depend on timing.** A choice that depends on arrival order goes through `synchLock` `arb()`, so every implementation takes the same branch (`systemc-synchronization.md`).
+8.  **Arbitrate where the requests meet, and make choices that depend on timing explicit.** A stated policy is a sentence in the specification that says which request wins when several are pending at once, and the longest any request waits, such as round robin among three requesters, where a pending request waits for at most two other grants. The grant is the arbiter's pick of the winner. A stated rule is a sentence in the specification that says which goes first when two events, such as a message and a request, land in the same clock. Where one arbiter decides a race under a stated policy, or a stated rule decides it in the same clock, the model makes the choice in plain code that implements that policy or rule (**systemc-synchronization** section 2). In A2C Pro the choice also goes through `synchLock` `arb()`, so every implementation takes the same branch. An order that nothing decides is a design fault. Fix it with a handshake, a message or one arbiter (kernel 7). The exception is a race at the design boundary that the specification allows either way, where the reply reports which happened.
 9.  **Fix a lost value in the interface, not in the timing.** Holding a value for a minimum number of clocks, keeping it up until the next one, or adding a toggle bit so the reader notices all mean the information needed a transaction.
-10. **Two correct implementations exchange the same transactions, in the same order on each interface.** Model and RTL may differ in timing and internal state. What crosses a block boundary must not. If agreement depends on timing, resolve it with a handshake or a recorded decision.
+10. **Two correct implementations exchange the same transactions, in the same order on each interface.** Model and RTL may differ in timing and internal state. What crosses a block boundary must not. If agreement depends on timing, resolve it with a handshake, or, where the RTL makes a choice kernel 8 allows, a recorded decision.
 11. **Every number, width and type the designs share has one definition.** Declare counts, sizes, opcodes, protocol values, register layouts and field widths once in YAML. If the RTL would have to declare a type for a value, such as a counter, tag, index or address, declare that type in YAML. A state field gets a YAML enum. The model, the RTL, the firmware headers and the testbench all take that definition, so they stay in sync. A protocol value's `desc` names the standard it comes from. A literal or a native C++ type such as `uint32_t` in the model, or a local `typedef`, `logic [N:0]` or `localparam` in the RTL, is a second definition. Second definitions drift, and the result is a width, sign or value mismatch between platforms that no single file shows.
+12. **No ring of waits.** Requests between two blocks run one way unless the receiver queues them at once. Draw an arrow from each thread or state machine to each one whose reply or ack it waits for. Draw one also to each resource it waits for, and from each resource to the thread or state machine that holds it. The graph has no loop. A receiver that takes an event at once into a queue adds no arrow. A thread that waits for a neighbour's reply does not also serve that neighbour's requests.
+13. **A sequencing block has no time counter.** A block that sequences work asks the block that drives the pins for each wait, by kind, such as a power-up hold. The pin block counts the wait and replies. A block that both counts time and sequences work above the pins is two blocks. For each wait, the pin block decides only when it ends: at its set length, when the device answers a poll, or with an error when its bound runs out. A model run does not prove a wait length. Tandem (A2C Pro) does not compare it either. The test list names the run that proves each bound (**verify-test-plan**, "Every timing requirement").
+14. **State inside a block that several state machines use, with at least one of them writing, has one arbiter.** Each access holds the grant until it completes. A write holds it until readers see the new value. The specification states the policy (kernel 8). A reader that takes the value only after the writer's message needs no arbiter. A register that firmware writes only while the block does not use it is ordered by the command that starts the work, and needs no arbiter. A register write to arbitrated state never blocks the register bus for long.
 
 ## File structure
 
@@ -42,12 +49,13 @@ These hold for every arch2code design. When a design choice is unclear, prefer t
 | `hasVl` | Generate a Verilator wrapper. | `false` |
 | `hasTb` | Generate a testbench. | `false` |
 | `hasSkt` | Generate a Python-socket shell, `<block>Socket.cppm`, and its socket catalog. A parameterizable block with `hasSkt` also needs `hasMdl`. An AXI socket carries a `data_t` of at most 16 bytes, checked at compile time. | `false` |
-| `ports` | Explicit ports keyed by name: `{interface, direction, clock}`. `direction` is `src` or `dst`. A port whose interface differs from the connection's is adapted; see "Cross-parameter connections" in `design-parameterizable-blocks.md`. | inferred from connections |
+| `ports` | Explicit ports keyed by name: `{interface, direction, clock, backpressure, desc}`. `direction` is `src` or `dst`. `desc` documents the port and is not generated into any file. Most blocks declare no `ports:`. Their ports are inferred from their connections, and a list that repeats them adds nothing. Declare `ports:` only in these cases. A reusable-IP boundary block owns its port shape, and sets `ownsPorts: true` to keep its list. A `hasUvm` block must declare `ports:`, because the UVM testbench gives each boundary port an agent. A block with no instance in its own project, such as one a definitions-only project exports, gets its ports only from `ports:`. A port whose interface differs from its connection's is adapted by the generator. So is a port on the connection's own interface when a payload parameter has a different value at the two ends, or when one end takes that parameter from its container. Equal values under different variant names bind directly, with no adapter. See "Cross-parameter connections" in `design-parameterizable-blocks.md`. A port that needs its own `backpressure` sets it on its row; see `systemc-interfaces.md`. A port of a block with several clocks that only a connection map reaches, and that must run on a clock other than the block default, declares that `clock`. A connection-map port takes its domain from inside the block, so a connection's `clock:` can only check it, not set it. Once a block has `ports:`, `make db` rejects the list if it leaves out a port the block's connections give it. The block's own `connectionMaps:` boundary ports, its `registerPorts:` and its register and memory connections are exempt. `make db` warns when the list only repeats the connections. That is when every row has the same interface and direction as each connection that reaches it, and no row sets `clock` or `backpressure`. A `desc` does not count. On a parameterized interface, each connection's channel must also be typed by an instance of the same block at the same variant, and a connection map into the port never counts as a repeat. The check is coarse. It can miss a repeated list, for example where two different parameterizable blocks meet, but it never warns on a list that is needed. Remove `ports:`, or set `ownsPorts: true`. A `hasUvm` block, a block with `ownsPorts: true` and a block another project declares are never warned; only the project that declares a block gives the warning. | inferred from connections |
+| `ownsPorts` | The block owns its `ports:` list, as a reusable-IP boundary block does, so `make db` does not warn that the list repeats the connections. A `hasUvm` block needs no `ownsPorts`, because it must declare `ports:` and is never warned; setting it there is harmless. `make db` rejects it on a block with no `ports:`. | `false` |
 | `clocks`, `resets` | The block's clock and reset ports. See [Clocks and resets](#7-clocks-and-resets). | one input `clk`, and `rst_n` on it |
 | `addressBlock` | Makes the block a register-bus router. | |
 | `registerPorts` | The block's own register-bus port. | |
 
-*   A router's RTL is generated from the `apbDecodeModule` template. A router owns no registers or `regAccess` memories and declares no `registerPorts:`. `design-register-decode.md` lists the `addressBlock:` fields.
+*   A router's RTL is generated from the `regBusDecodeModule` template. A router owns no registers or `regAccess` memories and declares no `registerPorts:`. `design-register-decode.md` lists the `addressBlock:` fields.
 *   `registerPorts:` has at most one row, for example `registerPorts: { regs: { interface: ipReg } }`. A block with no `ports:` may omit it. Its register port is then inferred from what feeds it, the serving router or an enclosing passthrough container. See "Inferring the register bus" in `design-register-decode.md`, which also says when a block with `ports:` needs it.
 *   A `hasRtl: true` block may contain only `hasRtl: true` blocks. A model-only child (`hasRtl: false`) needs a model-only parent.
 *   A block that owns registers, `regAccess` memories or `registerPorts:` is a register consumer, and a router outside the block must serve it. `design-register-decode.md` says where the router goes and which instances carry `addressGroup:`.
@@ -59,10 +67,7 @@ blocks:
     desc: "DMA Controller"
     hasVl: true
   stream_filter:
-    desc: "Filter with explicit ports"
-    ports:
-      in_data:  {interface: stream_if, direction: dst}
-      out_data: {interface: stream_if, direction: src}
+    desc: "Stream filter"
 ```
 
 ## 2. Instances (`instances:`)
@@ -95,7 +100,7 @@ instances:
 | `backpressure` | Optional. Set `false` for a valid-only `rdy_vld` or `axi4_stream` stream. A `ports:` row can set it per port. See "Timed delays" in `systemc-interfaces.md`. |
 
 *   Prefer handshaked protocols for links between arch2code blocks. Use `raw` only at a design boundary with a handshake-less external pinout. See `ARCH2CODE_AI_RULES.md` (raw).
-*   `status` carries state only, never control. See [`status` carries state, never control](#status-carries-state-never-control).
+*   `status` carries state only, never control. A `status` interface between two blocks is a warning sign. Check it against [`status` carries state, never control](#status-carries-state-never-control), and name its case in a YAML comment.
 *   A pin level at a design boundary, such as a GPIO, pps or fsync input, enters as `status`, not `raw`. A `raw` output nobody reads stalls its writer. See `systemc-interfaces.md`.
 
 ```yaml
@@ -109,25 +114,47 @@ interfaces:
 
 ### `status` carries state, never control
 
-A `status` channel keeps only the latest value. It has no queue and no handshake. Writes in one delta reach the reader as one wake with the last value. A write that repeats the value raises no event. RTL sees only a value that holds across a clock edge. `status` is `timing: fixed`, so `--delay` never moves it. A change, a pulse or a count carried on it gets lost somewhere between the model, the RTL and tandem.
+A `status` channel keeps only the latest value. It has no queue and no handshake. Writes in one delta reach the reader as one wake with the last value. A write that repeats the value raises no event. RTL sees only a value that holds across a clock edge. `status` is `timing: fixed`, so `--delay` never moves it. A change, a pulse or a count carried on it gets lost somewhere between the model, the RTL and tandem (A2C Pro).
 
-*   Use `status` only for a value whose consumers need the current value, never every change. That means configuration and mode, enables, capability tables, lifecycle and lock state, a permission that is itself state, register mirrors, monitoring, and pin levels at a design boundary.
-*   Never use `status`, or a project interface type built on the status channel, to tell another block when to act. No busy, done, valid, start, ack or per-request grant flags. No interrupt or event pulses. No counts or credits encoded as a level. No toggle or sequence bits added to force an event. Design kernels 3, 6 and 9 give the reasons.
-*   The test is whether the consumer must observe every change. If missing a change, or seeing two changes as one, would be wrong, the information is a transaction. Events, completions, counts, credits and handshakes are all transactions. Use `req_ack`, `notify_ack`, `push_ack` or `rdy_vld`. If only the current value matters whenever it is read, `status` is correct, even when that value gates a decision, as an engine enable, a lock bit or a zeroize state does.
-*   A thread may wake on a `status` change to re-sample state, such as new configuration. It must stay correct if it misses an intermediate value.
-*   A level that only rises until reset, such as a fatal alert latched until reset, may be `status` when one place turns its single rise into an event.
-*   A boundary input that is genuinely pin-level, such as GPIO or an external pps or fsync, may enter as `status`. The block that receives it turns its edges into transactions for the rest of the design.
-*   Workarounds give the misuse away: a value held for a minimum number of clocks so the reader sees it, a `done` level kept up until the next operation, a toggle bit, edge detection in the consumer to recover events, or a custom interface type adopted because `status` lost a value. In tandem (A2C Pro) the status tee pairs the two sides' changes one for one, so a model and RTL that make different numbers of changes stall it.
+Treat a `status` interface between two blocks as a warning sign. Most of the time it means the design is not transactional. Before you add one, and whenever you find one, study the design. Ask which block changes the value, when it changes, and which blocks act on it. If another block acts on a change, replace the link with messages from the block that owns the value (design kernels 1 and 3). The converter cases below are the only exception. Keep `status` only for one of these cases, and name the case in a YAML comment on the line above the `interfaces:` entry:
+
+*   configuration
+*   register mirror
+*   monitoring
+*   boundary input pin
+*   level at the hardware/firmware edge, with a message
+*   level that only rises until reset
+
+Configuration covers mode, enables, locks, lifecycle state, capability tables and write protection. If two connections of one interface are different cases, give each its own interface. A register's port needs no comment, because it is a register mirror. The bullets below give the conditions for each case.
+
+*   Use `status` only for a value whose consumers need the current value, never every change. That means configuration and mode, enables, capability tables, lifecycle and lock state, register mirrors, monitoring, pin levels at a design boundary, and a permission set the way configuration is, such as write protection. A permission that a transaction grants, such as a key usable after delivery, rides in that transaction's ack.
+*   A transaction reads a configuration level once, when the block accepts the transaction, and uses that value until its reply. The exceptions are a level that cannot change before the reply and a level that travels in the request. A second read can see a change that lands partway through, and the model and the RTL can see it at different points.
+*   Never use `status`, or a project interface type built on the status channel, to tell another block when to act. No busy, done, valid, start, ack or per-request grant flags. No interrupt or event pulses between blocks. No counts or credits encoded as a level. No toggle or sequence bits added to force an event. Design kernels 3, 6 and 9 give the reasons.
+*   A level that crosses the hardware/firmware edge, such as an interrupt line into a CPU, may be `status`. The CPU may be outside the chip, or inside it as wrapped vendor RTL. The edge is level based by nature, so these rules apply to it:
+    *   One block owns the level and drives it. No hardware block other than the CPU at the edge reads it. A CPU that runs as RTL, wrapped vendor RTL included, takes the level on its interrupt pin directly. The messages serve the modelled consumers.
+    *   The owner keeps, for each consumer, one outstanding-message flag and the last value sent. The flag starts clear. The last value sent starts at the level's reset value. Whenever no message is out and the level differs from the last value sent, the owner sends the level's current value, and nothing else. The owner does not queue a change, so a pulse that comes and goes while a message is out is never sent. The consumer loses nothing, because it reads the causes from registers.
+    *   The code that changes the level wakes the owner's sender. The sender never watches the level, and the owner's other work never waits for the ack. If a change and the ack can land in the same clock, the owner orders them under the stated rule (design kernel 8).
+    *   Each modelled consumer, the testbench included, keeps its own copy of the level. The copy starts at the level's reset value. Only these messages change it. No model reads or waits on the level. While its copy is set, the consumer reads the status register, handles the enabled bits and clears them with W1C. If a read finds no enabled bit, it waits for the next message. It takes messages between passes. These register reads are the hardware/firmware contract, not polling.
+    *   Never send a second copy of the state, such as a cause list, beside the level. A clear can then disagree with a message already sent.
+    *   The message port exists in the RTL too, and whoever integrates the design acks it or ties its ack high.
+*   The test is whether the consumer must observe every change. If missing a change, or seeing two changes as one, would be wrong, the information is a transaction. Events, completions, counts, credits and handshakes are all transactions. Use `req_ack`, `notify_ack`, `push_ack`, `pop_ack` or `rdy_vld`. If only the current value matters whenever it is read, `status` is correct, even when that value gates a decision, as an engine enable or a lock bit does. The next bullet is the exception.
+*   A value that hardware changes on its own while requests are running, such as a zeroize, fault or ready state, is not `status` for a block that decides on it. The change and a request can land in the same clock, and the model and the RTL can then order them differently. The owner sends each consumer a message when the value changes, carrying only what the consumer decides on. The consumer keeps its own copy. Only those messages change it. The copy starts at that value's reset value. The consumer decides from that copy. If a message and a request can land in the same clock, the consumer picks which to take first, in plain code that follows the stated rule (design kernel 8). In A2C Pro that choice also goes through `synchLock` `arb()`, and the RTL publishes the same choice (**systemc-synchlock**). Do not make the consumer ask the owner for a value the owner already holds. A question repeated until the answer changes is polling. A `req_ack` question fits only a fact the owner works out when asked.
+*   A model thread does not wake on a `status` change, not even to re-sample or cache it. The consumer reads the value with `readNonBlocking()` where it makes the decision. The next two cases are the exceptions.
+*   A level that only rises until reset, such as a fatal alert, may be `status` when the level has one `dst`, the converting block, which sends a message to each consumer. Two blocks that detect the same rise are a FAIL. When a modelled block raises it, that block sends the message (design kernel 1); a converter is only for a level from outside the model or from wrapped vendor RTL.
+*   A pin input with no clock of its own, whose source the model does not contain, such as GPIO, pps or fsync, may enter as `status`. The receiving block turns its edges into transactions. If a modelled block drives the level, that block sends the event (design kernel 1), and no consumer converts it.
+*   A clocked serial link, such as SPI, I2C or JTAG, is not a pin level. Between modelled blocks it carries frames as transactions, and the pins exist only in RTL. FAIL a model that drives or samples a serial clock with timed waits.
+*   Workarounds give the misuse away: a value held for a minimum number of clocks so the reader sees it, a `done` level kept up until the next operation, a toggle bit, edge detection in the consumer to recover events, or a custom interface type adopted because `status` lost a value. In tandem (A2C Pro) the status tee compares the two sides' levels. A difference that lasts the level window, or is left when the run ends, is a mismatch. A shorter difference, such as a pulse on one side only, is not caught. The `final` and `off` policies compare less. See **run-tandem**, "`tandem:` policy".
 
 Replace each control use with its transactional form:
 
 | Control intent | Transactional form |
 | :--- | :--- |
 | Start or command work | A request on `rdy_vld` or `push_ack`, or on `req_ack` when the requester needs an answer. |
+| Take the next item another block holds | A pop on `pop_ack` from the block that needs the item, which is the connection's `src`. The acknowledgement carries the item, one item per pop. Never put the item on `status` with a valid flag or count next to it. |
 | Work finished, with its result | The `req_ack` acknowledgement is the completion and carries the result code, error or data. Never return completion as a `status` level. |
-| Something happened, such as an error, interrupt cause or alert | One message per occurrence to the block that owns the reaction. Use `push_ack` when the message carries a payload such as the cause, and `notify_ack`, which has no payload, when it does not. A register block latches it for firmware. |
+| Something happened, such as an error, interrupt cause or alert | One message per occurrence to the block that owns the reaction. Use `push_ack` when the message carries a payload such as the cause, and `notify_ack`, which has no payload, when it does not. A register block latches it for firmware. At the hardware/firmware edge the cause stays in that register, and the level's owner sends only the level. |
 | Wait until in-flight work drains | The block that accepted the work tracks it from acceptance to its end-to-end response, with a counter or the state of the FSM that owns it, and gates the dependent action itself. Work still in an internal check stage counts. No busy level from downstream. See design kernel 4. |
-| Choose between competing requests | Arbitrate inside the block that receives them. A choice that depends on arrival timing goes through `synchLock` `arb()` (`systemc-synchronization.md`). No per-request grant level from another block. |
+| Choose between competing requests | Arbitrate inside the block that receives them. A choice that depends on arrival timing is explicit arbitration code (`systemc-synchronization.md`), recorded with `synchLock` `arb()` in A2C Pro. No per-request grant level from another block. |
 | Credits and counts | Tokens on a transactional interface, one per unit. |
 
 Define completion by an end-to-end response. The issuing block then knows when its work is done without a side-band signal.
@@ -144,6 +171,7 @@ A connection joins two sibling instances, both with the same `container`. To lin
 | `srcport`, `dstport` | Port name at each end. |
 | `interfaceName` | Channel name in the container. |
 | `clock` | A container clock that sets the domain of both ends. See [Clocks and resets](#7-clocks-and-resets). |
+| `tandem` | (A2C Pro) How a Tandem run compares the `src` end's status output. See **run-tandem**, "`tandem:` policy". |
 
 ```yaml
 connections:
@@ -164,6 +192,7 @@ A connection map joins a port of `block` to a port of one of its child instances
 | `port` | The parent's port name. |
 | `instancePort` | The child instance's port name. |
 | `name` | Used for whichever of `port` and `instancePort` is not given. |
+| `tandem` | (A2C Pro) With `direction: src`, how a Tandem run compares the child's status output. See **run-tandem**, "`tandem:` policy". |
 
 To reach a child port named `in_data` while keeping the parent's port named after the interface, set `instancePort: in_data`. `port: in_data` would rename the parent's port instead.
 
@@ -196,6 +225,7 @@ connectionMaps:
 | `desc` | Required. |
 | `defaultValue` | Reset value. Default `0`. Every element of an array takes it. |
 | `offset` | Assigned by address generation, which overwrites an authored value. |
+| `tandem` | (A2C Pro) On an `ro` or `ext` register, the default for every `registerConnections` row of it. On an `ro` or `ext` register no `registerConnections` row connects, how a Tandem run compares firmware reads of it. See **run-tandem**, "`tandem:` policy". |
 
 ### Memories (`memories:`)
 
@@ -279,6 +309,8 @@ An instance takes the whole array or one element. A slice, a run of elements to 
 *   **A child block's register port is one port.** Every owner that gives a block a register of a given name, in any container, gives it the same `regType`, structure, `count` and form. Align the two registers, connect both with `index` or both without, or rename one.
 *   **An array's names are its own.** The opt-in `regAddresses` firmware header (`manage-address-space.md` section 4) spells an array's stride and count as `REG_<BLOCK>_<REG>_STRIDE` and `REG_<BLOCK>_<REG>_COUNT`. Element k is named `<reg>_<k>` in the register handler's RTL and the Verilator wrapper's flat pins, and the model registers it as `<reg>[k]`. `make db` rejects a register or `regAccess` memory of the owner whose define matches one of these defines or whose name is an element name `<reg>_<k>`, and a port named `<reg>_<k>` on a block that takes the whole array. Rename one of them.
 
+A row of an `ro` register takes `tandem:` for the status output it gives the child. A row of an `ext` register takes it for the value the child publishes for firmware to read (A2C Pro, **run-tandem**).
+
 ## 7. Clocks and resets
 
 A block declares its clocks and resets completely. Nothing is inferred from its connections or its children, so a container whose children use two clocks declares both itself. `clocks:` and `resets:` are maps keyed by port name:
@@ -297,6 +329,7 @@ blocks:
 *   `direction` is `input` (the default) or `output`.
 *   On a clock, `default: true` marks the block default clock. A block with one input clock does not need it. On a reset, `default: true` marks the selected reset of its clock. A clock with one candidate reset does not need it.
 *   A reset's `clock:` defaults to the block default clock. `resets: {}` means the block has no reset.
+*   `clocks: {}` makes a combinational block with no clock and no reset. `make db` rejects one that declares resets, registers, memories, `addressBlock:` or `registerPorts:`, that accesses a memory or register, or that contains a clocked child.
 *   `async: true` marks a reset input that the block samples in none of its own clocks, such as a synchroniser's raw input. It may bind to any container reset.
 *   `period` and `timeUnit` (`ps`, `ns` or `us`) on an input clock set the rate for a standalone build of the block. A declared `period` wins. Without one, the clock takes the period of the testbench clock that every instance of the block resolves it to. A `hasVl` block must declare `period` when its clock comes from another block's output, resolves to two testbench clocks, or has no instance in its own project. An odd `period` in `ps` is rejected.
 

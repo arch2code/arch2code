@@ -34,6 +34,8 @@ Convert a SystemC model (`model/<block>.cppm`) into synthesizable SystemVerilog 
 A model often handles one transaction per loop iteration in zero time. RTL has to spread the work over cycles.
 *   Break deep math into stages. `(a+b+c+d)/4` becomes `sum1 = a+b` and `sum2 = c+d`, then `total = sum1 + sum2`, then the divide (see step 5 for signed values).
 *   A heavy calculation at a batch boundary, such as end of frame, cannot finish in one cycle. Serialize it with an FSM (`rtl-core.md`), for example `RDY`, `CALC1`, `CALC2`, `DONE`.
+*   Spread over clocks, a write lands some clocks after its read. List the state that work writes. If another state machine uses that state, put one arbiter on it and hold the grant until the write lands. Send the ack in the clock the write lands, with the result. `review-rtl.md`, item "Shared state", gives the rule.
+*   With A2C Pro, list the sites of each `synchLock` that records an RTL decision. The RTL publishes each one in the clock it makes that decision, under the model's lock name, and the wrapper registers that lock (**systemc-synchlock** section 4).
 
 ### 2. Declare pipeline registers
 Use the `_INST` flop macros. `` `DFF_INST(type, name) `` declares `name`, the flop output, and `n_name`, which you drive.
@@ -104,7 +106,7 @@ Round the reciprocal up and shift by at least the input width plus one. A larger
 *   A model `for` loop that sums parallel values becomes a lane-reduction tree: sum the lanes, then add to the accumulator (`rtl-patterns.md`, "Parallel-lane reduction").
 
 ### 6. Registers
-The model reacts to register writes with events: `setExternalEvent` and `readNonBlocking()` on a `status` port, or `registerEvent` and `read()` on an owned `hwRegister`. RTL reads `<reg>.data` combinationally every cycle:
+The model acts on a firmware write to an owned `hwRegister` in its write handler, and samples a `status` port with `readNonBlocking()` where it decides. On an `rw` register the handler only derives state from the value, and RTL reads `<reg>.data` combinationally every cycle:
 
 ```systemverilog
 `DFF_INST(logic, modeActive)
@@ -112,6 +114,8 @@ always_comb begin
     n_modeActive = (cfgReg.data.mode == ACTIVE);
 end
 ```
+
+A handler that refuses or acts per write belongs on an `ext` register, and becomes the `if (|<reg>.write)` branch in **rtl-registers** section 5.
 
 ### 7. Drive the outputs
 
@@ -122,7 +126,11 @@ assign outPort.data = finalStageData;
 
 When `outPort.rdy` is low, the last stage cannot hand off its data. Either hold every stage while `outPort.rdy` is low and drive `inPort.rdy` from it, or tie `inPort.rdy = 1'b1` only when the downstream block accepts every cycle.
 
+### 8. Verify
+Run `make lint` from the project's `rtl/` directory until it is clean. Lint needs `hasVl: true` on the top instance's block or one of its direct children. Then run `make run VL_DUT=1` from `rundir/` to co-simulate the RTL in place of the model (**verify-cosimulation**). For a block below the top, run `make VL_DUT=1`, then `build/run <testbench> --vlInst <instance path>` (**verify-cosimulation**). With A2C Pro, run tandem (**run-tandem**). Review the RTL with **review-rtl**.
+
 ## Rules
 *   Never edit between `GENERATED_CODE_BEGIN` and `GENERATED_CODE_END`.
 *   Use a flop macro for every flop. Use the bare form on the default clock and `_DOM` on any other clock (`rtl-core.md`).
 *   Use `logic` and `always_comb`.
+*   Do not port a model that checks port B before it reads port A as a combinational interlock, where B's request holds off A's ready in the same clock. Port that decision as registered state, such as a busy flop or a registered grant (`rtl-interfaces.md`, section 5).

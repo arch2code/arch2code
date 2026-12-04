@@ -86,7 +86,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 
 ### K18. Two example runs fail, cause not yet confirmed
 
-- `examples/ip_test` regression: `bridge_driver` fails at elaboration with `Unknown instance ip_top.uBridgeDriver`. That instance is declared only in the bridge project (`bridge/yaml/bridgeStdTop.yaml:60`), but `rundir/regr_ip_test.json:36` uses it under `ip_top`.
+- `examples/ip_test` regression: `bridge_driver` fails at elaboration with `Unknown instance ip_top.uBridgeDriver`. That instance is declared only in the bridge project (`bridge/yaml/bridgeStdTop.yaml:57`), but `rundir/regr_ip_test.json:36` uses it under `ip_top`.
 - `examples/simple_ip/ip` `run-vl`: `Attempted to create an instance ip of an unregistered block type ip_verif`.
 - The `simple_ip` failure has a known cause: `examples/simple_ip/ip/rundir/Makefile` invokes `run-vl-dut` without `VL_DUT=1`, so the aggregate `run-vl` rebuilds a non-verilated binary; the same tree passes with the flag supplied. The makefile is a project-owned scaffold-once file. The `ip_test` failure is not yet checked against a tree from before branch 155.
 - Source: found on branch 155 while checking the D2 decoder change.
@@ -149,10 +149,10 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 - Run alone under the D4c prototype, `test_mem_hier_cpu_read` fails, because it reads what blockD's write test stored. The value read changed between runs, which suggests the model memory returns uninitialised data. Not yet confirmed.
 - Source: found on branch 155 during the D4c prototype.
 
-### K31. Unaligned register access differs between model and RTL
+### K31. A non-word offset inside a memory row differs between model and RTL
 
-- `addressMap::contains` (`common/systemc/addressMap.h:104`) matches per byte, while the RTL arms match exact words. A read at REG+1 returns register bits in the model and `32'hBADD_C0DE` in the RTL. They also disagreed before branch 155 (RTL returned 0). APB masters normally align.
-- Source: found on branch 155 during the D2b scope review.
+- `hwMemory::cpu_read` and `cpu_write` (`common/systemc/hwMemory.h`) take `address % ROW_BYTES` as a byte offset and slice `[8*n+31:8*n]` of the packed row. At a non-word offset inside a row, such as ROW+1, the model reads a shifted 32-bit slice of the row, and a write changes the bytes the slice covers. Where the slice runs past the row, `sc_bv` reports an out-of-range error. The generated RTL (`templates/systemVerilog/moduleRegs.py`, the memory arms' `default`) answers such a read with `'0` and drops such a write, with no PSLVERR. Registers no longer have this problem. APB masters normally align.
+- Source: found on branch 155 during the D2b scope review. The register half was fixed later.
 
 ### K32. A Config that sets its test list in its constructor ignores `--test`
 
@@ -167,7 +167,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 
 ### K36. A router with no upstream feed crashes the decoder templates
 
-- A router block with no authored register-bus connection or boundary connectionMap into it passes `make db`. Then `templates/systemVerilog/apbDecodeModule.py` and `templates/systemc/constructor.py` both raise UnboundLocalError, because each scans connection rows for the parent port. The view's `addressDecode['registerBusPort']` cannot replace that scan, because for a router it holds the interface name (`apbReg`), not the port name (`cpu_main` in examples/mixed).
+- A router block with no authored register-bus connection or boundary connectionMap into it passes `make db`. Then `templates/systemVerilog/regBusDecodeModule.py` and `templates/systemc/constructor.py` both raise UnboundLocalError, because each scans connection rows for the parent port. The view's `addressDecode['registerBusPort']` cannot replace that scan, because for a router it holds the interface name (`apbReg`), not the port name (`cpu_main` in examples/mixed).
 - Only an authoring mistake reaches this, for example running `make gen` before wiring the CPU.
 - A fix was drafted on branch 155 and not landed. It had three parts:
   - a `make db` rejection of a reachable router that has neither a register-bus connection into it nor a boundary connectionMap feeding it. It must run after `validatePorts` and the block-scope name check. If it runs at the end of `postParseRegisterPorts.postProcess`, it takes over the messages of five existing error tests: block-scope name collision, addrgroup vartype collision, nested decoder overflow, register interface type mismatch and register packed form;
@@ -361,7 +361,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 
 - `examples/twoClk/rtl/twoClkSlowTick.sv:23` imports `twoClk_package` after `GENERATED_CODE_END`. The generated region imports only `twoClkIp_package` (`:8`).
 - `pysrc/textfileHelper.py:39` declares `--importPackages` for `GENERATED_CODE_PARAM`, `pysrc/systemVerilogGenerator.py:54-55` passes it on, and `importPackages` in `pysrc/systemVerilogGeneratorHelper.py:33-36` adds those packages to the generated import list. No shipped file uses the option.
-- `twoClkSlowTick` is declared in `twoClk.yaml` (`:107`), so `twoClk_package` is its own context's package. The generator imports the contexts the generated code uses: types on the block's ports, interface instances, registers, memories and parameterized declarations, constants that child-instance parameter bindings name, and the context of each parameterizable child (`getBDIncludes`, `pysrc/processYaml.py:3415-3534`; `_resolveSvInstanceParams`, `:2141-2171`, `:2249`). Nothing on this block's ports comes from `twoClk`, so the generated region omits the package, and the hand import supplies `TWO_CLK_TICK_DIV` (`twoClkSlowTick.sv:29`). The skills forbid a hand import and route such a package through `--importPackages`.
+- `twoClkSlowTick` is declared in `twoClk.yaml` (`:105`), so `twoClk_package` is its own context's package. The generator imports the contexts the generated code uses: types on the block's ports, interface instances, registers, memories and parameterized declarations, constants that child-instance parameter bindings name, and the context of each parameterizable child (`getBDIncludes`, `pysrc/processYaml.py:3415-3534`; `_resolveSvInstanceParams`, `:2141-2171`, `:2249`). Nothing on this block's ports comes from `twoClk`, so the generated region omits the package, and the hand import supplies `TWO_CLK_TICK_DIV` (`twoClkSlowTick.sv:29`). The skills forbid a hand import and route such a package through `--importPackages`.
 - Possible fix: move the import to `--importPackages twoClk_package` in the file's `GENERATED_CODE_PARAM`.
 - Source: found on branch 155 during the skill review (2026-10-07).
 
@@ -414,7 +414,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 - With no `reset:`, the register handler uses its clock's selected reset (`pysrc/clockTree.py:2366`). `_checkRegisterPortsOnBus` (`:2504`) checks the clock binding on every instance, and the reset binding only when `reset:` is authored (`:2527`). Its docstring states the same.
 - Scenario: a leaf whose `rst_n` binds to `rstB` sits under a router whose bus reset is `rstA`. `make db` accepts it, and the handler resets on `rstB`.
 - From reading the code. Not run.
-- Consequence in the generated RTL: while `rstB` is asserted and `rstA` is not, the router forwards a firmware access to the handler. The handler ANDs its read and write selects with its own reset (`templates/systemVerilog/moduleRegs.py:866-867`), so its `pready` (`:918`) stays 0 while `rstB` is asserted. The router has no timeout and returns the child's `pready` (`templates/systemVerilog/apbDecodeModule.py:151`, `:156`), so the access stalls until `rstB` releases.
+- Consequence in the generated RTL: while `rstB` is asserted and `rstA` is not, the router forwards a firmware access to the handler. The handler ANDs its read and write selects with its own reset (`templates/systemVerilog/moduleRegs.py:866-867`), so its `pready` (`:918`) stays 0 while `rstB` is asserted. The router has no timeout and returns the child's `pready` (`templates/systemVerilog/regBusDecodeModule.py:151`, `:156`), so the access stalls until `rstB` releases.
 - Possible fix: needs a decision. Check the selected reset against the bus reset the same way, or document that an unauthored `reset:` may differ from the bus reset.
 - Source: found on branch 155 during the skill review (2026-10-07).
 
@@ -886,6 +886,12 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 - `fw_pack_oneNamedStruct` (`templates/systemc/structures.py:1436`) gives a sub-struct of 64 bits or fewer that starts on a word boundary the destination `_ret` with no word index. In a fixed-width parent wider than 64 bits, `typedef uint64_t _packedSt[2]`, a 32-bit sub-struct at bit 64 is emitted as `hi.pack(*(subSt::_packedSt*)&_ret);`, which overwrites the low bits of word 0 and leaves word 1 zero.
 - No example declares this layout; every aligned nested pack in the examples sits at position 0, so the round-trip tests do not reach it. Found by rendering the function in memory with position 64 in a 128-bit parent; not compiled or run.
 - Source: reviewer finding on the branch 155 `pack()` memset fix. Grade: plausible, confirmed by rendering only.
+
+### K142. Two time waits remain in the `examples/mixed` cpu test
+
+- `examples/mixed/model/cpu.cppm:83` waits `RTL_SETTLE_NS` before `test_mem_hier_cpu_read`, because no message says a verilated blockD has seeded `blockBTable1` row 0 after reset.
+- `:370` waits after the rw write to `rwArr[2]` before reading `extArr` back. The owner pushes the `external_reg` mirror, and in the RTL blockD computes the `extArr` read-back combinationally from `rwArr`. Nothing in the model orders that read-back after an rw write, which has no ack. Without the wait the `mixed.uBlockB.uBlockD` run reads stale values.
+- Source: reviewer finding on branch 193, external_reg owner ack.
 
 ## Feature requests
 

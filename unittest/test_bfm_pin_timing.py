@@ -16,8 +16,8 @@ standing in for the RTL, outside UVM, and expects:
   BFM on port C, which drove its pins earlier;
 - a rdy_vld dst BFM whose rdy falls when another rdy_vld dst BFM raises vld
   at its sample point names that other BFM, though the other's transfer was
-  certain there and it drives its next beat at the rising edge where the
-  break is found, with either BFM constructed first;
+  certain there and it drives its next beat one step after the rising edge
+  where the break is found, with either BFM constructed first;
 - a rdy_vld dst BFM on a multicycle channel and an axi_write dst BFM
   carrying W bursts, behind model writers that send each burst in the
   clock's low phase, raise vld and wvalid only in the high phase, where a
@@ -26,8 +26,13 @@ standing in for the RTL, outside UVM, and expects:
 - with a model writer that sends in the high phase, the same BFMs put the
   burst's first beat on the pins at once, so the fix costs no clock;
 - a memory_dst_bfm puts a read the model makes in the low phase on the
-  pins one step after the next rising edge, and one made in the high phase
-  at once;
+  pins one step after the next rising edge, one made in the high phase at
+  once, and one made in a rising edge's timestep, after the clock rose, one
+  step after that edge, so an HDL edge process in that timestep cannot see
+  it. The BFM finds that timestep in the delta where the clock rose and in
+  later deltas, so the probe makes one read in each. bfmInRise() alone
+  finds the edge through posedge() in the delta where the clock rose,
+  before lastRise records it, and through lastRise two deltas later;
 - a push_ack dst BFM that raises push at its own sample point, because a
   src BFM handed the model its input there, against a destination whose ack
   follows push combinationally, as a UVM same-clock responder's does, reads
@@ -36,7 +41,8 @@ standing in for the RTL, outside UVM, and expects:
 - req_ack, pop_ack, memory and apb dst BFMs whose HDL read data follows
   push_ack port P's push, with P's push raised at each one's sample point,
   hand the model the read data from before P's push and each fail the run
-  once with `HDL changed read data after the sample point`, naming its own
+  once with `HDL changed read data after the sample point` (on apb,
+  `HDL changed read data or PSLVERR after the sample point`), naming its own
   BFM and channel, the sample point and P as the BFM port that drove a pin
   in that time step.
 """
@@ -297,11 +303,23 @@ SC_MODULE( memPhase )
     }
     void watch() { if (hdl.enable.read()) rise.push_back( ps() ); }
     void memory() { if (hdl.enable) hdl.read_data = bv( 300 + hdl.addr.read().to_uint64() ); }
+    // Read 2 comes from a thread woken by the rising edge at 400 ns, in the
+    // delta where the clock rose. Read 3 comes two deltas after the clock
+    // rose at 450 ns, where posedge() no longer holds.
     void model()
     {
-        for (int k = 0; k < 2; k++) {
-            wait( sc_time( 300 + 50 * k, SC_NS ) - sc_time_stamp() );
-            wait( k == 0 ? 7 : 2, SC_NS );
+        for (int k = 0; k < 4; k++) {
+            if (k < 2) {
+                wait( sc_time( 300 + 50 * k, SC_NS ) - sc_time_stamp() );
+                wait( k == 0 ? 7 : 2, SC_NS );
+            } else {
+                wait( sc_time( k == 2 ? 395 : 445, SC_NS ) - sc_time_stamp() );
+                wait( clk.posedge_event() );
+                if (k == 3) {
+                    wait( SC_ZERO_TIME );
+                    wait( SC_ZERO_TIME );
+                }
+            }
             sent.push_back( ps() );
             wordSt a, d;
             a.w = k;
@@ -311,12 +329,50 @@ SC_MODULE( memPhase )
     }
 };
 
+// bfmInRise() on its own. The kernel runs a BFM's rising-edge method before
+// any thread the edge wakes, so the BFM-level reads above find the edge
+// through lastRise in both deltas. A method that runs before the recorder,
+// as another kernel may order them, finds it only through posedge().
+SC_MODULE( riseDetect )
+{
+    sc_in<bool> clk;
+    sc_time stale;
+    std::vector<std::uint64_t> posedgeDelta, laterDelta, laterStale, afterStep;
+    SC_HAS_PROCESS( riseDetect );
+    riseDetect( sc_module_name n ) : sc_module( n )
+    {
+        SC_METHOD( atRise ); sensitive << clk.pos(); dont_initialize();
+        SC_THREAD( later );
+    }
+    // lastRise not yet recorded for this edge.
+    void atRise()
+    {
+        if (sc_time_stamp() >= sc_time( 300, SC_NS ) && sc_time_stamp() < sc_time( 320, SC_NS )) {
+            posedgeDelta.push_back( bfmInRise( clk, stale ) );
+        }
+    }
+    void later()
+    {
+        wait( sc_time( 295, SC_NS ) );
+        for (int k = 0; k < 2; k++) {
+            wait( clk.posedge_event() );
+            const sc_time rise = sc_time_stamp();
+            wait( SC_ZERO_TIME );
+            wait( SC_ZERO_TIME );
+            laterDelta.push_back( bfmInRise( clk, rise ) );
+            laterStale.push_back( bfmInRise( clk, stale ) );
+            wait( sc_get_time_resolution() );
+            afterStep.push_back( bfmInRise( clk, rise ) );
+        }
+    }
+};
+
 // Two rdy_vld dst BFMs. The victim's HDL rdy is low while the culprit's vld
 // is high. The victim offers a beat early in the clock that starts at at_ and
 // samples rdy high at the sample point. The culprit's model offers two beats
 // at that sample point, so the culprit raises vld there, its own transfer is
-// certain there, and it drives its second beat again at the next rising edge,
-// where the victim finds rdy low. culpritFirst constructs the culprit's BFM
+// certain there, and it drives its second beat one step after the next rising
+// edge, where the victim finds rdy low. culpritFirst constructs the culprit's BFM
 // before the victim's, which decides whose thread runs first at that edge.
 SC_MODULE( culprit )
 {
@@ -452,15 +508,16 @@ SC_MODULE( probe )
     bursts bur;
     follow fol;
     memPhase mem;
+    riseDetect rd;
     culprit cuA, cuB;
     rdataFollows rdf;
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ), arb( "arb" ), bur( "bur" ), fol( "fol" ), mem( "mem" ),
-        cuA( "cuA", true, sc_time( 400, SC_NS ) ), cuB( "cuB", false, sc_time( 440, SC_NS ) ), rdf( "rdf" )
+        rd( "rd" ), cuA( "cuA", true, sc_time( 400, SC_NS ) ), cuB( "cuB", false, sc_time( 440, SC_NS ) ), rdf( "rdf" )
     {
         arb.clk( clk ); arb.rst_n( rst_n ); bur.clk( clk ); bur.rst_n( rst_n ); fol.clk( clk ); fol.rst_n( rst_n );
         mem.clk( clk ); mem.rst_n( rst_n ); cuA.clk( clk ); cuA.rst_n( rst_n ); cuB.clk( clk ); cuB.rst_n( rst_n );
-        rdf.clk( clk ); rdf.rst_n( rst_n );
+        rdf.clk( clk ); rdf.rst_n( rst_n ); rd.clk( clk );
         SC_THREAD( run );
     }
     void run()
@@ -476,6 +533,9 @@ SC_MODULE( probe )
                      join( bur.rvRise ).c_str(), join( bur.axRise ).c_str(), join( bur.rvSend ).c_str(),
                      join( bur.axSend ).c_str(), join( bur.rvVals ).c_str(), join( bur.axVals ).c_str() );
         std::printf( "rec mem sent=%s rise=%s data=%s\\n", join( mem.sent ).c_str(), join( mem.rise ).c_str(), join( mem.data ).c_str() );
+        std::printf( "rec riseDetect posedgeDelta=%s laterDelta=%s laterStale=%s afterStep=%s\\n",
+                     join( rd.posedgeDelta ).c_str(), join( rd.laterDelta ).c_str(), join( rd.laterStale ).c_str(),
+                     join( rd.afterStep ).c_str() );
         std::printf( "rec follow pushed=%s taken=%s vals=%s\\n", join( fol.pushed ).c_str(), join( fol.taken ).c_str(),
                      join( fol.vals ).c_str() );
         std::printf( "rec rdataFollows got=%s\\n", join( rdf.got ).c_str() );
@@ -496,6 +556,7 @@ int sc_main( int, char *[] )
 
 LOWERED = 'HDL lowered ready after the sample point'
 CHANGED = 'HDL changed read data after the sample point where the model received it'
+APB_CHANGED = 'HDL changed read data or PSLVERR after the sample point where the model received it'
 FAILURES = []
 
 
@@ -545,8 +606,8 @@ def test_bfm_pin_timing():
                          if line.startswith(f'p.{mod}.{victimBfm}:') and LOWERED in line), '')
             check(f'at {edge}' in line and line.endswith(
                       f"BFM ports that drove a pin in the sample point's time step: p.{mod}.{culpritBfm} on p.{mod}.ch{culpritBfm[1]}"),
-                  f"{mod}: a culprit that drove at the sample point and drives again at the next rising edge is named, "
-                  f"whichever BFM thread runs first there (got {line[-200:]})")
+                  f"{mod}: a culprit that drove at the sample point and drives again one step after the next rising edge is "
+                  f"named, whichever BFM thread runs first there (got {line[-200:]})")
 
         rec = {}
         mb = re.search(r'^rec bursts (.*)$', output, re.M)
@@ -568,9 +629,20 @@ def test_bfm_pin_timing():
         mm = re.search(r'^rec mem (.*)$', output, re.M)
         mem = dict(re.findall(r'(\w+)=([\d,]*)', mm.group(1))) if mm else {}
         sent, rise = nums(mem, 'sent'), nums(mem, 'rise')
-        check(sent == [307000, 352000] and rise == [310001, 352000] and mem.get('data') == '300,301,',
+        check(sent == [307000, 352000, 400000, 450000] and rise == [310001, 352000, 400001, 450001]
+              and mem.get('data') == '300,301,302,303,',
               f"memory: a read made in the low phase drives enable one step after the next rising edge, one made in "
-              f"the high phase at once, and both return their data (sent={sent} rise={rise} data={mem.get('data')})")
+              f"the high phase at once, and one made in a rising edge's timestep after the clock rose, in the delta "
+              f"where it rose or two deltas later, one step after that edge, and all return their data "
+              f"(sent={sent} rise={rise} data={mem.get('data')})")
+        mr = re.search(r'^rec riseDetect (.*)$', output, re.M)
+        rd = dict(re.findall(r'(\w+)=([\d,]*)', mr.group(1))) if mr else {}
+        check(rd.get('posedgeDelta') == '1,1,' and rd.get('laterStale') == '0,0,',
+              f"bfmInRise: in the delta where the clock rose, posedge() finds the rising edge's timestep before "
+              f"lastRise records it, and two deltas later it no longer does (got {rd})")
+        check(rd.get('laterDelta') == '1,1,' and rd.get('afterStep') == '0,0,',
+              f"bfmInRise: two deltas after the clock rose, lastRise finds the rising edge's timestep, and one step "
+              f"later it is over (got {rd})")
         mf = re.search(r'^rec follow (.*)$', output, re.M)
         fol = dict(re.findall(r'(\w+)=([\d,]*)', mf.group(1))) if mf else {}
         pushed, taken = nums(fol, 'pushed'), nums(fol, 'taken')
@@ -588,7 +660,8 @@ def test_bfm_pin_timing():
               f"rdataFollows: each model call gets the read data from before P's push (got={rdf.get('got')})")
         for bfm, edge, sampled in [('bD', '170 ns', '164999 ps'), ('bO', '190 ns', '184999 ps'),
                                    ('bM', '290 ns', '284999 ps'), ('bA', '340 ns', '334999 ps')]:
-            changed = [line for line in output.splitlines() if line.startswith(f'p.rdf.{bfm}:') and CHANGED in line]
+            text = APB_CHANGED if bfm == 'bA' else CHANGED
+            changed = [line for line in output.splitlines() if line.startswith(f'p.rdf.{bfm}:') and text in line]
             first = changed[0] if changed else ''
             check(len(changed) == 2 and f'at {edge}' in first
                   and f'(p.rdf.{bfm} on p.rdf.ch{bfm[1]}, read data sampled at {sampled})' in first

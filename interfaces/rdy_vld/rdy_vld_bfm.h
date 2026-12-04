@@ -4,7 +4,9 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include <optional>
 #include "rdy_vld_channel.h"
+#include "rdy_vld_src_driver.h"
 #include "bfmContractCheck.h"
 
 template<typename VL_DATA_T>
@@ -46,8 +48,9 @@ public:
         if_p->setCycleTransaction();
         m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(if_p.get_interface());
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not a rdy_vld_channel");
-        m_chnl->setHdlWriter();
         m_paced.port_ = m_chnl->name();
+        m_driver.emplace(*m_chnl, clk, rst_n, hdl_if_p->vld, hdl_if_p->rdy, m_clock,
+                         [this](DATA_T &data) { data.sc_unpack(hdl_if_p->data); });
     }
 
     virtual void end_of_simulation() {
@@ -56,35 +59,10 @@ public:
         m_scStalls.report();
     }
 
-    // rdy tells the HDL whether the reader takes a beat on the next edge, so
-    // it is driven from the channel after the reader's zero-time work at this
-    // edge: one time resolution step after it, before the falling edge where
-    // UVM monitors sample. A reader that comes back later in the clock, while
-    // it is still high, raises rdy then. A reader that has taken a beat and
-    // not come back for the next leaves rdy low, so the BFM never holds a
-    // beat the reader has no room for. A reader leaves read() only with a
-    // beat, so rdy that is high on an edge with no transfer stays high
-    // without a new sample.
     void bfm_driver_thread() {
-        DATA_T data;
-        bool sample = true;
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
-        while (true) {
-            if (sample) {
-                wait(sc_get_time_resolution());
-                hdl_if_p->rdy = if_p->get_rdy();
-                if (!if_p->get_rdy() &&
-                    m_clock.waitReadyInClock(clk, m_chnl->readEnteredEvent(), [this] { return if_p->get_rdy(); })) {
-                    hdl_if_p->rdy = true;
-                }
-            }
-            wait(clk.posedge_event());
-            if (!(hdl_if_p->vld && hdl_if_p->rdy)) {
-                sample = !hdl_if_p->rdy;
-                continue;
-            }
-            sample = true;
+        m_driver->run([this](DATA_T &data) {
             m_paced.transfer(sc_time_stamp(), m_chnl->readEnteredTime(), m_chnl->readEnteredDelta(),
                              m_chnl->readEnteredProcess());
             // A beat sampled in reset is still delivered, but the monitor
@@ -93,18 +71,15 @@ public:
                 m_sampledBeats++;
                 m_lastSampleTime = sc_time_stamp();
             }
-            data.sc_unpack(hdl_if_p->data);
-            // A delayed write blocks across clock edges, and the HDL must not
-            // transfer on them.
-            hdl_if_p->rdy = false;
             if_p->writeClocked(data);
-        }
+        }, nullptr);
     }
 
     // The driver wakes on the same edge in either order, so this checks the
     // beats sampled up to the previous edge before counting this edge.
     void transfer_monitor() {
         m_clock.rose();
+        m_driver->sampleEdge();
         checkLostBeats(m_sampledBeats - (m_lastSampleTime == sc_time_stamp() ? 1 : 0));
         m_lastEdge = sc_time_stamp();
         m_paced.edge(m_lastEdge);
@@ -132,6 +107,7 @@ private:
 
     bfmSameClockAnswer m_clock;
     rdy_vld_channel<DATA_T> *m_chnl = nullptr;
+    std::optional<rdyVldSrcDriver<DATA_T>> m_driver;
     bool m_noBackpressure = false;
     uint64_t m_hdlBeats = 0;
     uint64_t m_sampledBeats = 0;
@@ -156,8 +132,6 @@ public:
 
     SC_HAS_PROCESS (rdy_vld_dst_bfm);
 
-    ::sc_core::sc_process_handle rdy_control_thread_handle;
-
     rdy_vld_dst_bfm(sc_module_name modulename) :
         m_stalls(name(), "HDL stalled a backpressure: false interface", "clock edges"),
         m_lowered(name()),
@@ -170,15 +144,9 @@ public:
         SC_METHOD(clock_fall);
         sensitive << clk.neg();
         dont_initialize();
-        //SC_METHOD(rdy_control_thread);
-        rdy_control_thread_handle =
-            sc_core::sc_get_curr_simcontext()->create_method_process("rdy_control_thread", false,
-                static_cast<sc_core::SC_ENTRY_FUNC>(&SC_CURRENT_USER_MODULE::rdy_control_thread), this, 0);
     }
 
     virtual void end_of_elaboration() {
-        //this->sensitive << rdy_control_thread_handle <<  hdl_if_p->rdy;
-        //if_p->enable_user_ready_control(); // delayed until here to ensure the port is bound
         m_noBackpressure = bfmNoBackpressure(if_p.get_interface(), name());
         if_p->setCycleTransaction();
         m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(if_p.get_interface());
@@ -206,6 +174,9 @@ public:
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         while (true) {
+            // The beat just taken leaves the pins one step after its edge,
+            // where the next one goes on them.
+            m_clock.leaveRise(clk);
             hdl_if_p->vld = 0;
             hdl_if_p->data = VL_DATA_T(0);
             if (m_chnl->isMultiCycle()) {
@@ -249,10 +220,6 @@ public:
 
     void clock_fall() {
         m_clock.fell();
-    }
-
-    void rdy_control_thread() {
-        if_p->set_rdy(hdl_if_p->rdy);
     }
 
 private:

@@ -73,9 +73,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: true
-        ports:
-            in:     { interface: dpIf, direction: dst }
-            valOut: { interface: tcIf, direction: src }
     xpTwoCtxBare:
         desc: "PARAMS-ONLY two-context block: names both knobs but carries no parameterizable structure on its own surface, so its configContext is decided by the first params: row rather than by a surface scan. Its Config name is unaffected by that order: xpTwoCtxDut and xpTwoCtxBare both declare the twoctx variant in this project, so both spell xpTwoCtx_<block>TwoctxConfig, whichever knob sorts first"
         params: [TC_GAIN, DP_WIDTH]
@@ -83,16 +80,12 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: true
-        ports:
-            litIn: { interface: litIf, direction: dst }
     xpTwoCtxLitSrc:
         desc: "Literal-width stimulus for the params-only block"
         hasMdl: true
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            litOut: { interface: litIf, direction: src }
     xpTwoCtxSrc:
         desc: "Stimulus on the included file's interface"
         params: [DP_WIDTH]
@@ -100,8 +93,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            out: { interface: dpIf, direction: src }
     xpTwoCtxSnk:
         desc: "Sink on this file's interface"
         params: [TC_GAIN]
@@ -109,8 +100,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            in: { interface: tcIf, direction: dst }
 
 instances:
     xpTwoCtxTop_tb: { container: xpTwoCtxTop_tb, instanceType: xpTwoCtxTop_tb, instGroup: top }

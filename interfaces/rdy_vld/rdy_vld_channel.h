@@ -31,11 +31,13 @@ public:
     virtual void read( T& ) = 0;
     virtual T read() = 0;
     virtual void readClocked( T& ) = 0;  // for multi cycle channels, gets one burst
+    // Blocks until a beat is offered and copies it without taking it. A later
+    // read() or readClocked() takes it. A model calls this to look at a request
+    // before it accepts it.
+    virtual void peek( T& ) = 0;
     virtual uint8_t * getReadPtr(void) = 0;
     virtual int getReadCycle(void) = 0;
-    virtual void set_rdy(bool) = 0;
     virtual bool get_rdy() const = 0;
-    virtual void enable_user_ready_control(void) = 0;
     virtual void push_context(uint32_t) = 0;
     virtual uint32_t get_context(void) = 0;
     virtual uint32_t get_max_size(void) = 0;
@@ -69,6 +71,13 @@ public:
     virtual std::shared_ptr<trackerBase> getTracker(void) = 0;
     virtual uint8_t * getWritePtr(void) = 0;
     virtual bool get_rdy() const = 0;
+    // Notified as each read() starts, so a BFM can raise rdy in that timestep.
+    virtual const sc_event& readEnteredEvent() const = 0;
+    // A BFM shows a beat the RTL holds. isActive() becomes true, but read()
+    // returns only on the write() that follows.
+    virtual void offer( const T& ) = 0;
+    // A BFM takes back an offered beat the RTL dropped, as at reset.
+    virtual void withdraw( void ) = 0;
     virtual void setTimedDelayPtr(std::shared_ptr<timedDelayBase> pTimedDelay) = 0;
 
 protected:
@@ -157,24 +166,6 @@ public:
         return m_multicycle->getReadBufferSize(0);
     }
     virtual void push_context(uint32_t size) override { m_multicycle->push_context(size); }
-    virtual void set_rdy(bool rdy_state) override
-    {
-        m_ready = rdy_state;
-        sc_prim_channel::request_update();
-    }
-    virtual void enable_user_ready_control(void) override
-    {
-        Q_ASSERT(!m_hdl_writer, USER_READY_UNDER_BFM);
-        m_user_ready_control = true;
-    }
-    // A src BFM drives rdy from whether the reader waits in read(). A reader
-    // that controls rdy itself could leave it high while away, so the BFM
-    // would take a beat the reader has no room for.
-    void setHdlWriter(void)
-    {
-        Q_ASSERT(!m_user_ready_control, USER_READY_UNDER_BFM);
-        m_hdl_writer = true;
-    }
     virtual uint32_t get_context(void) override
     {
         if (m_tee_handle_context) {
@@ -203,8 +194,12 @@ public:
     }
     virtual uint8_t * getWritePtr(void) override;
 
+    virtual void peek( T& ) override;
     virtual bool get_rdy() const override
     { return ( m_ready ); }
+    virtual const sc_event& readEnteredEvent() const override { return m_read_entered_event; }
+    virtual void offer( const T& ) override;
+    virtual void withdraw( void ) override;
 
     virtual bool isActive() override { return(m_valid); }
     virtual bool isNotActive() override { return(!m_valid); }
@@ -228,8 +223,6 @@ public:
     const sc_time &readEnteredTime() const { return m_read_entered_time; }
     sc_dt::uint64 readEnteredDelta() const { return m_read_entered_delta; }
     const sc_object *readEnteredProcess() const { return m_read_entered_process; }
-    // Notified as each read() starts, once get_rdy() is true.
-    const sc_event &readEnteredEvent() const { return m_read_entered_event; }
     const sc_time &writeEnteredTime() const { return m_write_entered_time; }
     sc_dt::uint64 writeEnteredDelta() const { return m_write_entered_delta; }
     const sc_object *writeEnteredProcess() const { return m_write_entered_process; }
@@ -282,19 +275,22 @@ public:
 
 protected:
     T    m_value;           // the data
+    T    m_transferred;     // the beat update() moved to the reader
     T    m_read_value;      // post transaction read value during clocking
     T    m_write_value;     // pre transaction write value during clocking
 
     sc_event m_channel_sync_event;
+    sc_event m_read_entered_event;
 
     sc_port_base* m_reader; // used for static design rule checking
     sc_port_base* m_writer; // used for static design rule checking
     bool m_ready = false;   // can we write the value
     bool m_valid = false;   // can we read the value
+    sc_event m_valid_event; // m_valid rose, for peek()
     bool m_value_written = false; // does m_value contain data not this is seperated from the ready/valid for optimization of the task switches
+    bool m_offered = false; // m_value is a beat the RTL holds, and no write() has sent it yet
     bool m_wait_event = false;
     bool m_multi_writer = false;
-    bool m_user_ready_control = false; // allow the user to externally control the ready state for verification use cases
     bool m_get_struct_value = true;
     bool m_tee_handle_context = false;
     bool m_tee_handle_copy = false;
@@ -306,13 +302,9 @@ protected:
     sc_time m_read_entered_time;
     sc_dt::uint64 m_read_entered_delta = 0;
     const sc_object *m_read_entered_process = nullptr;
-    sc_event m_read_entered_event;
     sc_time m_write_entered_time;
     sc_dt::uint64 m_write_entered_delta = 0;
     const sc_object *m_write_entered_process = nullptr;
-    bool m_hdl_writer = false;
-    static constexpr const char *USER_READY_UNDER_BFM =
-        "user ready control on a channel a src BFM writes: the BFM drives rdy from read() and would hold a beat";
     const int m_burst_size;
     const int m_pingpong_size;
     int cycleTransactionCount = 0;
@@ -320,8 +312,13 @@ protected:
 
     // Primary channel override base class implementation
     void update() override {
-        if (m_ready && m_valid) {
+        if (m_ready && m_valid && !m_offered) {
+            // The writer and the reader wake on the same event, in either
+            // order. A BFM writer may offer its next beat before the reader
+            // runs, so read() returns this copy, not m_value.
+            m_transferred = m_value;
             m_valid = false;
+            m_ready = false;
             m_channel_sync_event.notify(SC_ZERO_TIME);
             if (m_multicycle != nullptr) {
                 m_multicycle->update(); // perform implimentation specific actions eg flip the pingpong buffer
@@ -371,19 +368,12 @@ inline void rdy_vld_channel<T>::read( T& val_ )
     m_read_entered_delta = sc_delta_count();
     m_read_entered_process = sc_get_current_process_handle().get_process_object();
     bool logging = false;
-    // if the user is not controlling the ready
-    if (!m_user_ready_control) {
-        m_ready = true;
-    }
+    m_ready = true;
     m_read_entered_event.notify();
     sc_prim_channel::request_update();
     sc_core::wait(m_channel_sync_event);
-    val_ = m_value;
+    val_ = m_transferred;
     m_value_written = false;
-    // if the user is not controlling the ready
-    if (!m_user_ready_control) {
-        m_ready = false;
-    }
     int64_t tag;
     if (m_get_struct_value) {
         tag = val_.getStructValue();
@@ -441,6 +431,8 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     m_value_written = true;
     m_value = val_;
     m_valid = true;
+    m_offered = false;
+    m_valid_event.notify();
     // for external arb case, the reader is scanning isActive() rather than
     // waiting on m_channel_sync_event, so it must be notified separately
     if (m_external_arb) {
@@ -551,6 +543,57 @@ void rdy_vld_channel<T>::readClocked( T& val_)
             m_channel_sync_event.notify(SC_ZERO_TIME); // notify the write that the read is complete
             wait(SC_ZERO_TIME);
         }
+    }
+}
+
+// A burst beat after the first is already in the read buffer, so it returns
+// at once. Otherwise peek waits for a writer or a BFM's offer. The first beat
+// of a written burst comes from the writer's buffer. A src BFM offers a
+// burst's first beat as the RTL holds it, before it writes any beat, so the
+// writer's buffer is not set up yet and the offered value is that beat.
+template <class T>
+void rdy_vld_channel<T>::peek( T& val_ )
+{
+    if (m_multicycle == nullptr) {
+        while (!offered(val_)) {
+            sc_core::wait(m_valid_event);
+        }
+        return;
+    }
+    if (!m_multicycle->isNewReadTransaction()) {
+        val_ = m_read_value;
+        m_multicycle->copyReadData(m_get_struct_value ? m_read_value.getStructValue() : m_read_context, (uint8_t *)&val_);
+        return;
+    }
+    while (!m_valid) {
+        sc_core::wait(m_valid_event);
+    }
+    val_ = m_value;
+    if (m_offered) {
+        return;
+    }
+    int64_t tag = m_get_struct_value ? m_value.getStructValue() : m_write_context;
+    memcpy((uint8_t *)&val_, m_multicycle->getWritePtr(tag), sizeof(T));
+}
+
+template <class T>
+void rdy_vld_channel<T>::offer( const T& val_ )
+{
+    m_value = val_;
+    m_valid = true;
+    m_offered = true;
+    m_valid_event.notify();
+    if (m_external_arb) {
+        m_external_event_ptr->notify(SC_ZERO_TIME);
+    }
+}
+
+template <class T>
+void rdy_vld_channel<T>::withdraw( void )
+{
+    if (m_offered) {
+        m_valid = false;
+        m_offered = false;
     }
 }
 

@@ -91,9 +91,6 @@ blocks:
         hasRtl: false
         hasMdl: true
         hasTb: true
-        ports:
-            streamIn:  { interface: dutStreamIf, direction: dst }
-            streamOut: { interface: dutStreamIf, direction: src }
     src:
         desc: "Superset-parameterized stimulus source; boundary port on B"
         params: [DATA_WIDTH, FRAME_HEIGHT, FRAME_WIDTH]
@@ -127,6 +124,9 @@ blocks:
         hasRtl: false
         hasMdl: true
         hasTb: false
+        # Kept on purpose: these ports make the dut External spell the
+        # container-sourced Config inside a push_ack_port_thunker pair
+        # (tb/dut/dutExternal.cppm).
         ports:
             out: { interface: dutStreamIf, direction: src }
             in:  { interface: dutStreamIf, direction: dst }

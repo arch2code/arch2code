@@ -50,6 +50,8 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
+        # This project has no instance of this block, so its ports come
+        # only from ports:.
         ports:
             in:  { interface: csDutIf, direction: dst }
             out: { interface: csDutIf, direction: src }

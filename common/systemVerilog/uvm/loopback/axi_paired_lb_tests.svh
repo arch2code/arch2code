@@ -660,9 +660,12 @@
                     model_peer_cfg.max_outstanding = 8;
                 end
                 // The held pick, and the picks the DUT lane recorded after
-                // it.
+                // it. The pick held can be the DUT lane's first, which
+                // leaves no pair, so model_cmp allows none; check_phase
+                // still compares the pairs with the bursts both lanes ended.
                 AXB_SERIAL: begin
                     model_peer_cfg.max_outstanding = 1;
+                    uvm_config_db#(bit)::set(this, "agent.model_cmp", "a2c_allow_no_pairs", 1'b1);
                     want_errors = 2;
                     want_text.push_back("uvm_test_top.agent.drv: the model lane holds the DUT lane's pick ");
                     want_text.push_back(" of its own behind it: ");

@@ -51,9 +51,12 @@ public:
         DATA_T data;
         RDATA_T rdata;
         while (true) {
+            // ack falls one step after the edge that completed the request.
+            m_clock.leaveRise(clk);
             hdl_if_p->ack = false;
             hdl_if_p->rdata = VL_RDATA_T(0);
-            if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->req) {
+            // No request is taken while reset is asserted.
+            if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->req || !rst_n) {
                 wait(clk.posedge_event());
                 continue;
             }
@@ -61,8 +64,10 @@ public:
             m_held.take(hdl_if_p->data.read());
             m_held.inCall_ = true;
             if_p->req(data, rdata);
-            m_held.inCall_ = false;
+            // The request must stay up on an edge that passes while the BFM
+            // waits for its drive point, so the check runs until then.
             m_clock.waitDrivePoint(clk);
+            m_held.inCall_ = false;
             hdl_if_p->ack = true;
             hdl_if_p->rdata = rdata.sc_pack();
             wait(clk.posedge_event());
@@ -152,10 +157,9 @@ public:
                     } while (!ready());
                 }
             }
+            m_clock.leaveRise(clk);
             hdl_if_p->req = false;
             m_complete.waitDone();
-            wait(clk.posedge_event());
-            m_clock.rose();
         }
     }
 
