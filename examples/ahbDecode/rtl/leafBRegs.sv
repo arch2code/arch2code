@@ -17,8 +17,8 @@ module leafBRegs
 
     logic ahb_start;
     assign ahb_start = ahbReg.hsel & ahbReg.htrans[1] & ahbReg.hready;
-    ahbAddrSt ahb_addr;
-    `DFFEN_DOM(clk, rst_n, ahb_addr, ahbAddrSt'(ahbReg.haddr) & 32'h7, ahb_start)
+    ahbRegAddrSt ahb_addr;
+    `DFFEN_DOM(clk, rst_n, ahb_addr, ahbRegAddrSt'(ahbReg.haddr) & 32'h7, ahb_start)
     logic ahb_write, ahb_word;
     `DFFEN_DOM(clk, rst_n, ahb_write, ahbReg.hwrite, ahb_start)
     `DFFEN_DOM(clk, rst_n, ahb_word, ahbReg.hsize == 3'd2, ahb_start)
@@ -63,7 +63,7 @@ module leafBRegs
     end
 
     logic nxt_rd_ready, rd_ready;
-    ahbDataSt nxt_rd_data, rd_data;
+    ahbRegDataSt nxt_rd_data, rd_data;
     logic nxt_rd_slverr, rd_slverr;
     always_comb begin
         nxt_rd_ready = 1'b0;
@@ -73,11 +73,11 @@ module leafBRegs
             case (ahb_addr) inside
                 REG_LEAFB_CFGB : begin
                     nxt_rd_ready = 1'b1;
-                    nxt_rd_data = ahbDataSt'(cfgB_reg[31:0]);
+                    nxt_rd_data = ahbRegDataSt'(cfgB_reg[31:0]);
                 end
                 default: begin // unmapped read: ACK with 32'hBADD_C0DE and HRESP ERROR
                     nxt_rd_ready = 1'b1;
-                    nxt_rd_data = ahbDataSt'(32'hBADD_C0DE);
+                    nxt_rd_data = ahbRegDataSt'(32'hBADD_C0DE);
                     nxt_rd_slverr = 1'b1;
                 end
             endcase

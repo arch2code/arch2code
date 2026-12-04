@@ -68,10 +68,10 @@ inline const char* addr_id_ahb_sub_prt( addr_id_ahb_sub val )
 // GENERATED_CODE_BEGIN --template=structures
 namespace fw_ns::ahbDecode {
 // structures
-struct ahbAddrSt {
+struct ahbRegAddrSt {
     ahbAddrT address; /* [31:0] */ //
 
-    ahbAddrSt() { memset(this, 0, sizeof(ahbAddrSt)); }
+    ahbRegAddrSt() { memset(this, 0, sizeof(ahbRegAddrSt)); }
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -85,16 +85,16 @@ struct ahbAddrSt {
     {
         address = (ahbAddrT)((_src));
     }
-    explicit ahbAddrSt(
+    explicit ahbRegAddrSt(
         ahbAddrT address_) :
         address(address_)
     {}
 
 };
-struct ahbDataSt {
+struct ahbRegDataSt {
     ahbDataT data; /* [31:0] */ //
 
-    ahbDataSt() { memset(this, 0, sizeof(ahbDataSt)); }
+    ahbRegDataSt() { memset(this, 0, sizeof(ahbRegDataSt)); }
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -108,7 +108,7 @@ struct ahbDataSt {
     {
         data = (ahbDataT)((_src));
     }
-    explicit ahbDataSt(
+    explicit ahbRegDataSt(
         ahbDataT data_) :
         data(data_)
     {}

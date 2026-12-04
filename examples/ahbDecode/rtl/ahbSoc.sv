@@ -12,9 +12,9 @@ import ahbDecode_package::*;
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    ahb_if #(.addr_t(ahbAddrSt), .data_t(ahbDataSt)) ahbReg_uLeafA();
-    ahb_if #(.addr_t(ahbAddrSt), .data_t(ahbDataSt)) ahbReg_uLeafB();
-    ahb_if #(.addr_t(ahbAddrSt), .data_t(ahbDataSt)) ahbReg_uSubSys();
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg_uLeafA();
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg_uLeafB();
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg_uSubSys();
 
 // Instances
 ahbRouter uRouter (
