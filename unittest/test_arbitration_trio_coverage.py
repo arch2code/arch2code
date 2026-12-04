@@ -70,7 +70,7 @@ def check(condition, message):
 # setExternalEvent and never trip that check, but they also never claimed
 # full trio support).
 REQUIRED_FAMILIES = {
-    'rdy_vld', 'axi_read', 'axi_write', 'axi4_stream', 'apb', 'ahb', 'memory',
+    'rdy_vld', 'axi_read', 'axi_write', 'axi4_stream', 'apb', 'memory', 'ahb',
 }
 
 PURE_VIRTUAL_RE = {
@@ -175,7 +175,7 @@ def test_required_families_are_trio_complete(trio_complete_families):
           f"every family that must support the arbitration trio still does "
           f"(missing: {sorted(missing)})" if missing else
           "every family that must support the arbitration trio (rdy_vld, "
-          "axi_read, axi_write, axi4_stream, apb, ahb, memory) still does")
+          "axi_read, axi_write, axi4_stream, apb, memory, ahb) still does")
 
 
 # ---------------------------------------------------------------------------
@@ -234,6 +234,11 @@ FAMILY_COMPILE_SPECS = {
         'channel': 'axi_write_channel<dummyPayload<32>, dummyPayload<32>, dummyPayload<4>>',
         'ctor_args': '',
         'in_if': 'axi_write_in_if<dummyPayload<32>, dummyPayload<32>, dummyPayload<4>>',
+    },
+    'ahb': {
+        'channel': 'ahb_channel<dummyPayload<32>, dummyPayload<32>>',
+        'ctor_args': '',
+        'in_if': 'ahb_in_if<dummyPayload<32>, dummyPayload<32>>',
     },
     'axi4_stream': {
         'channel': 'axi4_stream_channel<dummyPayload<32>, dummyPayload<8>, dummyPayload<8>>',

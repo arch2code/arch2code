@@ -29,7 +29,7 @@ private:
 public:
     // channels
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg_uLeafC;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafC;
 
     //instances contained in block
     std::shared_ptr<subRouterBase> uSubRouter;

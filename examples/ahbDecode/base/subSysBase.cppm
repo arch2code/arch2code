@@ -19,7 +19,7 @@ public:
     virtual ~subSysBase() = default;
     // dst ports
     // uRouter->ahbReg: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     subSysBase(std::string name, const char * variant) :
@@ -40,7 +40,7 @@ export class subSysInverted : public virtual blockPortBase
 public:
     // dst ports
     // uRouter->ahbReg: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     subSysInverted(std::string name) :
@@ -61,7 +61,7 @@ export class subSysChannels
 public:
     // dst ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     subSysChannels(std::string name, std::string srcName) :

@@ -19,11 +19,11 @@ public:
     virtual ~subRouterBase() = default;
     // src ports
     // ahbReg->uLeafC: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg_uLeafC;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafC;
 
     // dst ports
     // External->ahbReg: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     subRouterBase(std::string name, const char * variant) :
@@ -47,11 +47,11 @@ export class subRouterInverted : public virtual blockPortBase
 public:
     // src ports
     // ahbReg->uLeafC: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg_uLeafC;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafC;
 
     // dst ports
     // External->ahbReg: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     subRouterInverted(std::string name) :
@@ -75,11 +75,11 @@ export class subRouterChannels
 public:
     // src ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg_uLeafC;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafC;
 
     // dst ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     subRouterChannels(std::string name, std::string srcName) :

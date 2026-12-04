@@ -26,11 +26,11 @@ typedef enum logic[1-1:0] {      //Generated type for addressing sub instances
 // structures
 typedef struct packed {
     ahbAddrT address; //
-} ahbAddrSt;
+} ahbRegAddrSt;
 
 typedef struct packed {
     ahbDataT data; //
-} ahbDataSt;
+} ahbRegDataSt;
 
 typedef struct packed {
     u32T value; //

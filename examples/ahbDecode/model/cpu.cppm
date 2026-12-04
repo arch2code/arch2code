@@ -82,8 +82,8 @@ void cpu::endOfTestThread(void)
 // A response-aware read: checks HRESP and returns the read data
 uint32_t cpu::read(uint64_t address, bool expectError, const std::string &what)
 {
-    ahbAddrSt addr;
-    ahbDataSt data;
+    ahbRegAddrSt addr;
+    ahbRegDataSt data;
     addr.address = address;
     const bool error = ahbReg->requestWithResponse(false, addr, data);
     Q_ASSERT(error == (expectError && m_errorResponses),
@@ -93,8 +93,8 @@ uint32_t cpu::read(uint64_t address, bool expectError, const std::string &what)
 
 void cpu::write(uint64_t address, uint32_t value, bool expectError, const std::string &what)
 {
-    ahbAddrSt addr;
-    ahbDataSt data;
+    ahbRegAddrSt addr;
+    ahbRegDataSt data;
     addr.address = address;
     data.data = value;
     const bool error = ahbReg->requestWithResponse(true, addr, data);
@@ -146,11 +146,11 @@ void cpu::test_ahbDecode(void)
     Q_ASSERT(read(cfgB, false, "cfgB") == 0xb0b0b0b0, "cfgB reads back");
     Q_ASSERT(read(cfgC, false, "cfgC") == 0xc0c0c0c0, "cfgC reads back through the nested router");
 
-    // Posted writes, each issued as soon as the last is accepted, then read
-    // back. In RTL each table read waits on the memory.
+    // Writes back to back, each issued as soon as the last is answered, then
+    // read back. In RTL each table read waits on the memory.
     for (uint32_t row = 0; row < TBL_WORDS; row++) {
-        ahbAddrSt addr;
-        ahbDataSt data;
+        ahbRegAddrSt addr;
+        ahbRegDataSt data;
         addr.address = tblA + row * 4;
         data.data = 0xa5000000 | row;
         ahbReg->request(true, addr, data);
