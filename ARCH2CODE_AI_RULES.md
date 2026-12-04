@@ -3038,7 +3038,6 @@ Key templates in `builder/base/templates/systemVerilog/`:
 | Template | Purpose | Output |
 |----------|---------|--------|
 | `package.py` | Types, enums, structures | `*_package.sv` |
-| `constantsTypesEnumsStructures.py` | Package contents | Embedded in packages |
 | `moduleInterfacesInstances.py` | Module ports & instances | Module skeletons |
 | `moduleRegs.py` | Register blocks | Register decode logic |
 | `regBusDecodeModule.py` | APB decoder | Address decoder modules |
