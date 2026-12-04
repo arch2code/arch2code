@@ -5202,6 +5202,7 @@ class projectCreate:
         # run any user provided post processing
         self.postYamlExternalScript()
         self._validateRegisterConnectionForms()
+        self._validateExtRegisterWrapperPslverr()
         # create database indexes
         self.generateIndexes()
         # perform all address calculations
@@ -7033,6 +7034,30 @@ class projectCreate:
         if not isinstance(value, bool):
             self.logError(f"In {self.projFile}, fileGeneration.regBusErrorResponses must be true or false, "
                           f"got '{value}'")
+
+    def _validateExtRegisterWrapperPslverr(self):
+        """A model/RTL wrapper drops pslverr, so an ext register owner behind
+        one cannot refuse a write (arch2code#222). A registerConnections row
+        names a child of the register's block, and register handlers never
+        have hasVl, so the connection crosses a wrapper exactly when the
+        child's block has hasVl."""
+        if not self.proj['fileGeneration']['regBusErrorResponses']:
+            return
+        flat = self.flatData
+        for row in flat['registerConnections'].values():
+            if flat['registers'][row['registerBlockKey']]['regType'] != 'ext':
+                continue
+            owner = flat['instances'][row['instanceKey']]
+            ownerBlock = flat['blocks'][owner['instanceTypeKey']]
+            if not ownerBlock['hasVl']:
+                continue
+            self.logError(
+                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, ext register "
+                f"'{row['register']}' of block '{row['block']}' goes to instance "
+                f"'{row['instance']}' of hasVl block '{ownerBlock['block']}', whose model/RTL "
+                f"wrapper does not carry pslverr yet. Set fileGeneration.regBusErrorResponses: "
+                f"false, clear hasVl on '{ownerBlock['block']}', or remove the registerConnections "
+                f"row so that '{row['block']}' owns the register itself.")
 
     # Keys in hierarchicalDirs that locate project-scope artifacts rather than a
     # fileMap basePath segment: the authored-YAML subdir of a node (yaml), the
