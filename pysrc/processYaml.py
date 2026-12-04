@@ -2607,6 +2607,11 @@ class projectOpen:
                     ret['temp']['typeContexts'][self.datatypeRef('types', structInfo['structureKey'])['context']] = 0
                 else:
                     ret['temp']['structs'][structInfo['structureKey']] = 0
+        # A maxTransferSize naming a constant is spelled by that name in the
+        # channel constructor, so the constant's context is imported even when
+        # the block uses nothing else of it.
+        if intfData.get('maxTransferSizeKey'):
+            ret['temp']['consts'][intfData['maxTransferSizeKey']] = 0
         # Store qualified interface type key for direct lookup later. The parser
         # validates interfaceType against interface_defs and writes the
         # qualified key onto every interfaces row, so it is always present.
@@ -3240,6 +3245,10 @@ class projectOpen:
             connVal['interfaceName'] = connectionChannelName(connVal)
             intfInfo = self.data['interfaces'][connVal['interfaceKey']]
             self.getBDGetIntfStructs(ret, intfData=intfInfo)
+            # So is a connection's maxTransferSize override, in this block's
+            # constructor.
+            if connVal.get('maxTransferSizeKey'):
+                ret['temp']['consts'][connVal['maxTransferSizeKey']] = 0
             connVal['interfaceType'] = intfInfo['interfaceType']
             for end, endVal in connVal['ends'].items():
                 endVal['name'] = endVal['portName']
@@ -5978,11 +5987,15 @@ class projectCreate:
             pair['verifRegistrations'].sort(key=lambda entry: entry['variant'])
             pair['hasModelRegistrations'] = bool(pair['modelRegistrations'])
         for pair in pairs.values():
+            aggregate = [entry for entry in pairs.values()
+                         if entry['childKey'] == pair['childKey']
+                         and entry['ownerProject'] == pair['ownerProject']]
             pair['aggregateHasModelRegistrations'] = any(
-                entry['hasModelRegistrations']
-                for entry in pairs.values()
-                if entry['childKey'] == pair['childKey']
-                and entry['ownerProject'] == pair['ownerProject'])
+                entry['hasModelRegistrations'] for entry in aggregate)
+            # The aggregate has one module name, so it is written once: beside
+            # the project's lowest-sorted assembler of the child, the parent
+            # calcConfigModules places the child's Config module beside.
+            pair['aggregateAnchorKey'] = min(entry['parentKey'] for entry in aggregate)
         topOwners = dict()
         for pairKey, pair in pairs.items():
             for registration in pair['verifRegistrations']:

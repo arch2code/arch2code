@@ -135,14 +135,17 @@ imports `xpGain.config`).
 file aggregates every pair in that project that instantiates the child, so its module
 name has no parent in it. `blockRegistrar.py` and `vlRegistrar.py` read the aggregate
 through `getRegistrarConfigView`. `builder/pro/examples/inhTandem/registrar/xpInhLeafVlRegistrar.cpp`
-carries two parents, `xpInhCont` and `xpInhWrap`, in one file. This holds while the
-project's parents of that child share a directory: `artifactRows` emits one row per pair
-at that parent's directory, so two parents in different directories or nodes would
-produce two files exporting one module, and `gen_cpp_module_map.py::render_module_map`
-fails the build.
+carries two parents, `xpInhCont` and `xpInhWrap`, in one file. The file is written once
+also when the project's parents of that child sit in different directories or nodes
+(`unittest/fixtures/registrar-two-dirs`): a copy per directory would export one module
+twice, which `gen_cpp_module_map.py::render_module_map` rejects.
 
-**Placement.** `pysrc/artifactPaths.py::artifactRows` emits one row per pair and
-anchors it at the assembler block's directory in the assembler's layout:
+**Placement.** `pysrc/artifactPaths.py::artifactRows` emits the `blockRegistrar` and
+`blockVlRegistrar` rows for one pair of the aggregate, its anchor
+(`aggregateAnchorKey`): the project's lowest-sorted assembler of the child, the same
+parent `processYaml.py::calcConfigModules` places the child's Config module beside. It
+emits a `vlSvWrapPair` row per pair. Each row is anchored at its assembler block's
+directory in the assembler's layout:
 `$root/registrar/<decomp>/` (functional) or `<node>/registrar/` (hierarchical). The
 SV entries use the `vl_wrap` segment instead. The `configModule` and `vlSvWrapForeign`
 rows are not per pair: there is one per `CONFIGMODULES` or `FOREIGNCONFIGHEADERS` entry
@@ -156,7 +159,7 @@ happens when every binding of the child is container-typed. If the template is s
 reached, it stops with "nothing to register".
 
 **Stamp and ownership.** The scaffold stamps `--block=<child> --parent=<anchor>`. The
-anchor is the assembler for a per-pair row and the entry's `parentKey` for a Config
+anchor is the row's assembler for a registrar row and the entry's `parentKey` for a Config
 module, which may be the child itself (`examples/xprojParam/gain/registrar/xpGainVariantConfig.cppm`).
 `processYaml.py::resolveFileOwner` checks `--parent` before `--block`, so the file
 belongs to the anchor's project. `newModule.registrar_create_from_rows` skips rows
@@ -267,7 +270,7 @@ the child, typically a port bind.
 
 | Source | Built by | Content |
 | :-- | :-- | :-- |
-| `REGISTRARPAIRS` | `processYaml.py::calcRegistrarPairs` (projectCreate) | Per reachable `(parentKey, childKey)`: owner, module identities, pair domain (`factoryProject`), `modelRegistrations`, `verifRegistrations` (with DUT top, header and class per simulator), `variantDescriptors`, `pairVlStem`, `ownerPairSpecific`, `aggregateHasModelRegistrations` |
+| `REGISTRARPAIRS` | `processYaml.py::calcRegistrarPairs` (projectCreate) | Per reachable `(parentKey, childKey)`: owner, module identities, pair domain (`factoryProject`), `modelRegistrations`, `verifRegistrations` (with DUT top, header and class per simulator), `variantDescriptors`, `pairVlStem`, `ownerPairSpecific`, `aggregateHasModelRegistrations`, `aggregateAnchorKey` |
 | `PAIRFACTORYPROJECTS` | Same | `(parentKey, childKey)` to pair domain, for every contained instance |
 | `CONFIGMODULES` | `processYaml.py::calcConfigModules` (projectCreate) | `(declaringProject, childKey)` to module name, stub and anchor parent |
 | `getRegistrarConfigView(child, parent)` | projectOpen view | The (owning project, child) aggregate with model, `_verif` and socket rows already under their domains, and the Config modules to import |

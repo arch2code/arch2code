@@ -1,0 +1,25 @@
+# DUT top holding both containers.
+
+include:
+    - ../../a/yaml/rtdContA.yaml
+    - ../../b/yaml/rtdContB.yaml
+
+blocks:
+    rtdTop:
+        desc: "DUT top"
+        hasMdl: true
+        hasTb: true
+        hasRtl: false
+        hasVl: false
+    rtdTop_tb:
+        desc: "Testbench container for rtdTop"
+        hasMdl: false
+        hasTb: false
+        hasRtl: false
+        hasVl: false
+
+instances:
+    rtdTop_tb: { container: rtdTop_tb, instanceType: rtdTop_tb, instGroup: top }
+    u_rtdTop:  { container: rtdTop_tb, instanceType: rtdTop,    instGroup: top }
+    uContA:    { container: rtdTop,    instanceType: rtdContA,  instGroup: top }
+    uContB:    { container: rtdTop,    instanceType: rtdContB,  instGroup: top }

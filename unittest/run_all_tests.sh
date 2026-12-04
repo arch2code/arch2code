@@ -1214,6 +1214,18 @@ python3 test_stale_registrar_cleanup.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: one registrar aggregate for a child assembled in two directories"
+echo "------------------------------------------------------------------------"
+python3 test_registrar_two_dirs.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a named maxTransferSize imports the constant's context"
+echo "------------------------------------------------------------------------"
+python3 test_mts_foreign_const.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: stale vl_wrap file cleanup"
 echo "------------------------------------------------------------------------"
 python3 test_stale_vl_wrap_cleanup.py || FAILED=1
