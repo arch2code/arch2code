@@ -168,13 +168,13 @@ def check_register_tree():
 
 
 def check_internal_monitors():
-    """Six connections: mid watched on clk, ticks on clkAux through uTick's
-    clock binding, bus a register bus, raw a type without an agent, and
-    three unwatched with their reasons."""
+    """Seven connections: mid watched on clk, ticks on clkAux through uTick's
+    clock binding, bus into a router's register bus, raw a type without an
+    agent, and three unwatched with their reasons."""
     conns = {
         'mid': {'clock': None, 'srcKey': 'uA', 'srcport': 'out', 'type': 'rdy_vld', 'param': False},
         'ticks': {'clock': None, 'srcKey': 'uTick', 'srcport': 'out', 'type': 'push_ack', 'param': False},
-        'bus': {'clock': 'clk', 'type': 'apb', 'param': False},
+        'bus': {'clock': 'clk', 'dstKey': 'uRouter', 'dstport': 'regs', 'type': 'apb', 'param': False},
         'raw': {'clock': 'clk', 'type': 'raw', 'param': False},
         'wide': {'clock': 'clk', 'type': 'rdy_vld', 'param': True},
         'slow': {'clock': 'clkTb', 'type': 'rdy_vld', 'param': False},
@@ -182,6 +182,10 @@ def check_internal_monitors():
     }
     for name, conn in conns.items():
         conn['name'] = name
+        conn.setdefault('srcKey', 'uA')
+        conn.setdefault('srcport', 'out')
+        conn.setdefault('dstKey', 'uA')
+        conn.setdefault('dstport', 'in')
     defs = {'rdy_vld': {'uvmAgent': True, 'addressBus': False}, 'push_ack': {'uvmAgent': True, 'addressBus': False},
             'apb': {'uvmAgent': True, 'addressBus': True}, 'raw': {'uvmAgent': False, 'addressBus': False}}
     saved = (intf_gen_utils.get_intf_data, intf_gen_utils.get_intf_type, intf_gen_utils.get_channel_name)
@@ -190,7 +194,10 @@ def check_internal_monitors():
     intf_gen_utils.get_channel_name = lambda conn: conn['name']
     try:
         fake = projectOpen.__new__(projectOpen)
-        fake.data = {'instances': {'uA': {'instanceTypeKey': 'leaf'}, 'uTick': {'instanceTypeKey': 'tick'}}}
+        fake.data = {'instances': {'uA': {'instanceTypeKey': 'leaf'}, 'uTick': {'instanceTypeKey': 'tick'},
+                                   'uRouter': {'instanceTypeKey': 'router'}},
+                     'blocks': {'leaf': {}, 'tick': {}, 'router': {'addressBlock': {'upstreamPort': 'regs'}}},
+                     'blockClocksResets': {}}
         fake.getIntfParamBindings = lambda intfDef, conn: [{'isNull': False, 'kind': 'structures',
                                                             'structureKey': conn['param']}]
         fake.datatypeRef = lambda kind, param: {'isParameterizable': param}

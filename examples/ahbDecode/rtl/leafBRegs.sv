@@ -21,7 +21,7 @@ module leafBRegs
     `DFFEN_DOM(clk, rst_n, ahb_addr, ahbRegAddrSt'(ahbReg.haddr) & 32'h7, ahb_start)
     logic ahb_write, ahb_word;
     `DFFEN_DOM(clk, rst_n, ahb_write, ahbReg.hwrite, ahb_start)
-    `DFFEN_DOM(clk, rst_n, ahb_word, ahbReg.hsize == 3'd2, ahb_start)
+    `DFFEN_DOM(clk, rst_n, ahb_word, ahbReg.hsize == 3'($clog2(($bits(ahbReg.hrdata) + 7) / 8)), ahb_start)
     logic ahb_dphase, ahb_ready, ahb_error, ahb_complete, ahb_err2, ahb_back2back;
     `DFF_DOM(clk, rst_n, ahb_dphase, ahb_start | (ahb_dphase & ~ahbReg.hreadyout))
     `DFF_DOM(clk, rst_n, ahb_err2, ahb_complete & ahb_error & ~ahb_err2)

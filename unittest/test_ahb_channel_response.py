@@ -8,8 +8,8 @@ sendResp(), so the probe checks what they put on the channel and what they
 return:
 
 - each register-bus transfer is one SINGLE NONSEQ of a whole data word
-  (HSIZE 2 on a 32-bit bus), unlocked, with HPROT 0b0011, seen by a
-  subordinate that calls receiveAddr() directly;
+  (HSIZE 2 on a 32-bit bus), unlocked while the manager holds no lock,
+  with HPROT 0b0011, seen by a subordinate that calls receiveAddr() directly;
 - every AHB transfer has a response, so receivedWantsResponse() is true for
   every request, a write that request() posts returns only once the
   completer has answered it, and its HRESP ERROR does not reach the next

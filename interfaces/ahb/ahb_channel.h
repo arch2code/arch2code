@@ -40,9 +40,9 @@
 // requestWithResponse(), reqReceive(), complete() and receivedWantsResponse(),
 // are built on the calls above, so the generated register code, the tee and
 // the thunker serve both. Each register-bus transfer is one SINGLE NONSEQ of a
-// whole data word with HPROT AHB_REG_HPROT, and the face never locks. Every
-// AHB transfer has a response, so a write that request() posts still waits
-// for it.
+// whole data word with HPROT AHB_REG_HPROT. One sent between hmastLock() and
+// hmastUnlock() is locked like any other transfer. Every AHB transfer has a
+// response, so a write that request() posts still waits for it.
 
 template <typename A>
 struct ahbAddrSt

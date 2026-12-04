@@ -980,9 +980,27 @@ python3 test_apb_channel_response.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: ahb_channel keeps posted writes posted and carries HRESP ERROR on request"
+echo "Test Suite ${idx}: ahb_channel register-bus calls wait for every response and carry HRESP ERROR"
 echo "------------------------------------------------------------------------"
 python3 test_ahb_channel_response.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: make db rejects structures named after the ahb_channel payload templates"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_channel_structure_names.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a routed leaf's register bus is its handler's port, not an address-bus data path"
+echo "------------------------------------------------------------------------"
+python3 test_leaf_register_bus_handler_map.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: UVM counts and monitors address-bus data paths, not the register bus"
+echo "------------------------------------------------------------------------"
+python3 test_uvm_register_bus_ports.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
