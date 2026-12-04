@@ -72,11 +72,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            eqOut:    { interface: bndEqIf,    direction: src }
-            orderOut: { interface: bndOrderIf, direction: src }
-            signOut:  { interface: bndSignIf,  direction: src }
-            nestOut:  { interface: bndNestIf,  direction: src }
 
 instances:
     xpCppAxisTop_tb: { container: xpCppAxisTop_tb, instanceType: xpCppAxisTop_tb, instGroup: top }

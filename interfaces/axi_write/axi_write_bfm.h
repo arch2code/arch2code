@@ -5,11 +5,13 @@
 
 #include "systemc.h"
 #include "axi_write_channel.h"
+#include "rdy_vld_src_driver.h"
 #include "optionalPayload.h"
 #include "bfmContractCheck.h"
 #include "q_assert.h"
 
 #include <mutex>
+#include <optional>
 
 // The AWUSER, WUSER and BUSER sidebands are optional, so both of each one's
 // template arguments sit in the argument tail: the payload type (AWU, WU, BU)
@@ -104,10 +106,25 @@ public:
         m_b = dynamic_cast<rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> *>(m_chnl->m_resp_in.get_interface());
         Q_ASSERT_CTX(m_b != nullptr, name(), "axi_write channel does not carry B on a rdy_vld_channel");
         m_b->setExternalEvent(&m_bOffer);
-        m_aw = dynamic_cast<rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW>> *>(m_chnl->m_addr_in.get_interface());
+        m_aw = dynamic_cast<rdy_vld_channel<awT> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_aw != nullptr, name(), "axi_write channel does not carry AW on a rdy_vld_channel");
-        m_w = dynamic_cast<rdy_vld_channel<axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>> *>(m_chnl->m_data_in.get_interface());
+        m_w = dynamic_cast<rdy_vld_channel<wT> *>(m_chnl->m_data_in.get_interface());
         Q_ASSERT_CTX(m_w != nullptr, name(), "axi_write channel does not carry W on a rdy_vld_channel");
+        m_awDriver.emplace(*m_aw, clk, rst_n, hdl_if_p->awvalid, hdl_if_p->awready, m_clock, [this](awT &aw_data) {
+            aw_data.awid = (ID) hdl_if_p->awid.read().to_uint();
+            aw_data.awaddr.sc_unpack(hdl_if_p->awaddr);
+            aw_data.awlen = (uint8_t) hdl_if_p->awlen.read().to_uint();
+            aw_data.awsize = (_axiSizeT) hdl_if_p->awsize.read().to_uint();
+            aw_data.awburst = (_axiBurstT) hdl_if_p->awburst.read().to_uint();
+            if constexpr (hasOptionalPayload<AWU>) { aw_data.user.sc_unpack(hdl_if_p->awuser); }
+        });
+        m_wDriver.emplace(*m_w, clk, rst_n, hdl_if_p->wvalid, hdl_if_p->wready, m_clock, [this](wT &w_data) {
+            w_data.wid = (ID) hdl_if_p->wid.read().to_uint();
+            w_data.wdata.sc_unpack(hdl_if_p->wdata);
+            w_data.wstrb.sc_unpack(hdl_if_p->wstrb);
+            w_data.wlast = (bool) hdl_if_p->wlast.read();
+            if constexpr (hasOptionalPayload<WU>) { w_data.user.sc_unpack(hdl_if_p->wuser); }
+        }, [this] { return wReady(); });
     }
 
     virtual void end_of_simulation() {
@@ -115,47 +132,16 @@ public:
     }
 
     void bfm_driver_aw_thread() {
-        axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
-        bool sample = true;
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
-        while (true) {
-            if (sample) {
-                wait(sc_get_time_resolution());
-                hdl_if_p->awready = m_aw->get_rdy();
-                if (!m_aw->get_rdy() && m_clock.waitReadyInClock(clk, m_aw->readEnteredEvent(), [this] { return m_aw->get_rdy(); })) {
-                    hdl_if_p->awready = true;
-                }
-            }
-            wait(clk.posedge_event());
-            if (!rst_n.read()) {
-                hdl_if_p->awready = 0;
-                while (!rst_n.read()) {
-                    wait(clk.posedge_event());
-                }
-                sample = true;
-                continue;
-            }
-            if (!(hdl_if_p->awvalid && hdl_if_p->awready)) {
-                sample = !hdl_if_p->awready;
-                continue;
-            }
-            sample = true;
-            aw_data.awid = (ID) hdl_if_p->awid.read().to_uint();
-            aw_data.awaddr.sc_unpack(hdl_if_p->awaddr);
-            aw_data.awlen = (uint8_t) hdl_if_p->awlen.read().to_uint();
-            aw_data.awsize = (_axiSizeT) hdl_if_p->awsize.read().to_uint();
-            aw_data.awburst = (_axiBurstT) hdl_if_p->awburst.read().to_uint();
-            if constexpr (hasOptionalPayload<AWU>) { aw_data.user.sc_unpack(hdl_if_p->awuser); }
+        m_awDriver->run([this](awT &aw_data) {
             {
                 std::lock_guard<std::mutex> lock(m_pending_mutex);
                 m_pending_w_beats = static_cast<int>(aw_data.awlen) + 1;
+                m_pending_w_id = aw_data.awid;
             }
-            // A delayed send blocks across clock edges, and the HDL must not
-            // transfer on them.
-            hdl_if_p->awready = false;
             if_p->sendAddr(aw_data);
-        }
+        }, [this] { m_awDriver->waitOutReset(); });
     }
 
     // wready stays low while sendDataCycle would wait for an address, so the
@@ -168,53 +154,35 @@ public:
     }
 
     void bfm_driver_w_thread() {
-        axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
-        while (true) {
-            wait(sc_get_time_resolution());
-            hdl_if_p->wready = wReady();
-            if (!wReady() && m_clock.waitReadyInClock(clk, m_w->readEnteredEvent(), [this] { return wReady(); })) {
-                hdl_if_p->wready = true;
-            }
-            wait(clk.posedge_event());
-            if (!rst_n.read()) {
-                hdl_if_p->wready = 0;
-                // Unblock axi_write_in port_socket waiting on receiveDataCycle.
-                int left = 0;
-                {
-                    std::lock_guard<std::mutex> lock(m_pending_mutex);
-                    left = m_pending_w_beats;
-                    m_pending_w_beats = 0;
-                }
-                for (int i = 0; i < left; ++i) {
-                    axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> dummy{};
-                    dummy.wid = 0;
-                    dummy.wlast = (i == left - 1);
-                    if_p->sendDataCycle(dummy);
-                }
-                while (!rst_n.read()) {
-                    wait(clk.posedge_event());
-                }
-                continue;
-            }
-            if (!(hdl_if_p->wvalid && hdl_if_p->wready)) {
-                continue;
-            }
-            w_data.wid = (ID) hdl_if_p->wid.read().to_uint();
-            w_data.wdata.sc_unpack(hdl_if_p->wdata);
-            w_data.wstrb.sc_unpack(hdl_if_p->wstrb);
-            w_data.wlast = (bool) hdl_if_p->wlast.read();
-            if constexpr (hasOptionalPayload<WU>) { w_data.user.sc_unpack(hdl_if_p->wuser); }
+        m_wDriver->run([this](wT &w_data) {
             {
                 std::lock_guard<std::mutex> lock(m_pending_mutex);
                 if (m_pending_w_beats > 0) {
                     --m_pending_w_beats;
                 }
             }
-            hdl_if_p->wready = false;
             if_p->sendDataCycle(w_data);
-        }
+        }, [this] {
+            m_wDriver->lowerReady();
+            // Unblock axi_write_in port_socket waiting on receiveDataCycle.
+            int left = 0;
+            ID wid;
+            {
+                std::lock_guard<std::mutex> lock(m_pending_mutex);
+                left = m_pending_w_beats;
+                wid = m_pending_w_id;
+                m_pending_w_beats = 0;
+            }
+            for (int i = 0; i < left; ++i) {
+                wT dummy{};
+                dummy.wid = wid;
+                dummy.wlast = (i == left - 1);
+                if_p->sendDataCycle(dummy);
+            }
+            m_wDriver->waitOutReset();
+        });
     }
 
     // A response the model sends in reset is taken at once and never driven,
@@ -223,6 +191,8 @@ public:
         axiWriteRespSt<BU, ID, IDW> b_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->bvalid = 0;
             hdl_if_p->bid = VL_ID_T(0);
             hdl_if_p->bresp = 0;
@@ -256,6 +226,8 @@ public:
 
     void clock_rise() {
         m_clock.rose();
+        m_awDriver->sampleEdge();
+        m_wDriver->sampleEdge();
     }
 
     void clock_fall() {
@@ -264,15 +236,22 @@ public:
 
 private:
 
+    using awT = axiWriteAddressSt<ADDR_T, AWU, ID, IDW>;
+    using wT = axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>;
+
     axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> * m_chnl = nullptr;
     rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> * m_b = nullptr;
-    rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW>> * m_aw = nullptr;
-    rdy_vld_channel<axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>> * m_w = nullptr;
+    rdy_vld_channel<awT> * m_aw = nullptr;
+    rdy_vld_channel<wT> * m_w = nullptr;
+    std::optional<rdyVldSrcDriver<awT>> m_awDriver;
+    std::optional<rdyVldSrcDriver<wT>> m_wDriver;
     sc_event m_bOffer;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
     std::mutex m_pending_mutex;
+    // The burst of the last AW: W beats still to come, and its ID.
     int m_pending_w_beats = 0;
+    ID m_pending_w_id{};
 
 };
 
@@ -314,8 +293,13 @@ public:
         m_w = dynamic_cast<rdy_vld_channel<axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>> *>(m_chnl->m_data_in.get_interface());
         Q_ASSERT_CTX(m_w != nullptr, name(), "axi_write channel does not carry W on a rdy_vld_channel");
         m_w->setExternalEvent(&m_wOffer);
-        m_b = dynamic_cast<rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> *>(m_chnl->m_resp_in.get_interface());
+        m_b = dynamic_cast<rdy_vld_channel<bT> *>(m_chnl->m_resp_in.get_interface());
         Q_ASSERT_CTX(m_b != nullptr, name(), "axi_write channel does not carry B on a rdy_vld_channel");
+        m_bDriver.emplace(*m_b, clk, rst_n, hdl_if_p->bvalid, hdl_if_p->bready, m_clock, [this](bT &b_data) {
+            b_data.bid = (ID) hdl_if_p->bid.read().to_uint();
+            b_data.bresp = (_axiResponseT) hdl_if_p->bresp.read().to_uint();
+            if constexpr (hasOptionalPayload<BU>) { b_data.user.sc_unpack(hdl_if_p->buser); }
+        });
     }
 
     virtual void end_of_simulation() {
@@ -326,6 +310,8 @@ public:
         axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->awvalid = 0;
             hdl_if_p->awid = VL_ID_T(0);
             hdl_if_p->awaddr = VL_ADDR_T(0);
@@ -360,6 +346,8 @@ public:
         axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
         wait(SC_ZERO_TIME);
         while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->wvalid = 0;
             hdl_if_p->wid = VL_ID_T(0);
             hdl_if_p->wdata = VL_DATA_T(0);
@@ -401,34 +389,14 @@ public:
     }
 
     void bfm_driver_b_thread() {
-        axiWriteRespSt<BU, ID, IDW> b_data;
-        bool sample = true;
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
-        while (true) {
-            if (sample) {
-                wait(sc_get_time_resolution());
-                hdl_if_p->bready = m_b->get_rdy();
-                if (!m_b->get_rdy() && m_clock.waitReadyInClock(clk, m_b->readEnteredEvent(), [this] { return m_b->get_rdy(); })) {
-                    hdl_if_p->bready = true;
-                }
-            }
-            wait(clk.posedge_event());
-            if (!(hdl_if_p->bvalid && hdl_if_p->bready)) {
-                sample = !hdl_if_p->bready;
-                continue;
-            }
-            sample = true;
-            b_data.bid = (ID) hdl_if_p->bid.read().to_uint();
-            b_data.bresp = (_axiResponseT) hdl_if_p->bresp.read().to_uint();
-            if constexpr (hasOptionalPayload<BU>) { b_data.user.sc_unpack(hdl_if_p->buser); }
-            hdl_if_p->bready = false;
-            if_p->sendRespCycle(b_data);
-        }
+        m_bDriver->run([this](bT &b_data) { if_p->sendRespCycle(b_data); }, nullptr);
     }
 
     void clock_rise() {
         m_clock.rose();
+        m_bDriver->sampleEdge();
     }
 
     void clock_fall() {
@@ -437,10 +405,13 @@ public:
 
 private:
 
+    using bT = axiWriteRespSt<BU, ID, IDW>;
+
     axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> * m_chnl = nullptr;
     rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW>> * m_aw = nullptr;
     rdy_vld_channel<axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>> * m_w = nullptr;
-    rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> * m_b = nullptr;
+    rdy_vld_channel<bT> * m_b = nullptr;
+    std::optional<rdyVldSrcDriver<bT>> m_bDriver;
     sc_event m_awOffer;
     sc_event m_wOffer;
     bfmSameClockAnswer m_clock;

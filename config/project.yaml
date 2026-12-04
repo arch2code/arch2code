@@ -47,7 +47,9 @@ templates:
   uvmRegistrar: $a2c/templates/systemc/uvmRegistrar.py
   # SystemVerilog templates
   moduleInterfacesInstances: $a2c/templates/systemVerilog/moduleInterfacesInstances.py
-  apbDecodeModule: $a2c/templates/systemVerilog/apbDecodeModule.py
+  regBusDecodeModule: $a2c/templates/systemVerilog/regBusDecodeModule.py
+  # Earlier name of regBusDecodeModule, still named by existing router files
+  apbDecodeModule: $a2c/templates/systemVerilog/regBusDecodeModule.py
   moduleRegs: $a2c/templates/systemVerilog/moduleRegs.py
   constantsTypesEnumsStructures: $a2c/templates/systemVerilog/constantsTypesEnumsStructures.py
   package: $a2c/templates/systemVerilog/package.py
@@ -218,6 +220,10 @@ fileGeneration:
       rtlMk       : { place: rtl,     sub: "Makefile" }
   fileCopyrightStatement: "Update your copywright statement in your project yaml file"
   regBlockNaming: {instancePrefix: 'u_', blockSuffix: '_regs'} # naming convention for register handler blocks - instancePrefix is prefix for instance names, blockSuffix is suffix for block names
+  # true: generated register-bus routers and handlers, RTL and model, answer an
+  # unmapped address and an ext register write its owner refuses with the bus
+  # error response (APB PSLVERR). false: every access completes without one.
+  regBusErrorResponses: false
 postProcess:
   # Register-bus distribution: router index, leaf routing, register-handler
   # synthesis. A no-op when no block declares addressBlock:.

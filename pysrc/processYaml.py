@@ -668,6 +668,8 @@ class projectOpen:
         self.defaultConfigDescriptors = self.config.getConfig('DEFAULTCONFIGDESCRIPTORS')
         self.instanceVariantDeclarers = self.config.getConfig('INSTANCEVARIANTDECLARERS')
         self.registrarPairs = self.config.getConfig('REGISTRARPAIRS')
+        self.tandemStatusPolicy = self.config.getConfig('TANDEMSTATUSPOLICY')
+        self.tandemRegisterReads = self.config.getConfig('TANDEMREGISTERREADS')
         self.vlTops = self.config.getConfig('VLTOPS')
         self.pairFactoryProjects = self.config.getConfig('PAIRFACTORYPROJECTS')
         self.structureParamDeps = self.config.getConfig('STRUCTUREPARAMDEPS')
@@ -1429,6 +1431,7 @@ class projectOpen:
                         if value['enum']:
                             enums[key] = value
                             enums[key]['descSpaces'] = max(0, 20-len(value['type']))
+                            enums[key]['realwidth'] = self.resolveTypeWidth(value)
                             for myEnum in value['enum']:
                                 enumLen = len(myEnum['enumName'])+len(str(myEnum['value']))
                                 myEnum['descSpaces'] = max(0, 20-enumLen)
@@ -1583,6 +1586,8 @@ class projectOpen:
         ret['includeFiles'] = self.config.getConfig('INCLUDEFILES')
         ret['qualBlock'] = qualBlock
         ret['blockInfo'] = self.data['blocks'][qualBlock]
+        # Tandem status-compare policy by port name, for the ports that set one
+        ret['tandemStatusPolicy'] = self.tandemStatusPolicy.get(qualBlock, dict())
         ret['temp'] = dict()
         ret['temp']['structs'] = dict()
         ret['temp']['typeContexts'] = dict()
@@ -1608,6 +1613,7 @@ class projectOpen:
         self.getBDAddressDecode(ret)
         # address bus info
         self.getBDAddressBus(ret)
+        self.getBDTandemRegisterReads(ret)
         # memory connections
         self.getBDMemoryConnections(ret)
         # register connections
@@ -1647,6 +1653,8 @@ class projectOpen:
         self.getBDIncludes(ret)
         # collect interface definitions for all interface types used in the block
         self.getBDInterfaceDefs(ret)
+        # Tandem ports whose tee is a module the wrapper builds, not a thread: the external_reg ports
+        self.getBDTandemModuleTees(ret)
         # which generated channels ignore setTimed
         self.getBDEffectiveBackpressure(ret)
         self.getBDConfigInfo(ret)
@@ -1752,12 +1760,18 @@ class projectOpen:
 
     def getBDClocksResets(self, ret):
         # The block's declared clocks then resets, in declaration order, from
-        # the blockClocksResets table. Every block has at least one clock row.
+        # the blockClocksResets table. A block declaring clocks: {} has no row
+        # and no register-bus role.
         ret['clocks'] = list()
         ret['resets'] = list()
         ret['defaultClock'] = None
         ret['defaultReset'] = None
-        for row in self.data['blockClocksResets'][ret['qualBlock']]:
+        ret['registerClock'] = None
+        ret['registerReset'] = None
+        ret['registerBusPort'] = None
+        ret['busClockPort'] = None
+        ret['busResetPort'] = None
+        for row in self.data['blockClocksResets'].get(ret['qualBlock'], []):
             # The register-bus fields are block-level, repeated on every row.
             ret['registerClock'] = row['registerClock']
             ret['registerReset'] = row['registerReset']
@@ -1783,6 +1797,23 @@ class projectOpen:
                                       'clock': row['clock'] or ret['defaultClock'],
                                       'async': bool(row['async']),
                                       'releaseCycles': row['releaseCycles']})
+        # The clocks and resets the co-simulation wrapper declares and drives.
+        # A block with no clock gets the default testbench clock and reset of
+        # its own project, which only its BFMs sample.
+        if ret['clocks']:
+            ret['wrapperClocks'] = ret['clocks']
+            ret['wrapperResets'] = ret['resets']
+        else:
+            owner = self.contextOwningProject[ret['blockInfo']['_context']]
+            clockRow = next(row for row in self.data['clocks'].values()
+                            if row['_context'] == owner and row['default'])
+            resetRow = next(row for row in self.data['resets'].values()
+                            if row['_context'] == owner and row['default'])
+            ret['wrapperClocks'] = [{'clock': clockRow['clock'], 'direction': 'input',
+                                     'period': clockRow['period'], 'timeUnit': clockRow['timeUnit']}]
+            ret['wrapperResets'] = [{'reset': resetRow['reset'], 'direction': 'input',
+                                     'clock': clockRow['clock'],
+                                     'releaseCycles': resetRow['releaseCycles']}]
 
     def getBDBusClockReset(self, ret):
         # Called for every block. busClock is the block's register-bus
@@ -2001,7 +2032,8 @@ class projectOpen:
 
         def connectionClock(connVal):
             # The block's clock a connection runs on: its clock:, else the
-            # source port's own clock bound through the source instance.
+            # source port's own clock bound through the source instance, or
+            # None when the source block has no clock.
             if connVal['clock']:
                 return connVal['clock']
             childKey = self.data['instances'][connVal['srcKey']]['instanceTypeKey']
@@ -2022,6 +2054,8 @@ class projectOpen:
             if any(self.datatypeRef(b['kind'], b['structureKey'])['isParameterizable']
                    for b in paramBindings if not b['isNull']):
                 reason = 'its payload is local to the module'
+            elif clock is None:
+                reason = 'its source block has no clock'
             elif clock not in clockVifs:
                 reason = 'its clock is not a clock port of the block'
             elif name in portNames:
@@ -2849,20 +2883,52 @@ class projectOpen:
             ret['addressDecode']['addressBits'] = (self.data['blocks'][decodeBlock]['maxAddress']).bit_length()
             ret['addressDecode']['addressGroup'] = addressGroup
 
+    def getBDTandemModuleTees(self, ret):
+        import pysrc.intf_gen_utils as intf_gen_utils
+        ret['tandemModuleTees'] = [
+            portData['name'] for ports in ret['ports'].values() for portData in ports.values()
+            if intf_gen_utils.get_intf_type(intf_gen_utils.get_intf_data(portData['connection'], self)['interfaceType'],
+                                            ret) == 'external_reg']
+
+    def getBDTandemRegisterReads(self, ret):
+        # The registers whose firmware reads a Tandem run compares by their
+        # tandem: policy, at the offsets and address mask the block's register
+        # handler decodes (blockRegs.py), or None when the block has none.
+        # Each element of an array register is its own entry, <reg>[k].
+        policies = self.tandemRegisterReads.get(ret['qualBlock'])
+        if policies is None:
+            ret['tandemRegisterReads'] = None
+            return
+        registers = []
+        for reg in ret['registers'].values():
+            if reg['register'] not in policies:
+                continue
+            if reg['countValue'] is None:
+                elements = [(reg['register'], reg['offset'])]
+            else:
+                elements = [(f"{reg['register']}[{k}]", reg['offset'] + k * reg['stride'])
+                            for k in range(reg['countValue'])]
+            registers.extend({'register': name, 'offset': offset, 'size': reg['maxBytes'],
+                              'policy': policies[reg['register']]} for name, offset in elements)
+        ret['tandemRegisterReads'] = {
+            'port': ret['addressDecode']['registerBusPort'],
+            'addressMask': (1 << ret['addressDecode']['addressBits']) - 1,
+            'registers': registers}
+
     def getBDAddressDecode(self, ret):
         # Is this block an apbDecode router that performs APB bus routing?
         # The router's own block row carries `addressBlock:`. The router
         # instance is resolved by post-parse container-locality (see
         # postParseRegisterPorts.py) and is the single instance of this
         # block type, so any element of ret['instances'] identifies it.
-        isApbRouter = False
+        isRegBusRouter = False
         qualBlock = ret['qualBlock']
         blockRow = self.data['blocks'][qualBlock]
         addressBlock = blockRow.get('addressBlock')
         if addressBlock:
             qualDecoder = next(iter(ret['instances']))
             instanceWithRegApb = self.config.getConfig('INSTANCES_WITH_REGAPB')
-            isApbRouter = True
+            isRegBusRouter = True
             ret['addressDecode']['addressGroupData'] = dict(addressBlock)
             ret['addressDecode']['addressGroup'] = addressBlock['addressGroup']
             ret['addressDecode']['containerBlock'] = self.instanceContainer[qualDecoder]
@@ -2889,7 +2955,7 @@ class projectOpen:
             # A referenced child project's standalone harness router is outside
             # this build's tree; its view renders with no channels.
             ret['addressDecode']['routedInstances'] = routed
-        ret['addressDecode']['isApbRouter'] = isApbRouter
+        ret['addressDecode']['isRegBusRouter'] = isRegBusRouter
 
     # memory connections
     def getBDMemoryConnections(self, ret):
@@ -3749,12 +3815,15 @@ class projectOpen:
         one of its ports takes busClockPort/busResetPort, which honour an
         addressBlock: reset: that differs from the clock's selected reset.
         """
-        if ret['addressDecode']['isApbRouter']:
+        if ret['addressDecode']['isRegBusRouter']:
             portRow['domainClock'] = ret['busClockPort']
             portRow['domainReset'] = ret['busResetPort']
         elif portRow['name'] == ret['registerBusPort']:
             portRow['domainClock'] = ret['registerClock']
             portRow['domainReset'] = ret['registerReset']
+        elif not ret['clocks']:
+            portRow['domainClock'] = ret['wrapperClocks'][0]['clock']
+            portRow['domainReset'] = ret['wrapperResets'][0]['reset']
         else:
             portRow['domainClock'] = domainClock
             portRow['domainReset'] = self.getBDPortDomainReset(ret, domainClock)
@@ -3791,6 +3860,9 @@ class projectOpen:
                            for row in self.data['portDomains'].get(blockKey, [])}
         if portName in persistedClocks:
             return persistedClocks[portName]
+        # A block with no clock has no blockClocksResets row and no default.
+        if blockKey not in self.data['blockClocksResets']:
+            return None
         return next(row['itemKey'] for row in self.data['blockClocksResets'][blockKey]
                     if row['kind'] == 'clock' and row['isDefault'])
 
@@ -3873,7 +3945,7 @@ class projectOpen:
         blockRow = self.data['blocks'][qualBlock]
         addressBlock = blockRow.get('addressBlock')
 
-        if ret['addressDecode']['isApbRouter'] and addressBlock:
+        if ret['addressDecode']['isRegBusRouter'] and addressBlock:
             port = addressBlock['upstreamPort']
             interface = self._resolveRouterUpstreamInterface(blockRow, port)
             return interface, port
@@ -3940,15 +4012,15 @@ class projectOpen:
         blockRow = self.data['blocks'][qualBlock]
 
         # Router blocks expose their authored addressBlock through this view;
-        # isApbRouter is true only when the block authors addressBlock:.
+        # isRegBusRouter is true only when the block authors addressBlock:.
         # Non-router blocks see no addressBlock.
-        if not ret['addressDecode'].get('isApbRouter'):
+        if not ret['addressDecode'].get('isRegBusRouter'):
             return
 
         ret['addressBlock'] = dict(blockRow['addressBlock'])
 
     def getBDAddressBus(self, ret):
-        if ret['addressDecode']['isApbRouter'] or ret['addressDecode']['hasDecoder']:
+        if ret['addressDecode']['isRegBusRouter'] or ret['addressDecode']['hasDecoder']:
             ret['addressDecode']['registerBusStructs'] = dict()
             (interfaceName, portName) = self._registerBusInterfacePort(ret)
             # registerBusInterface names the interface definition used
@@ -3966,6 +4038,11 @@ class projectOpen:
                     ret['addressDecode']['registerBusStructs'].update(
                         { item['structureType'] :
                           {'structure': item['structure'], 'structureKey': item['structureKey']} } )
+                # The protocol facts the router and handler templates need:
+                # the SystemC channel name prefix and the SV front end.
+                intfDef = self.data['interface_defs'][regIf['interfaceTypeKey']]
+                ret['addressDecode']['registerBusChannelType'] = intfDef['sc_channel']['type']
+                ret['addressDecode']['registerBusSvFrontEnd'] = intfDef['svRegBusFrontEnd']
 
     def getBDIncludes(self, ret):
         sourceContexts = self.extractContext(ret['temp']['structs'], ret['temp']['consts'])
@@ -4053,7 +4130,7 @@ class projectOpen:
                 for payload in crossBind['thunker']['payloads']:
                     addStructOrTypeKey(payload['kind'], payload['structureKey'])
 
-        if ret['addressDecode'].get('isApbRouter') or ret['addressDecode'].get('hasDecoder'):
+        if ret['addressDecode'].get('isRegBusRouter') or ret['addressDecode'].get('hasDecoder'):
             # The router's upstream interface determines the register-bus
             # structures pulled into the class declaration. Walk the resolved
             # interface rather than the global table directly.
@@ -4966,13 +5043,13 @@ class projectCreate:
         # deriveParameterizedDeclSets and ValueResolver override evaluation.
         # Transient to this projectCreate; only the canonical string persists.
         self._evalNodes = {}
-        # Blocks whose resets: was authored as an explicitly empty {} or [],
-        # keyed by (yamlFile, block name) the same way _evalNodes is.
-        # Populated by _normalizeClockResetShortForm and consumed by
-        # clockTree.build(), which is the only reader of "no resets at
-        # all" versus "resets: omitted"; transient to this
-        # projectCreate.
+        # Blocks whose resets: or clocks: was authored as an explicitly empty
+        # {} or [], keyed by (yamlFile, block name) the same way _evalNodes
+        # is. Populated by _normalizeClockResetShortForm and consumed by
+        # clockTree.build(), which is the only reader of "none at all"
+        # versus "omitted"; transient to this projectCreate.
         self._blocksDeclaringNoResets = set()
+        self._blocksDeclaringNoClocks = set()
         # Per referenced child project file, its raw content and the absolute
         # directory of the child project file (so its dirs: resolve relative to
         # the child file, mirroring the root's relative-to-project-file rule).
@@ -5051,6 +5128,7 @@ class projectCreate:
             self.topInstance = self.proj['topInstance']
         self.projectDirs()
         self.validateLayout()
+        self.validateRegBusErrorResponses()
         self.buildLayout()
         self.configTemplates()
         #anything except for specific keys in the project file are all saved to the config for later use
@@ -5150,7 +5228,7 @@ class projectCreate:
              for key, row in self.flatData['memoryConnections'].items()},
             {key: memoryChannelName(row['memory'], 'reg') for key, row in self.flatData['memories'].items()},
             registerBusPassthroughs,
-            self._blocksDeclaringNoResets,
+            self._blocksDeclaringNoResets, self._blocksDeclaringNoClocks,
             self.data['clocks'][rootProjectName], self.data['resets'][rootProjectName],
             self.contextOwningProject, rootProjectName, self)
         # a memory of a block with no default clock must name its own clock
@@ -5209,6 +5287,7 @@ class projectCreate:
         self.runCreateArtifacts()
         # save the schema as well to the config
         self.validatePorts()
+        self.calcTandemStatusPolicy()
         self.schema.save()
         self.config.setConfig('YAMLCONTEXT', self.yamlContext, bin=True) # save the structure of the yaml contexts for header usages
         self.config.setConfig('INCLUDENAME', self.includeName, bin=True) # save the structure of the yaml contexts for header usages
@@ -6189,6 +6268,12 @@ class projectCreate:
                     f"drives every clock and reset of the block and samples none. "
                     f"Make them inputs of '{block}', or clear hasUvm.")
                 failed = True
+            if not domain.clocks:
+                printError(
+                    f"{where} but declares clocks: {{}}, so it has no clock. The UVM testbench "
+                    f"drives the block's clock ports and runs each agent on one of them. "
+                    f"Give '{block}' a clock, or clear hasUvm.")
+                failed = True
             for name in [name for name, decl in domain.clocks.items() if decl.direction == 'input']:
                 periodPs = domain.resolvedPeriod[name] * PS_PER_TIME_UNIT[domain.resolvedTimeUnit[name]]
                 if periodPs <= 2 * UVM_DRIVE_SKEW_PS:
@@ -6941,6 +7026,13 @@ class projectCreate:
                 self.logError(
                     f"fileGeneration.layout must be one of {self.LAYOUT_MODES}, "
                     f"got '{mode}'")
+
+    def validateRegBusErrorResponses(self):
+        # The base config supplies the default, so the merged config carries it.
+        value = self.proj['fileGeneration']['regBusErrorResponses']
+        if not isinstance(value, bool):
+            self.logError(f"In {self.projFile}, fileGeneration.regBusErrorResponses must be true or false, "
+                          f"got '{value}'")
 
     # Keys in hierarchicalDirs that locate project-scope artifacts rather than a
     # fileMap basePath segment: the authored-YAML subdir of a node (yaml), the
@@ -9245,9 +9337,18 @@ class projectCreate:
             })
 
         regMapBlock = {'rw': 'dst', 'ro': 'src', 'ext': 'dst', 'memory': 'dst'}
+        projectName = self.config.getConfig('PROJECTNAME')
+        repeated = dict()
 
         for blockKey, blockRow in blocks_flat.items():
             if 'ports' not in blockRow:
+                if blockRow['ownsPorts']:
+                    self.logError(
+                        f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, "
+                        f"block '{blockRow['block']}' sets ownsPorts: true but declares "
+                        f"no ports:. ownsPorts keeps a ports: list that repeats the "
+                        f"connections, so it means nothing without one. Remove "
+                        f"ownsPorts, or declare the block's ports.")
                 continue
             declared = blockRow['ports']
 
@@ -9400,6 +9501,23 @@ class projectCreate:
                         f"{inferredDir} }}' to the ports: map, or remove the "
                         f"partial declaration to fall back to top-down inference.")
                 exit(warningAndErrorReport())
+
+            # Inference gives these ports the same interface and direction, so
+            # the list adds nothing unless a row sets its own clock or
+            # backpressure. validatePorts drops a block whose port binds at
+            # another Config, which inference would not adapt. A block another
+            # project owns is judged in that project's build. A hasUvm block
+            # must declare ports: (validateUvmBlocks), so it owns its port
+            # shape whether or not it sets ownsPorts.
+            ownedHere = self.contextOwningProject[blockRow['_context']] == projectName
+            ownsShape = blockRow['ownsPorts'] or blockRow['hasUvm']
+            if ownedHere and not ownsShape and all(
+                    portRow['clock'] == '' and portRow['backpressure'] == ''
+                    and inferred[portName]['_context'] != '_global'
+                    and inferred[portName]['interfaceKey'] == portRow['interfaceKey']
+                    for portName, portRow in declared.items()):
+                repeated[blockKey] = blockRow
+        return repeated
 
     def validateRtlHierarchy(self, blocks_flat, instances_flat):
         for instName, instRow in instances_flat.items():
@@ -9744,7 +9862,7 @@ class projectCreate:
         memories_flat = self.flatData['memories']
         registers_flat = self.flatData['registers']
 
-        self.validateDeclaredPorts(
+        repeated = self.validateDeclaredPorts(
             blocks_flat,
             instances_flat,
             interfaces_flat,
@@ -9902,6 +10020,12 @@ class projectCreate:
                         f"interface {parentIfaceName} to child "
                         f"{instRow['instance']}.{portName} declared as "
                         f"{portIface} (file {blockRow['_context']})")
+                # A port adapted to another interface or Config needs its
+                # declaration.
+                if childIfaceKey != parentIfaceKey or (
+                        conn['isParameterizable']
+                        and any(site != childSite for site in parentBindings)):
+                    repeated.pop(instTypeKey, None)
                 for parentSite in parentBindings:
                     for (parentBindingMap, childBindingMap, parentContainerSite,
                          childContainerSite) in siteIndex.junctionBindings(
@@ -9973,7 +10097,12 @@ class projectCreate:
             # A connectionMap's up side is the container's own boundary port,
             # typed by the container's class template parameter and never by the
             # child instance the map routes to; there are no ends to elect from.
-            for parentSite in _containerBindings(cm['blockKey']):
+            parentSites = _containerBindings(cm['blockKey'])
+            if childIfaceKey != parentIfaceKey or (
+                    cm['isParameterizable']
+                    and any(site != childSite for site in parentSites)):
+                repeated.pop(instTypeKey, None)
+            for parentSite in parentSites:
                 for (parentBindingMap, childBindingMap, parentContainerSite,
                      childContainerSite) in siteIndex.junctionBindings(
                             parentSite, childSite, cm['blockKey']):
@@ -9983,6 +10112,15 @@ class projectCreate:
                         childContext, parentSite,
                         parentBindingMap, childBindingMap, siteIndex,
                         parentContainerSite, childContainerSite)
+
+        for blockRow in repeated.values():
+            printWarning(
+                f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, "
+                f"block '{blockRow['block']}' declares ports: "
+                f"({', '.join(blockRow['ports'])}) that only repeat what its "
+                f"connections give it. Remove ports: so the ports are inferred, "
+                f"or set ownsPorts: true if the block owns its port shape or "
+                f"another project instantiates it.")
 
     def processYamls(self):
         # main outer loop for processing
@@ -10224,12 +10362,15 @@ class projectCreate:
         into several clocks with none marked default, which clockTree rejects.
 
         An explicitly empty `resets:` means "no reset", distinct from omitting
-        it (implicit rst_n). Generic field processing treats both as falsy, so
-        the distinction is recorded in parse-time state keyed by
-        (yamlFile, block name).
+        it (implicit rst_n), and an explicitly empty `clocks:` means "no clock",
+        distinct from omitting it (implicit clk). Generic field processing
+        treats both as falsy, so the distinction is recorded in parse-time
+        state keyed by (yamlFile, block name).
         """
         if 'resets' in item and not item['resets']:
             self._blocksDeclaringNoResets.add((yamlFile, anchor))
+        if 'clocks' in item and not item['clocks']:
+            self._blocksDeclaringNoClocks.add((yamlFile, anchor))
         for field in ('clocks', 'resets'):
             value = item.get(field)
             if isinstance(value, list):
@@ -11437,6 +11578,9 @@ class projectCreate:
 
         if computedWidth == 0:
             self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, type '{itemkey}' {widthField} resolves to zero width, which is not valid")
+        elif enum and computedWidth < int(enumMax).bit_length():
+            self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, type '{itemkey}' {widthField} resolves to a {computedWidth}-bit width, "
+                          f"but its largest enum value {enumMax} needs {int(enumMax).bit_length()} bits")
 
         # Parameterizable type propagation.
         # Two paths to be parameterizable:
@@ -12429,6 +12573,178 @@ class projectCreate:
                 f"its child instances; name an instance declared with container: "
                 f"{connMap['block']}, or join sibling instances with a connections: "
                 f"entry instead.")
+
+    TANDEM_STATUS_POLICIES = ('fatal', 'warn', 'final', 'off')
+
+    def _tandemPolicy(self, value, label):
+        # A policy word, a level window in ns as a float, or None when unset.
+        if value == '':
+            return None
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if value > 0 and math.isfinite(value):
+                return float(value)
+            self.logError(f"{label} sets tandem: {value}. A level window must be a positive number of ns.")
+        if isinstance(value, str) and value in self.TANDEM_STATUS_POLICIES:
+            return str(value)
+        self.logError(f"{label} sets tandem: {value}, which is not a tandem status-compare policy. "
+                      f"Use one of {', '.join(self.TANDEM_STATUS_POLICIES)}, or a positive level window in ns.")
+
+    def calcTandemStatusPolicy(self):
+        """A Tandem run compares each status output of a leaf block, and the
+        value the leaf publishes on the external_reg port of an ext register
+        it owns, by the policy the tandem: key of the row defining that port
+        names. The Tandem wrapper is generated once per block, so every row
+        that defines one port of a block, across instances and fan-out, must
+        agree, set or unset. Persists {blockKey: {portName: policy}} for the
+        ports that set one.
+        """
+        flat = self.flatData
+        blocks = flat['blocks']
+        children = dict()
+        for row in flat['instances'].values():
+            if row['container'] == '_topInstance' or self.isComposedChildRootRow(row):
+                continue
+            if not blocks[row['instanceTypeKey']]['isRegHandler']:
+                children.setdefault(row['containerKey'], []).append(row['instance'])
+
+        def notTandem(blockKey):
+            # Why the block never runs in Tandem, or None when it can.
+            row = blocks[blockKey]
+            if not (row['hasMdl'] and row['hasRtl']):
+                return "it does not have both hasMdl and hasRtl"
+            if blockKey in children:
+                return f"it contains instances ({', '.join(children[blockKey])}), and Tandem runs leaf blocks only"
+            return None
+
+        def isStatus(interfaceKey):
+            return flat['interfaces'][interfaceKey]['interfaceType'] == 'status'
+
+        def where(row):
+            return self.diagnosticLocation(row['_context'], row.get('lc'))
+
+        # (blockKey, portName) -> [(policy, row label)] for every row that
+        # defines a status output or an ext register port of a block that can
+        # run in Tandem
+        ports = dict()
+
+        for conn in flat['connections'].values():
+            label = (f"In {where(conn)}, connection {conn['interface']} from '{conn['src']}' to '{conn['dst']}'"
+                     + (f" named '{conn['name']}'" if conn['name'] else ""))
+            policy = self._tandemPolicy(conn['tandem'], label)
+            src = next(end for end in conn['ends'].values() if end['direction'] == 'src')
+            why = notTandem(src['instanceTypeKey'])
+            if policy is not None:
+                if not isStatus(conn['interfaceKey']):
+                    self.logError(f"{label} sets tandem:, but interface {conn['interface']} is of type "
+                                  f"{flat['interfaces'][conn['interfaceKey']]['interfaceType']}. tandem: sets "
+                                  f"how a Tandem run compares a status output. On an external_reg port, "
+                                  f"the value the owner publishes compares under the run-wide default "
+                                  f"(--tandemStatusFatal, --tandemLevelWindow), and only a registers or "
+                                  f"registerConnections row of an ext register can set it. Other interfaces "
+                                  f"always compare.")
+                if why:
+                    self.logError(f"{label} sets tandem:, but its src '{conn['src']}' is an instance of block "
+                                  f"'{src['instanceType']}', and {why}. tandem: sets how a Tandem run compares "
+                                  f"a leaf block's status output, and the dst end is a status input, which is not "
+                                  f"compared. For an output a container forwards from a child, set it on the "
+                                  f"connectionMaps row that names the child.")
+            if isStatus(conn['interfaceKey']) and not why:
+                ports.setdefault((src['instanceTypeKey'], src['portName']), []).append((policy, label))
+
+        for connMap in flat['connectionMaps'].values():
+            label = (f"In {where(connMap)}, connectionMaps entry for port '{connMap['portName']}' of block "
+                     f"'{connMap['block']}' to instance '{connMap['instance']}'")
+            policy = self._tandemPolicy(connMap['tandem'], label)
+            child = flat['instances'][connMap['instanceKey']]
+            why = notTandem(child['instanceTypeKey'])
+            if policy is not None:
+                if not isStatus(connMap['interfaceKey']):
+                    self.logError(f"{label} sets tandem:, but interface {connMap['interface']} is of type "
+                                  f"{flat['interfaces'][connMap['interfaceKey']]['interfaceType']}. tandem: sets "
+                                  f"how a Tandem run compares a status output. On an external_reg port, "
+                                  f"the value the owner publishes compares under the run-wide default "
+                                  f"(--tandemStatusFatal, --tandemLevelWindow), and only a registers or "
+                                  f"registerConnections row of an ext register can set it. Other interfaces "
+                                  f"always compare.")
+                if connMap['direction'] != 'src':
+                    self.logError(f"{label} sets tandem:, but the entry has direction: dst, so the port of "
+                                  f"'{connMap['instance']}' is a status input, which a Tandem run does not compare.")
+                if why:
+                    self.logError(f"{label} sets tandem:, but '{connMap['instance']}' is an instance of block "
+                                  f"'{child['instanceType']}', and {why}.")
+            if isStatus(connMap['interfaceKey']) and connMap['direction'] == 'src' and not why:
+                ports.setdefault((child['instanceTypeKey'], connMap['instancePortName']), []).append((policy, label))
+
+        registerLabels = dict()
+        registerPolicies = dict()
+        for regKey, reg in flat['registers'].items():
+            label = f"In {where(reg)}, register '{reg['register']}' of block '{reg['block']}'"
+            registerLabels[regKey] = label
+            registerPolicies[regKey] = self._tandemPolicy(reg['tandem'], label)
+            if registerPolicies[regKey] is not None and reg['regType'] not in ('ro', 'ext'):
+                self.logError(f"{label} sets tandem:, but it is regType: {reg['regType']}. Only an ro or ext "
+                              f"register takes the key. Firmware writes an rw register, so both sides read back "
+                              f"the same data, and a Tandem run always compares the reads of a memory register.")
+        # An ro or ext register no registerConnections row connects stays inside
+        # its own block, so a Tandem run sees it only through firmware reads on
+        # the block's register bus. The key sets how the register-bus tee
+        # compares those reads.
+        connectedRegisters = {rc['registerBlockKey'] for rc in flat['registerConnections'].values()}
+        registerReads = dict()
+        for regKey, policy in registerPolicies.items():
+            if policy is None or regKey in connectedRegisters:
+                continue
+            reg = flat['registers'][regKey]
+            why = notTandem(reg['blockKey'])
+            if why:
+                self.logError(f"{registerLabels[regKey]} sets tandem:, but block '{reg['block']}' owns it, and "
+                              f"{why}. On a register no registerConnections row connects, tandem: sets how a "
+                              f"Tandem run of the owning block compares firmware reads of it.")
+            else:
+                registerReads.setdefault(reg['blockKey'], dict())[reg['register']] = policy
+        self.config.setConfig('TANDEMREGISTERREADS', registerReads, bin=True)
+
+        for rc in flat['registerConnections'].values():
+            label = (f"In {where(rc)}, registerConnections entry for register '{rc['register']}' of block "
+                     f"'{rc['block']}' to instance '{rc['instance']}'")
+            policy = self._tandemPolicy(rc['tandem'], label)
+            reg = flat['registers'][rc['registerBlockKey']]
+            regPolicy = registerPolicies[rc['registerBlockKey']]
+            if policy is not None and regPolicy is not None and policy != regPolicy:
+                self.logError(f"{label} sets tandem: {rc['tandem']}, but {registerLabels[rc['registerBlockKey']]} "
+                              f"sets tandem: {reg['tandem']}. Set it in one place, or give both the same value.")
+            if policy is None:
+                policy, label = regPolicy, (label if regPolicy is None else
+                                            f"{label} (tandem: from register '{reg['register']}')")
+            instance = flat['instances'][rc['instanceKey']]
+            why = notTandem(instance['instanceTypeKey'])
+            if policy is not None:
+                if reg['regType'] not in ('ro', 'ext'):
+                    self.logError(f"{label} sets tandem:, but register '{reg['register']}' is regType: "
+                                  f"{reg['regType']}. Only an ro or ext register reaches a leaf as an output a "
+                                  f"Tandem run compares by level: an ro register as a status output, and an ext "
+                                  f"register as the value the leaf publishes for firmware to read. An rw register "
+                                  f"reaches it as a status input, and a memory register is not a status port.")
+                if why:
+                    self.logError(f"{label} sets tandem:, but '{rc['instance']}' is an instance of block "
+                                  f"'{instance['instanceType']}', and {why}.")
+            if reg['regType'] in ('ro', 'ext') and not why:
+                ports.setdefault((instance['instanceTypeKey'], reg['register']), []).append((policy, label))
+
+        policies = dict()
+        for (blockKey, portName), rows in ports.items():
+            values = {policy for policy, _ in rows}
+            if values == {None}:
+                continue
+            if len(values) > 1:
+                listing = '\n'.join(f"  {label}: tandem: {'unset' if policy is None else f'{policy:g}' if isinstance(policy, float) else policy}"
+                                    for policy, label in rows)
+                self.logError(f"Port '{portName}' of block '{blocks[blockKey]['block']}' is defined by rows that "
+                              f"disagree on tandem:. A block's Tandem wrapper is shared by all its instances, so "
+                              f"every row defining the port must give it the same value, or all leave it unset:\n"
+                              f"{listing}")
+            policies.setdefault(blockKey, dict())[portName] = values.pop()
+        self.config.setConfig('TANDEMSTATUSPOLICY', policies, bin=True)
 
     def _post_validateVariantBindingSizing(self, itemkey, item, yamlFile):
         # Per-binding-row check: the backing ipParameters const's maxValue must be

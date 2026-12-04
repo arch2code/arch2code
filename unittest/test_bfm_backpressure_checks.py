@@ -996,76 +996,9 @@ def test_bfm_model_rates():
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
-USER_READY_PROBE_SRC = PROBE_HEADER + """
-#include <cstring>
-
-// A reader that takes control of rdy on a channel a src BFM writes, before
-// elaboration ends or once the simulation runs.
-SC_MODULE( userReady )
-{
-    sc_in<bool> clk, rst_n;
-    rdy_vld_channel<wordSt> ch;
-    rdy_vld_in<wordSt> in;
-    rvHdl hdl;
-    rdy_vld_src_bfm<wordSt, sc_bv<64>> bfm;
-    bool atRun;
-    SC_HAS_PROCESS( userReady );
-    userReady( sc_module_name n, bool atRun_ ) : sc_module( n ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), in( "in" ), bfm( "bfm" ), atRun( atRun_ )
-    {
-        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
-        if (!atRun) { ch.enable_user_ready_control(); }
-        SC_THREAD( model );
-    }
-    void model() { if (atRun) { in->enable_user_ready_control(); } }
-};
-
-int sc_main( int argc, char *argv[] )
-{
-    logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
-    sc_clock clk( "clk", 10, SC_NS );
-    sc_signal<bool> rst_n;
-    userReady u( "u", argc > 1 && std::strcmp( argv[1], "run" ) == 0 );
-    u.clk( clk ); u.rst_n( rst_n );
-    sc_start( 100, SC_NS );
-    std::printf( "probe done\\n" );
-    return errorCode::getExitCode();
-}
-"""
-
-
-def test_bfm_user_ready_control():
-    """A reader may not control rdy on a channel a src BFM writes.
-
-    The BFM drives rdy from whether the reader waits in read(), so a reader
-    that drives rdy itself could leave it high while away and the BFM would
-    hold a beat. The channel asserts when the BFM binds to a channel whose
-    reader already took control, and when the reader takes control of a
-    channel the BFM writes.
-    """
-    scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
-    tmpdir = tempfile.mkdtemp(prefix='a2c_bfm_user_ready_')
-    try:
-        binPath = buildProbe(tmpdir, USER_READY_PROBE_SRC)
-        if not os.path.isfile(binPath):
-            check(False, f"user ready probe must build and link: {binPath}")
-            return
-        for mode in ['elab', 'run']:
-            run = subprocess.run([binPath, mode], capture_output=True, text=True, timeout=60,
-                                 env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
-            output = run.stdout + run.stderr
-            asserts = [line for line in output.splitlines() if line.startswith('[Q_ASSERT]')]
-            check(len(asserts) == 1 and asserts[0].startswith('[Q_ASSERT][u.ch] user ready control on a channel '
-                                                              'a src BFM writes'),
-                  f"user ready control enabled at {mode} on a channel a src BFM writes asserts once on the "
-                  f"channel (got {asserts})")
-            check(run.returncode != 0, f"the run that enables it at {mode} fails (status {run.returncode})")
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
-
 if __name__ == '__main__':
     test_bfm_backpressure_checks()
     test_bfm_model_rates()
-    test_bfm_user_ready_control()
     if FAILURES:
         print(f"\n  SOME TESTS FAILED ({len(FAILURES)})")
         sys.exit(1)

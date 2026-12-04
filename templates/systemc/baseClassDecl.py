@@ -354,4 +354,5 @@ def channelConstructor(args, prj, data, line, sig):
                 print(f"warning: interface {intf_data['interfaceKey']} has a maxTransferSize or trackerType but no multiCycleMode")
 
     return intf_gen_utils.sc_channel_init(line['name'], f'("{line["name"]}"+name).c_str()', line['arrayCount'],
-                                          sig['channel_type'], ['srcName'], f'{backpressure_arg}{extra}{auto_mode}')
+                                          sig['channel_type'], ['srcName'],
+                                          f'{backpressure_arg}{extra}{auto_mode}{sig["initial_value_arg"]}')

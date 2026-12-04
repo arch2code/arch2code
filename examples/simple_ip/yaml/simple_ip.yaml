@@ -18,9 +18,9 @@ include:
 # Container-owned non-parameterized boundary declarations. uIp is parameterized,
 # so its module-local ipDataIf payload typedef cannot be named at container
 # scope; the container declares a concrete non-parameterized channel whose field
-# order / bit widths match ipDataSt under variant0 (marker 1 bit + data 8 bits),
-# and dataGen cross-binds onto it (the push_ack thunker adapts). Mirrors ip_top's
-# srcOut0Boundary* / ipTop's ipStdData8* pattern.
+# order / bit widths match ipDataSt under variant0 (marker 1 bit + data 8 bits).
+# dataGen drives it, and uIp cross-binds onto it (the push_ack thunker adapts).
+# Mirrors ip_top's srcOut0Boundary* / ipTop's ipStdData8* pattern.
 types:
     simpleMarkerT: { width: 1, desc: "Boundary marker bit; matches ipDataSt::marker" }
     simpleData8T:  { width: 8, desc: "8-bit boundary payload; matches ipDataSt::data @variant0" }
@@ -56,8 +56,6 @@ blocks:
         hasMdl: true
         hasTb: false
         hasRtl: true
-        ports:
-            out: { interface: simpleDataIf, direction: src }
     apbDecode:
         desc: "APB register decoder"
         hasVl: true

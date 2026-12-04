@@ -4,7 +4,9 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include <optional>
 #include "axi4_stream_channel.h"
+#include "rdy_vld_src_driver.h"
 #include "bfmContractCheck.h"
 #include "optionalPayload.h"
 
@@ -64,6 +66,15 @@ public:
         m_tx = dynamic_cast<rdy_vld_channel<axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T>> *>(m_chnl->m_tx_in.get_interface());
         Q_ASSERT_CTX(m_tx != nullptr, name(), "axi4_stream channel does not carry its beats on a rdy_vld_channel");
         m_paced.port_ = m_chnl->name();
+        m_driver.emplace(*m_tx, clk, rst_n, hdl_if_p->tvalid, hdl_if_p->tready, m_clock, [this](infoT &tinfo) {
+            tinfo.tdata.sc_unpack(hdl_if_p->tdata);
+            tinfo.tstrb.sc_unpack(hdl_if_p->tstrb);
+            tinfo.tkeep.sc_unpack(hdl_if_p->tkeep);
+            tinfo.tlast = (bool) hdl_if_p->tlast.read();
+            tinfo.tid.sc_unpack(hdl_if_p->tid);
+            tinfo.tdest.sc_unpack(hdl_if_p->tdest);
+            if constexpr (hasOptionalPayload<TUSER_T>) { tinfo.tuser.sc_unpack(hdl_if_p->tuser); }
+        });
     }
 
     virtual void end_of_simulation() {
@@ -72,34 +83,10 @@ public:
         m_scStalls.report();
     }
 
-    // tready tells the HDL whether the reader takes a beat on the next edge,
-    // so it is driven from the channel after the reader's zero-time work at
-    // this edge: one time resolution step after it, before the falling edge
-    // where UVM monitors sample. A reader that comes back later in the clock,
-    // while it is still high, raises tready then. A reader that has taken a
-    // beat and not come back for the next leaves tready low, so the BFM never
-    // holds a beat the reader has no room for. A reader leaves receiveInfo()
-    // only with a beat, so tready that is high on an edge with no transfer
-    // stays high without a new sample.
     void bfm_driver_thread() {
-        axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T> tinfo;
-        bool sample = true;
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
-        while (true) {
-            if (sample) {
-                wait(sc_get_time_resolution());
-                hdl_if_p->tready = m_tx->get_rdy();
-                if (!m_tx->get_rdy() && m_clock.waitReadyInClock(clk, m_tx->readEnteredEvent(), [this] { return m_tx->get_rdy(); })) {
-                    hdl_if_p->tready = true;
-                }
-            }
-            wait(clk.posedge_event());
-            if (!(hdl_if_p->tvalid && hdl_if_p->tready)) {
-                sample = !hdl_if_p->tready;
-                continue;
-            }
-            sample = true;
+        m_driver->run([this](infoT &tinfo) {
             m_paced.transfer(sc_time_stamp(), m_tx->readEnteredTime(), m_tx->readEnteredDelta(),
                              m_tx->readEnteredProcess());
             // A beat sampled in reset is still delivered, but the monitor
@@ -108,24 +95,15 @@ public:
                 m_sampledBeats++;
                 m_lastSampleTime = sc_time_stamp();
             }
-            tinfo.tdata.sc_unpack(hdl_if_p->tdata);
-            tinfo.tstrb.sc_unpack(hdl_if_p->tstrb);
-            tinfo.tkeep.sc_unpack(hdl_if_p->tkeep);
-            tinfo.tlast = (bool) hdl_if_p->tlast.read();;
-            tinfo.tid.sc_unpack(hdl_if_p->tid);
-            tinfo.tdest.sc_unpack(hdl_if_p->tdest);
-            if constexpr (hasOptionalPayload<TUSER_T>) { tinfo.tuser.sc_unpack(hdl_if_p->tuser); }
-            // A delayed write blocks across clock edges, and the HDL must not
-            // transfer on them.
-            hdl_if_p->tready = false;
             if_p->sendInfo(tinfo);
-        }
+        }, nullptr);
     }
 
     // The driver wakes on the same edge in either order, so this checks the
     // beats sampled up to the previous edge before counting this edge.
     void transfer_monitor() {
         m_clock.rose();
+        m_driver->sampleEdge();
         checkLostBeats(m_sampledBeats - (m_lastSampleTime == sc_time_stamp() ? 1 : 0));
         m_lastEdge = sc_time_stamp();
         m_paced.edge(m_lastEdge);
@@ -151,9 +129,12 @@ private:
         }
     }
 
+    using infoT = axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T>;
+
     bfmSameClockAnswer m_clock;
     axi4_stream_channel<TDATA_T, TID_T, TDEST_T, TUSER_T> * m_chnl;
-    rdy_vld_channel<axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T>> * m_tx;
+    rdy_vld_channel<infoT> * m_tx;
+    std::optional<rdyVldSrcDriver<infoT>> m_driver;
     bool m_noBackpressure = false;
     uint64_t m_hdlBeats = 0;
     uint64_t m_sampledBeats = 0;
@@ -222,6 +203,9 @@ public:
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         while (true) {
+            // The beat just taken leaves the pins one step after its edge,
+            // where the next one goes on them.
+            m_clock.leaveRise(clk);
             hdl_if_p->tvalid = 0;
             hdl_if_p->tdata = VL_TDATA_T(0);
             hdl_if_p->tstrb = VL_TDATA_T(0);

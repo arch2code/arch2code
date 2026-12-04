@@ -147,7 +147,7 @@ def render_class(args, prj, data):
                 indented('\n'.join(model), 12),
                 '        }']
     out += ['',
-            indented(sec_clock_start(args, prj, data), 8),
+            indented(sec_clock_start(args, prj, data, 'true'), 8),
             indented(sec_clock_threads(args, prj, data), 8),
             indented(sec_reset_threads(args, prj, data), 8),
             '        SC_THREAD(uvm_watch);',

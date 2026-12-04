@@ -4,9 +4,11 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include "bfmClockEdge.h"
 #include "bfmContractCheck.h"
 #include "external_reg_channel.h"
-#include <deque>
+#include "q_assert.h"
+#include <format>
 
 template<typename VL_DATA_T>
 struct external_reg_hdl_if: public sc_interface {
@@ -26,38 +28,97 @@ public:
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
+    bfmClockEdge m_edge{"clk_edge"};
 
     SC_HAS_PROCESS (external_reg_src_bfm);
 
     external_reg_src_bfm(sc_module_name modulename) {
+        m_edge.clk(clk);
         bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
+        SC_THREAD(mirror_watch_thread);
+        SC_METHOD(drive_rdata);
+        sensitive << m_driveRdata;
+        dont_initialize();
     }
 
+    // rdata follows the TLM architectural mirror out of reset. The model
+    // answers a strobe after the edge that carries it, so rdata also follows
+    // each mirror change, and the RTL samples the new value on the next edge.
+    // The thread samples the write strobe at the edge, so rdata it sets in a
+    // rising edge's timestep reaches the pin one step later (setRdata()).
     void bfm_driver_thread() {
-        hdl_if_p->rdata = VL_DATA_T(0);
+        setRdata(VL_DATA_T(0));
         while (!rst_n) {
             wait(clk.posedge_event());
         }
+        bool live = false;
         while (true) {
-            wait(clk.posedge_event());
-            if (!rst_n) {
-                hdl_if_p->rdata = VL_DATA_T(0);
+            wait(clk.posedge_event() | mirror_changed);
+            if (!clk.posedge()) {
+                // A mirror change in an edge's timestep reaches the RTL at
+                // the next edge. waitChange() may wake at a rising edge,
+                // which is then handled here.
+                m_edge.waitChange();
+            }
+            if (clk.posedge()) {
+                live = rst_n;
+                if (!live) {
+                    setRdata(VL_DATA_T(0));
+                    continue;
+                }
+            }
+            if (!live) {
                 continue;
             }
 
-            // Drive HDL rdata from the TLM architectural mirror.
             DATA_T rdata = if_p->readNonBlocking();
-            hdl_if_p->rdata = rdata.sc_pack();
+            setRdata(rdata.sc_pack());
 
             // Forward a one-cycle HDL write strobe into the TLM command path.
-            if (hdl_if_p->write.read().or_reduce()) {
+            if (clk.posedge() && hdl_if_p->write.read().or_reduce()) {
                 DATA_T wdata;
                 wdata.sc_unpack(hdl_if_p->wdata);
+                const sc_time start = sc_time_stamp();
                 if_p->reg_write_cmd(wdata);
+                Q_ASSERT(sc_time_stamp() == start,
+                         std::format("external_reg has fixed timing: the owner must complete a write in the time step "
+                                     "of its strobe, but it took {}, and the BFM samples no strobe while it waits",
+                                     (sc_time_stamp() - start).to_string()));
+                // The owner published before it completed the write. A mirror
+                // change made while this thread waited woke no one.
+                setRdata(if_p->readNonBlocking().sc_pack());
             }
         }
     }
+
+    void mirror_watch_thread() {
+        while (true) {
+            if_p->wait_mirror();
+            mirror_changed.notify(SC_ZERO_TIME);
+        }
+    }
+
+private:
+    // Only the method writes the pin. In a rising edge's timestep it writes
+    // one step later, else at once. A later value replaces a pending one.
+    void setRdata(const VL_DATA_T &value) {
+        m_rdata = value;
+        m_driveRdata.cancel();
+        if (m_edge.inRise()) {
+            m_driveRdata.notify(sc_get_time_resolution());
+        } else {
+            m_driveRdata.notify();
+        }
+    }
+
+    void drive_rdata() {
+        hdl_if_p->rdata = m_rdata;
+    }
+
+    sc_event mirror_changed;
+    sc_event m_driveRdata;
+    VL_DATA_T m_rdata{};
 
 };
 
@@ -74,56 +135,38 @@ public:
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
+    bfmClockEdge m_edge{"clk_edge"};
 
     SC_HAS_PROCESS (external_reg_dst_bfm);
 
     external_reg_dst_bfm(sc_module_name modulename) {
+        m_edge.clk(clk);
         bfmClocks::add(if_p, clk);
-        SC_THREAD(write_reader_thread);
         SC_THREAD(write_driver_thread);
         SC_THREAD(rdata_monitor_thread);
     }
 
-    // read() sees only a command issued while it waits, so a dedicated reader
-    // queues each one and a write arriving mid-strobe is not lost. Firmware
-    // reads the mirror, which follows RTL rdata a clock behind, so a readback
-    // can trail the firmware's writes by up to two clocks per queued command.
-    // update_mirror does not notify read(), so rdata publishes never re-enter here.
-    void write_reader_thread() {
-        while (true) {
-            DATA_T data;
-            if_p->read(data);
-            // the RTL is held in reset, so a write issued now is lost
-            if (!rst_n) {
-                continue;
-            }
-            pending.push_back(data);
-            pending_event.notify(SC_ZERO_TIME);
-        }
-    }
-
-    // Each queued reg_write_cmd() → one-cycle HDL write strobe, in order.
-    // A reset discards the queue, as it clears the RTL register.
+    // Each reg_write_cmd() → one-cycle HDL write strobe. The thread returns to
+    // read(), which completes the command, only after it has published the
+    // rdata the strobe produced, so the firmware write completes after the RTL
+    // has taken it. update_mirror does not notify read(), so rdata publishes
+    // never re-enter here.
     void write_driver_thread() {
         hdl_if_p->write = 0;
         hdl_if_p->wdata = VL_DATA_T(0);
         while (true) {
+            DATA_T data;
+            if_p->read(data);
+            m_edge.settle();
+            // The BFM drives no strobe in reset, so it drops a write issued then.
             if (!rst_n) {
-                pending.clear();
-                hdl_if_p->write = 0;
-                wait(clk.posedge_event());
                 continue;
             }
-            if (pending.empty()) {
-                wait(pending_event);
-                continue;
-            }
-            DATA_T data = pending.front();
-            pending.pop_front();
 
             hdl_if_p->wdata = data.sc_pack();
             hdl_if_p->write = 1; // non-zero strobe; RTL uses |write
             wait(clk.posedge_event());
+            m_edge.leaveRise();
             hdl_if_p->write = 0;
             // Registered rdata updates on the write edge; sample on the next clock.
             wait(clk.posedge_event());
@@ -135,6 +178,8 @@ public:
     }
 
     // HDL rdata → TLM mirror so APB readNonBlocking() sees live STATUS/etc.
+    // Registered rdata changes on a write's edge, so the mirror follows it on
+    // the next.
     void rdata_monitor_thread() {
         DATA_T last{};
         bool have_last = false;
@@ -157,10 +202,6 @@ public:
             }
         }
     }
-
-private:
-    std::deque<DATA_T> pending;
-    sc_event pending_event;
 
 };
 

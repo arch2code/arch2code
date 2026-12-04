@@ -4,6 +4,7 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include "bfmClockEdge.h"
 #include "memory_channel.h"
 #include "bfmContractCheck.h"
 #include "q_assert.h"
@@ -31,16 +32,21 @@ public:
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
+    bfmClockEdge m_edge{"clk_edge"};
 
     SC_HAS_PROCESS (memory_src_bfm);
 
     memory_src_bfm(sc_module_name modulename) :
         m_skipped(name(), "HDL made a memory access while SystemC was still serving the previous one, so the BFM did not take it",
                   "accesses") {
+        m_edge.clk(clk);
         bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
         SC_METHOD(edge_monitor);
         sensitive << clk.pos();
+        dont_initialize();
+        SC_METHOD(drive_read_data);
+        sensitive << m_driveReadData;
         dont_initialize();
     }
 
@@ -56,13 +62,14 @@ public:
     // data is driven on the edge that samples the access and holds until the next
     // read. The Verilated model is an SC_METHOD woken by the same edge, so the RTL
     // evaluates that edge with the old read_data and sees the new value after it,
-    // like a flop output.
+    // like a flop output. The thread samples the access at the edge, so read
+    // data it sets in a rising edge's timestep reaches the pin one step later.
     // request() must not consume simulated time. An enabled edge that passes while
     // it waits, such as a tandem memory tee waiting for the model side, is never
     // served, and m_skipped counts it.
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
-        hdl_if_p->read_data = VL_DATA_T(0);
+        setReadData(VL_DATA_T(0));
         while (true) {
             if (hdl_if_p->enable) {
                 ADDR_T addr;
@@ -77,7 +84,14 @@ public:
                 if_p->request(is_write, addr, data);
                 m_requesting = false;
                 if (!is_write) {
-                    hdl_if_p->read_data = VL_DATA_T(data.sc_pack());
+                    // Data the model completes in an edge's timestep reaches
+                    // the RTL at the next edge.
+                    const bool waited = m_edge.waitChange();
+                    setReadData(VL_DATA_T(data.sc_pack()));
+                    if (waited && clk.posedge()) {
+                        // waitChange() waited for this edge. Sample it.
+                        continue;
+                    }
                 }
                 // The next wait cannot see an edge in this delta. edge_monitor has
                 // counted that edge only if it ran first.
@@ -98,6 +112,22 @@ public:
 
 private:
 
+    // Only the method writes the pin. In a rising edge's timestep it writes
+    // one step later, else at once. A later value replaces a pending one.
+    void setReadData(const VL_DATA_T &value) {
+        m_readData = value;
+        m_driveReadData.cancel();
+        if (m_edge.inRise()) {
+            m_driveReadData.notify(sc_get_time_resolution());
+        } else {
+            m_driveReadData.notify();
+        }
+    }
+
+    void drive_read_data() {
+        hdl_if_p->read_data = m_readData;
+    }
+
     void skipped() {
         m_lastSkip = sc_time_stamp();
         m_skipped.fail(m_lastSkip);
@@ -107,6 +137,8 @@ private:
     sc_time m_sampleTime;
     sc_time m_lastSkip;
     bfmContractCheck m_skipped;
+    sc_event m_driveReadData;
+    VL_DATA_T m_readData{};
 
 };
 
@@ -281,6 +313,8 @@ public:
             if (m_order != nullptr) {
                 m_order->sampled(stamp);
             }
+            // The access leaves the pins one step after its edge.
+            m_clock.leaveRise(clk);
             hdl_if_p->enable = false;
             hdl_if_p->addr = VL_ADDR_T(0);
             hdl_if_p->wr_en = false;

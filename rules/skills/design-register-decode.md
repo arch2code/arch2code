@@ -27,13 +27,16 @@ Each of these builds. Copy patterns from them.
     nested router inside `ipBridge` (§10).
 *   `builder/base/examples/twoClk/`: a memory on a clock other than the
     register clock (§4).
+*   `builder/base/examples/ahbDecode/`: the same decode on an AHB-Lite bus,
+    with a nested router and `regBusErrorResponses: true` (§12).
 
 ---
 
 ## 1. The model and the decision rule
 
 A **router** is a block with an `addressBlock:`. `make newmodule` scaffolds its
-RTL from the `apbDecodeModule` template and `make gen` fills it. Never
+RTL from the `regBusDecodeModule` template and `make gen` fills it. A router
+file that names the earlier key, `apbDecodeModule`, generates the same RTL. Never
 hand-write decode logic or a demux. A router owns no registers and no
 `regAccess` memories.
 
@@ -82,6 +85,24 @@ What this means for common layouts:
     registers onto a child leaf the inner router serves. A DUT top with no
     router, no registers and one register consumer inside is an ordinary
     passthrough (§11).
+
+### A register that starts a command
+
+A firmware command that another block carries out uses two registers, both on
+the block that issues the request to it:
+*   **The command register is `regType: ext`.** The write completes in its own
+    access. The block takes the command into a flop, sets busy and issues the
+    request. A write that arrives while busy is dropped, and with `regBusErrorResponses` (§7) it
+    also gets PSLVERR.
+*   **The response register is `regType: ro`.** It shows busy, done and the
+    result. The block writes it when the answer returns.
+*   **The answer also sets a done interrupt cause.** Firmware takes the
+    interrupt, reads the result and clears the cause. `design-architecture.md` §3, "`status`
+    carries state, never control", covers the interrupt level.
+
+Both registers are in the YAML register map, so the register database, the
+docs and the firmware headers are generated. `rtl-registers.md` §5 shows the
+RTL and `systemc-core.md` §3 the model.
 
 ---
 
@@ -346,16 +367,28 @@ gives the fix for each error.
 
 ## 7. Unmapped and out-of-range accesses
 
-Generated handlers and the router's unmapped response tie PSLVERR low. A
-hand-written leaf behind `registerPorts:` can raise it, and the router forwards
-it upstream. The read value depends on who answers:
+By default the generated routers and handlers tie PSLVERR low, so every access
+completes without an error. A hand-written leaf behind `registerPorts:` can
+still raise it, and the router forwards it upstream.
+
+Set `regBusErrorResponses: true` under `fileGeneration:` in `project.yaml` to
+have the generated RTL and model raise PSLVERR for the two unmapped cases
+below, the address space no instance fills and the address no register or
+memory claims, and for an `ext` register write its owner refuses
+(`rtl-registers.md` §5). A write to an `ro` register or an `ro` memory is
+still dropped without PSLVERR. The option covers the whole build. A model
+master sees PSLVERR only through `requestWithResponse()`. A plain `request()`
+write is posted and ignores it.
+
+The read value depends on who answers:
 
 *   **An address space no instance fills.** The router answers. Reads return
     `32'hBADD_C0DE` and writes are dropped.
 *   **An address in a block's decoded range that no register or memory
     claims.** The block's handler answers with `32'hBADD_C0DE` and drops the
     write. This includes rows the address map reserves past a parameterizable
-    memory's bound depth (§5).
+    memory's bound depth (§5), and every byte offset inside a register that is
+    not one of its 32-bit word offsets, such as `+1` or `+5`.
 *   **Words of a parameterizable register, or bytes of a memory row, above the
     bound variant's width.** These belong to the register or row, so they read
     0 and drop the write.
@@ -526,6 +559,43 @@ simple choice: `registerPorts: { apbReg: { interface: apbReg } }`.
 
 ---
 
+## 12. An AHB-Lite register bus (`examples/ahbDecode`)
+
+Give the register-bus interface `interfaceType: ahb` instead of `apb`. The
+routers, handlers, dispatch connections and placement rules are the ones above.
+The `regBusDecodeModule` template generates the AHB router too.
+
+```yaml
+interfaces:
+  ahbReg:
+    interfaceType: ahb
+    structures:
+      - {structure: ahbAddrSt, structureType: addr_t}
+      - {structure: ahbDataSt, structureType: data_t}
+```
+
+What the generated RTL does with AHB-Lite transfers:
+
+*   A transfer starts when `hsel`, `htrans[1]` and `hready` are high, so
+    NONSEQ and SEQ each start one transfer at the address they carry. IDLE and
+    BUSY get a zero-wait OKAY.
+*   The bus is word wide. A read of any `hsize` returns the whole word. A write
+    with an `hsize` other than a word is not written, and gets the ERROR
+    response when `regBusErrorResponses` is on.
+*   An error is the two-cycle response: `hresp` high with `hreadyout` low, then
+    both high. Every error PSLVERR raises on APB (§7) is an ERROR response on
+    AHB. An `ext` register's owner still refuses a write through
+    `<reg>.pslverr`.
+*   Through one router, a register access takes two wait states and a memory
+    read four. Each router registers the transfer it forwards and the response
+    it returns, so every nested router adds more.
+
+A model master or slave on AHB uses the `apb` calls (`systemc-interfaces.md`).
+The Verilator BFM stops the run with an assertion when RTL masters a model AHB
+slave with an `hsize` other than a word.
+
+---
+
 ## Appendix: diagnostics
 
 Most decode errors are YAML placement mistakes. Match the message, fix the
@@ -588,7 +658,7 @@ declaration, and never patch generated output.
 | `Block '…' registerPorts: entry '…' runs on clock '…' and names reset: '…', which belongs to clock '…'. …` (or `an asynchronous reset input belonging to no clock`) | The register handler runs on the entry's clock, so its reset must be a synchronous reset of that clock. | Name a reset of that clock in `reset:`, or remove `reset:` to use the clock's selected reset. |
 | `In …, ext register '…' of block '…' is N bits wide, wider than the 32-bit register bus. …` (or `can be up to N bits wide` for a parameterizable structure) | An `ext` register reaches its owner as one command, so it must fit one 32-bit access, measured at its worst case. | Narrow or split the register. For a parameterizable structure, narrow its fixed fields or lower the `maxBitwidth` and `maxValue` bounds that set its width. |
 | `Interface '…' (file …) has interfaceType '…', an address-bus interface, but carries parameterizable structure(s) …` | A register bus is fixed-width. Registers and memories behind it may be parameterizable, the bus may not. | Give the bus a fixed-width structure. |
-| The router's RTL is an empty skeleton with ports only. | `make newmodule` ran before `addressBlock:` existed. | Add `addressBlock:`. Move any hand edits out of the router's `.sv`, delete the file, then run `make newmodule` and `make gen`. |
+| The router's RTL is an empty skeleton with ports only. | `make newmodule` ran before `addressBlock:` existed. | Add `addressBlock:`. Move any hand edits out of the router's `.sv`, then ask the user before deleting it. If the user declines, stop and report. After the deletion, run `make newmodule` and `make gen`. |
 | A `<block>_regs` handler's `.sv` or `.cppm` is missing at build time. | The block gained its first register or `regAccess` memory after the last `make newmodule`. `make gen` fills only files that exist. | Run `make newmodule`, then `make gen`. |
 
 ---

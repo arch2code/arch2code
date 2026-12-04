@@ -13,23 +13,23 @@ for the RTL, with bfmContractCheck::toUvm set as in a UVM run, and expects:
   request in its first clock, one request per clock, as a destination
   whose ack follows the request combinationally does, with the rdata on
   req_ack and pop_ack;
-- an apb src BFM raises PREADY on a posted write only after the model's
-  reqReceive() has taken it, and logs the same break when the HDL master
-  ends an access before PREADY. With a model that answers in zero time it
-  raises PREADY in the first access phase, as a slave with no wait states
-  does, for writes and reads back to back;
+- an apb src BFM raises PREADY on a write only after the model's
+  complete() has answered it, drives the model's PSLVERR with PREADY, and
+  logs the same break when the HDL master ends an access before PREADY.
+  With a model that answers in zero time it raises PREADY in the first
+  access phase, as a slave with no wait states does, for writes and reads
+  back to back;
 - an apb dst BFM takes a posted write at the sample point before the edge
   the HDL completes it, so the model's next request() returns there and not
-  before;
+  before, and returns the HDL's PSLVERR to a requestWithResponse() read or
+  write;
 - a push_ack, notify_ack, req_ack or pop_ack dst BFM completes the model's
   call at the sample point before the edge the HDL takes the request, with
-  the rdata of its ack, one request per clock on push_ack and notify_ack and
-  one per two clocks on req_ack and pop_ack, whose BFMs drop the request for
-  a clock between requests. A timed delay on the completion that outlasts
-  the edge still drops the request there, and an ack that falls after the
-  sample point fails the run with `HDL lowered ready` and keeps the request
-  on the pins until the HDL takes it, or under a reset asserted then logs
-  nothing;
+  the rdata of its ack, one request per clock. A timed delay on the
+  completion that outlasts the edge still drops the request there, and an
+  ack that falls after the sample point fails the run with `HDL lowered
+  ready` and keeps the request on the pins until the HDL takes it, or under
+  a reset asserted then logs nothing;
 - on every axi_read and axi_write channel, a beat the HDL sends reaches the
   model on the edge the HDL transfers it, and a model send returns at the
   sample point before the edge the HDL takes the beat, whether the model or
@@ -115,10 +115,19 @@ std::string join( const std::vector<std::string> &v )
     return s;
 }
 
+// How long the model of an ack-style port takes to answer. The models of
+// modes 3 and 4 answer 11 ns after the sample point where the BFM takes the
+// request, in the low phase of the next clock, so the BFM waits for the
+// rising edge after it to drive ack. The others take three clocks.
+int answerNs( int mode ) { return mode == 3 || mode == 4 ? 11 : 30; }
+
 // The HDL requester of an ack-style port: 0 holds the request until the ack,
 // 1 drops it one edge after raising it, 2 changes its data one edge after
 // raising it. The model takes three clocks to ack, so both breaks fall inside
-// its call.
+// its call. 3 drops the request for the one edge the BFM waits out for its
+// drive point, after the model answered, and raises it again before the edge
+// that completes it. 4 holds the request until the ack, as 0 does, with the
+// model answering as in 3.
 template <typename HDL>
 void ackRequester( sc_in<bool> &clk, sc_in<bool> &rst_n, sc_signal<bool> &req, sc_signal<bool> &ack,
                    int mode, HDL setData )
@@ -130,6 +139,9 @@ void ackRequester( sc_in<bool> &clk, sc_in<bool> &rst_n, sc_signal<bool> &req, s
         wait( clk.posedge_event() );
         if (mode == 1) { req = 0; }
         if (mode == 2) { setData( k + 100 ); }
+        // Low on the one edge that passes while the BFM waits for its drive
+        // point, high again by the edge that completes the request.
+        if (mode == 3) { req = 0; wait( clk.posedge_event() ); req = 1; }
         do { wait( clk.posedge_event() ); } while (!ack);
         req = 0;
         wait( clk.posedge_event() );
@@ -150,7 +162,7 @@ SC_MODULE( pushSrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { wordSt v; in->pushReceive( v ); wait( 30, SC_NS ); in->ack(); } }
+    void model() { while (true) { wordSt v; in->pushReceive( v ); wait( answerNs( mode ), SC_NS ); in->ack(); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.push, hdl.ack, mode, [this]( int k ) { hdl.data = bv( k ); } ); }
 };
 
@@ -168,7 +180,7 @@ SC_MODULE( reqSrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { wordSt r; in->reqReceive( r ); wait( 30, SC_NS ); in->ack( r ); } }
+    void model() { while (true) { wordSt r; in->reqReceive( r ); wait( answerNs( mode ), SC_NS ); in->ack( r ); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.req, hdl.ack, mode, [this]( int k ) { hdl.data = bv( k ); } ); }
 };
 
@@ -186,7 +198,7 @@ SC_MODULE( popSrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { in->popReceive(); wait( 30, SC_NS ); wordSt v; in->ack( v ); } }
+    void model() { while (true) { in->popReceive(); wait( answerNs( mode ), SC_NS ); wordSt v; in->ack( v ); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.pop, hdl.ack, mode, []( int ) {} ); }
 };
 
@@ -204,12 +216,13 @@ SC_MODULE( notifySrc )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
-    void model() { while (true) { in->waitNotify(); wait( 30, SC_NS ); in->ack(); } }
+    void model() { while (true) { in->waitNotify(); wait( answerNs( mode ), SC_NS ); in->ack(); } }
     void hdlThread() { ackRequester( clk, rst_n, hdl.notify, hdl.ack, mode, []( int ) {} ); }
 };
 
 // An HDL APB master in front of apb_src_bfm. The model takes each write
-// 50 ns after it is posted. With withdraw the master issues a read and ends
+// 50 ns after it is offered and completes it 20 ns later. With withdraw the
+// master issues a read and ends
 // its access after one access-phase edge, while the model is still in its
 // call.
 SC_MODULE( apbSrc )
@@ -220,7 +233,7 @@ SC_MODULE( apbSrc )
     apb_hdl_if<bv, bv> hdl;
     apb_src_bfm<wordSt, wordSt, bv, bv> bfm;
     bool withdraw;
-    std::vector<std::string> takeNs, doneNs;
+    std::vector<std::string> takeNs, compNs, doneNs;
     SC_HAS_PROCESS( apbSrc );
     apbSrc( sc_module_name n, bool w ) : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), withdraw( w )
     {
@@ -235,7 +248,9 @@ SC_MODULE( apbSrc )
             wait( 50, SC_NS );
             in->reqReceive( isWrite, a, d );
             takeNs.push_back( ns() );
-            if (!isWrite) { wait( 30, SC_NS ); in->complete( d ); }
+            wait( isWrite ? 20 : 30, SC_NS );
+            if (isWrite) { compNs.push_back( ns() ); }
+            in->complete( d );
         }
     }
     void master()
@@ -371,7 +386,8 @@ SC_MODULE( apbSrcZero )
         while (true) {
             bool isWrite; wordSt a, d;
             in->reqReceive( isWrite, a, d );
-            if (!isWrite) { d.w = 0xa0 + a.w; in->complete( d ); }
+            if (!isWrite) { d.w = 0xa0 + a.w; }
+            in->complete( d );
         }
     }
     void master()
@@ -430,6 +446,93 @@ SC_MODULE( apbDst )
             hdl.pready = 0;
             if (hdl.psel && hdl.penable && !hdl.pready) {
                 if (++waits == 2) { hdl.pready = 1; waits = 0; }
+            }
+        }
+    }
+};
+
+// An HDL APB master in front of apb_src_bfm writes address 0, reads address
+// 4 and writes address 8. The model answers each in zero time with PSLVERR
+// set except at address 8.
+SC_MODULE( apbSrcErr )
+{
+    sc_in<bool> clk, rst_n;
+    apb_channel<wordSt, wordSt> ch;
+    apb_in<wordSt, wordSt> in;
+    apb_hdl_if<bv, bv> hdl;
+    apb_src_bfm<wordSt, wordSt, bv, bv> bfm;
+    std::vector<std::string> err;
+    SC_HAS_PROCESS( apbSrcErr );
+    apbSrcErr( sc_module_name n ) : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" )
+    {
+        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( master );
+    }
+    void model()
+    {
+        while (true) {
+            bool isWrite; wordSt a, d;
+            in->reqReceive( isWrite, a, d );
+            in->complete( d, a.w != 8 );
+        }
+    }
+    void master()
+    {
+        do { wait( clk.posedge_event() ); } while (!rst_n);
+        for (int k = 0; k < 3; k++) {
+            hdl.psel = 1; hdl.pwrite = k != 1; hdl.paddr = bv( 4 * k ); hdl.pwdata = bv( k );
+            wait( clk.posedge_event() );
+            hdl.penable = 1;
+            do { wait( clk.posedge_event() ); } while (!hdl.pready);
+            err.push_back( hdl.pslverr ? "1" : "0" );
+            hdl.psel = 0; hdl.penable = 0;
+            wait( clk.posedge_event() );
+        }
+    }
+};
+
+// A model APB master behind apb_dst_bfm writes address 0, reads address 4
+// and writes address 8 with requestWithResponse(). The HDL slave adds one
+// wait state and raises PSLVERR with PREADY except at address 8. With flip
+// it inverts PSLVERR on the falling edge of the write to address 8, after
+// the BFM sampled it.
+SC_MODULE( apbDstErr )
+{
+    sc_in<bool> clk, rst_n;
+    apb_channel<wordSt, wordSt> ch;
+    apb_out<wordSt, wordSt> out;
+    apb_hdl_if<bv, bv> hdl;
+    apb_dst_bfm<wordSt, wordSt, bv, bv> bfm;
+    bool flip;
+    std::vector<std::string> err;
+    SC_HAS_PROCESS( apbDstErr );
+    apbDstErr( sc_module_name n, bool f ) : sc_module( n ), ch( "ch", "tb" ), out( "out" ), bfm( "bfm" ), flip( f )
+    {
+        out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( slave );
+    }
+    void model()
+    {
+        do { wait( clk.posedge_event() ); } while (!rst_n);
+        for (int k = 0; k < 3; k++) {
+            wordSt a, d; a.w = 4 * k; d.w = k;
+            err.push_back( out->requestWithResponse( k != 1, a, d ) ? "1" : "0" );
+        }
+    }
+    void slave()
+    {
+        while (true) {
+            wait( clk.posedge_event() | clk.negedge_event() );
+            if (!clk.read()) {
+                if (flip && hdl.pready && hdl.paddr.read().to_uint() == 8) { hdl.pslverr = !hdl.pslverr; }
+                continue;
+            }
+            if (hdl.psel && hdl.penable && !hdl.pready) {
+                hdl.pready = 1;
+                hdl.pslverr = hdl.paddr.read().to_uint() != 8;
+            } else {
+                hdl.pready = 0;
+                hdl.pslverr = 0;
             }
         }
     }
@@ -1069,10 +1172,10 @@ SC_MODULE( probe )
 {
     sc_clock clk;
     sc_signal<bool> rst_n;
-    pushSrc push0, push1, push2;
-    reqSrc req0, req1, req2;
-    popSrc pop0, pop1;
-    notifySrc notify0, notify1;
+    pushSrc push0, push1, push2, push3, push4;
+    reqSrc req0, req1, req2, req3, req4;
+    popSrc pop0, pop1, pop3, pop4;
+    notifySrc notify0, notify1, notify3, notify4;
     apbSrc apbSrcGood, apbSrcWithdraw;
     apbSrcZero apbSrcZeroWait;
     pushZero pushSameClock;
@@ -1080,6 +1183,8 @@ SC_MODULE( probe )
     popZero popSameClock;
     notifyZero notifySameClock;
     apbDst apbDstPosted;
+    apbSrcErr apbSrcError;
+    apbDstErr apbDstError, apbDstFlip;
     rdSrc axiRdSrc;
     rdDst axiRdDst;
     wrSrc axiWrSrc;
@@ -1097,13 +1202,15 @@ SC_MODULE( probe )
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ),
-        push0( "push0", 0 ), push1( "push1", 1 ), push2( "push2", 2 ),
-        req0( "req0", 0 ), req1( "req1", 1 ), req2( "req2", 2 ),
-        pop0( "pop0", 0 ), pop1( "pop1", 1 ), notify0( "notify0", 0 ), notify1( "notify1", 1 ),
+        push0( "push0", 0 ), push1( "push1", 1 ), push2( "push2", 2 ), push3( "push3", 3 ), push4( "push4", 4 ),
+        req0( "req0", 0 ), req1( "req1", 1 ), req2( "req2", 2 ), req3( "req3", 3 ), req4( "req4", 4 ),
+        pop0( "pop0", 0 ), pop1( "pop1", 1 ), pop3( "pop3", 3 ), pop4( "pop4", 4 ),
+        notify0( "notify0", 0 ), notify1( "notify1", 1 ), notify3( "notify3", 3 ), notify4( "notify4", 4 ),
         apbSrcGood( "apbSrcGood", false ), apbSrcWithdraw( "apbSrcWithdraw", true ), apbSrcZeroWait( "apbSrcZeroWait" ),
         pushSameClock( "pushSameClock" ), reqSameClock( "reqSameClock" ), popSameClock( "popSameClock" ),
         notifySameClock( "notifySameClock" ),
-        apbDstPosted( "apbDstPosted" ),
+        apbDstPosted( "apbDstPosted" ), apbSrcError( "apbSrcError" ), apbDstError( "apbDstError", false ),
+        apbDstFlip( "apbDstFlip", true ),
         axiRdSrc( "axiRdSrc" ), axiRdDst( "axiRdDst" ), axiWrSrc( "axiWrSrc" ), axiWrDst( "axiWrDst" ),
         pacedClock( "pacedClock", false ), pacedMem( "pacedMem", true ), pacedRead( "pacedRead" ),
         rvRelayFull( "rvRelayFull", false ), rvRelayHalf( "rvRelayHalf", true ),
@@ -1118,11 +1225,17 @@ SC_MODULE( probe )
         req0.clk( clk ); req0.rst_n( rst_n ); req1.clk( clk ); req1.rst_n( rst_n ); req2.clk( clk ); req2.rst_n( rst_n );
         pop0.clk( clk ); pop0.rst_n( rst_n ); pop1.clk( clk ); pop1.rst_n( rst_n );
         notify0.clk( clk ); notify0.rst_n( rst_n ); notify1.clk( clk ); notify1.rst_n( rst_n );
+        for (auto *m : { &push3.clk, &req3.clk, &pop3.clk, &notify3.clk,
+                         &push4.clk, &req4.clk, &pop4.clk, &notify4.clk }) { (*m)( clk ); }
+        for (auto *m : { &push3.rst_n, &req3.rst_n, &pop3.rst_n, &notify3.rst_n,
+                         &push4.rst_n, &req4.rst_n, &pop4.rst_n, &notify4.rst_n }) { (*m)( rst_n ); }
         apbSrcGood.clk( clk ); apbSrcGood.rst_n( rst_n ); apbSrcWithdraw.clk( clk ); apbSrcWithdraw.rst_n( rst_n );
         apbSrcZeroWait.clk( clk ); apbSrcZeroWait.rst_n( rst_n );
         pushSameClock.clk( clk ); pushSameClock.rst_n( rst_n ); reqSameClock.clk( clk ); reqSameClock.rst_n( rst_n );
         popSameClock.clk( clk ); popSameClock.rst_n( rst_n ); notifySameClock.clk( clk ); notifySameClock.rst_n( rst_n );
         apbDstPosted.clk( clk ); apbDstPosted.rst_n( rst_n );
+        apbSrcError.clk( clk ); apbSrcError.rst_n( rst_n ); apbDstError.clk( clk ); apbDstError.rst_n( rst_n );
+        apbDstFlip.clk( clk ); apbDstFlip.rst_n( rst_n );
         axiRdSrc.clk( clk ); axiRdSrc.rst_n( rst_n ); axiRdDst.clk( clk ); axiRdDst.rst_n( rst_n );
         axiWrSrc.clk( clk ); axiWrSrc.rst_n( rst_n ); axiWrDst.clk( clk ); axiWrDst.rst_n( rst_n );
         pacedClock.clk( clk ); pacedClock.rst_n( rst_n ); pacedMem.clk( clk ); pacedMem.rst_n( rst_n );
@@ -1144,7 +1257,11 @@ SC_MODULE( probe )
         wait( 25, SC_NS );
         rst_n = 1;
         wait( 2, SC_US );
-        std::printf( "rec apbSrcGood take=%s done=%s\\n", join( apbSrcGood.takeNs ).c_str(), join( apbSrcGood.doneNs ).c_str() );
+        std::printf( "rec apbSrcGood take=%s comp=%s done=%s\\n", join( apbSrcGood.takeNs ).c_str(), join( apbSrcGood.compNs ).c_str(),
+                     join( apbSrcGood.doneNs ).c_str() );
+        std::printf( "rec apbSrcError err=%s\\n", join( apbSrcError.err ).c_str() );
+        std::printf( "rec apbDstError err=%s\\n", join( apbDstError.err ).c_str() );
+        std::printf( "rec apbDstFlip err=%s\\n", join( apbDstFlip.err ).c_str() );
         std::printf( "rec apbSrcZeroWait setup=%s done=%s rdata=%s\\n", join( apbSrcZeroWait.setupNs ).c_str(),
                      join( apbSrcZeroWait.doneNs ).c_str(), join( apbSrcZeroWait.rdata ).c_str() );
         std::printf( "rec pushSameClock first=%s done=%s\\n", join( pushSameClock.firstNs ).c_str(), join( pushSameClock.doneNs ).c_str() );
@@ -1207,6 +1324,7 @@ int sc_main( int, char *[] )
 HELD = 'HDL dropped or changed a request between the edge the BFM took it and the edge it completed'
 PACED = 'remove the wait from the model'
 LOWERED = 'HDL lowered ready after the sample point'
+RESPONSE = 'HDL changed read data or PSLVERR after the sample point'
 FAILURES = []
 
 
@@ -1258,11 +1376,36 @@ def test_bfm_handshake_contract():
                   f"{scenario}: an HDL requester that {how} its request inside the model's call logs the break")
             check(len(queued(output, scenario, HELD)) == 1,
                   f"{scenario}: the break is queued once for the testbench (got {queued(output, scenario, HELD)})")
+        for scenario in ['push4', 'req4', 'pop4', 'notify4']:
+            check(logged(output, scenario, HELD) == [] and queued(output, scenario, HELD) == [],
+                  f"{scenario}: an HDL requester that holds its request until the ack breaks nothing when the "
+                  f"model answers in the low phase and the BFM waits for its drive point")
+        for scenario in ['push3', 'req3', 'pop3', 'notify3']:
+            check(len(logged(output, scenario, HELD)) >= 1 and len(queued(output, scenario, HELD)) == 1,
+                  f"{scenario}: an HDL requester that drops its request on the edge the BFM waits out for its "
+                  f"drive point, after the model answered, logs the break and queues it once "
+                  f"(logged {len(logged(output, scenario, HELD))}, queued {len(queued(output, scenario, HELD))})")
 
         r = rec.get('apbSrcGood', {})
-        take, done = [int(v) for v in r.get('take', [])], [int(v) for v in r.get('done', [])]
-        check(len(take) == 2 and len(done) == 2 and all(d > t for t, d in zip(take, done)),
-              f"apb src: PREADY completes each posted write only after the model took it (take={take} done={done})")
+        take, comp, done = ([int(v) for v in r.get('take', [])], [int(v) for v in r.get('comp', [])],
+                            [int(v) for v in r.get('done', [])])
+        check(len(take) == 2 and len(comp) == 2 and len(done) == 2
+              and all(t < c < d for t, c, d in zip(take, comp, done)),
+              f"apb src: PREADY completes each write only after the model's complete() "
+              f"(take={take} comp={comp} done={done})")
+        check(rec.get('apbSrcError', {}).get('err') == ['1', '1', '0'],
+              f"apb src: PSLVERR carries the model's error with PREADY on writes and reads "
+              f"(err={rec.get('apbSrcError', {}).get('err')})")
+        check(rec.get('apbDstError', {}).get('err') == ['1', '1', '0'],
+              f"apb dst: requestWithResponse() returns the HDL's PSLVERR on writes and reads "
+              f"(err={rec.get('apbDstError', {}).get('err')})")
+        check(logged(output, 'apbDstError', RESPONSE) == [],
+              "apb dst: a PSLVERR held from the sample point to the closing edge breaks nothing")
+        check(rec.get('apbDstFlip', {}).get('err') == ['1', '1', '0']
+              and len(queued(output, 'apbDstFlip', RESPONSE)) == 1,
+              f"apb dst: a PSLVERR changed after the sample point fails the run with the response break, and "
+              f"the model keeps the sampled value (err={rec.get('apbDstFlip', {}).get('err')}, "
+              f"queued={queued(output, 'apbDstFlip', RESPONSE)})")
 
         r = rec.get('apbSrcZeroWait', {})
         setup, done = [int(v) for v in r.get('setup', [])], [int(v) for v in r.get('done', [])]
@@ -1353,7 +1496,7 @@ def test_bfm_handshake_contract():
         check(logged(output, 'loweredReset', LOWERED) == [] and queued(output, 'loweredReset', LOWERED) == [],
               "loweredReset: a reset that lowers rdy after the send completed breaks nothing")
         for scenario, gap, rdata in [('pushDstRate', 10, None), ('notifyDstRate', 10, None),
-                                     ('reqDstRate', 20, ['80', '81', '82', '83']), ('popDstRate', 20, ['80', '81', '82', '83'])]:
+                                     ('reqDstRate', 10, ['80', '81', '82', '83']), ('popDstRate', 10, ['80', '81', '82', '83'])]:
             r = rec.get(scenario, {})
             returns, take = [int(v) for v in r.get('returns', [])], [int(v) for v in r.get('take', [])]
             check(len(returns) == 4 and len(take) == 4 and all(t - 10 < m < t for m, t in zip(returns, take)),

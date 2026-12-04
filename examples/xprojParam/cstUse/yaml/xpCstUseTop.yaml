@@ -47,8 +47,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            out: { interface: csDutIf, direction: src }
     xpCstUseChk:
         desc: "Checker naming the IP's CS_PIXEL_WIDTH by include scope"
         params: [CS_PIXEL_WIDTH]
@@ -56,8 +54,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            in: { interface: csDutIf, direction: dst }
 
 instances:
     xpCstUseTop_tb: { container: xpCstUseTop_tb, instanceType: xpCstUseTop_tb, instGroup: top }

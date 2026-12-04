@@ -49,16 +49,21 @@ public:
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         while (true) {
+            // ack falls one step after the edge that completed the request.
+            m_clock.leaveRise(clk);
             hdl_if_p->ack = false;
-            if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->notify) {
+            // No request is taken while reset is asserted.
+            if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->notify || !rst_n) {
                 wait(clk.posedge_event());
                 continue;
             }
             m_held.take(true);
             m_held.inCall_ = true;
             if_p->notify();
-            m_held.inCall_ = false;
+            // The request must stay up on an edge that passes while the BFM
+            // waits for its drive point, so the check runs until then.
             m_clock.waitDrivePoint(clk);
+            m_held.inCall_ = false;
             hdl_if_p->ack = true;
             wait(clk.posedge_event());
             if (rst_n) {
@@ -124,6 +129,7 @@ public:
         m_clock.rose();
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
+            m_clock.leaveRise(clk);
             hdl_if_p->notify = false;
             if_p->waitNotify();
             m_clock.waitDrivePoint(clk);
@@ -136,6 +142,7 @@ public:
                     m_clock.rose();
                 } while (!ready());
             }
+            m_clock.leaveRise(clk);
             hdl_if_p->notify = false;
             m_complete.waitDone();
         }

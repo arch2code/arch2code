@@ -272,27 +272,26 @@ A register the block owns is an `hwRegister` member that the generator declares 
 - `myRegister.write(value)` - Sets the value and notifies the event passed to `registerEvent()`
 - `myRegister.registerEvent(&ev)` - Hooks an `sc_event` that fires on each firmware write and on each `write()`. The register holds one event, so a second call replaces the first
 - `myRegister.m_val` - The stored value. Assigning to it directly notifies no event
+- `myRegister.setWriteErrorHandler(fn)` - Calls `fn(byteOffset, word)` at each firmware write of a 32-bit word, in the thread performing the firmware write, after the word is stored. On a read-only register it runs and nothing is stored. This is the place to act on a firmware write, because it runs in bus order. On an `rw` register the RTL sees only the stored value, so `fn` only derives state from it. A refusal or other per-write action needs `regType: ext`, where returning `true` answers with a bus error when the project sets `regBusErrorResponses`
 
 An `hwRegister` has no `->`, no `setExternalEvent` and no `readNonBlocking`.
 
-An array register (`count:` in YAML) is a `std::array` of `hwRegister`, one per element, for example `std::array< hwRegister< arrRegSt, 4 >, REGARR_N > rwArr;`. The generator registers element k at the array's offset plus k times its stride. To react to a write on any element, pass one event to each: `for (auto &r : rwArr) r.registerEvent(&ev);`.
+An array register (`count:` in YAML) is a `std::array` of `hwRegister`, one per element, for example `std::array< hwRegister< arrRegSt, 4 >, REGARR_N > rwArr;`. The generator registers element k at the array's offset plus k times its stride. To act on a firmware write to any element, give each element a write handler: `for (auto &r : rwArr) r.setWriteErrorHandler([this](uint64_t, uint32_t) { onArrWrite(); return false; });`.
 
 **Example - React to firmware writes:**
 
 ```cpp
-void myBlock::controlThread(void)
-{
-    sc_event ctrlEvent;
-    controlReg.registerEvent(&ctrlEvent);
-    while (true) {
-        wait(ctrlEvent);
-        controlRegSt ctrl = controlReg.read();
-        // act on ctrl
-    }
-}
+// constructor body
+controlReg.setWriteErrorHandler([this](uint64_t, uint32_t) {
+    controlRegSt ctrl = controlReg.read();
+    // derive state from ctrl (rw), or act on this write (ext)
+    return false;
+});
 ```
 
-Firmware writes a register wider than 32 bits one word at a time, and each word write notifies the event. A thread woken by the low-word write still sees the old high word. A read-only register ignores firmware writes.
+Do not apply firmware writes in a thread that waits on the `registerEvent()` event. It runs after the bus access completes, so a later access can overtake it.
+
+Firmware writes a register wider than 32 bits one word at a time, and each word write calls the write handler and notifies the event. The handler for the low word still sees the old high word. A read-only register ignores firmware writes.
 
 ### 3.2 Direct Memory Access
 
@@ -424,6 +423,7 @@ All channels are created and connected in generated code. Users call methods on 
 |--------------|----------|----------|
 | `rdy_vld` | Ready/Valid handshake | Streaming data, FIFOs, pipelines |
 | `apb` | APB bus protocol | Register access, control |
+| `ahb` | AHB-Lite bus protocol | Register access, control |
 | `memory` | Memory access | Memory-mapped access |
 | `req_ack` | Request/Acknowledge | Command/response protocols |
 | `push_ack` | Push with ack | Data streaming with backpressure |
@@ -444,8 +444,8 @@ Simple streaming protocol with ready/valid handshaking. Most commonly used for d
 #### Source Side (Writing Data)
 
 **API:**
-- `myPort->write(data)` - Blocking write, waits for ready
-- `myPort->writeClocked(data)` - Multi-cycle burst write (one beat per call)
+- `myPort->write(data)` - Blocking write. It returns when the reader takes the value. When the reader is RTL behind a BFM, that is the clock edge where the RTL takes the beat.
+- `myPort->writeClocked(data)` - Multi-cycle burst write (one beat per call). Against RTL, the call that ends a burst returns when the RTL takes the burst's first beat.
 - `myPort->write(data, size)` - Transactional write with size/tag
 - `myPort->getWritePtr()` - Get buffer pointer for multi-cycle writes
 - `myPort->get_rdy()` - Check if sink is ready (non-blocking)
@@ -473,13 +473,15 @@ void producer::producerOutRdyVld(void)
 - `myPort->readClocked(data)` - Multi-cycle burst read (one beat per call)
 - `myPort->push_context(size)` - Set transaction size for multi-cycle
 - `myPort->getReadPtr()` - Get buffer pointer for multi-cycle reads
+- `myPort->peek(data)` - Blocks until a beat is offered and copies it without taking it. A later `read()` or `readClocked()` takes it, and a second `peek()` before then returns the same beat at once while the beat stays offered. Behind a src BFM the offer is withdrawn if reset asserts or the RTL lowers `vld` with no handshake, and then `peek()` waits for the next beat and `read()` takes that one, not the beat peeked first. On a burst channel `peek()` returns the burst's first beat, before any `readClocked()`; during a burst it returns the next beat `readClocked()` will give. Use it to look at a request before accepting it. Peeking does not signal ready: behind a src BFM the RTL keeps the beat until the model calls `read()`. The src BFM offers the RTL's held beat at the sample point, so `peek()` returns there and a `read()` made at once still raises ready for the next rising edge
 - `myPort->isActive()` / `myPort->isNotActive()` - Check whether a value is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` for multi-interface arbitration (see `rules/skills/systemc-synchronization.md` Section 1)
 
 **Important - Ready Signaling:**
 - Calling `read()` on a destination (sink) interface **signals the module is ready**
 - The `read()` function asserts the ready signal and waits for valid data
-- This is the standard way to indicate readiness - manual ready control is not needed
+- This is the standard way to indicate readiness. There is no manual ready control.
+- When the writer is RTL behind a BFM, the RTL sees ready only while the model waits in `read()`, and `read()` returns at the edge where the RTL hands the beat over.
 
 **Example - Basic Read:**
 
@@ -497,6 +499,27 @@ void consumer::consumerInRdyVld(void)
 }
 ```
 
+#### BFM Side
+
+The rdy_vld, axi4_stream and AXI BFMs use these calls to move beats between the model and the RTL. Models do not call them; a model looks at the next beat with `peek()`.
+
+- `channel.offered(data)` - Does not block. Copies the value a blocked writer sends, without taking it, and returns false when no writer waits. A dst BFM shows the copy on the pins and takes it with `read()` at the sample point, one time-resolution step before the falling edge, of the clock whose closing edge transfers the beat. A multicycle channel has no single value to offer, so its BFM reads the burst with `readClocked()` when the first beat goes on the pins.
+- `outPort->readEnteredEvent()` - Notified as each `read()` starts. A src BFM raises `rdy` when it fires, up to the sample point of the clock. A `read()` that starts after the sample point raises `rdy` one step after the next rising edge.
+- `outPort->offer(data)` - Shows a beat the RTL holds while the model is not reading. `isActive()` becomes true and the external event fires, so a model that reads only an active port sees it. `read()` returns only on the `write()` that follows at the handshake edge.
+- `outPort->withdraw()` - Takes back an offered beat the RTL dropped, as when reset takes `vld` down or the RTL lowers `vld` with no handshake, so `isActive()` is false again.
+
+These BFMs, and the `_ack`, `apb` and memory dst BFMs, drive a model call only while the clock is high. A call that reaches the BFM while the clock is high goes on the pins at once, unless it comes in the timestep of the rising edge after the clock rose: then it goes on them one step later, so no HDL edge process in that timestep can see it, and it costs no clock. A call made while the clock is low, including one in the timestep of a rising edge before the clock has changed, goes on them one step after the next rising edge, so the RTL takes it at the edge after that. A call made after the sample point therefore costs a clock. A dst BFM completes the model's call at the sample point of the clock whose closing edge transfers the beat, so a model that reads one port and writes another in one thread moves a beat per clock. A `memory_dst_bfm` read completes at the sample point of the clock after its access edge, where the read data has settled. A src BFM sets ready one step after a rising edge, and raises it when a `read()` starts, up to the sample point. The one exception is a send that blocked across an edge, as under `--delay`: the src BFM sets ready one step after that send returns, in either clock phase. `specs/SIMULATOR_INTEGRATION.md` section 9.11 has the full contract.
+
+The `ahb`, `status`, `raw` and `external_reg` BFMs, and the read data of `memory_src_bfm`, use a clock prediction instead. Any pin these drive from a model call made in the timestep of a clock edge reaches the RTL at the next edge, on every simulator, on a clock with a steady period from its fourth change. Before it drives the pins, the BFM checks whether its clock is due to change in this timestep and has not changed yet. If so, it waits for the change and drives the pins in the delta where the RTL samples the edge, so they change after it. Verilator would otherwise see the pins at that edge, while Xcelium and VCS sample the edge before a SystemC write reaches the HDL. The BFM predicts the next change from the times of the clock's last three changes. So the rule holds for any clock with a steady period, whether it changes in the first delta of its timestep, as `sc_clock` and the wrapper's free-running clock do, or a delta or more later, as the gated lockstep clock does. The gated lockstep clock is steady only between gating changes. When lockstep gating starts after the clock has free-run, its first gated change comes one lockstep step early, and when the sync link is lost the clock free-runs from that moment. Within the first three clock changes after such a step, the BFM mispredicts twice: a call in an edge's timestep can reach the RTL at that edge, or a pin can be held to the next clock change. Reset is released when gating starts, so the first calls out of reset can fall in this window. A model stays out of it by making its first pin-driving call no earlier than two full clocks after reset release. After link loss the partner is gone, so only the local run is affected.
+
+A BFM's clock must come from the wrapper. A clock the DUT produces reaches the BFM only after the Verilated model has evaluated the edge, so the BFM would read the RTL's outputs from after that edge.
+
+A model that reads a port only while `isActive()` is true, through `setExternalEvent()`, moves as fast against RTL as a model that waits in `read()`. With no delay, that is one beat per clock. The src BFM offers a beat at the sample point after the RTL raises `vld`, so the model's `read()` raises `rdy` before the next rising edge. The BFM reads the RTL's outputs there because they have settled by then, and the protocol holds `vld` and the data until the handshake.
+
+This assumes `vld` and the data come from flops on the BFM clock's rising edge. An output with a combinational path from an input driven in that clock, or launched by another clock such as one the DUT divides, is offered at the next rising edge instead, and that timing may differ by simulator. Data and order do not change, because the BFM samples the wires again at the rising edge where the RTL hands the beat over. The `push_ack`, `pop_ack`, `notify_ack` and `req_ack` src BFMs also take the request at the sample point. The `ahb` src BFM reads a write's HWDATA at the falling edge and has no fallback.
+
+The AXI and axi4_stream BFMs reach these calls through the channel's public inner rdy_vld ports, such as `m_addr_in` and `m_tx_out`.
+
 ### 4.2 apb_channel - APB Bus Protocol
 
 Request/response protocol for register and memory access. Supports single outstanding transaction.
@@ -507,8 +530,15 @@ Request/response protocol for register and memory access. Supports single outsta
 - `myPort->request(isWrite, addr, data)` - Blocking request (write or read)
   - For writes: `data` contains write data
   - For reads: `data` receives read data on return
+  - A write is posted: it returns once the completer receives it, and any
+    `complete()` the completer issues for it is ignored.
+- `myPort->requestWithResponse(isWrite, addr, data)` - Wait for the APB response
+  to a read or write and return `PSLVERR`; read data is returned through `data`.
 - `myPort->requestNonBlocking(isWrite, addr, data)` - Non-blocking request, for tee use only
 - `myPort->waitComplete(data)` - Wait for the non-blocking read to complete, for tee use only
+- `myPort->requestNonBlockingWithResponse(isWrite, addr, data)` /
+  `myPort->waitCompleteWithResponse(data)` - Response-aware non-blocking pair,
+  for tee use only; returns `PSLVERR` for reads and writes
 
 **Example - APB Master:**
 
@@ -535,11 +565,17 @@ void myModule::apbMaster() {
 **API:**
 - `myPort->reqReceive(isWrite, addr, data)` - Wait for and receive request
   - Returns `isWrite` flag and request data
-- `myPort->complete(data)` - Send read response data
+- `myPort->complete(data, slverr)` - Complete a read, or a response-aware write;
+  `data` is used for reads and `slverr` is returned by `requestWithResponse`.
+  Calling it for a posted write is allowed and has no effect.
+- `myPort->receivedWantsResponse()` - True when the last received request came
+  from `requestWithResponse()`; an adapter forwards the request in the same mode
 - `myPort->isActive()` / `myPort->isNotActive()` - Check whether a request is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` for multi-interface arbitration (see `rules/skills/systemc-synchronization.md` Section 1)
 
 **Register bus ports:** When a block's `apb` port is its register bus, the generator writes the handler (`regHandler`, which calls `registerHandler(_a2cRegs, ...)`, and `SC_THREAD(regHandler)`). Never add a thread on the register bus port. See section 8.5.
+
+**AHB-Lite:** `ahb_channel`, with ports `ahb_out` and `ahb_in`, has the same API as `apb_channel`. Both derive from `regBusChannel` in `common/systemc/regBusChannel.h`. The error bit that `requestWithResponse()` returns and `complete()` takes is the AHB ERROR response (HRESP high). The channel carries word transfers only. The Verilator BFM stops the run with an assertion when RTL masters a model AHB slave with an HSIZE other than a word.
 
 ### 4.3 memory_channel - Memory Access Protocol
 
@@ -800,19 +836,20 @@ void myModule::updateStatus() {
 - `myPort->readNonBlocking(value)` - Samples the current value (non-blocking)
 - `myPort->setExternalEvent(event)` - Replaces the port's own event, so `read()` also returns when another port fires it. There is no `isActive()`
 
+A block samples a `status` input with `readNonBlocking()` where it makes the decision. Only the one block that turns an unclocked boundary pin input, or a level that only rises until reset, into messages waits on `read()` (the **review-model** skill, section 3).
+
 `read()` wakes on each firmware write, on the first `write()`, and on each later `write()` that changes the value. The initial value raises no event, so a thread that needs it at start-up samples it with `readNonBlocking()` first. `read()` can return the value it returned last time, so compare with the last value seen.
 
 **Example:**
 
 ```cpp
-void myModule::monitorStatus() {
+void myModule::handleRequest(const reqSt& req) {
+    // Sample the status where the block decides
     bSizeRegSt status;
-    
-    // Blocking read (waits for next update)
-    statusPort->read(status);
-    
-    // Non-blocking read (gets current value)
     statusPort->readNonBlocking(status);
+    if (status.index == req.index) {
+        // ...
+    }
 }
 ```
 
@@ -1006,14 +1043,14 @@ A firmware register whose storage lives in the block that owns it, not in the re
 #### Source side (register handler)
 
 **API:**
-- `myPort->reg_write_cmd(value)` - Issues a firmware write. It wakes the owner's `read()` and leaves the readback value unchanged. A test driver that emulates firmware uses this call too
+- `myPort->reg_write_cmd(value)` - Issues a firmware write. It wakes the owner's `read()`, leaves the readback value unchanged, and returns when the owner calls `read()` again. A test driver that emulates firmware uses this call too
 - `myPort->readNonBlocking(value)` - The readback value the owner last published
 - `myPort->write(value)` - Never wakes the owner's `read()`. Do not use it to drive the owner
 
 #### Sink side (owning block)
 
 **API:**
-- `myPort->read(value)` - Blocks until firmware writes and returns the written value
+- `myPort->read(value)` - Blocks until firmware writes and returns the written value. A write made while the owner is elsewhere waits for the next call. The next call completes the write, so publish its readback value first
 - `myPort->update_mirror(value)` - Publishes the value firmware reads back, without waking `read()`
 - `myPort->reg_write(value)` - Publishes the readback value and also wakes `read()`, so do not use it from a block that loops on `read()`
 - `myPort->setExternalEvent(event)` - Hooks a shared event. It fires only on `write()`, never on a firmware write. There is no `isActive()`
@@ -1652,32 +1689,31 @@ void producer::outAXI0Rd(void) {
 
 ### 7.2 Synchronization (synchLock)
 
-A mutex that also records decisions so tandem can replay them. The `systemc-synchronization` skill (`rules/skills/systemc-synchronization.md`, section 2) has the full rules.
+`synchLock` records a block's ordering decisions so Tandem (A2C Pro) can replay them. Outside Tandem, `lock()` and `unlock()` are a plain mutex and `arb(v)` returns `v`. The **systemc-synchlock** skill (A2C Pro) has the full rules, and **systemc-synchronization** section 2 has the arbitration code that picks each value.
 
-**Purpose:** Guard state shared between threads, and record timing-dependent arbitration choices.
+**Purpose:** Record the decisions the RTL makes, such as an arbiter's winner, so both Tandem copies take the same branch. It is not a way to share state between threads. review-model FAILs a mutex added for convenience and asks for one arbiter or the writer's message.
 
 **Note:** Memory RMW operations use a row lock internally (see section 3.2).
 
 **API:**
 - `synchLockFactory<T>::getInstance().newLock(getAltName(), lockName)` - Create a lock. `T` defaults to `uint64_t`. `getAltName()` gives both tandem copies the same key. Lock names must be unique within a block instance
-- `lock->lock(value)` - Take the mutex. `value` is the tandem match key, so give each call site its own value
-- `lock->unlock()` - Release it. There is no RAII guard, so unlock on every path out
-- `lock->arb(value)` - Record the winner your code chose. Outside tandem it returns `value`. In tandem the second copy returns the first copy's value. Keep `arb()` and `lock()` on separate locks
+- `lock->arb(value)` - Record the winner your code chose. Outside tandem it returns `value`. In tandem the second copy returns the first copy's value
+- `lock->lock(value)` and `lock->unlock()` - A site that matches one decision the RTL makes. `value` is the tandem match key, so give each call site its own value. There is no RAII guard, so unlock on every path out. Keep `arb()` and `lock()` on separate locks
 
-**Example - Guard shared state:**
+**Example - Record an arbiter's winner:**
 
 ```cpp
 // block implementation members
-std::shared_ptr<synchLock<>> stateLock;
+std::shared_ptr<synchLock<>> srcArb;
 
 // constructor initializers
-        ,stateLock(synchLockFactory<>::getInstance().newLock(getAltName(), "stateLock"))
+        ,srcArb(synchLockFactory<>::getInstance().newLock(getAltName(), "srcArb"))
 
-void myModule::thread1(void)
+void myModule::serve(void)
 {
-    stateLock->lock(LOCK_SITE_THREAD1);   // a constant the block defines, one per call site
-    accessSharedResource();
-    stateLock->unlock();
+    src_t winner = pickNext();                         // the stated arbitration policy
+    winner = static_cast<src_t>(srcArb->arb(winner));  // Tandem replays the first copy's choice
+    switch (winner) { /* ... */ }
 }
 ```
 
@@ -1876,7 +1912,7 @@ void producer::dataGenerator() {
         // Send (blocks if sink not ready)
         outputPort->write(data);
         
-        // Optional: Add timing
+        // The source's rate: one beat every 10 ns
         wait(10, SC_NS);
     }
 }
@@ -1897,7 +1933,7 @@ void consumer::dataProcessor() {
         // Process data
         processData(data);
         
-        // Optional: Processing delay
+        // The time the hardware takes to process a beat
         wait(5, SC_NS);
     }
 }
@@ -1907,28 +1943,23 @@ void consumer::dataProcessor() {
 
 ```cpp
 void myModule::apbMasterThread() {
-    while (true) {
-        apbAddrSt addr;
-        apbDataSt data;
-        
-        // Write transaction
-        addr.address = 0x1000;
-        data._setData(0xDEADBEEF);
-        
-        log_.logPrint(std::format("APB Write addr:0x{:x} data:0x{:x}", 
-                                  addr._getAddress(), data._getData()));
-        
-        apbPort->request(true, addr, data);
-        
-        // Read transaction
-        addr.address = 0x1000;
-        apbPort->request(false, addr, data);
-        
-        log_.logPrint(std::format("APB Read addr:0x{:x} data:0x{:x}",
-                                  addr._getAddress(), data._getData()));
-        
-        wait(100, SC_NS);
-    }
+    apbAddrSt addr;
+    apbDataSt data;
+
+    // Write transaction
+    addr.address = 0x1000;
+    data._setData(0xDEADBEEF);
+
+    log_.logPrint(std::format("APB Write addr:0x{:x} data:0x{:x}",
+                              addr._getAddress(), data._getData()));
+
+    apbPort->request(true, addr, data);
+
+    // Read the value back
+    apbPort->request(false, addr, data);
+
+    log_.logPrint(std::format("APB Read addr:0x{:x} data:0x{:x}",
+                              addr._getAddress(), data._getData()));
 }
 ```
 
@@ -2127,14 +2158,9 @@ void myModule::autoHandshake() {
     data_st data;
     outputPort->write(data);  // Channel manages handshake
 }
-
-// Only for advanced cases, on an rdy_vld sink port:
-void myModule::manualHandshake() {
-    inputPort->enable_user_ready_control();
-    inputPort->set_rdy(true);
-    // Manual control...
-}
 ```
+
+A send returns when the receiver takes the value, and against RTL that is the RTL's handshake edge. A model that sends A and then does something the RTL needs before it can accept A deadlocks. That is a model bug. Do the other work first, or in another thread.
 
 ### 9.3 Logging
 

@@ -7,6 +7,7 @@ LEGACY_COMPAT_MODE = False
 from pysrc.arch2codeHelper import printError, warningAndErrorReport
 import pysrc.processYaml as processYaml
 import pysrc.emissionUtils as emissionUtils
+import importlib
 
 def get_set_intf_types(ifType, block_data):
     """Get set of interface names, resolving any type aliases
@@ -263,15 +264,24 @@ def sv_default_domain_aliases(block_data):
         out.append(f"wire rst_n = {defaultReset};")
     return out
 
+def sv_reg_bus_front_end(data):
+    """The front end module that spells the block's register-bus protocol in
+    the generated router and register handler RTL."""
+    return importlib.import_module(
+        f"templates.systemVerilog.regBus.{data['addressDecode']['registerBusSvFrontEnd']}")
+
 def sv_gen_ports(data, prj, indent):
-    out = []
+    entries = []
     for sourceType in data['ports']:
         for port, port_data in data['ports'][sourceType].items():
             connectionData = port_data.get('connection', {})
             intf_data = get_intf_data(connectionData, prj)
             intf_type = get_intf_type(intf_data['interfaceType'], data)
-            out.append(f"{indent}{intf_type}_if.{port_data['direction']} {port_data['name']}{sv_array_suffix(port_data['arrayCount'])},")
-    out.append(f"{indent}{sv_clock_reset_input(data)}")
+            entries.append(f"{indent}{intf_type}_if.{port_data['direction']} {port_data['name']}{sv_array_suffix(port_data['arrayCount'])}")
+    # A block with no clock has no clock/reset entry.
+    if data['clocks']:
+        entries.append(f"{indent}{sv_clock_reset_input(data)}")
+    out = [entry + ',' for entry in entries[:-1]] + entries[-1:]
     out.append(");\n")
     return out
 
@@ -785,7 +795,7 @@ def sc_class_dependency_includes(prj, data):
     # Two rendering contexts share this set so they cannot drift:
     #   * classDecl (classic mode) emits the lines inline, in order, ahead of
     #     the class, interleaving the context imports between the config-policy
-    #     includes and apbBusDecode.h.
+    #     includes and regBusDecode.h.
     #   * the block-module GMF scaffold (moduleScaffold.blockModuleHeader)
     #     splits them: 'include' lines go in the global module fragment, the
     #     'import' lines after `export module`.
@@ -840,8 +850,8 @@ def sc_class_dependency_includes(prj, data):
         if context in data['includeFiles'].get('include_cppm', {}):
             for line in cpp_context_include_lines(prj, context):
                 out.append(('import', line))
-    if data['addressDecode']['isApbRouter']:
-        out.append(('include', '#include "apbBusDecode.h"'))
+    if data['addressDecode']['isRegBusRouter']:
+        out.append(('include', '#include "regBusDecode.h"'))
     return out
 
 def sc_class_module_usings(prj, data):
@@ -973,6 +983,12 @@ def sc_gen_modport_signal_blast(port_data, prj, block_data, swap_dir=False):
     out['channel_type'] = f"{chnl_type}<{chnl_params}>"
     out['channel_decl'] = f"{sc_vector_of(out['channel_type'], out['array_count'])} {intf_name};"
     out['port_decl'] = f"{sc_vector_of(f'{port_type}<{chnl_params}>', out['array_count'])} {intf_name};"
+    # The initial-value argument of a channel built for this port, as the
+    # connection's own channel takes it.
+    initial_value = sc_register_initial_value(intf_def, connectionData, prj)
+    typenameKw = 'typename ' if '<Config>' in chnl_params else ''
+    out['initial_value_arg'] = ('' if initial_value is None
+                                else f", {typenameKw}{chnl_params.strip()}::_packedSt({initial_value})")
 
     hdl_intf_type = intf_def['sc_channel']['type'] + '_hdl_if'
     hdl_intf_name, bfm_name = sc_hdl_member_names(intf_name)
@@ -1132,6 +1148,16 @@ def sc_multicycle_ctor_args(conn_data, multicycle_types, prj, warn=True):
 
     return extra, autoMode
 
+def sc_register_initial_value(intf_def, conn_data, prj):
+    """A channel that carries a register starts at the register's defaultValue,
+    so every channel on the register's path reads the same value before the
+    first write. Returns that value as hex, or None when the channel carries no
+    register or its type takes no initial value."""
+    if not (intf_def['sc_channel']['set_initial_value'] and 'register' in conn_data):
+        return None
+    return hex(prj.getConst(conn_data['defaultValue']))
+
+
 def sc_gen_block_channels(conn_data, prj, block_data):
 
     out = {}
@@ -1151,8 +1177,7 @@ def sc_gen_block_channels(conn_data, prj, block_data):
     out['intf_name'] = chnl_name
     out['chnl_name'] = chnl_name
     out['desc'] = intf_data['desc']
-    out['set_initial_value'] = intf_def['sc_channel'].get('set_initial_value', False) and 'register' in conn_data
-    out['default_value'] = conn_data.get('defaultValue', 0)
+    out['initial_value'] = sc_register_initial_value(intf_def, conn_data, prj)
 
     # The channel's struct template arguments are typed by the connected
     # child's per-variant Config. `configOverride` is the winning end's neutral
