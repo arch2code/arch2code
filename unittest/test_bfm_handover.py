@@ -279,6 +279,8 @@ for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
         XFail((fam,), 'src', (RESET_CALL,), resetDelayed, None, f"{srcLine} {ACK_SRC_RESET_DELAYED}"),
     ]
 
+AHB_HWDATA = ("ahb_bfm.h:146-185 reads HWDATA at the sample point, one step before the falling edge, and an answer "
+              "after that point goes on the pins one step after the next rising edge; owner decision pending")
 MEM_RESET = "reads rst_n only before the first reset, never in its loop"
 BUS_RESET = "never reads rst_n after the first reset, so a transfer in flight at the reset is lost or completes later"
 APB_SRC_RESET = ("apb_bfm.h:59-95 reads rst_n only where it samples a setup phase. A reset that cuts off a "
@@ -289,9 +291,20 @@ EXPECTED_FAILURES += [
     XFail(('apb',), 'src', ('served once',), resetDelayed, 'RTL 4/3, model 4', APB_SRC_RESET),
     XFail(('apb',), 'src', ('values',), resetDelayed, None, APB_SRC_RESET),
     XFail(('apb',), 'src', ('an error reaches the RTL on its own transfer',), resetDelayed, '[0, 0, 0]', APB_SRC_RESET),
-    XFail(('ahb',), 'dst', ('served once', 'values'), inReset, None, f"ahb_bfm.h:146-197 {BUS_RESET}"),
+    XFail(('ahb',), 'dst', (NO_ASSERT, 'served once'), inReset, None,
+          "ahb_bfm.h:468-470 asserts on a reset during a transfer: ahb_dst_bfm supports power-on reset only "
+          "(SIMULATOR_INTEGRATION.md section 9.11)"),
     XFail(('ahb',), 'src', ('served once', 'values', 'an error reaches the RTL on its own transfer'), inReset, None,
-          f"ahb_bfm.h:79-106 {BUS_RESET}; line 104 takes an address phase on a reset edge and sends it to the model"),
+          f"ahb_bfm.h:146-185 {BUS_RESET}"),
+    # Owner decision pending (Decision 5, item 4): ahb_src_bfm reads a write's
+    # HWDATA and calls the model at the sample point of the first data-phase
+    # clock, as SIMULATOR_INTEGRATION.md section 9.11 documents, and changes
+    # HREADYOUT only between a rising edge and the falling edge where the UVM
+    # monitors sample. The checks below expect the #207 rule: HWDATA read at
+    # the falling edge, and an answer there raising HREADYOUT in the low phase.
+    XFail(('ahb',), 'src', ('src latency',), lambda c: c.rtl == 'always' and c.delay == 0, '-1 ns', AHB_HWDATA),
+    XFail(('ahb',), 'src', ('src completes on the edge after the model', 'src read latency'),
+          lambda c: c.rtl == 'parked' and c.delay == 0, None, AHB_HWDATA),
     XFail(('mem',), 'dst', ('served once',), inReset, 'RTL 2/2, model 4',
           f"memory_bfm.h:262 {MEM_RESET}: 280-289 drive operations 2 and 3 on reset edges, where the RTL takes "
           "neither, and the model's calls return"),
@@ -581,23 +594,26 @@ MIN_GAP = {'mem': PERIOD, 'apb': 2 * PERIOD, 'ahb': PERIOD}
 # An RTL master's request reaches the model in the timestep of the edge after
 # the master drives it: the memory access, the apb setup phase, or the ahb
 # address phase. An ahb write's data goes on the wire only after that edge.
-# The BFM reads it at the next falling edge, half a clock later, and a model
-# that answers there adds no wait state.
+# The checks expect the BFM to read it at the next falling edge, half a clock
+# later, so a model that answers there adds no wait state; ahb_src_bfm reads it
+# one step earlier, at the sample point (AHB_HWDATA).
 ERROR_OPS = [0, 1, 1, 0]
 # Where a dst bus call that waits for the RTL returns, against the RTL's
 # completion edge. apb completes the model's call at the sample point before
 # the edge where PREADY is high, and memory a read at the sample point after
-# the edge that takes the access, where the read data has settled. ahb
-# completes it at the edge.
-DST_BUS_OFFSET = {'apb': -SAMPLE_LEAD, 'mem': HIGH - STEP, 'ahb': 0}
+# the edge that takes the access, where the read data has settled. ahb, like
+# apb, completes it at the sample point before the edge that ends the data
+# phase.
+DST_BUS_OFFSET = {'apb': -SAMPLE_LEAD, 'mem': HIGH - STEP, 'ahb': -SAMPLE_LEAD}
 DST_BUS_RETURN = {'apb': 'dst call returns at the sample point before its completion edge',
                   'mem': 'dst read returns at the sample point after its access edge',
-                  'ahb': 'dst call returns at its completion edge'}
+                  'ahb': 'dst call returns at the sample point before its completion edge'}
 
 
 def awaitsResponse(case, k):
-    """A dst model call that waits for the RTL: a read, or a response-aware write in error runs."""
-    return k % 2 == 1 or (case.rtl == 'error' and k != 2)
+    """A dst model call that waits for the RTL: a read, or a response-aware write in error runs. Every ahb
+    transfer has a response, so an ahb write that request() posts waits for it too."""
+    return case.family == 'ahb' or k % 2 == 1 or (case.rtl == 'error' and k != 2)
 
 
 def busChecks(case, ev):
@@ -646,8 +662,9 @@ def busChecks(case, ev):
                   all(rets[k][1] == ack[k][1] + DST_BUS_OFFSET[case.family] for k in waits),
                   f"model returns {[rets[k][1] for k in waits]}, RTL completion edges {[ack[k][1] for k in waits]}")
             posted = [k for k in range(OPS) if not awaitsResponse(case, k)]
-            check(case, 'a posted write returns at its call', all(rets[k][1] == calls[k][1] for k in posted),
-                  f"calls {[calls[k][1] for k in posted]}, returns {[rets[k][1] for k in posted]}")
+            if posted:
+                check(case, 'a posted write returns at its call', all(rets[k][1] == calls[k][1] for k in posted),
+                      f"calls {[calls[k][1] for k in posted]}, returns {[rets[k][1] for k in posted]}")
         else:
             check(case, 'dst call returns no earlier than its completion',
                   all(rets[k][1] >= ack[k][1] + DST_BUS_OFFSET[case.family] for k in waits),
