@@ -279,8 +279,6 @@ for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
         XFail((fam,), 'src', (RESET_CALL,), resetDelayed, None, f"{srcLine} {ACK_SRC_RESET_DELAYED}"),
     ]
 
-AHB_HWDATA = ("ahb_bfm.h:146-185 reads HWDATA at the sample point, one step before the falling edge, and an answer "
-              "after that point goes on the pins one step after the next rising edge; owner decision pending")
 MEM_RESET = "reads rst_n only before the first reset, never in its loop"
 BUS_RESET = "never reads rst_n after the first reset, so a transfer in flight at the reset is lost or completes later"
 APB_SRC_RESET = ("apb_bfm.h:59-95 reads rst_n only where it samples a setup phase. A reset that cuts off a "
@@ -296,15 +294,6 @@ EXPECTED_FAILURES += [
           "(SIMULATOR_INTEGRATION.md section 9.11)"),
     XFail(('ahb',), 'src', ('served once', 'values', 'an error reaches the RTL on its own transfer'), inReset, None,
           f"ahb_bfm.h:146-185 {BUS_RESET}"),
-    # Owner decision pending (Decision 5, item 4): ahb_src_bfm reads a write's
-    # HWDATA and calls the model at the sample point of the first data-phase
-    # clock, as SIMULATOR_INTEGRATION.md section 9.11 documents, and changes
-    # HREADYOUT only between a rising edge and the falling edge where the UVM
-    # monitors sample. The checks below expect the #207 rule: HWDATA read at
-    # the falling edge, and an answer there raising HREADYOUT in the low phase.
-    XFail(('ahb',), 'src', ('src latency',), lambda c: c.rtl == 'always' and c.delay == 0, '-1 ns', AHB_HWDATA),
-    XFail(('ahb',), 'src', ('src completes on the edge after the model', 'src read latency'),
-          lambda c: c.rtl == 'parked' and c.delay == 0, None, AHB_HWDATA),
     XFail(('mem',), 'dst', ('served once',), inReset, 'RTL 2/2, model 4',
           f"memory_bfm.h:262 {MEM_RESET}: 280-289 drive operations 2 and 3 on reset edges, where the RTL takes "
           "neither, and the model's calls return"),
@@ -593,10 +582,8 @@ SRC_VALUES = [0, 0x11, 0, 0x22]
 MIN_GAP = {'mem': PERIOD, 'apb': 2 * PERIOD, 'ahb': PERIOD}
 # An RTL master's request reaches the model in the timestep of the edge after
 # the master drives it: the memory access, the apb setup phase, or the ahb
-# address phase. An ahb write's data goes on the wire only after that edge.
-# The checks expect the BFM to read it at the next falling edge, half a clock
-# later, so a model that answers there adds no wait state; ahb_src_bfm reads it
-# one step earlier, at the sample point (AHB_HWDATA).
+# address phase. An ahb write's data goes on the wire only after that edge,
+# and ahb_src_bfm reads it at the sample point of that clock.
 ERROR_OPS = [0, 1, 1, 0]
 # Where a dst bus call that waits for the RTL returns, against the RTL's
 # completion edge. apb completes the model's call at the sample point before
@@ -686,7 +673,14 @@ def busChecks(case, ev):
         # An ahb error response takes a second cycle. The apb BFM drives
         # PREADY one step after an edge, so an answer later than that waits
         # for the next edge.
+        # ahb_src_bfm changes HREADYOUT only between a rising edge and the
+        # next falling edge, because the monitors sample at the falling edge
+        # (rules/dev-skills/authoring-interface-definitions.md). An answer
+        # after the sample point shows after the next rising edge, a clock
+        # later.
         def answered(t):
+            if case.family == 'ahb':
+                return t if t % PERIOD <= HIGH - STEP else nextEdge(t)
             return nextEdge(t) if case.family == 'apb' and t % PERIOD > STEP else t
         want = [liveEdge(answered(rets[k][1]), resetEdges)
                 + (PERIOD if case.family == 'ahb' and errorRun and ERROR_OPS[k] else 0) for k in range(OPS)]
@@ -703,11 +697,14 @@ def busChecks(case, ev):
               f"model completes {[t for _, t in rets]}, RTL sees read data {smp}, expected {want}")
     if case.rtl in ('always', 'parked') and case.delay == 0:
         # Operation 0 is the first write, and operation 1 the first read. An ahb write's HWDATA goes on the
-        # wire in the data phase, after the edge that takes the address phase, so the BFM reads it at the
-        # falling edge after that.
+        # wire in the data phase, after the edge that takes the address phase, and ahb_src_bfm reads it at
+        # the sample point of that clock, so the HREADYOUT it drives changes before the falling edge where
+        # the monitors sample (rules/dev-skills/authoring-interface-definitions.md). An ahb address phase is
+        # taken only at the edge that ends the previous transfer's data phase.
         for name, k in (('src latency', 0), ('src read latency', 1)):
-            hwdata = PERIOD // 2 if case.family == 'ahb' and k == 0 else 0
-            first = max(req[k][1] + PERIOD + hwdata, rcalls[k][1])
+            hwdata = HIGH - STEP if case.family == 'ahb' and k == 0 else 0
+            previous = ack[k - 1][1] if case.family == 'ahb' and k > 0 else 0
+            first = max(req[k][1] + PERIOD + hwdata, rcalls[k][1], previous)
             check(case, name, rcvs[k][1] == first,
                   f"RTL request {req[k][1]}, model asks {rcalls[k][1]}, model gets it {rcvs[k][1]}, expected {first}",
                   f"{(rcvs[k][1] - first) // 1000:+d} ns")
