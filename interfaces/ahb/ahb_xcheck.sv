@@ -1,11 +1,11 @@
 // Fails the run on the first X or Z at an ahb port of an HDL wrapper.
-// hsel, htrans, hready and hresp are always checked. An address phase that
-// is not IDLE, hsel high and htrans NONSEQ, SEQ or BUSY, qualifies haddr,
-// hwrite, hsize, hburst, hprot and hmastlock. A NONSEQ or SEQ address phase
-// that hready takes starts a data phase, which qualifies hwdata on a write
-// on every clock until hready ends it, and hrdata on a read in its last
-// clock, hready high, when hresp is OKAY, as a read answered ERROR has no
-// data.
+// hsel, htrans, hready, hreadyout and hresp are always checked. An address
+// phase that is not IDLE, hsel high and htrans NONSEQ, SEQ or BUSY, qualifies
+// haddr, hwrite, hsize, hburst, hprot and hmastlock. A NONSEQ or SEQ address
+// phase that hreadyout takes starts a data phase, which qualifies hwdata on a
+// write on every clock until hreadyout ends it, and hrdata on a read in its
+// last clock, hreadyout high, when hresp is OKAY, as a read answered ERROR
+// has no data.
 module ahb_xcheck (
     input logic clk,
     input logic rst_n,
@@ -27,6 +27,8 @@ module ahb_xcheck (
                 xzFail("htrans");
             end else if ($isunknown(intf.hready)) begin
                 xzFail("hready");
+            end else if ($isunknown(intf.hreadyout)) begin
+                xzFail("hreadyout");
             end else if ($isunknown(intf.hresp)) begin
                 xzFail("hresp");
             end else if (intf.hsel && intf.htrans != 2'b00 && $isunknown(intf.haddr)) begin
@@ -43,10 +45,10 @@ module ahb_xcheck (
                 xzFail("hmastlock");
             end else if (dataPhase && dataWrite && $isunknown(intf.hwdata)) begin
                 xzFail("hwdata");
-            end else if (dataPhase && !dataWrite && intf.hready && !intf.hresp && $isunknown(intf.hrdata)) begin
+            end else if (dataPhase && !dataWrite && intf.hreadyout && !intf.hresp && $isunknown(intf.hrdata)) begin
                 xzFail("hrdata");
             end
-            if (intf.hready === 1'b1) begin
+            if (intf.hreadyout === 1'b1) begin
                 dataPhase = intf.hsel === 1'b1 && intf.htrans[1] === 1'b1;
                 dataWrite = intf.hwrite === 1'b1;
             end

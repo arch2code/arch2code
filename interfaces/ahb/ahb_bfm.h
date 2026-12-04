@@ -5,6 +5,7 @@
 
 #include "systemc.h"
 #include "ahb_channel.h"
+#include "bfmClockEdge.h"
 #include "bfmContractCheck.h"
 
 #include <algorithm>
@@ -24,20 +25,22 @@ struct ahb_hdl_if: public sc_interface {
     sc_signal<bool> hmastlock;
     sc_signal<VL_DATA_T> hwdata;
     sc_signal<bool> hready;
+    sc_signal<bool> hreadyout;
     sc_signal<VL_DATA_T> hrdata;
     sc_signal<bool> hresp;
 };
 
 // Bridge for an RTL manager. The BFM is the subordinate on the pins and the
 // manager on the model channel. It takes a transfer at a clock edge where
-// hready is high, hsel is high and htrans is NONSEQ or SEQ, and holds hready low
-// until the model responds. IDLE and BUSY get a zero-wait OKAY.
+// hready is high, hsel is high and htrans is NONSEQ or SEQ, and holds hreadyout
+// low until the model responds. The manager returns hreadyout on hready, as on
+// a point-to-point link. IDLE and BUSY get a zero-wait OKAY.
 //
 // HMASTLOCK becomes the model manager's calls. The BFM calls hmastLock() before
 // it forwards a taken transfer with HMASTLOCK high, so locked IDLE cycles the
 // RTL drives before its first locked transfer leave hmastLocked() low until
 // that transfer. It calls hmastUnlock() at the rising edge that ends a cycle
-// with HMASTLOCK low and hready high, where AHB unlocks the bus, so the model
+// with HMASTLOCK low and hreadyout high, where AHB unlocks the bus, so the model
 // subordinate sees the release at that edge and before the next transfer.
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T>
 class ahb_src_bfm: public sc_module {
@@ -49,12 +52,14 @@ public:
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
+    bfmClockEdge m_edge{"clk_edge"};
 
     SC_HAS_PROCESS (ahb_src_bfm);
 
     ahb_src_bfm(sc_module_name modulename) :
         m_held(name()),
         m_complete([this] { complete(); }) {
+        m_edge.clk(clk);
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         SC_METHOD(request_monitor);
@@ -72,12 +77,12 @@ public:
     // A read goes to the model at the edge that takes its address. A write
     // goes at the sample point of its first data-phase clock, once the manager
     // has hwdata on the pins, so a model that answers in zero time still gives
-    // zero wait states. hready falls one time-resolution step after the edge
+    // zero wait states. hreadyout falls one time-resolution step after the edge
     // unless the model has answered by then, and rises as the model answers
     // while the clock is high, or one step after the next rising edge.
     void bfm_driver_thread() {
         const sc_time step = sc_get_time_resolution();
-        hdl_if_p->hready = true;
+        hdl_if_p->hreadyout = true;
         hdl_if_p->hresp = false;
         hdl_if_p->hrdata = VL_DATA_T(0);
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -86,9 +91,10 @@ public:
         // each pass samples the edge it starts on.
         while (true) {
             const _ahbTransT htrans = (_ahbTransT) hdl_if_p->htrans.read().to_uint();
-            const bool taken = rst_n && hdl_if_p->hsel && (htrans == AHBTRANS_NONSEQ || htrans == AHBTRANS_SEQ);
+            const bool taken = rst_n && hdl_if_p->hsel && hdl_if_p->hready &&
+                               (htrans == AHBTRANS_NONSEQ || htrans == AHBTRANS_SEQ);
             const bool hmastlock = hdl_if_p->hmastlock;
-            // hready is high at every edge this loop starts on.
+            // hreadyout is high at every edge this loop starts on.
             if (m_locked && !hmastlock) {
                 if_p->hmastUnlock();
                 m_locked = false;
@@ -139,7 +145,7 @@ private:
     // that ends its data phase.
     void serve() {
         if (m_addr.hwrite) {
-            hdl_if_p->hready = false;
+            hdl_if_p->hreadyout = false;
             m_clock.driving();
             // Until a high phase has been measured there is no sample point,
             // and hwdata is read here.
@@ -150,34 +156,40 @@ private:
         } else {
             m_held.take({false, VL_ADDR_T(0), 0, VL_DATA_T(0)});
             if (m_complete.busy_) {
-                hdl_if_p->hready = false;
+                hdl_if_p->hreadyout = false;
                 m_clock.driving();
             }
         }
         m_held.inCall_ = true;
         m_complete.waitDone();
         m_held.inCall_ = false;
-        if (!clk.read()) {
+        // An answer while the clock is high goes on the pins at once, one step
+        // after the edge in a rising edge's timestep. One made while it is low,
+        // or in the timestep of a falling edge that is still to come, goes on
+        // them one step after the next rising edge.
+        if (!clk.read() || m_edge.waitChange()) {
             waitEdge(false);
             wait(sc_get_time_resolution());
+        } else {
+            m_edge.leaveRise();
         }
         if (!m_addr.hwrite) {
             hdl_if_p->hrdata = VL_DATA_T(m_resp.hrdata.sc_pack());
         }
         if (m_resp.hresp) {
-            // ERROR takes two cycles, the first with hready low.
+            // ERROR takes two cycles, the first with hreadyout low.
             hdl_if_p->hresp = true;
-            hdl_if_p->hready = false;
+            hdl_if_p->hreadyout = false;
             m_clock.driving();
             waitEdge(false);
             wait(sc_get_time_resolution());
         }
-        hdl_if_p->hready = true;
+        hdl_if_p->hreadyout = true;
         m_clock.driving();
         waitEdge(m_resp.hresp);
     }
 
-    // The channel's timed delay runs here, so the driver keeps hready low
+    // The channel's timed delay runs here, so the driver keeps hreadyout low
     // through it.
     void complete() {
         if_p->sendAddr(m_addr, m_wdata);
@@ -240,7 +252,9 @@ private:
 // Bridge for an RTL subordinate. The BFM is the manager on the pins and the
 // subordinate on the model channel. It drives the address phase of the next
 // transfer during the data phase of the current one, holds the address phase
-// and hwdata while hready is low, and carries on after an ERROR response.
+// and hwdata while hreadyout is low, and carries on after an ERROR response.
+// The subordinate's hready input follows its hreadyout, as on a point-to-point
+// link.
 // When the model has no transfer ready it drives BUSY inside a burst that has
 // beats left or is an open INCR, with the burst's control and the next beat's
 // address, and IDLE with hsel low otherwise.
@@ -249,7 +263,7 @@ private:
 // carries the level of hmastLocked(), which rises as the HDL takes a locked
 // transfer and falls when the model's hmastUnlock() releases the lock. A release
 // shows from the next address phase the BFM drives. The bus stays locked until a
-// cycle with HMASTLOCK low and hready high, so a locked transfer that starts a
+// cycle with HMASTLOCK low and hreadyout high, so a locked transfer that starts a
 // new sequence right after a locked cycle waits behind one IDLE with HMASTLOCK
 // low. AHB-Lite keeps a SEQ's control identical to the beat before it, and
 // HMASTLOCK has the timing of the control signals, so the lock is constant
@@ -267,6 +281,8 @@ public:
     sc_in<bool> clk;
     sc_in<bool> rst_n;
 
+    bfmClockEdge m_edge{"clk_edge"};
+
     SC_HAS_PROCESS (ahb_dst_bfm);
 
     ahb_dst_bfm(sc_module_name modulename) :
@@ -274,6 +290,7 @@ public:
         m_readChanged(name()),
         m_unwaited(name(), "SystemC was not waiting for a response when the HDL ended the data phase", "data phases",
                    false, true) {
+        m_edge.clk(clk);
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         SC_THREAD(bfm_resp_thread);
@@ -290,6 +307,18 @@ public:
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an ahb_channel");
         if_p->setExternalEvent(&m_offer);
         m_chnl->setRespHdlWriter();
+        // hready follows hreadyout, one step later in a rising edge's timestep.
+        sc_spawn_options opts;
+        opts.spawn_method();
+        opts.set_sensitivity(&hdl_if_p->hreadyout.value_changed_event());
+        opts.set_sensitivity(&m_followHready);
+        sc_spawn([this]() {
+            if (m_edge.inRise()) {
+                m_followHready.notify(sc_get_time_resolution());
+            } else {
+                hdl_if_p->hready = hdl_if_p->hreadyout.read();
+            }
+        }, "hready_follows_hreadyout", &opts);
     }
 
     virtual void end_of_simulation() {
@@ -300,7 +329,7 @@ public:
 
     // A transfer stays the model's until the HDL takes it. The BFM drives the
     // offered transfer's address phase and completes the model's sendAddr() at
-    // the sample point of the clock whose closing edge takes it, with hready
+    // the sample point of the clock whose closing edge takes it, with hreadyout
     // high (as bfmSameClockAnswer::waitTaken() does). That edge also ends the
     // data phase of the transfer before, whose response the BFM reads at the
     // same sample point. --delay on sendAddr() shows on the pins as IDLE or
@@ -311,8 +340,10 @@ public:
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         lockEdge();
-        auto ready = [this] { return hdl_if_p->hready.read(); };
+        auto ready = [this] { return hdl_if_p->hreadyout.read(); };
         while (true) {
+            // Every pass but a waitIdle() drive point starts at a rising edge.
+            m_edge.leaveRise();
             if (!m_ap) {
                 takeOffered();
             }
@@ -456,7 +487,7 @@ private:
         return t.hmastlock && t.addr.htrans == AHBTRANS_NONSEQ && !m_chnl->hmastLocked() && m_lastCycleLocked;
     }
 
-    // Records HMASTLOCK of the cycle a rising edge ends, if hready ends it.
+    // Records HMASTLOCK of the cycle a rising edge ends, if hreadyout ends it.
     // Called by edge_monitor and by the driver as each wakes at the edge, in its
     // first delta, where the pins still hold that cycle; later calls at the
     // same edge change nothing.
@@ -467,7 +498,7 @@ private:
         }
         m_lockEdgeSeen = true;
         m_lockEdge = now;
-        if (hdl_if_p->hready.read()) {
+        if (hdl_if_p->hreadyout.read()) {
             m_lastCycleLocked = hdl_if_p->hmastlock.read();
         }
     }
@@ -480,6 +511,9 @@ private:
             transfer t;
             const bool has = m_chnl->offered(t.addr, t.wdata, t.hmastlock);
             if (has && !unlockFirst(t)) {
+                // An offer in the timestep of a falling edge still to come
+                // goes on the pins after the next rising edge.
+                m_edge.waitChange();
                 m_clock.waitDrivePoint(clk);
                 return;
             }
@@ -496,7 +530,7 @@ private:
         }
     }
 
-    // At a sample point with hready high: a transfer the model offers in a
+    // At a sample point with hreadyout high: a transfer the model offers in a
     // later delta of it still goes on the IDLE or BUSY address phase, and the
     // closing edge takes it.
     void takeOfferedInTimeStep() {
@@ -514,8 +548,8 @@ private:
     }
 
     // From a point in a clock's high phase to the transfer of what the pins
-    // carry: true at a sample point with hready high, false at a rising edge
-    // with hready high that no sample point foresaw. A transfer the model
+    // carry: true at a sample point with hreadyout high, false at a rising edge
+    // with hreadyout high that no sample point foresaw. A transfer the model
     // offers by the sample point goes on an IDLE or BUSY address phase at once.
     bool waitReady() {
         const sc_time step = sc_get_time_resolution();
@@ -531,7 +565,7 @@ private:
                     }
                 }
             }
-            if (m_clock.waitSamplePointInClock(clk) && hdl_if_p->hready) {
+            if (m_clock.waitSamplePointInClock(clk) && hdl_if_p->hreadyout) {
                 m_clock.sampled_ = sc_time_stamp();
                 return true;
             }
@@ -539,12 +573,13 @@ private:
             m_clock.rose();
             lockEdge();
             resetCheck();
-            if (hdl_if_p->hready) {
+            if (hdl_if_p->hreadyout) {
                 return false;
             }
             if (!m_ap) {
                 takeOffered();
                 if (m_ap) {
+                    m_edge.leaveRise();
                     driveAddr();
                     m_clock.driving();
                 }
@@ -645,6 +680,7 @@ private:
 
     ahb_channel<ADDR_T, DATA_T> *m_chnl = nullptr;
     sc_event m_offer;
+    sc_event m_followHready;
     std::optional<transfer> m_ap; // offered, on the address-phase pins
     std::optional<transfer> m_dp; // taken, in its data phase
     std::deque<pendingResp> m_resp;
@@ -658,7 +694,7 @@ private:
     VL_ADDR_T m_next_addr;       // address of its next beat
 
     bool m_drivenLock = false;      // HMASTLOCK as last driven
-    bool m_lastCycleLocked = false; // HMASTLOCK of the last cycle hready ended
+    bool m_lastCycleLocked = false; // HMASTLOCK of the last cycle hreadyout ended
     bool m_lockEdgeSeen = false;
     sc_time m_lockEdge;             // the edge lockEdge() last recorded
 

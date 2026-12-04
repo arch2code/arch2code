@@ -220,7 +220,7 @@
             forever begin
                 clk_vif.sample_edge();
                 if (vif.hsel === 1'b1 && vif.htrans === 2'b01) busy_clocks++;
-                if (vif.hready !== 1'b1) begin
+                if (vif.hreadyout !== 1'b1) begin
                     // The first cycle of ERROR is not a wait state.
                     if (vif.hresp !== 1'b1) begin
                         wait_clocks++;
@@ -392,12 +392,12 @@
             string letters = "IBNS";
             forever begin
                 clk_vif.sample_edge();
-                if (trace.len() == 0 && (vif.hready !== 1'b1 || vif.htrans === 2'b00)) begin
+                if (trace.len() == 0 && (vif.hreadyout !== 1'b1 || vif.htrans === 2'b00)) begin
                     if (vif.hmastlock !== 1'b0) locked_before++;
                     continue;
                 end
                 trace = {trace, a2c_select_str(trace.len() > 0, ",", ""), string'(letters[vif.htrans]),
-                         a2c_select_str(vif.hmastlock === 1'b1, "1", "0"), a2c_select_str(vif.hready !== 1'b1, "w", "")};
+                         a2c_select_str(vif.hmastlock === 1'b1, "1", "0"), a2c_select_str(vif.hreadyout !== 1'b1, "w", "")};
             end
         endtask
 
@@ -487,9 +487,10 @@
     // of one cycle, an ERROR of two cycles whose next
     // transfer the manager cancels, BUSY and SEQ with no burst, an INCR4 that
     // an IDLE ends after two beats, an INCR whose SEQ skips an address,
-    // hready low with no data phase, an unaligned address, and an INCR4
-    // write with a BUSY clock. Expects exactly seven A2C_PROTO and three
-    // A2C_HOLD reports, demoted to info, and the 19 transfers reported.
+    // hreadyout low with no data phase, an unaligned address, an INCR4
+    // write with a BUSY clock, and an hready that differs from hreadyout.
+    // Expects exactly eight A2C_PROTO and three A2C_HOLD reports, demoted to
+    // info, and the 19 transfers reported.
     class ahb_monitor_checks_test extends lb_base_test;
         ahb_agent_t                obs;
         lb_scoreboard#(ahb_item_t) sb;
@@ -519,9 +520,10 @@
         endfunction
 
         // One clock per call: the pins as the next rising edge sees them,
-        // with hsize 2, hprot 0 and hmastlock 0.
+        // with hsize 2, hprot 0 and hmastlock 0. ready is hreadyout, and
+        // hready follows it unless untied.
         task drive(bit sel, ahb_trans_e trans, bit write, bit [31:0] addr, ahb_burst_e burst, bit [31:0] wdata, bit ready,
-                   bit resp = 0, bit [31:0] rdata = 0);
+                   bit resp = 0, bit [31:0] rdata = 0, bit untied = 0);
             vif.hsel      <= sel;
             vif.htrans    <= trans;
             vif.hwrite    <= write;
@@ -531,7 +533,8 @@
             vif.hprot     <= 4'd0;
             vif.hmastlock <= 1'b0;
             vif.hwdata    <= wdata;
-            vif.hready    <= ready;
+            vif.hready    <= ready ^ untied;
+            vif.hreadyout <= ready;
             vif.hresp     <= resp;
             vif.hrdata    <= rdata;
             clk_vif.drive_edge();
@@ -620,7 +623,7 @@
             drive(1, AHB_NONSEQ, 0, 32'hB0, AHB_INCR, 32'h0, 1);
             drive(1, AHB_SEQ, 0, 32'hB8, AHB_INCR, 32'h0, 1);
             drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
-            // hready low with no data phase: A2C_PROTO.
+            // hreadyout low with no data phase: A2C_PROTO.
             drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 0);
             drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
             // An address not aligned to hsize: A2C_PROTO.
@@ -633,6 +636,8 @@
             drive(1, AHB_SEQ, 1, 32'hC8, AHB_INCR4, 32'h0, 1);
             drive(1, AHB_SEQ, 1, 32'hCC, AHB_INCR4, 32'h12, 1);
             drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h13, 1);
+            // hready low while hreadyout is high: A2C_PROTO.
+            drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1, 0, 0, 1);
             repeat (2) drive(0, AHB_IDLE, 0, 32'h0, AHB_SINGLE, 32'h0, 1);
             phase.drop_objection(this);
         endtask
@@ -644,7 +649,7 @@
             super.check_phase(phase);
             `uvm_info("LB_STATS", $sformatf("%0d A2C_PROTO, %0d A2C_HOLD, %0d transfers reported", proto, hold, sb.matched),
                       UVM_NONE)
-            if (proto != 7) `uvm_error("LB_CHECKS", $sformatf("expected 7 A2C_PROTO reports, got %0d", proto))
+            if (proto != 8) `uvm_error("LB_CHECKS", $sformatf("expected 8 A2C_PROTO reports, got %0d", proto))
             if (hold != 3) `uvm_error("LB_CHECKS", $sformatf("expected 3 A2C_HOLD reports, got %0d", hold))
             if (sb.matched != 19) `uvm_error("LB_CHECKS", $sformatf("expected 19 transfers reported, got %0d", sb.matched))
         endfunction
@@ -727,7 +732,7 @@
             fork
                 forever begin
                     clk_vif.sample_edge();
-                    if (vif.hready !== model_vif.hready || vif.htrans !== model_vif.htrans) skew++;
+                    if (vif.hreadyout !== model_vif.hreadyout || vif.htrans !== model_vif.htrans) skew++;
                 end
             join_none
             seq.start(agent.sqr);
@@ -1302,12 +1307,13 @@
         endfunction
 
         // Lane l's subordinate: the transfer whose address phase the last
-        // clock took gets its wait states, then OKAY with its read data.
+        // clock took, on the master's hready, gets its wait states, then OKAY
+        // with its read data.
         protected task serve(a2c_lane_e l);
             bit          in_data;
             int unsigned k;
             int unsigned waited;
-            vif[l].hready <= 1'b1;
+            vif[l].hreadyout <= 1'b1;
             vif[l].hresp  <= 1'b0;
             vif[l].hrdata <= '0;
             clk_vif.wait_reset_release();
@@ -1325,10 +1331,10 @@
                 end
                 clk_vif.drive_edge();
                 if (in_data && waited < delay(l, k)) begin
-                    vif[l].hready <= 1'b0;
+                    vif[l].hreadyout <= 1'b0;
                     waited++;
                 end else begin
-                    vif[l].hready <= 1'b1;
+                    vif[l].hreadyout <= 1'b1;
                     vif[l].hrdata <= in_data ? answer(k) : '0;
                 end
             end

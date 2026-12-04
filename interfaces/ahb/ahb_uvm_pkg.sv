@@ -52,10 +52,11 @@
 //     and the tandem tee carry one transfer per call, so the item matches
 //     what the model sends and receives, and paired mode compares the two
 //     lanes transfer by transfer.
-//   - hsel is a pin of the manager side, driven by the master and checked by
-//     the monitor, and the subordinate drives one hready. ahb_if is a
-//     point-to-point link with no decoder, and a subordinate with HREADY and
-//     HREADYOUT ties them together in its own wrapper.
+//   - hsel and the subordinate's hready input are pins of the manager side,
+//     driven by the master and checked by the monitor. ahb_if is a
+//     point-to-point link with no decoder or response mux, so the master
+//     drives hready = hreadyout, and the monitor reports an hready that
+//     differs from hreadyout.
 //   - The master never cancels the rest of a burst after an ERROR response,
 //     which AHB-Lite allows but does not require. ahb_dst_bfm never cancels
 //     either, and the agent drives what the model's BFM drives, so the two
@@ -546,6 +547,14 @@ package ahb_uvm_pkg;
             for (int l = 0; l < lanes; l++) begin
                 idle_pins(l);
                 lane[l].hwdata <= '0;
+                // The point-to-point link returns hreadyout on hready.
+                fork
+                    automatic int k = l;
+                    forever begin
+                        lane[k].hready = lane[k].hreadyout;
+                        @(lane[k].hreadyout);
+                    end
+                join_none
             end
             cfg.clk_vif.wait_reset_release();
             cfg.clk_vif.drive_edge();
@@ -597,7 +606,7 @@ package ahb_uvm_pkg;
                 for (int l = 0; l < lanes; l++) begin
                     took[l] = 0;
                     outstanding |= (ap[l] != null || dp[l] != null) && !wd.dead[l];
-                    if (lane[l].hready !== 1'b1) continue;
+                    if (lane[l].hreadyout !== 1'b1) continue;
                     last_locked[l] = lock_drv[l];
                     if (dp[l] != null) begin
                         dp[l].ended[l]  = 1;
@@ -700,7 +709,7 @@ package ahb_uvm_pkg;
             size     = lane[A2C_DUT_LANE].hsize;
             r.hresp  = in_error_range(addr);
             r.hrdata = '0;
-            delay    = policy.next_delay("hready", 0, cfg.max_wait);
+            delay    = policy.next_delay("hreadyout", 0, cfg.max_wait);
             if (write || r.hresp) return;
             lanes_of(addr, size, first, bytes);
             for (int unsigned b = 0; b < bytes; b++) r.hrdata[8 * (first + b) +: 8] = cfg.mem.read(addr + b);
@@ -729,7 +738,7 @@ package ahb_uvm_pkg;
         protected virtual task run_dst();
             for (int l = 0; l < lanes; l++) begin
                 state[l] = S_IDLE;
-                lane[l].hready <= 1'b1;
+                lane[l].hreadyout <= 1'b1;
                 lane[l].hresp  <= 1'b0;
                 lane[l].hrdata <= '0;
             end
@@ -763,35 +772,35 @@ package ahb_uvm_pkg;
                 for (int l = 0; l < lanes; l++) begin
                     case (state[l])
                         S_IDLE: begin
-                            lane[l].hready <= 1'b1;
+                            lane[l].hreadyout <= 1'b1;
                             lane[l].hresp  <= 1'b0;
                             lane[l].hrdata <= '0;
                         end
                         S_REQUESTED: begin
-                            lane[l].hready <= 1'b0;
+                            lane[l].hreadyout <= 1'b0;
                             lane[l].hresp  <= 1'b0;
                         end
                         S_WAIT: begin
                             if (wait_left[l] > 0) begin
                                 wait_left[l]--;
-                                lane[l].hready <= 1'b0;
+                                lane[l].hreadyout <= 1'b0;
                                 lane[l].hresp  <= 1'b0;
                             end else if (rsp[l].hresp) begin
                                 // ERROR takes two cycles, the first with
-                                // hready low.
-                                lane[l].hready <= 1'b0;
+                                // hreadyout low.
+                                lane[l].hreadyout <= 1'b0;
                                 lane[l].hresp  <= 1'b1;
                                 lane[l].hrdata <= '0;
                                 state[l] = S_ERROR;
                             end else begin
-                                lane[l].hready <= 1'b1;
+                                lane[l].hreadyout <= 1'b1;
                                 lane[l].hresp  <= 1'b0;
                                 lane[l].hrdata <= data_t'(rsp[l].hrdata);
                                 state[l] = S_LAST;
                             end
                         end
                         S_ERROR: begin
-                            lane[l].hready <= 1'b1;
+                            lane[l].hreadyout <= 1'b1;
                             lane[l].hresp  <= 1'b1;
                             state[l] = S_LAST;
                         end
@@ -951,25 +960,26 @@ package ahb_uvm_pkg;
             forever begin
                 cfg.clk_vif.sample_edge();
                 if (cfg.clk_vif.in_reset()) continue;
-                ready  = vif.hready;
+                ready  = vif.hreadyout;
                 resp   = vif.hresp;
+                if (vif.hready !== ready) proto("hready differs from hreadyout, which a point-to-point manager returns on it");
                 xfer   = vif.hsel === 1'b1 && vif.htrans[1] === 1'b1;
                 error1 = resp === 1'b1 && ready !== 1'b1;
                 cancel = vif.hsel !== 1'b1 || vif.htrans === AHB_IDLE;
                 if (dp == null) begin
-                    if (ready !== 1'b1) proto("hready is low with no transfer in its data phase, where IDLE and BUSY get a zero-wait OKAY");
+                    if (ready !== 1'b1) proto("hreadyout is low with no transfer in its data phase, where IDLE and BUSY get a zero-wait OKAY");
                     if (resp === 1'b1) proto("hresp is ERROR with no transfer in its data phase");
                 end else if (prev_error1 && !(resp === 1'b1 && ready === 1'b1)) begin
-                    proto($sformatf("the ERROR response to haddr 0x%0h did not take a second cycle with hresp and hready high", dp.haddr));
+                    proto($sformatf("the ERROR response to haddr 0x%0h did not take a second cycle with hresp and hreadyout high", dp.haddr));
                 end else if (!prev_error1 && resp === 1'b1 && ready === 1'b1) begin
-                    proto($sformatf("the ERROR response to haddr 0x%0h took one cycle; its first cycle has hready low", dp.haddr));
+                    proto($sformatf("the ERROR response to haddr 0x%0h took one cycle; its first cycle has hreadyout low", dp.haddr));
                 end
                 if (prev_ready !== 1'b1 && prev_xfer && !(prev_error1 && cancel) && ctrl() !== prev_ctrl) begin
-                    `uvm_error("A2C_HOLD", $sformatf("%s: the address phase of haddr 0x%0h changed while hready was low",
+                    `uvm_error("A2C_HOLD", $sformatf("%s: the address phase of haddr 0x%0h changed while hreadyout was low",
                                                      cfg.port_name, prev_ctrl[ADDR_W+14:15]))
                 end
                 if (prev_ready !== 1'b1 && dp != null && dp.hwrite && vif.hwdata !== prev_hwdata) begin
-                    `uvm_error("A2C_HOLD", $sformatf("%s: hwdata of the write to haddr 0x%0h changed while hready was low",
+                    `uvm_error("A2C_HOLD", $sformatf("%s: hwdata of the write to haddr 0x%0h changed while hreadyout was low",
                                                      cfg.port_name, dp.haddr))
                 end
                 prev_ready  = ready;

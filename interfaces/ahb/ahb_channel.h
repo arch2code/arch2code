@@ -35,6 +35,14 @@
 // held when its sendAddr() was called. The subordinate gets that bit from
 // receiveAddr(), and the level, which a manager's release drops, from
 // hmastLocked() and hmastUnlockEvent().
+//
+// ahb is also a register bus. The register-bus calls apb has, request(),
+// requestWithResponse(), reqReceive(), complete() and receivedWantsResponse(),
+// are built on the calls above, so the generated register code, the tee and
+// the thunker serve both. Each register-bus transfer is one SINGLE NONSEQ of a
+// whole data word with HPROT AHB_REG_HPROT, and the face never locks. Every
+// AHB transfer has a response, so a write that request() posts still waits
+// for it.
 
 template <typename A>
 struct ahbAddrSt
@@ -241,11 +249,45 @@ struct ahbXferSt
     }
 };
 
+// HPROT of a register-bus transfer: data access, privileged, the AHB default.
+constexpr _ahbProtT AHB_REG_HPROT = 0b0011;
+
+// HSIZE of a register-bus transfer, the whole data word.
+template <class D>
+constexpr _ahbSizeT ahbWordSize()
+{
+    _ahbSizeT size = 0;
+    while ((1u << size) < D::_byteWidth) {
+        size++;
+    }
+    return size;
+}
+
 template <class A, class D>
 class ahb_in_if
 : virtual public sc_interface, virtual public portBase
 {
 public:
+
+    // register-bus completer. Every transfer needs complete(), a write too.
+    void reqReceive( bool &isWrite, A &addr_, D &data_ )
+    {
+        ahbAddrSt<A> addr;
+        receiveAddr(addr, data_);
+        isWrite = addr.hwrite;
+        addr_ = addr.haddr;
+        m_regWrite = addr.hwrite;
+    }
+    void complete( const D &data_, bool error = false )
+    {
+        ahbRespSt<D> resp;
+        if (!m_regWrite) {
+            resp.hrdata = data_;
+        }
+        resp.hresp = error;
+        sendResp(resp);
+    }
+    bool receivedWantsResponse() { return true; }
 
     // subordinate interfaces
     // D is the write data, meaningless on a read. hmastlock is HMASTLOCK as
@@ -278,6 +320,7 @@ protected:
         {}
 
 private:
+    bool m_regWrite = false; // the transfer reqReceive() returned is a write
     // disabled
     ahb_in_if( const ahb_in_if<A, D>& );
     ahb_in_if<A, D>& operator = ( const ahb_in_if<A, D>& );
@@ -299,12 +342,34 @@ public:
     virtual void hmastLock() = 0;
     virtual void hmastUnlock() = 0;
 
+    // register-bus requester. Both return once the transfer's response
+    // arrives; requestWithResponse() returns HRESP ERROR, and request() drops it.
+    void request( bool isWrite, const A &addr_, D &data_ ) { regTransfer(isWrite, addr_, data_); }
+    bool requestWithResponse( bool isWrite, const A &addr_, D &data_ ) { return regTransfer(isWrite, addr_, data_); }
+
 protected:
     // constructor
     ahb_out_if()
         {}
 
 private:
+    bool regTransfer( bool isWrite, const A &addr_, D &data_ )
+    {
+        ahbAddrSt<A> addr;
+        addr.haddr = addr_;
+        addr.htrans = AHBTRANS_NONSEQ;
+        addr.hwrite = isWrite;
+        addr.hsize = ahbWordSize<D>();
+        addr.hburst = AHBBURST_SINGLE;
+        addr.hprot = AHB_REG_HPROT;
+        sendAddr(addr, data_);
+        ahbRespSt<D> resp;
+        receiveResp(resp);
+        if (!isWrite) {
+            data_ = resp.hrdata;
+        }
+        return resp.hresp;
+    }
     // disabled
     ahb_out_if( const ahb_out_if<A, D>& );
     ahb_out_if<A, D>& operator = ( const ahb_out_if<A, D>& );

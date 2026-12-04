@@ -899,7 +899,7 @@ module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
 
-    // No address phase, and hready high, which ends a data phase.
+    // No address phase, and hready and hreadyout high, which end a data phase.
     task automatic idle();
         intf.haddr = '0;
         intf.hsel = 1'b0;
@@ -911,6 +911,7 @@ module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
         intf.hmastlock = 1'b0;
         intf.hwdata = '0;
         intf.hready = 1'b1;
+        intf.hreadyout = 1'b1;
         intf.hrdata = '0;
         intf.hresp = 1'b0;
     endtask
@@ -926,11 +927,12 @@ module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
         intf.hmastlock = 1'bx;
         intf.hwdata = 'x;
         intf.hready = 1'bx;
+        intf.hreadyout = 1'bx;
         intf.hrdata = 'x;
         intf.hresp = 1'bx;
     endtask
 
-    // A NONSEQ address phase that hready takes, so the next clock is its
+    // A NONSEQ address phase that hreadyout takes, so the next clock is its
     // data phase.
     task automatic nonseq(logic write);
         intf.hsel = 1'b1;
@@ -967,12 +969,12 @@ module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
             14: begin armed(); nonseq(1'b0); cycles(1); idle(); intf.hwdata = 'x; cycles(1); idle(); end
             15: begin armed(); nonseq(1'b0); cycles(1); idle(); intf.hrdata = 'x; cycles(1); idle(); end
             16: begin // hrdata X in a read's wait states
-                armed(); nonseq(1'b0); cycles(1); idle(); intf.hready = 1'b0; intf.hrdata = 'x; cycles(3); idle(); cycles(1);
+                armed(); nonseq(1'b0); cycles(1); idle(); intf.hready = 1'b0; intf.hreadyout = 1'b0; intf.hrdata = 'x; cycles(3); idle(); cycles(1);
             end
             17: begin // hrdata X in both cycles of a read's ERROR
                 armed(); nonseq(1'b0); cycles(1); idle();
-                intf.hready = 1'b0; intf.hresp = 1'b1; intf.hrdata = 'x; cycles(1);
-                intf.hready = 1'b1; cycles(1); idle();
+                intf.hready = 1'b0; intf.hreadyout = 1'b0; intf.hresp = 1'b1; intf.hrdata = 'x; cycles(1);
+                intf.hready = 1'b1; intf.hreadyout = 1'b1; cycles(1); idle();
             end
             18: begin armed(); nonseq(1'b1); cycles(1); idle(); intf.hrdata = 'x; cycles(1); idle(); end
             19: begin
@@ -988,7 +990,7 @@ module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
             end
             21: begin idle(); delta_reset(); cycles(3); intf.hsel = 1'bx; cycles(1); idle(); end
             22: begin // hwdata X in a write's wait state
-                armed(); nonseq(1'b1); cycles(1); idle(); intf.hready = 1'b0; cycles(1);
+                armed(); nonseq(1'b1); cycles(1); idle(); intf.hready = 1'b0; intf.hreadyout = 1'b0; cycles(1);
                 intf.hwdata = 'x; cycles(1); idle(); cycles(1);
             end
             23: begin // hwdata X in the data phase of a BUSY, then of an IDLE, hsel and hwrite high
@@ -996,6 +998,7 @@ module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
                 intf.htrans = 2'b00; intf.hwdata = 'x; cycles(1);
                 cycles(1); idle(); cycles(1);
             end
+            24: begin armed(); intf.hreadyout = 1'bx; cycles(1); idle(); end
         endcase
     end
 endmodule
@@ -1005,7 +1008,7 @@ module xcheck_tb;
     // The first rising edge is at 5 ns, after the time-0 delta resets.
     always #5 clk = ~clk;
 
-    localparam int CASES = 7 + 16 + 15 + 4 + 4 + 7 + 5 + 9 + 7 + 16 + 8 + 24 + 32 + 24;
+    localparam int CASES = 7 + 16 + 15 + 4 + 4 + 7 + 5 + 9 + 7 + 16 + 8 + 24 + 32 + 25;
 
     rv_case #(0, 1, "data", "rdy_vld data X while vld, twice") rv0 (clk);
     rv_case #(1, 0, "", "rdy_vld data X while !vld") rv1 (clk);
@@ -1198,6 +1201,7 @@ module xcheck_tb;
     ahb_case #(21, 1, "hsel", "ahb reset released before a clock edge") ahb21 (clk);
     ahb_case #(22, 1, "hwdata", "ahb hwdata X in a write's wait state") ahb22 (clk);
     ahb_case #(23, 0, "", "ahb hwdata X in a BUSY or IDLE data phase with hwrite high") ahb23 (clk);
+    ahb_case #(24, 1, "hreadyout", "ahb hreadyout X") ahb24 (clk);
 
     initial begin
         $display("XC_CASES %0d", CASES);

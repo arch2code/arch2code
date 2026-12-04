@@ -321,7 +321,7 @@ private:
         s.prot = pins.hprot.read().to_uint();
         s.lock = pins.hmastlock.read();
         s.wdata = pins.hwdata.read().to_uint64();
-        s.rdy = pins.hready.read();
+        s.rdy = pins.hreadyout.read();
         s.rdata = pins.hrdata.read().to_uint64();
         s.resp = pins.hresp.read();
         return s;
@@ -732,8 +732,9 @@ private:
 };
 
 // Pin-level manager for ahb_src_bfm. It presents one script item per accepted
-// cycle and holds every output while hready is low, unless `change` makes it
-// change one thing at the first edge that finds hready low.
+// cycle and holds every output while hreadyout is low, unless `change` makes it
+// change one thing at the first edge that finds hreadyout low. It returns
+// hreadyout on hready, as a manager on a point-to-point link does.
 enum heldChange { HOLD_ALL, CHANGE_WDATA, CHANGE_ADDR, RAISE_XFER };
 class pinMgr : public sc_module
 {
@@ -745,6 +746,8 @@ public:
         : sc_module(n), pins(p), script(std::move(s)), change(c)
     {
         SC_THREAD(run);
+        SC_METHOD(tieReady);
+        sensitive << pins.hreadyout;
     }
 
 private:
@@ -755,6 +758,8 @@ private:
     size_t next = 0;
 
     const beat *pick() { return next < script.size() ? &script[next++] : &idleBeat; }
+
+    void tieReady() { pins.hready = pins.hreadyout.read(); }
 
     void drive(const beat &b)
     {
@@ -789,7 +794,7 @@ private:
         bool changed = false;
         while (true) {
             wait(clk.posedge_event());
-            if (!pins.hready.read()) {
+            if (!pins.hreadyout.read()) {
                 if (change != HOLD_ALL && !changed) {
                     changed = true;
                     if (change == CHANGE_WDATA) pins.hwdata = VD(dp->data + 1);
@@ -809,8 +814,9 @@ private:
     }
 };
 
-// Pin-level subordinate for ahb_dst_bfm. Each accepted transfer gets its
-// scripted wait cycles, then OKAY or the two-cycle ERROR. A read returns what
+// Pin-level subordinate for ahb_dst_bfm. It takes a transfer on its hready
+// input, so it relies on the BFM returning hreadyout there. Each accepted
+// transfer gets its scripted wait cycles, then OKAY or the two-cycle ERROR. A read returns what
 // the completed writes before it stored.
 class pinSub : public sc_module
 {
@@ -837,7 +843,7 @@ private:
 
     void drive(bool rdy, bool resp, uint32_t rdata)
     {
-        pins.hready = rdy;
+        pins.hreadyout = rdy;
         pins.hresp = resp;
         pins.hrdata = VD(rdata);
     }
@@ -859,7 +865,7 @@ private:
                 log.push_back({dpAddr, dpWrite ? wdata : 0, dpWrite, dpError});
                 dpValid = false;
             }
-            if (curReady && pins.hsel.read() && isXferTrans(pins.htrans.read().to_uint())) {
+            if (pins.hready.read() && pins.hsel.read() && isXferTrans(pins.htrans.read().to_uint())) {
                 dpValid = true;
                 dpWrite = pins.hwrite.read();
                 dpAddr = uint32_t(pins.haddr.read().to_uint64());
@@ -1168,6 +1174,7 @@ private:
         pins.hmastlock = r.lock;
         pins.hwdata = VD(r.wdata);
         pins.hready = r.rdy;
+        pins.hreadyout = r.rdy;
         pins.hrdata = VD(0);
         pins.hresp = r.resp;
     }
@@ -2205,8 +2212,8 @@ static void checkRespDataDefined(const std::string &what)
     r->~ahbRespSt<P>();
 }
 
-// A subordinate that holds hready low for ten cycles after it takes a write,
-// with reset asserted during those cycles. The subordinate drives hready high
+// A subordinate that holds hreadyout low for ten cycles after it takes a write,
+// with reset asserted during those cycles. The subordinate drives hreadyout high
 // in reset, so ahb_dst_bfm must assert rather than complete the write.
 class resetMidTransfer : public sc_module
 {
@@ -2268,7 +2275,7 @@ private:
     }
     void subordinate()
     {
-        pins.hready = true;
+        pins.hreadyout = true;
         pins.hresp = false;
         pins.hrdata = VD(0);
         bool pending = false;
@@ -2277,16 +2284,16 @@ private:
             wait(clk.posedge_event());
             if (!rst_n.read()) {
                 pending = false;
-                pins.hready = true;
+                pins.hreadyout = true;
                 continue;
             }
             if (pending && ++waits == 10) {
-                pins.hready = true;
+                pins.hreadyout = true;
                 pending = false;
             } else if (!pending && pins.hsel.read() && isXferTrans(pins.htrans.read().to_uint())) {
                 pending = true;
                 waits = 0;
-                pins.hready = false;
+                pins.hreadyout = false;
                 accepted.notify(SC_ZERO_TIME);
             }
         }

@@ -7,8 +7,11 @@ answers.
 
 A transfer starts on HSEL & HTRANS[1] & HREADY, so NONSEQ and SEQ each start a
 single transfer at the address they carry, and IDLE and BUSY get the
-zero-wait OKAY the protocol requires. An error is the two-cycle response:
-HRESP high with HREADYOUT low, then HRESP high with HREADYOUT high.
+zero-wait OKAY the protocol requires. HBURST, HPROT and HMASTLOCK are ignored.
+An error is the two-cycle response: HRESP high with HREADYOUT low, then HRESP
+high with HREADYOUT high. The router drives each child a SINGLE NONSEQ,
+unlocked, with HPROT 4'b0011 (data, privileged), as the SystemC register-bus
+calls on ahb_channel do.
 """
 
 from jinja2 import Template
@@ -108,6 +111,9 @@ assign {{ child }}.htrans = {{ child }}_aphase ? 2'b10 : 2'b00;
 assign {{ child }}.haddr  = haddr_q;
 assign {{ child }}.hwrite = hwrite_q;
 assign {{ child }}.hsize  = hsize_q;
+assign {{ child }}.hburst = 3'b000;
+assign {{ child }}.hprot  = 4'b0011;
+assign {{ child }}.hmastlock = 1'b0;
 assign {{ child }}.hwdata = hwdata_q;
 assign {{ child }}.hready = {{ child }}.hreadyout;
 """

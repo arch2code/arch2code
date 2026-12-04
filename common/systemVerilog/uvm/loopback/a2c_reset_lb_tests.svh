@@ -537,7 +537,7 @@
         ahb_vif_t     ahb_vif;
         int unsigned  resets;
         // At each reset's first sampled edge: enable, arvalid, awvalid, psel,
-        // ahb hsel, hready and hmastlock.
+        // ahb hsel, hreadyout and hmastlock.
         bit           pins_at_reset[7];
         // hmastlock was high on a clock in reset or at its release.
         bit           locked_in_reset;
@@ -674,7 +674,7 @@
             return it;
         endfunction
 
-        protected task ahb_case(ahb_item_t first, ahb_item_t it, int unsigned lead, bit hsel, bit hready, bit hmastlock,
+        protected task ahb_case(ahb_item_t first, ahb_item_t it, int unsigned lead, bit hsel, bit hreadyout, bit hmastlock,
                                 string what);
             lb_reset_held_ahb_seq seq = lb_reset_held_ahb_seq::type_id::create("ahb_seq");
             seq.first   = first;
@@ -683,7 +683,7 @@
             seq.lead    = lead;
             run_case(seq, ahb_master.sqr, what);
             want_pin(4, hsel, "hsel", what);
-            want_pin(5, hready, "hready", what);
+            want_pin(5, hreadyout, "hreadyout", what);
             want_pin(6, hmastlock, "hmastlock", what);
             if (seq.rsp == null || seq.rsp.hresp != AHB_ERROR) begin
                 `uvm_error("LB_RESET", $sformatf("%s: the read did not return with ERROR", what))
@@ -700,7 +700,7 @@
                 forever begin
                     clk_vif.wait_reset_assert();
                     pins_at_reset = '{mem_vif.enable === 1'b1, axr_vif.arvalid === 1'b1, axw_vif.awvalid === 1'b1,
-                                      apb_vif.psel === 1'b1, ahb_vif.hsel === 1'b1, ahb_vif.hready === 1'b1,
+                                      apb_vif.psel === 1'b1, ahb_vif.hsel === 1'b1, ahb_vif.hreadyout === 1'b1,
                                       ahb_vif.hmastlock === 1'b1};
                     resets++;
                     do begin

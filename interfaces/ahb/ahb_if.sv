@@ -1,6 +1,7 @@
 // AMBA AHB-Lite Protocol, one manager and one subordinate on a point-to-point link.
-// The subordinate drives a single hready. A subordinate with separate HREADY and
-// HREADYOUT pins ties them together in its own wrapper.
+// The src end is the manager with its decoder and response mux, so it drives hsel
+// and the subordinate's hready input. With one subordinate on the link it drives
+// hready = hreadyout.
 interface ahb_if #(
         parameter type addr_t = logic [31:0],
         parameter type data_t = logic [31:0]
@@ -18,20 +19,21 @@ interface ahb_if #(
 
     // Data phase
     data_t          hwdata;
-    logic           hready;
+    logic           hready;    // into the subordinate
+    logic           hreadyout; // from the subordinate
     data_t          hrdata;
     logic           hresp; // one ERROR, zero OKAY
 
     // Source
     modport src (
-        output haddr, hsel, htrans, hwrite, hsize, hburst, hprot, hmastlock, hwdata,
-        input  hready, hrdata, hresp
+        output haddr, hsel, htrans, hwrite, hsize, hburst, hprot, hmastlock, hwdata, hready,
+        input  hreadyout, hrdata, hresp
     );
 
     // Destination
     modport dst (
-        input  haddr, hsel, htrans, hwrite, hsize, hburst, hprot, hmastlock, hwdata,
-        output hready, hrdata, hresp
+        input  haddr, hsel, htrans, hwrite, hsize, hburst, hprot, hmastlock, hwdata, hready,
+        output hreadyout, hrdata, hresp
     );
 
 endinterface : ahb_if

@@ -1,9 +1,14 @@
+# AHB-Lite between one manager and one subordinate. The src end is the manager
+# with its decoder and response mux, so it drives hsel and the subordinate's
+# hready input, which on this point-to-point link it ties to hreadyout.
 
 interface_defs:
   ahb :
     timing: elastic
     backpressure: { default: true, overridable: false }
     uvmAgent: true
+    addressBus : true
+    svRegBusFrontEnd : ahb
     parameters :
       addr_t : { datatype : struct }
       data_t : { datatype : struct }
@@ -18,15 +23,16 @@ interface_defs:
       hmastlock : bool
       hwdata : data_t
       hready : bool
+      hreadyout : bool
       hrdata : data_t
       hresp : bool
     modports :
       src :
-        inputs : ['hready', 'hrdata', 'hresp']
-        outputs: ['haddr', 'hsel', 'htrans', 'hwrite', 'hsize', 'hburst', 'hprot', 'hmastlock', 'hwdata']
+        inputs : ['hreadyout', 'hrdata', 'hresp']
+        outputs: ['haddr', 'hsel', 'htrans', 'hwrite', 'hsize', 'hburst', 'hprot', 'hmastlock', 'hwdata', 'hready']
       dst :
-        inputs : ['haddr', 'hsel', 'htrans', 'hwrite', 'hsize', 'hburst', 'hprot', 'hmastlock', 'hwdata']
-        outputs: ['hready', 'hrdata', 'hresp']
+        inputs : ['haddr', 'hsel', 'htrans', 'hwrite', 'hsize', 'hburst', 'hprot', 'hmastlock', 'hwdata', 'hready']
+        outputs: ['hreadyout', 'hrdata', 'hresp']
     sc_channel :
       type : 'ahb'
       multicycle_types : []
