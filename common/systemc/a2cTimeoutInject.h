@@ -15,42 +15,59 @@
 // object fails the run at once. A pattern that matches several objects places
 // an independent injection on each.
 //
+// Selectors count waits (a2cTimeout::start()) at the site. From now means
+// that a wait running at the site when the injection is placed is the first;
+// if that wait is the one selected, it times out at once. A later wait is
+// decided when it starts.
+//
+// One wait takes at most one injection, the oldest placed that it matches. An
+// nth() or atWait() injection that a wait cannot take because an older one
+// took it moves to the next wait.
+//
 // An injection still pending at the end of the run fails it unless clear()
-// withdrew it. A sticky() or every() injection fails it only if no call took it.
+// withdrew it. A sticky() or every() injection fails it only if no wait took it.
 namespace a2cTimeoutInject {
 
-// Site wildcard: the injection is judged against calls at any site of the
-// object, and n-th call counts calls at any site.
+// Site wildcard. An injection at ANY_SITE is judged against waits at any site
+// of the object, and n-th wait counts waits at any site. An expectNone() at
+// ANY_SITE guards every site of the object.
 constexpr int ANY_SITE = INT_MIN;
 
 struct when
 {
-    enum kind_t { NTH, AT_CALL, TIMES, STICKY, EVERY };
+    enum kind_t { NTH, AT_WAIT, TIMES, STICKY, EVERY };
     kind_t kind;
     uint64_t n;
 };
-// The n-th call at the site from now. The default is nth(1), the next call.
+// The n-th wait at the site from now. The default, nth(1), is the running
+// wait, or the next wait if none runs.
 when nth(uint64_t n);
-// Call k at the site since the start of simulation.
-when atCall(uint64_t k);
-// The next n calls.
+// Wait k at the site since the start of simulation. A wait already ended, or
+// one not running whose number is already counted, fails at once.
+when atWait(uint64_t k);
+// The next n waits.
 when times(uint64_t n);
-// Every call until clear().
+// Every wait until clear().
 when sticky();
-// Every n-th call from now until clear().
+// Every n-th wait from now until clear().
 when every(uint64_t n);
 
 void inject(const std::string &pattern, int site = 0, when w = nth(1));
-// Each call at any site times out with probability p. The answers depend only
-// on the seed and the order of the calls.
+// Each wait started at any site times out with probability p. Each matched
+// object draws from its own stream, seeded from the seed and the object's
+// name, so the answers depend only on those and on the order of its waits. A
+// wait already running is not decided.
 void injectRandom(const std::string &pattern, double p, uint64_t seed);
-// No call at the site may time out. An injection there fails the run.
+// No wait at the site may time out. An injection placed there, or a timeout
+// there from an ANY_SITE or random injection, fails the run.
 void expectNone(const std::string &pattern, int site = 0);
 // True while an injection placed at the site is still active: not yet taken,
 // or sticky() / every() and not cleared. ANY_SITE finds ANY_SITE injections.
 // injectRandom() settings are not counted.
 bool pending(const std::string &pattern, int site = 0);
-// Withdraws every injection, random setting and expectNone() on the objects.
+// Withdraws every test control on the matching objects: injections, random
+// settings and expectNone() guards. Tests in one run share the objects, so a
+// test clears what it placed.
 void clear(const std::string &pattern);
 // The objects the pattern matches, in name order.
 std::vector<a2cTimeout *> match(const std::string &pattern);

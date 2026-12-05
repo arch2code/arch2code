@@ -15,15 +15,13 @@ struct injection
     a2cTimeout *obj = nullptr;
     int site = 0;
     when w = {when::NTH, 1};
-    // Calls counted at the site (or at any site) when the injection was placed.
+    // Waits counted at the site (or at any site) before the first wait the
+    // injection counts from.
     uint64_t base = 0;
     uint64_t taken = 0;
     bool random = false;
     double p = 0;
     std::mt19937_64 rng;
-    // A random injection draws the answer for the next call ahead of it, so
-    // event() can announce a timeout before the call that takes it.
-    bool nextYes = false;
 };
 
 struct guard
@@ -38,7 +36,7 @@ struct injectState
     std::vector<guard> guards;
 };
 
-bool decide(const a2cTimeout &obj, int site, uint64_t callAtSite);
+bool decide(const a2cTimeout &obj, int site, uint64_t waitAtSite);
 std::string report(void);
 void status(void);
 
@@ -60,39 +58,44 @@ std::string siteName(int site)
     return site == ANY_SITE ? std::string("ANY_SITE") : std::format("site {}", site);
 }
 
+std::string selector(when w)
+{
+    switch (w.kind) {
+        case when::NTH: return std::format("nth({})", w.n);
+        case when::AT_WAIT: return std::format("atWait({})", w.n);
+        case when::TIMES: return std::format("times({})", w.n);
+        case when::STICKY: return "sticky()";
+        case when::EVERY: return std::format("every({})", w.n);
+    }
+    return "";
+}
+
 std::string describe(const injection &inj)
 {
-    std::string how;
-    if (inj.random) {
-        how = std::format("random p={}", inj.p);
-    } else {
-        switch (inj.w.kind) {
-            case when::NTH: how = std::format("nth({})", inj.w.n); break;
-            case when::AT_CALL: how = std::format("atCall({})", inj.w.n); break;
-            case when::TIMES: how = std::format("times({})", inj.w.n); break;
-            case when::STICKY: how = "sticky()"; break;
-            case when::EVERY: how = std::format("every({})", inj.w.n); break;
-        }
-    }
-    return std::format("{} {} {} placed after call {}, taken {}", inj.obj->name(), siteName(inj.site), how, inj.base, inj.taken);
+    std::string how = inj.random ? std::format("random p={}", inj.p) : selector(inj.w);
+    return std::format("{} {} {} counted from wait {}, taken {}", inj.obj->name(), siteName(inj.site), how, inj.base + 1, inj.taken);
 }
 
-uint64_t callsSoFar(const injection &inj)
+uint64_t waitsSoFar(const injection &inj)
 {
-    return inj.site == ANY_SITE ? inj.obj->callsAnySite() : inj.obj->calls(inj.site);
+    return inj.site == ANY_SITE ? inj.obj->waitsAnySite() : inj.obj->waits(inj.site);
 }
 
-// Whether the call with index idx (at the injection's site, or at any site
-// for ANY_SITE) takes the injection. Calls after base are consecutive, so
-// TIMES needs only the count already taken.
+bool runningAtSite(const injection &inj)
+{
+    return inj.obj->state() == a2cTimeout::RUNNING && (inj.site == ANY_SITE || inj.obj->site() == inj.site);
+}
+
+// Whether wait idx (at the injection's site, or at any site for ANY_SITE)
+// takes a non-random injection when no older injection took the wait. NTH and
+// AT_WAIT take the first such wait at or after their target, so one an older
+// injection blocked moves to the next wait. Waits after base are consecutive,
+// so TIMES needs only the count already taken.
 bool takes(const injection &inj, uint64_t idx)
 {
-    if (inj.random) {
-        return inj.nextYes;
-    }
     switch (inj.w.kind) {
-        case when::NTH: return idx == inj.base + inj.w.n;
-        case when::AT_CALL: return idx == inj.w.n;
+        case when::NTH: return idx >= inj.base + inj.w.n;
+        case when::AT_WAIT: return idx >= inj.w.n;
         case when::TIMES: return inj.taken < inj.w.n;
         case when::STICKY: return true;
         case when::EVERY: return (idx - inj.base) % inj.w.n == 0;
@@ -107,15 +110,15 @@ bool finished(const injection &inj)
     }
     switch (inj.w.kind) {
         case when::NTH:
-        case when::AT_CALL: return inj.taken >= 1;
+        case when::AT_WAIT: return inj.taken >= 1;
         case when::TIMES: return inj.taken >= inj.w.n;
         default: return false;
     }
 }
 
 // sticky() and every() stay until clear(), so only a never-taken one is lost.
-// A random injection asks for no particular call, so it is never lost.
-bool neverTaken(const injection &inj)
+// A random injection asks for no particular wait, so it is never lost.
+bool lost(const injection &inj)
 {
     if (inj.random) {
         return false;
@@ -133,27 +136,34 @@ bool draw(injection &inj)
     return static_cast<double>(inj.rng() >> 11) * 0x1.0p-53 < inj.p;
 }
 
-void notifyIfReady(a2cTimeout *obj)
+// 64-bit FNV-1a, so each object matched by one injectRandom() gets its own
+// stream from the same seed.
+uint64_t fnv1a(const char *s)
 {
-    for (const injection &inj : state().injections) {
-        if (inj.obj == obj && takes(inj, callsSoFar(inj) + 1)) {
-            obj->event().notify(SC_ZERO_TIME);
-            return;
-        }
+    uint64_t h = 0xcbf29ce484222325ULL;
+    for (; *s; s++) {
+        h = (h ^ static_cast<unsigned char>(*s)) * 0x100000001b3ULL;
     }
+    return h;
 }
 
 bool guarded(const a2cTimeout *obj, int site)
 {
     for (const guard &g : state().guards) {
-        if (g.obj == obj && g.site == site) {
+        if (g.obj == obj && (g.site == site || g.site == ANY_SITE)) {
             return true;
         }
     }
     return false;
 }
 
-bool decide(const a2cTimeout &obj, int site, uint64_t callAtSite)
+void failIfGuarded(const a2cTimeout &obj, int site)
+{
+    Q_ASSERT_CTX(!guarded(&obj, site), "a2cTimeout", std::format("{} {} timed out under expectNone", obj.name(), siteName(site)));
+}
+
+// Decides a wait as it starts.
+bool decide(const a2cTimeout &obj, int site, uint64_t waitAtSite)
 {
     injectState &s = state();
     bool timedOut = false;
@@ -161,45 +171,39 @@ bool decide(const a2cTimeout &obj, int site, uint64_t callAtSite)
         if (inj.obj != &obj || (inj.site != ANY_SITE && inj.site != site)) {
             continue;
         }
-        uint64_t idx = inj.site == ANY_SITE ? obj.callsAnySite() : callAtSite;
-        if (takes(inj, idx)) {
+        uint64_t idx = inj.site == ANY_SITE ? obj.waitsAnySite() : waitAtSite;
+        // A random injection draws once per wait, taken or not.
+        bool yes = inj.random ? draw(inj) : takes(inj, idx);
+        if (yes && !timedOut) {
             timedOut = true;
             inj.taken++;
         }
-        if (inj.random) {
-            inj.nextYes = draw(inj);
-        }
     }
     std::erase_if(s.injections, finished);
-    if (timedOut && guarded(&obj, site)) {
-        Q_ASSERT_CTX(false, "a2cTimeout", std::format("{} {} timed out under expectNone", obj.name(), siteName(site)));
+    if (timedOut) {
+        failIfGuarded(obj, site);
     }
-    notifyIfReady(a2cTimeout::registry().at(obj.name()));
     return timedOut;
 }
 
+// Lists only the injections that fail the run.
 std::string report(void)
 {
-    injectState &s = state();
-    if (s.injections.empty()) {
-        return "";
-    }
-    std::string out = "a2cTimeout injections left at end of run:\n";
-    const injection *firstLost = nullptr;
-    uint64_t lost = 0;
-    for (const injection &inj : s.injections) {
-        bool isLost = neverTaken(inj);
-        out += std::format("  {}{}\n", describe(inj), isLost ? " NEVER TAKEN" : "");
-        if (isLost) {
-            lost++;
-            if (firstLost == nullptr) {
-                firstLost = &inj;
+    std::string out;
+    const injection *first = nullptr;
+    uint64_t count = 0;
+    for (const injection &inj : state().injections) {
+        if (lost(inj)) {
+            out += std::format("a2cTimeout injection never taken: {}\n", describe(inj));
+            count++;
+            if (first == nullptr) {
+                first = &inj;
             }
         }
     }
     // A run that has already failed keeps its first failure as the verdict.
-    if (lost != 0 && errorCode::getExitCode() <= 0) {
-        Q_ASSERT_CTX(false, "a2cTimeout", std::format("{} injection(s) never taken, first: {}", lost, describe(*firstLost)));
+    if (count != 0 && errorCode::getExitCode() <= 0) {
+        Q_ASSERT_CTX(false, "a2cTimeout", std::format("{} injection(s) never taken, first: {}", count, describe(*first)));
     }
     return out;
 }
@@ -243,7 +247,7 @@ bool glob(const char *p, const char *s)
 } // namespace
 
 when nth(uint64_t n) { return {when::NTH, n}; }
-when atCall(uint64_t k) { return {when::AT_CALL, k}; }
+when atWait(uint64_t k) { return {when::AT_WAIT, k}; }
 when times(uint64_t n) { return {when::TIMES, n}; }
 when sticky() { return {when::STICKY, 0}; }
 when every(uint64_t n) { return {when::EVERY, n}; }
@@ -266,18 +270,29 @@ std::vector<a2cTimeout *> match(const std::string &pattern)
 void inject(const std::string &pattern, int site, when w)
 {
     injectState &s = state();
-    Q_ASSERT_CTX(w.n != 0 || w.kind == when::STICKY, "a2cTimeout", std::format("inject on {}: a count of 0 never times out", pattern));
+    Q_ASSERT_CTX(w.n != 0 || w.kind == when::STICKY, "a2cTimeout", std::format("inject on {}: {} never times out", pattern, selector(w)));
     for (a2cTimeout *obj : match(pattern)) {
-        Q_ASSERT_CTX(!guarded(obj, site), "a2cTimeout", std::format("inject on {} {} under expectNone", obj->name(), siteName(site)));
+        Q_ASSERT_CTX(site == ANY_SITE || !guarded(obj, site), "a2cTimeout",
+                     std::format("inject on {} {} under expectNone", obj->name(), siteName(site)));
         injection inj;
         inj.obj = obj;
         inj.site = site;
         inj.w = w;
-        inj.base = callsSoFar(inj);
-        Q_ASSERT_CTX(w.kind != when::AT_CALL || w.n > inj.base, "a2cTimeout",
-                     std::format("inject on {} {}: atCall({}) is already past, {} calls made", obj->name(), siteName(site), w.n, inj.base));
-        s.injections.push_back(inj);
-        notifyIfReady(obj);
+        bool running = runningAtSite(inj);
+        uint64_t current = waitsSoFar(inj);
+        inj.base = running ? current - 1 : current;
+        Q_ASSERT_CTX(w.kind != when::AT_WAIT || w.n > inj.base, "a2cTimeout",
+                     std::format("inject on {} {}: atWait({}) is already past, {} waits started{}", obj->name(), siteName(site), w.n,
+                                 current, running ? "" : ", none running"));
+        // The running wait has taken no injection, or it would have timed out.
+        if (running && takes(inj, current)) {
+            failIfGuarded(*obj, obj->site());
+            obj->timeOutNow();
+            inj.taken++;
+        }
+        if (!finished(inj)) {
+            s.injections.push_back(inj);
+        }
     }
 }
 
@@ -289,13 +304,11 @@ void injectRandom(const std::string &pattern, double p, uint64_t seed)
         injection inj;
         inj.obj = obj;
         inj.site = ANY_SITE;
-        inj.base = callsSoFar(inj);
+        inj.base = waitsSoFar(inj);
         inj.random = true;
         inj.p = p;
-        inj.rng.seed(seed);
-        inj.nextYes = draw(inj);
+        inj.rng.seed(seed ^ fnv1a(obj->name()));
         s.injections.push_back(inj);
-        notifyIfReady(obj);
     }
 }
 
@@ -304,7 +317,7 @@ void expectNone(const std::string &pattern, int site)
     injectState &s = state();
     for (a2cTimeout *obj : match(pattern)) {
         for (const injection &inj : s.injections) {
-            Q_ASSERT_CTX(!(inj.obj == obj && !inj.random && inj.site == site), "a2cTimeout",
+            Q_ASSERT_CTX(!(inj.obj == obj && !inj.random && (inj.site == site || site == ANY_SITE)), "a2cTimeout",
                          std::format("expectNone on {} {} with an injection pending there", obj->name(), siteName(site)));
         }
         s.guards.push_back({obj, site});
