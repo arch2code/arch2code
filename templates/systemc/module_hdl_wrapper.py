@@ -54,8 +54,8 @@ def sec_reset_decl(args, prj, data):
 def sec_reset_ctor_init(args, prj, data):
     # A2C_HDL_RESET_BORN, defined above the class. Verilator: born
     # released, so the driver's first write(false) is a real negedge, which
-    # Verilator's async-reset processes need to see. VCS / Xcelium: born
-    # asserted, so no flop is clocked while its asynchronous reset is
+    # Verilator's async-reset processes need to see. VCS / Xcelium / Questa:
+    # born asserted, so no flop is clocked while its asynchronous reset is
     # still X.
     return ',\n'.join(f'{row["reset"]}("{row["reset"]}", A2C_HDL_RESET_BORN)' for row in data['wrapperResets'])
 
@@ -283,7 +283,7 @@ def render_sc(args, prj, data):
             sec_clock_decl=sec_clock_decl(args, prj, data),
             sec_clock_half_decl=sec_clock_half_decl(args, prj, data),
             # A2C_HDL_CLOCK_START, defined above the class: high under Verilator,
-            # low under VCS / Xcelium.
+            # low under VCS / Xcelium / Questa.
             sec_clock_start=sec_clock_start(args, prj, data, 'A2C_HDL_CLOCK_START'),
             sec_clock_threads=sec_clock_threads(args, prj, data),
             sec_clock_gens=sec_clock_gens(args, prj, data),
@@ -318,7 +318,8 @@ def render_sc(args, prj, data):
                         basemodule=basemodule,
                         dut_header=concrete['dutHeader'],
                         vcs_dut_header=concrete['vcsDutHeader'],
-                        xcelium_dut_header=concrete['xceliumDutHeader']))
+                        xcelium_dut_header=concrete['xceliumDutHeader'],
+                        questa_dut_header=concrete['questaDutHeader']))
 
     # ports blaster
     mp_sig = dict()
@@ -363,6 +364,8 @@ import {{basemodule}};
 #include "{{vcs_dut_header}}"
 #elif defined(XCELIUM_DUT)
 #include "{{xcelium_dut_header}}"
+#elif defined(QUESTA_DUT)
+#include "{{questa_dut_header}}"
 #else
 #include "{{dut_header}}"
 #endif
@@ -378,7 +381,7 @@ sec_hdl_sc_wrapper_class_template = """\
 // start the clocks low with the resets asserted, so no flop sees a clock edge
 // at time 0 while its reset is X; Verilator keeps a rising clock edge and a
 // reset negedge at time 0, which its 2-state flops need to be reset then.
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
 #define A2C_HDL_CLOCK_START false
 #define A2C_HDL_RESET_BORN false
 #else
@@ -393,7 +396,7 @@ class {{sc_wrapper_class}}: public sc_module, public blockBase, public {{blockna
 public:
 {%- if not is_template %}
 
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
     {{concrete_sv_module}} *dut_hdl;
 #else
     {{concrete_dut_class}} *dut_hdl;
@@ -423,7 +426,7 @@ public:
         {{ sec_ctor_init | indent(8) }}{% endif %}
     {
 {%- if not is_template %}
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
         dut_hdl = new {{concrete_sv_module}}("dut_hdl");
 #else
         dut_hdl = new {{concrete_dut_class}}("dut_hdl");

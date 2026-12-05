@@ -1453,14 +1453,14 @@ def check_reset_signal_per_reset(emitted):
                  'rstPico_n("rstPico_n", A2C_HDL_RESET_BORN)'):
         _expect(text, init, "a reset is born released under Verilator (the "
                 "driver's first assertion is a real negedge) and asserted "
-                "under VCS / Xcelium", 'fastProd SC wrapper')
+                "under VCS / Xcelium / Questa", 'fastProd SC wrapper')
     return True
 
 
 def check_time_zero_levels_per_simulator(emitted):
-    """Each input clock starts at A2C_HDL_CLOCK_START. VCS and Xcelium start the
-    clocks low and the resets asserted, so no 4-state flop is clocked at time 0
-    while its reset is X. Verilator keeps a rising edge and a reset negedge at
+    """Each input clock starts at A2C_HDL_CLOCK_START. VCS, Xcelium and Questa
+    start the clocks low and the resets asserted, so no 4-state flop is clocked
+    at time 0 while its reset is X. Verilator keeps a rising edge and a reset negedge at
     time 0, which its 2-state flops need to be reset then."""
     text = emitted['verif/fastProd_hdl_sc_wrapper.h']
     for clock in ('clk', 'clkSlow', 'clkPico'):
@@ -1470,15 +1470,16 @@ def check_time_zero_levels_per_simulator(emitted):
         _refute(text, f'{clock}.write(true);', 'a clock starts at '
                 'A2C_HDL_CLOCK_START, not high under every simulator',
                 'fastProd SC wrapper')
-    block = ('#if defined(VCS_DUT) || defined(XCELIUM_DUT)\n'
+    block = ('#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)\n'
              '#define A2C_HDL_CLOCK_START false\n'
              '#define A2C_HDL_RESET_BORN false\n'
              '#else\n'
              '#define A2C_HDL_CLOCK_START true\n'
              '#define A2C_HDL_RESET_BORN true\n'
              '#endif\n')
-    _expect(text, block, 'VCS and Xcelium start clocks low and resets asserted; '
-            'Verilator starts clocks high and resets released', 'fastProd SC wrapper')
+    _expect(text, block, 'VCS, Xcelium and Questa start clocks low and resets '
+            'asserted; Verilator starts clocks high and resets released',
+            'fastProd SC wrapper')
     if text.index(block) > text.index(': public sc_module, public blockBase'):
         raise AssertionError("fastProd SC wrapper must define the time-0 macros "
                              "before the class that uses them")
