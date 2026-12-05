@@ -32,7 +32,10 @@ public:
     // True while the current wait has timed out. Asking changes nothing.
     bool isTimeOut() const { return m_state == TIMED_OUT; }
     // Notified once per timeout, in the next delta after the wait times out.
-    // A start() or stop() before then withdraws the notification.
+    // A start() or stop() before then withdraws the notification. A timeout
+    // decided at start() is notified in the next delta too, so a process that
+    // waits on event() right after start() wakes; one that blocks on anything
+    // else between start() and that wait must check isTimeOut() first.
     sc_core::sc_event &event() { return m_event; }
 
     // Testbench only. A model never calls these.

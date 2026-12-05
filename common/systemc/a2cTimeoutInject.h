@@ -24,8 +24,9 @@
 // nth() or atWait() injection that a wait cannot take because an older one
 // took it moves to the next wait.
 //
-// An injection still pending at the end of the run fails it unless clear()
-// withdrew it. A sticky() or every() injection fails it only if no wait took it.
+// An injection left untaken at the end of the run fails it unless clear()
+// withdrew it: nth() and atWait() not taken, times(n) taken fewer than n
+// times, sticky() or every() taken by no wait.
 namespace a2cTimeoutInject {
 
 // Site wildcard. An injection at ANY_SITE is judged against waits at any site
@@ -42,8 +43,8 @@ struct when
 // The n-th wait at the site from now. The default, nth(1), is the running
 // wait, or the next wait if none runs.
 when nth(uint64_t n);
-// Wait k at the site since the start of simulation. A wait already ended, or
-// one not running whose number is already counted, fails at once.
+// Wait k at the site since the start of simulation. Fails at once if wait k
+// has already started and is not the running wait.
 when atWait(uint64_t k);
 // The next n waits.
 when times(uint64_t n);

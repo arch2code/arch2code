@@ -4,6 +4,7 @@
 #include "q_assert.h"
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <random>
 
 namespace a2cTimeoutInject {
@@ -21,7 +22,8 @@ struct injection
     uint64_t taken = 0;
     bool random = false;
     double p = 0;
-    std::mt19937_64 rng;
+    // Set for a random injection only.
+    std::optional<std::mt19937_64> rng;
 };
 
 struct guard
@@ -72,8 +74,10 @@ std::string selector(when w)
 
 std::string describe(const injection &inj)
 {
-    std::string how = inj.random ? std::format("random p={}", inj.p) : selector(inj.w);
-    return std::format("{} {} {} counted from wait {}, taken {}", inj.obj->name(), siteName(inj.site), how, inj.base + 1, inj.taken);
+    if (inj.random) {
+        return std::format("{} {} random p={}, taken {}", inj.obj->name(), siteName(inj.site), inj.p, inj.taken);
+    }
+    return std::format("{} {} {} counted from wait {}, taken {}", inj.obj->name(), siteName(inj.site), selector(inj.w), inj.base + 1, inj.taken);
 }
 
 uint64_t waitsSoFar(const injection &inj)
@@ -133,7 +137,7 @@ bool draw(injection &inj)
 {
     // The top 53 bits as a double in [0, 1); mt19937_64's output is fixed by
     // the C++ standard, so the answers are the same on every platform.
-    return static_cast<double>(inj.rng() >> 11) * 0x1.0p-53 < inj.p;
+    return static_cast<double>((*inj.rng)() >> 11) * 0x1.0p-53 < inj.p;
 }
 
 // 64-bit FNV-1a, so each object matched by one injectRandom() gets its own
@@ -194,7 +198,7 @@ std::string report(void)
     uint64_t count = 0;
     for (const injection &inj : state().injections) {
         if (lost(inj)) {
-            out += std::format("a2cTimeout injection never taken: {}\n", describe(inj));
+            out += std::format("a2cTimeout injection left untaken: {}\n", describe(inj));
             count++;
             if (first == nullptr) {
                 first = &inj;
@@ -203,7 +207,7 @@ std::string report(void)
     }
     // A run that has already failed keeps its first failure as the verdict.
     if (count != 0 && errorCode::getExitCode() <= 0) {
-        Q_ASSERT_CTX(false, "a2cTimeout", std::format("{} injection(s) never taken, first: {}", count, describe(*first)));
+        Q_ASSERT_CTX(false, "a2cTimeout", std::format("{} injection(s) left untaken, first: {}", count, describe(*first)));
     }
     return out;
 }
@@ -304,10 +308,9 @@ void injectRandom(const std::string &pattern, double p, uint64_t seed)
         injection inj;
         inj.obj = obj;
         inj.site = ANY_SITE;
-        inj.base = waitsSoFar(inj);
         inj.random = true;
         inj.p = p;
-        inj.rng.seed(seed ^ fnv1a(obj->name()));
+        inj.rng.emplace(seed ^ fnv1a(obj->name()));
         s.injections.push_back(inj);
     }
 }
