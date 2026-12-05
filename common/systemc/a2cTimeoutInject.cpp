@@ -151,6 +151,20 @@ uint64_t fnv1a(const char *s)
     return h;
 }
 
+// The name the registry holds, which a Tandem copy shares with a run
+// without Tandem.
+const std::string &registryName(const a2cTimeout *obj)
+{
+    for (auto &[name, o] : a2cTimeout::registry()) {
+        if (o == obj) {
+            return name;
+        }
+    }
+    Q_ASSERT_CTX(false, "a2cTimeout", std::format("{} is not in the registry", obj->name()));
+    static const std::string none;
+    return none;
+}
+
 bool guarded(const a2cTimeout *obj, int site)
 {
     for (const guard &g : state().guards) {
@@ -169,6 +183,8 @@ void failIfGuarded(const a2cTimeout &obj, int site)
 // Decides a wait as it starts.
 bool decide(const a2cTimeout &obj, int site, uint64_t waitAtSite)
 {
+    // Injections name registered objects only, and a replaying copy is not one.
+    Q_ASSERT_CTX(!obj.replaying(), "a2cTimeout", std::format("{}: decider asked about a replaying copy", obj.name()));
     injectState &s = state();
     bool timedOut = false;
     for (injection &inj : s.injections) {
@@ -310,7 +326,7 @@ void injectRandom(const std::string &pattern, double p, uint64_t seed)
         inj.site = ANY_SITE;
         inj.random = true;
         inj.p = p;
-        inj.rng.emplace(seed ^ fnv1a(obj->name()));
+        inj.rng.emplace(seed ^ fnv1a(registryName(obj).c_str()));
         s.injections.push_back(inj);
     }
 }

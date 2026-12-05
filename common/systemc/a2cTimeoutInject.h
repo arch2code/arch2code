@@ -10,8 +10,8 @@
 // Testbench helpers that decide a2cTimeout answers. The first call installs
 // their decider with a2cTimeout::setDecider().
 //
-// A pattern is a glob (*, ?) matched against an object's hierarchical name, or
-// against a suffix of it that starts after a '.'. A pattern that matches no
+// A pattern is a glob (*, ?) matched against an object's name in
+// a2cTimeout::registry(), or against a suffix of it that starts after a '.'. A pattern that matches no
 // object fails the run at once. A pattern that matches several objects places
 // an independent injection on each.
 //
@@ -56,8 +56,8 @@ when every(uint64_t n);
 void inject(const std::string &pattern, int site = 0, when w = nth(1));
 // Each wait started at any site times out with probability p. Each matched
 // object draws from its own stream, seeded from the seed and the object's
-// name, so the answers depend only on those and on the order of its waits. A
-// wait already running is not decided.
+// registry name, so the answers depend only on those and on the order of its
+// waits, in Tandem or not. A wait already running is not decided.
 void injectRandom(const std::string &pattern, double p, uint64_t seed);
 // No wait at the site may time out. An injection placed there, or a timeout
 // there from an ANY_SITE or random injection, fails the run.
