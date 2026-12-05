@@ -17,8 +17,10 @@ using a2cTimeoutDecider = std::function<bool(const a2cTimeout &obj, int site, ui
 
 // The two locks every a2cTimeout of one block shares, and the block's site
 // table. The block builds one, once, with itself and its getAltName(), and
-// passes it to each of its timeouts. A second one in the same block would
-// pair with the first as if the two were Tandem copies, so it fails the run.
+// passes it to each of its timeouts. A second one in the same block, or one
+// that another object, a child module say, builds with the block's altName,
+// would pair with the first as if the two were Tandem copies, so either fails
+// the run.
 //   toOrder   lock(site) / unlock(): which check goes next.
 //   toOutcome arb(outcome): what that check decided, 0 response, 1 timeout.
 // Outside Tandem the first is a mutex and the second returns its argument.
@@ -26,7 +28,8 @@ using a2cTimeoutDecider = std::function<bool(const a2cTimeout &obj, int site, ui
 // over is a check one side made and the other did not, and fails the run.
 struct a2cTimeoutLocks
 {
-    a2cTimeoutLocks(const sc_core::sc_object &owner, const std::string &altName_);
+    // owner is the block itself; altName_ its getAltName().
+    a2cTimeoutLocks(sc_core::sc_object &owner, const std::string &altName_);
     // The block's hierarchical name without the Tandem level.
     std::string altName;
     std::shared_ptr<synchLock<>> order;

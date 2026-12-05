@@ -1,5 +1,6 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 #include "a2cTimeout.h"
+#include "blockBase.h"
 #include "logging.h"
 #include "q_assert.h"
 #include <format>
@@ -39,18 +40,26 @@ std::string drainReport()
     return out;
 }
 
-// Asserts the owner builds no other a2cTimeoutLocks, and passes altName on.
-const std::string &oneLocksPerBlock(const sc_core::sc_object &owner, const std::string &altName)
+// Asserts that the block named altName builds the set itself, once per copy,
+// and passes altName on. The set is keyed by altName: only the Tandem copies
+// of one block share it, at most two. Any other object passing the block's
+// altName, a child module say, would pair with the block's set as if it were
+// a Tandem copy.
+const std::string &oneLocksPerBlock(sc_core::sc_object &owner, const std::string &altName)
 {
-    static std::set<std::string> owners;
-    Q_ASSERT_CTX(owners.insert(owner.name()).second, owner.name(),
+    blockBase *block = dynamic_cast<blockBase *>(&owner);
+    Q_ASSERT_CTX(block != nullptr && block->getAltName() == altName, owner.name(),
+                 std::format("a2cTimeoutLocks for {} built by another object; the block itself builds it", altName));
+    static std::map<std::string, std::set<std::string>> owners;
+    std::set<std::string> &copies = owners[altName];
+    Q_ASSERT_CTX(copies.insert(owner.name()).second && copies.size() <= 2, owner.name(),
                  "a second a2cTimeoutLocks in one block; build one and pass it to each timeout of the block");
     return altName;
 }
 
 } // namespace
 
-a2cTimeoutLocks::a2cTimeoutLocks(const sc_core::sc_object &owner, const std::string &altName_)
+a2cTimeoutLocks::a2cTimeoutLocks(sc_core::sc_object &owner, const std::string &altName_)
     : altName(oneLocksPerBlock(owner, altName_))
     , order(synchLockFactory<>::getInstance().newLock(altName_, "toOrder"))
     , outcome(synchLockFactory<>::getInstance().newLock(altName_, "toOutcome"))
