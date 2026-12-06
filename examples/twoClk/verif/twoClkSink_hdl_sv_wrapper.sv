@@ -10,23 +10,23 @@ module twoClkSink_hdl_sv_wrapper
     // Generated Import package statement(s)
     import twoClkIp_package::*;
 (
-    // push_ack_if.dst
-    input bit in_push,
+    // rdy_vld_if.dst
+    input bit in_vld,
     input bit [7:0] in_data,
-    output bit in_ack,
+    output bit in_rdy,
 
     input clk,
     input rst_n
 );
-    // push_ack_if.dst
-    push_ack_if #(.data_t(twoClkDataSt)) in();
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(twoClkDataSt)) in();
 
-    assign `A2C_HDL_BOUNDARY_DLY in.push = in_push;
+    assign `A2C_HDL_BOUNDARY_DLY in.vld = in_vld;
     assign `A2C_HDL_BOUNDARY_DLY in.data = in_data;
-    assign `A2C_HDL_BOUNDARY_DLY in_ack = in.ack;
+    assign `A2C_HDL_BOUNDARY_DLY in_rdy = in.rdy;
 
     twoClkSink dut (
-        .in(in), // push_ack_if.dst
+        .in(in), // rdy_vld_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );
@@ -41,7 +41,7 @@ module twoClkSink_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
-    push_ack_xcheck in_xcheck (.clk(clk), .rst_n(rst_n), .intf(in));
+    rdy_vld_xcheck in_xcheck (.clk(clk), .rst_n(rst_n), .intf(in));
     `endif
 
 endmodule : twoClkSink_hdl_sv_wrapper

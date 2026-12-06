@@ -31,7 +31,7 @@ using namespace twoClk_ns;
 import twoClkIp;
 using namespace twoClkIp_ns;
 #include "apb_bfm.h"
-#include "push_ack_bfm.h"
+#include "rdy_vld_bfm.h"
 
 #include "socketSync.h"
 // Time-0 levels of the generated clocks and resets. The 4-state simulators

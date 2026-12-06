@@ -19,7 +19,7 @@ structures:
 interfaces:
     twoClkDataIf:
         desc: "twoClkIpSrc -> assembler sink data stream"
-        interfaceType: push_ack
+        interfaceType: rdy_vld
         structures:
             - { structure: twoClkDataSt, structureType: data_t }
 

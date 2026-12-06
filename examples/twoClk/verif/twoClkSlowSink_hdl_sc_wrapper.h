@@ -28,7 +28,7 @@ import twoClk_twoClkSlowSink.base;
 #endif
 import twoClkIp;
 using namespace twoClkIp_ns;
-#include "push_ack_bfm.h"
+#include "rdy_vld_bfm.h"
 
 #include "socketSync.h"
 // Time-0 levels of the generated clocks and resets. The 4-state simulators
@@ -54,7 +54,7 @@ public:
 
     sc_signal<bool> clkSlow;
 
-    push_ack_dst_bfm<twoClkDataSt, sc_bv<8>> in_bfm_inst;
+    rdy_vld_dst_bfm<twoClkDataSt, sc_bv<8>> in_bfm_inst;
 
     SC_HAS_PROCESS (twoClkSlowSink_hdl_sc_wrapper);
 
@@ -73,9 +73,9 @@ public:
         dut_hdl = new VtwoClkSlowSink_hdl_sv_wrapper("dut_hdl");
 #endif
 
-        dut_hdl->in_push(in_hdl_inst.push);
+        dut_hdl->in_vld(in_hdl_inst.vld);
         dut_hdl->in_data(in_hdl_inst.data);
-        dut_hdl->in_ack(in_hdl_inst.ack);
+        dut_hdl->in_rdy(in_hdl_inst.rdy);
         dut_hdl->clkSlow(clkSlow);
         dut_hdl->rstSlow_n(rstSlow_n);
 
@@ -102,7 +102,7 @@ public:
 
 private:
 
-    push_ack_hdl_if<sc_bv<8>> in_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<8>> in_hdl_inst;
 
     sc_signal<bool> rstSlow_n;
     sc_time clkSlow_half_;

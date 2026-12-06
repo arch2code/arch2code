@@ -13,8 +13,8 @@ import twoClk_package::*;
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    push_ack_if #(.data_t(twoClkDataSt)) out_0();
-    push_ack_if #(.data_t(twoClkDataSt)) out_1();
+    rdy_vld_if #(.data_t(twoClkDataSt)) out_0();
+    rdy_vld_if #(.data_t(twoClkDataSt)) out_1();
     apb_if #(.addr_t(twoClkRegAddrSt), .data_t(twoClkRegDataSt)) twoClkReg_uTable();
 
 // Instances

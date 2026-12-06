@@ -6,7 +6,7 @@ module;
 #include "systemc.h"
 #include "logging.h"
 #include "instanceFactory.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 // GENERATED_CODE_END
 // user #includes here
 #include "watchDog.h"
@@ -34,7 +34,7 @@ public:
     // block implementation members
 
 private:
-    // push() is blocking, so returning from the last one proves the sink acked
+    // write() is blocking, so returning from the last one proves the sink took
     // every tick - which is what the end-of-test vote reports.
     void driveOut(void);
     endOfTest eot_{true};
@@ -74,17 +74,18 @@ void twoClkSlowTick::driveOut(void)
     // Arm only now: before the first tick there is no progress to expect.
     watchDog::enableWatchdog();
     for (unsigned i = 0; i < TWO_CLK_TICK_WORDS; ++i) {
-        // The timed wait is the model's cadence; push() returning only once the
-        // sink has acked is what proves the handshake, not the wait itself.
+        // The timed wait is the model's cadence; write() returning only once the
+        // sink has taken the tick is what proves the handshake, not the wait
+        // itself.
         wait(TWO_CLK_TICK_DIV * TWO_CLK_SLOW_PERIOD_NS, SC_NS);
         twoClkDataSt d;
         d.data = (twoClkDataT)i;
-        log_.logPrint(std::format("{} pushing tick {} = 0x{:02x} on out",
+        log_.logPrint(std::format("{} writing tick {} = 0x{:02x} on out",
                                   this->name(), i, (uint64_t)d.data), LOG_IMPORTANT);
-        out->push(d);
+        out->write(d);
         watchDog::tickleWatchdog();
     }
-    log_.logPrint(std::format("{} all {} ticks acked, voting end-of-test",
+    log_.logPrint(std::format("{} all {} ticks taken, voting end-of-test",
                               this->name(), TWO_CLK_TICK_WORDS), LOG_IMPORTANT);
     eot_.setEndOfTest(true);
 };
