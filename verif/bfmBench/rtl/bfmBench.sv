@@ -11,7 +11,9 @@ import bfmBenchTypes_package::*;
     push_ack_if.src rdyVldRcvDone,
     push_ack_if.src rdyVldEndsSndDone,
     push_ack_if.src rdyVldEndsRcvDone,
-    input clk, rst_n
+    push_ack_if.src rdyVldClk2SndDone,
+    push_ack_if.src rdyVldClk2RcvDone,
+    input clk, clk2, rst_n, rst2_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
@@ -24,6 +26,13 @@ rdyVldBench uRdyVld (
     .endsRcvDone (rdyVldEndsRcvDone),
     .clk (clk),
     .rst_n (rst_n)
+);
+
+rdyVldClk2Bench uRdyVldClk2 (
+    .sndDone (rdyVldClk2SndDone),
+    .rcvDone (rdyVldClk2RcvDone),
+    .clk2 (clk2),
+    .rst2_n (rst2_n)
 );
 
 // GENERATED_CODE_END

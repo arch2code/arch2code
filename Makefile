@@ -704,8 +704,7 @@ newmodule-all:
 .PHONY : bfm-bench
 # Builds each BFM bench and runs its regression, regr_<project>.json in its
 # rundir. Pass launcher options in REGR_USER_OPTS, for example
-# REGR_USER_OPTS="--labels ~known_fail" to leave out the rows that record open
-# BFM defects.
+# REGR_USER_OPTS="--labels function" to run the function rows only.
 bfm-bench:
 	for d in $(VERIF_PROJECT_DIRS); do \
 		$(MAKE) -C $$d/rundir regr || exit $$?; \

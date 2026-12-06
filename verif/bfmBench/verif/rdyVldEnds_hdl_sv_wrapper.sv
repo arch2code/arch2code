@@ -30,6 +30,21 @@ module rdyVldEnds_hdl_sv_wrapper
     output bit [36:0] outN_data,
     input bit outN_rdy,
 
+    // rdy_vld_if.src
+    output bit outM1_vld,
+    output bit [63:0] outM1_data,
+    input bit outM1_rdy,
+
+    // rdy_vld_if.src
+    output bit outM2_vld,
+    output bit [63:0] outM2_data,
+    input bit outM2_rdy,
+
+    // rdy_vld_if.src
+    output bit outM4_vld,
+    output bit [63:0] outM4_data,
+    input bit outM4_rdy,
+
     // rdy_vld_if.dst
     input bit inA_vld,
     input bit inA_data,
@@ -50,14 +65,29 @@ module rdyVldEnds_hdl_sv_wrapper
     input bit [36:0] inN_data,
     output bit inN_rdy,
 
+    // rdy_vld_if.dst
+    input bit inM1_vld,
+    input bit [63:0] inM1_data,
+    output bit inM1_rdy,
+
+    // rdy_vld_if.dst
+    input bit inM2_vld,
+    input bit [63:0] inM2_data,
+    output bit inM2_rdy,
+
+    // rdy_vld_if.dst
+    input bit inM4_vld,
+    input bit [63:0] inM4_data,
+    output bit inM4_rdy,
+
     // push_ack_if.src
     output bit sndDone_push,
-    output bit [32:0] sndDone_data,
+    output bit [1:0] sndDone_data,
     input bit sndDone_ack,
 
     // push_ack_if.src
     output bit rcvDone_push,
-    output bit [32:0] rcvDone_data,
+    output bit [1:0] rcvDone_data,
     input bit rcvDone_ack,
 
     input clk,
@@ -91,6 +121,27 @@ module rdyVldEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outN_data = outN.data;
     assign `A2C_HDL_BOUNDARY_DLY outN.rdy = outN_rdy;
 
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(pay64St)) outM1();
+
+    assign `A2C_HDL_BOUNDARY_DLY outM1_vld = outM1.vld;
+    assign `A2C_HDL_BOUNDARY_DLY outM1_data = outM1.data;
+    assign `A2C_HDL_BOUNDARY_DLY outM1.rdy = outM1_rdy;
+
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(pay64St)) outM2();
+
+    assign `A2C_HDL_BOUNDARY_DLY outM2_vld = outM2.vld;
+    assign `A2C_HDL_BOUNDARY_DLY outM2_data = outM2.data;
+    assign `A2C_HDL_BOUNDARY_DLY outM2.rdy = outM2_rdy;
+
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(pay64St)) outM4();
+
+    assign `A2C_HDL_BOUNDARY_DLY outM4_vld = outM4.vld;
+    assign `A2C_HDL_BOUNDARY_DLY outM4_data = outM4.data;
+    assign `A2C_HDL_BOUNDARY_DLY outM4.rdy = outM4_rdy;
+
     // rdy_vld_if.dst
     rdy_vld_if #(.data_t(pay1St)) inA();
 
@@ -119,6 +170,27 @@ module rdyVldEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inN.data = inN_data;
     assign `A2C_HDL_BOUNDARY_DLY inN_rdy = inN.rdy;
 
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(pay64St)) inM1();
+
+    assign `A2C_HDL_BOUNDARY_DLY inM1.vld = inM1_vld;
+    assign `A2C_HDL_BOUNDARY_DLY inM1.data = inM1_data;
+    assign `A2C_HDL_BOUNDARY_DLY inM1_rdy = inM1.rdy;
+
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(pay64St)) inM2();
+
+    assign `A2C_HDL_BOUNDARY_DLY inM2.vld = inM2_vld;
+    assign `A2C_HDL_BOUNDARY_DLY inM2.data = inM2_data;
+    assign `A2C_HDL_BOUNDARY_DLY inM2_rdy = inM2.rdy;
+
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(pay64St)) inM4();
+
+    assign `A2C_HDL_BOUNDARY_DLY inM4.vld = inM4_vld;
+    assign `A2C_HDL_BOUNDARY_DLY inM4.data = inM4_data;
+    assign `A2C_HDL_BOUNDARY_DLY inM4_rdy = inM4.rdy;
+
     // push_ack_if.src
     push_ack_if #(.data_t(doneSt)) sndDone();
 
@@ -138,10 +210,16 @@ module rdyVldEnds_hdl_sv_wrapper
         .outB(outB), // rdy_vld_if.src
         .outC(outC), // rdy_vld_if.src
         .outN(outN), // rdy_vld_if.src
+        .outM1(outM1), // rdy_vld_if.src
+        .outM2(outM2), // rdy_vld_if.src
+        .outM4(outM4), // rdy_vld_if.src
         .inA(inA), // rdy_vld_if.dst
         .inB(inB), // rdy_vld_if.dst
         .inC(inC), // rdy_vld_if.dst
         .inN(inN), // rdy_vld_if.dst
+        .inM1(inM1), // rdy_vld_if.dst
+        .inM2(inM2), // rdy_vld_if.dst
+        .inM4(inM4), // rdy_vld_if.dst
         .sndDone(sndDone), // push_ack_if.src
         .rcvDone(rcvDone), // push_ack_if.src
         .clk(clk),
@@ -162,10 +240,16 @@ module rdyVldEnds_hdl_sv_wrapper
     rdy_vld_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     rdy_vld_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
     rdy_vld_xcheck outN_xcheck (.clk(clk), .rst_n(rst_n), .intf(outN));
+    rdy_vld_xcheck outM1_xcheck (.clk(clk), .rst_n(rst_n), .intf(outM1));
+    rdy_vld_xcheck outM2_xcheck (.clk(clk), .rst_n(rst_n), .intf(outM2));
+    rdy_vld_xcheck outM4_xcheck (.clk(clk), .rst_n(rst_n), .intf(outM4));
     rdy_vld_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     rdy_vld_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     rdy_vld_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     rdy_vld_xcheck inN_xcheck (.clk(clk), .rst_n(rst_n), .intf(inN));
+    rdy_vld_xcheck inM1_xcheck (.clk(clk), .rst_n(rst_n), .intf(inM1));
+    rdy_vld_xcheck inM2_xcheck (.clk(clk), .rst_n(rst_n), .intf(inM2));
+    rdy_vld_xcheck inM4_xcheck (.clk(clk), .rst_n(rst_n), .intf(inM4));
     push_ack_xcheck sndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(rcvDone));
     `endif

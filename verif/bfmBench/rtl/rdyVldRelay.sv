@@ -11,10 +11,16 @@ import bfmBenchTypes_package::*;
     rdy_vld_if.dst inB,
     rdy_vld_if.dst inC,
     rdy_vld_if.dst inN,
+    rdy_vld_if.dst inM1,
+    rdy_vld_if.dst inM2,
+    rdy_vld_if.dst inM4,
     rdy_vld_if.src outA,
     rdy_vld_if.src outB,
     rdy_vld_if.src outC,
     rdy_vld_if.src outN,
+    rdy_vld_if.src outM1,
+    rdy_vld_if.src outM2,
+    rdy_vld_if.src outM4,
     input clk, rst_n
 );
 
@@ -23,13 +29,21 @@ import bfmBenchTypes_package::*;
 // Instances
 // GENERATED_CODE_END
 
-    // Edges since reset release; the first edge that can transfer is clock 1.
-    `DFF_INST(logic [31:0], cyc)
+    import rdyVld_package::*;
+
+    localparam string BENCH = "rdy_vld";
+
+    // Edges since reset release; the first edge that can transfer is clock
+    // BENCH_FIRST_CLOCK.
+    `DFF_INST(benchCountT, cyc)
     assign n_cyc = cyc + 32'd1;
 
-    rdyVldRelayLane #(.LANE(0)) uLaneA (.in(inA), .out(outA), .cyc, .interlock(1'b0), .clk, .rst_n);
-    rdyVldRelayLane #(.LANE(1)) uLaneB (.in(inB), .out(outB), .cyc, .interlock(inC.vld), .clk, .rst_n);
-    rdyVldRelayLane #(.LANE(2)) uLaneC (.in(inC), .out(outC), .cyc, .interlock(1'b0), .clk, .rst_n);
-    rdyVldRelayLane #(.LANE(3), .NO_BACKPRESSURE(1'b1)) uLaneN (.in(inN), .out(outN), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.in(inA), .out(outA), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_B)) uLaneB (.in(inB), .out(outB), .cyc, .interlock(inC.vld), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_C)) uLaneC (.in(inC), .out(outC), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_N), .NO_BACKPRESSURE(1'b1)) uLaneN (.in(inN), .out(outN), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_M1)) uLaneM1 (.in(inM1), .out(outM1), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_M2)) uLaneM2 (.in(inM2), .out(outM2), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_M4)) uLaneM4 (.in(inM4), .out(outM4), .cyc, .interlock(1'b0), .clk, .rst_n);
 
 endmodule: rdyVldRelay

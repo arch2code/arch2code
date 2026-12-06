@@ -10,17 +10,31 @@ blocks:
         desc: "Testbench container for bfmBench"
         hasMdl: false
         hasRtl: false
+        clocks:
+            clk:  { default: true }
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst_n:  { clock: clk }
+            rst2_n: { clock: clk2 }
     benchVoter:
         desc: "End-of-test voter: passes the run once every endpoint has reported done and passed"
         hasRtl: false
+        clocks:
+            clk:  { default: true }
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst_n:  { clock: clk }
+            rst2_n: { clock: clk2 }
 
 instances:
-    bfmBench_tb: { container: bfmBench_tb, instanceType: bfmBench_tb, instGroup: top }
-    u_bfmBench:  { container: bfmBench_tb, instanceType: bfmBench,    instGroup: top }
-    uVoter:      { container: bfmBench_tb, instanceType: benchVoter,  instGroup: top }
+    bfmBench_tb: { container: bfmBench_tb, instanceType: bfmBench_tb, instGroup: top, clocks: { clk: clk, clk2: clk2 }, resets: { rst_n: rst_n, rst2_n: rst2_n } }
+    u_bfmBench:  { container: bfmBench_tb, instanceType: bfmBench,    instGroup: top, clocks: { clk: clk, clk2: clk2 }, resets: { rst_n: rst_n, rst2_n: rst2_n } }
+    uVoter:      { container: bfmBench_tb, instanceType: benchVoter,  instGroup: top, clocks: { clk: clk, clk2: clk2 }, resets: { rst_n: rst_n, rst2_n: rst2_n } }
 
 connections:
     - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldSndDone,     dst: uVoter, dstport: rdyVldSndDone }
     - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldRcvDone,     dst: uVoter, dstport: rdyVldRcvDone }
     - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldEndsSndDone, dst: uVoter, dstport: rdyVldEndsSndDone }
     - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldEndsRcvDone, dst: uVoter, dstport: rdyVldEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldClk2SndDone, dst: uVoter, dstport: rdyVldClk2SndDone, clock: clk2 }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldClk2RcvDone, dst: uVoter, dstport: rdyVldClk2RcvDone, clock: clk2 }

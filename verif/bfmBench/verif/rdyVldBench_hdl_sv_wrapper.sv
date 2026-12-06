@@ -12,22 +12,22 @@ module rdyVldBench_hdl_sv_wrapper
 (
     // push_ack_if.src
     output bit sndDone_push,
-    output bit [32:0] sndDone_data,
+    output bit [1:0] sndDone_data,
     input bit sndDone_ack,
 
     // push_ack_if.src
     output bit rcvDone_push,
-    output bit [32:0] rcvDone_data,
+    output bit [1:0] rcvDone_data,
     input bit rcvDone_ack,
 
     // push_ack_if.src
     output bit endsSndDone_push,
-    output bit [32:0] endsSndDone_data,
+    output bit [1:0] endsSndDone_data,
     input bit endsSndDone_ack,
 
     // push_ack_if.src
     output bit endsRcvDone_push,
-    output bit [32:0] endsRcvDone_data,
+    output bit [1:0] endsRcvDone_data,
     input bit endsRcvDone_ack,
 
     input clk,

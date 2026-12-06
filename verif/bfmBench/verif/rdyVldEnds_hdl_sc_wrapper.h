@@ -56,12 +56,18 @@ public:
     rdy_vld_src_bfm<pay37St, sc_bv<37>> outB_bfm_inst;
     rdy_vld_src_bfm<pay130St, sc_bv<130>> outC_bfm_inst;
     rdy_vld_src_bfm<pay37St, sc_bv<37>> outN_bfm_inst;
+    rdy_vld_src_bfm<pay64St, sc_bv<64>> outM1_bfm_inst;
+    rdy_vld_src_bfm<pay64St, sc_bv<64>> outM2_bfm_inst;
+    rdy_vld_src_bfm<pay64St, sc_bv<64>> outM4_bfm_inst;
     rdy_vld_dst_bfm<pay1St, bool> inA_bfm_inst;
     rdy_vld_dst_bfm<pay37St, sc_bv<37>> inB_bfm_inst;
     rdy_vld_dst_bfm<pay130St, sc_bv<130>> inC_bfm_inst;
     rdy_vld_dst_bfm<pay37St, sc_bv<37>> inN_bfm_inst;
-    push_ack_src_bfm<doneSt, sc_bv<33>> sndDone_bfm_inst;
-    push_ack_src_bfm<doneSt, sc_bv<33>> rcvDone_bfm_inst;
+    rdy_vld_dst_bfm<pay64St, sc_bv<64>> inM1_bfm_inst;
+    rdy_vld_dst_bfm<pay64St, sc_bv<64>> inM2_bfm_inst;
+    rdy_vld_dst_bfm<pay64St, sc_bv<64>> inM4_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> sndDone_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> rcvDone_bfm_inst;
 
     SC_HAS_PROCESS (rdyVldEnds_hdl_sc_wrapper);
 
@@ -74,10 +80,16 @@ public:
         outB_bfm_inst("outB_bfm_inst"),
         outC_bfm_inst("outC_bfm_inst"),
         outN_bfm_inst("outN_bfm_inst"),
+        outM1_bfm_inst("outM1_bfm_inst"),
+        outM2_bfm_inst("outM2_bfm_inst"),
+        outM4_bfm_inst("outM4_bfm_inst"),
         inA_bfm_inst("inA_bfm_inst"),
         inB_bfm_inst("inB_bfm_inst"),
         inC_bfm_inst("inC_bfm_inst"),
         inN_bfm_inst("inN_bfm_inst"),
+        inM1_bfm_inst("inM1_bfm_inst"),
+        inM2_bfm_inst("inM2_bfm_inst"),
+        inM4_bfm_inst("inM4_bfm_inst"),
         sndDone_bfm_inst("sndDone_bfm_inst"),
         rcvDone_bfm_inst("rcvDone_bfm_inst"),
         rst_n("rst_n", A2C_HDL_RESET_BORN),
@@ -101,6 +113,15 @@ public:
         dut_hdl->outN_vld(outN_hdl_inst.vld);
         dut_hdl->outN_data(outN_hdl_inst.data);
         dut_hdl->outN_rdy(outN_hdl_inst.rdy);
+        dut_hdl->outM1_vld(outM1_hdl_inst.vld);
+        dut_hdl->outM1_data(outM1_hdl_inst.data);
+        dut_hdl->outM1_rdy(outM1_hdl_inst.rdy);
+        dut_hdl->outM2_vld(outM2_hdl_inst.vld);
+        dut_hdl->outM2_data(outM2_hdl_inst.data);
+        dut_hdl->outM2_rdy(outM2_hdl_inst.rdy);
+        dut_hdl->outM4_vld(outM4_hdl_inst.vld);
+        dut_hdl->outM4_data(outM4_hdl_inst.data);
+        dut_hdl->outM4_rdy(outM4_hdl_inst.rdy);
         dut_hdl->inA_vld(inA_hdl_inst.vld);
         dut_hdl->inA_data(inA_hdl_inst.data);
         dut_hdl->inA_rdy(inA_hdl_inst.rdy);
@@ -113,6 +134,15 @@ public:
         dut_hdl->inN_vld(inN_hdl_inst.vld);
         dut_hdl->inN_data(inN_hdl_inst.data);
         dut_hdl->inN_rdy(inN_hdl_inst.rdy);
+        dut_hdl->inM1_vld(inM1_hdl_inst.vld);
+        dut_hdl->inM1_data(inM1_hdl_inst.data);
+        dut_hdl->inM1_rdy(inM1_hdl_inst.rdy);
+        dut_hdl->inM2_vld(inM2_hdl_inst.vld);
+        dut_hdl->inM2_data(inM2_hdl_inst.data);
+        dut_hdl->inM2_rdy(inM2_hdl_inst.rdy);
+        dut_hdl->inM4_vld(inM4_hdl_inst.vld);
+        dut_hdl->inM4_data(inM4_hdl_inst.data);
+        dut_hdl->inM4_rdy(inM4_hdl_inst.rdy);
         dut_hdl->sndDone_push(sndDone_hdl_inst.push);
         dut_hdl->sndDone_data(sndDone_hdl_inst.data);
         dut_hdl->sndDone_ack(sndDone_hdl_inst.ack);
@@ -142,6 +172,21 @@ public:
         outN_bfm_inst.clk(clk);
         outN_bfm_inst.rst_n(rst_n);
 
+        outM1_bfm_inst.if_p(this->outM1);
+        outM1_bfm_inst.hdl_if_p(outM1_hdl_inst);
+        outM1_bfm_inst.clk(clk);
+        outM1_bfm_inst.rst_n(rst_n);
+
+        outM2_bfm_inst.if_p(this->outM2);
+        outM2_bfm_inst.hdl_if_p(outM2_hdl_inst);
+        outM2_bfm_inst.clk(clk);
+        outM2_bfm_inst.rst_n(rst_n);
+
+        outM4_bfm_inst.if_p(this->outM4);
+        outM4_bfm_inst.hdl_if_p(outM4_hdl_inst);
+        outM4_bfm_inst.clk(clk);
+        outM4_bfm_inst.rst_n(rst_n);
+
         inA_bfm_inst.if_p(this->inA);
         inA_bfm_inst.hdl_if_p(inA_hdl_inst);
         inA_bfm_inst.clk(clk);
@@ -161,6 +206,21 @@ public:
         inN_bfm_inst.hdl_if_p(inN_hdl_inst);
         inN_bfm_inst.clk(clk);
         inN_bfm_inst.rst_n(rst_n);
+
+        inM1_bfm_inst.if_p(this->inM1);
+        inM1_bfm_inst.hdl_if_p(inM1_hdl_inst);
+        inM1_bfm_inst.clk(clk);
+        inM1_bfm_inst.rst_n(rst_n);
+
+        inM2_bfm_inst.if_p(this->inM2);
+        inM2_bfm_inst.hdl_if_p(inM2_hdl_inst);
+        inM2_bfm_inst.clk(clk);
+        inM2_bfm_inst.rst_n(rst_n);
+
+        inM4_bfm_inst.if_p(this->inM4);
+        inM4_bfm_inst.hdl_if_p(inM4_hdl_inst);
+        inM4_bfm_inst.clk(clk);
+        inM4_bfm_inst.rst_n(rst_n);
 
         sndDone_bfm_inst.if_p(this->sndDone);
         sndDone_bfm_inst.hdl_if_p(sndDone_hdl_inst);
@@ -194,12 +254,18 @@ private:
     rdy_vld_hdl_if<sc_bv<37>> outB_hdl_inst;
     rdy_vld_hdl_if<sc_bv<130>> outC_hdl_inst;
     rdy_vld_hdl_if<sc_bv<37>> outN_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<64>> outM1_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<64>> outM2_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<64>> outM4_hdl_inst;
     rdy_vld_hdl_if<bool> inA_hdl_inst;
     rdy_vld_hdl_if<sc_bv<37>> inB_hdl_inst;
     rdy_vld_hdl_if<sc_bv<130>> inC_hdl_inst;
     rdy_vld_hdl_if<sc_bv<37>> inN_hdl_inst;
-    push_ack_hdl_if<sc_bv<33>> sndDone_hdl_inst;
-    push_ack_hdl_if<sc_bv<33>> rcvDone_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<64>> inM1_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<64>> inM2_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<64>> inM4_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> sndDone_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> rcvDone_hdl_inst;
 
     sc_signal<bool> rst_n;
     sc_time clk_half_;

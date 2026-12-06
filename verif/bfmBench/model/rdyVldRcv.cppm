@@ -11,15 +11,18 @@ module;
 // GENERATED_CODE_END
 // user #includes here (global module fragment - attaches to the global module)
 // Plain non-modular headers, including any whose definitions live in a .cpp.
-#include "bfmBenchLanes.h"
+#include "bfmBenchSys.h"
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_rdyVldRcv.block;
 import bfmBench_rdyVldRcv.base;
 import bfmBench_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
+import bfmBench_rdyVld;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
+#include "bfmBenchShared.h"
+#include "rdyVldLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
 using namespace bfmBench_bfmBenchTypes_ns;
 export SC_MODULE(rdyVldRcv), public blockBase, public rdyVldRcvBase
@@ -35,21 +38,18 @@ public:
     // block implementation members
 private:
     // One thread per lane, so each lane moves a beat per clock against RTL.
-    void laneA(void) { finish(bfmBenchGen::rcvLane(log_, inA, bfmBenchGen::LANE_A, label("A"))); }
-    void laneB(void) { finish(bfmBenchGen::rcvLane(log_, inB, bfmBenchGen::LANE_B, label("B"))); }
-    void laneC(void) { finish(bfmBenchGen::rcvLane(log_, inC, bfmBenchGen::LANE_C, label("C"))); }
-    void laneN(void) { finish(bfmBenchGen::rcvLane(log_, inN, bfmBenchGen::LANE_N, label("N"))); }
-    void report(void);
-    void finish(bool pass)
-    {
-        m_pass = m_pass && pass;
-        m_lanes++;
-        m_laneDone.notify();
-    }
+    void laneA(void) { bfmBench::rcvLane(log_, m_cfg, inA, bfmBench::RV_LANE_A, label("A"), false, finisher()); }
+    void laneB(void) { bfmBench::rcvLane(log_, m_cfg, inB, bfmBench::RV_LANE_B, label("B"), false, finisher()); }
+    void laneC(void) { bfmBench::rcvLane(log_, m_cfg, inC, bfmBench::RV_LANE_C, label("C"), false, finisher()); }
+    void laneN(void) { bfmBench::rcvLane(log_, m_cfg, inN, bfmBench::RV_LANE_N, label("N"), false, finisher()); }
+    void laneM1(void) { bfmBench::rcvLane(log_, m_cfg, inM1, bfmBench::RV_LANE_M1, label("M1"), true, finisher()); }
+    void laneM2(void) { bfmBench::rcvLane(log_, m_cfg, inM2, bfmBench::RV_LANE_M2, label("M2"), true, finisher()); }
+    void laneM4(void) { bfmBench::rcvLane(log_, m_cfg, inM4, bfmBench::RV_LANE_M4, label("M4"), true, finisher()); }
+    std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
+    void report(void) { m_done.send(done, m_cfg.selected, bfmBench::RV_LANES); }
     std::string label(const char *lane) const { return std::format("{}.in{}", name(), lane); }
-    bool m_pass = true;
-    unsigned m_lanes = 0;
-    sc_event m_laneDone;
+    const bfmBench::config m_cfg = bfmBench::configOf("rdy_vld");
+    bfmBench::doneReport m_done;
 
 };
 
@@ -75,21 +75,14 @@ rdyVldRcv::rdyVldRcv(sc_module_name blockName, const char * variant, blockBaseMo
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    SC_THREAD(laneA);
-    SC_THREAD(laneB);
-    SC_THREAD(laneC);
-    SC_THREAD(laneN);
-    SC_THREAD(report);
-}
-
-// Reports done once every lane has received and checked its n payloads.
-void rdyVldRcv::report(void)
-{
-    while (m_lanes < bfmBenchGen::LANES) {
-        wait(m_laneDone);
+    if (m_cfg.selected) {
+        SC_THREAD(laneA);
+        SC_THREAD(laneB);
+        SC_THREAD(laneC);
+        SC_THREAD(laneN);
+        SC_THREAD(laneM1);
+        SC_THREAD(laneM2);
+        SC_THREAD(laneM4);
     }
-    doneSt d;
-    d.pass = m_pass;
-    d.xfers = bfmBenchGen::LANES * bfmBenchGen::transfers();
-    done->push(d);
+    SC_THREAD(report);
 }

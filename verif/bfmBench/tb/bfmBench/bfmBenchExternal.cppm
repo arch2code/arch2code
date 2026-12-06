@@ -43,33 +43,8 @@ public:
 
     // GENERATED_CODE_END
     // external implementation members
-
-    // Your tests go here. A test is a member function that takes no arguments.
-    // Its name is the test name, and it must match a name in the Config's
-    // set_test_names list, which sets the run order. createTestBench() seeds
-    // the placeholder "test_replace_me"; rename it there and here. Register
-    // each test in the constructor with ADD_TEST, and add
-    // #include "testController.h" to the user #includes slot. --test runs only
-    // the tests you name.
-    //
-    // void test_replace_me(void)
-    // {
-    //     // ... drive and check the DUT here ...
-    // }
-    //
-    // The generated eotThread above stops the simulation when end-of-test
-    // latches, and only a vote latches it. A voter that never votes hangs the
-    // run unless --scTimeLimit is set. Vote from one thread that waits for
-    // every test. Keep the voter out of the test functions: a test that is
-    // not run never votes, and one that runs early can end the run before
-    // later tests start.
-    //
-    // void endOfTestVoter(void)
-    // {
-    //     endOfTest eot(true);
-    //     testController::GetInstance().wait_all_tests_complete();
-    //     eot.setEndOfTest(true);
-    // }
+    // No tests here: plusargs pick the case, and uVoter ends the run once
+    // every endpoint has reported done.
 
 };
 
@@ -88,11 +63,9 @@ bfmBenchExternal::bfmBenchExternal(sc_module_name modulename) :
     uVoter->rdyVldRcvDone(rdyVldRcvDone);
     uVoter->rdyVldEndsSndDone(rdyVldEndsSndDone);
     uVoter->rdyVldEndsRcvDone(rdyVldEndsRcvDone);
+    uVoter->rdyVldClk2SndDone(rdyVldClk2SndDone);
+    uVoter->rdyVldClk2RcvDone(rdyVldClk2RcvDone);
 
     SC_THREAD(eotThread);
     // GENERATED_CODE_END
-
-    // Register your tests and the voter here (see the member slot above).
-    // ADD_TEST(test_replace_me);
-    // SC_THREAD(endOfTestVoter);
 };

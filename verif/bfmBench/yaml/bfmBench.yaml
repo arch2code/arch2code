@@ -1,21 +1,32 @@
 # The bench top: one <type>Bench instance per interface type, each in its own
 # include. The done ports of every endpoint leave through bfmBench to the
-# end-of-test voter in the testbench External.
+# end-of-test voter in the testbench External. +bench=<name> selects the bench
+# that carries traffic; every other bench reports done at once.
 
 include:
     - bfmBenchTypes.yaml
     - rdyVld.yaml
+    - rdyVldClk2.yaml
 
 blocks:
     bfmBench:
         desc: "Every interface type's bench"
         hasTb: true
+        clocks:
+            clk:  { default: true }
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst_n:  { clock: clk }
+            rst2_n: { clock: clk2 }
 
 instances:
-    uRdyVld: { container: bfmBench, instanceType: rdyVldBench }
+    uRdyVld:     { container: bfmBench, instanceType: rdyVldBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uRdyVldClk2: { container: bfmBench, instanceType: rdyVldClk2Bench, clocks: { clk2: clk2 }, resets: { rst2_n: rst2_n } }
 
 connectionMaps:
-    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldSndDone,     instancePort: sndDone }
-    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldRcvDone,     instancePort: rcvDone }
-    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldEndsSndDone, instancePort: endsSndDone }
-    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldSndDone,     instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldRcvDone,     instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVldClk2, port: rdyVldClk2SndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVldClk2, port: rdyVldClk2RcvDone, instancePort: rcvDone }

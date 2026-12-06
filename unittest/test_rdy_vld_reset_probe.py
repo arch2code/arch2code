@@ -23,7 +23,8 @@ A second reset asserts while a transfer is outstanding:
   beats of a burst, the reset landing in that idle.
 
 Each expects every beat to reach the other side once and in order, no
-transfer on an edge in reset, and no BFM contract report.
+transfer on an edge in reset, and no BFM contract report. In the dst
+scenarios the BFM keeps vld high in reset, which the probe checks.
 """
 
 import os
@@ -326,11 +327,16 @@ def test_rdy_vld_reset_probe():
               f"srcPoll: the src BFM withdraws its offer in reset, so isActive() is false there "
               f"(at the falling edges in reset: {rec.get('activeInReset')})")
 
-        # The dst BFM has no mid-run reset and keeps the outstanding beat on
-        # the pins, so vld stays high in reset. The receiver ignores it there.
+        # The model, its channels and its BFMs have no mid-run reset
+        # (SIMULATOR_INTEGRATION.md section 10.1), so the dst BFM keeps the
+        # outstanding beat on the pins and vld stays high on both edges in
+        # reset. This departs from R8, which holds only for the boot reset;
+        # the receiver ignores vld in reset, and the beat transfers once after.
         for scenario in ['dstStalled', 'dstBurst']:
             rec = records.get(scenario, {})
-            print(f"  INFO: {scenario} vld on the edges in reset: {rec.get('vldInReset')}")
+            check(rec.get('vldInReset') == [1, 1],
+                  f"{scenario}: the dst BFM keeps vld high on both edges of a mid-run reset, as it has no mid-run "
+                  f"reset (vld on the edges in reset: {rec.get('vldInReset')})")
         if FAILURES:
             print(output)
     finally:

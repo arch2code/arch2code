@@ -11,6 +11,9 @@ import bfmBenchTypes_package::*;
     rdy_vld_if.src outB,
     rdy_vld_if.src outC,
     rdy_vld_if.src outN,
+    rdy_vld_if.src outM1,
+    rdy_vld_if.src outM2,
+    rdy_vld_if.src outM4,
     push_ack_if.src done,
     input clk, rst_n
 );
@@ -20,39 +23,25 @@ import bfmBenchTypes_package::*;
 // Instances
 // GENERATED_CODE_END
 
-    logic [31:0] n;
+    import rdyVld_package::*;
 
-    initial begin
-        n = 32'd256;
-        void'($value$plusargs("n=%d", n));
-    end
+    localparam string BENCH = "rdy_vld";
 
-    // Edges since reset release; the first edge that can transfer is clock 1.
-    `DFF_INST(logic [31:0], cyc)
+    // Edges since reset release; the first edge that can transfer is clock
+    // BENCH_FIRST_CLOCK.
+    `DFF_INST(benchCountT, cyc)
     assign n_cyc = cyc + 32'd1;
 
-    logic [3:0] finished, pass;
+    logic [RV_LANES-1:0] finished, pass;
 
-    rdyVldSndLane #(.LANE(0)) uLaneA (.out(outA), .cyc, .finished(finished[0]), .pass(pass[0]), .clk, .rst_n);
-    rdyVldSndLane #(.LANE(1)) uLaneB (.out(outB), .cyc, .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
-    rdyVldSndLane #(.LANE(2)) uLaneC (.out(outC), .cyc, .finished(finished[2]), .pass(pass[2]), .clk, .rst_n);
-    rdyVldSndLane #(.LANE(3), .NO_BACKPRESSURE(1'b1)) uLaneN (.out(outN), .cyc, .finished(finished[3]), .pass(pass[3]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.out(outA), .cyc, .finished(finished[RV_LANE_A]), .pass(pass[RV_LANE_A]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_B)) uLaneB (.out(outB), .cyc, .finished(finished[RV_LANE_B]), .pass(pass[RV_LANE_B]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_C)) uLaneC (.out(outC), .cyc, .finished(finished[RV_LANE_C]), .pass(pass[RV_LANE_C]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_N), .NO_BACKPRESSURE(1'b1)) uLaneN (.out(outN), .cyc, .finished(finished[RV_LANE_N]), .pass(pass[RV_LANE_N]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_M1)) uLaneM1 (.out(outM1), .cyc, .finished(finished[RV_LANE_M1]), .pass(pass[RV_LANE_M1]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_M2)) uLaneM2 (.out(outM2), .cyc, .finished(finished[RV_LANE_M2]), .pass(pass[RV_LANE_M2]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_M4)) uLaneM4 (.out(outM4), .cyc, .finished(finished[RV_LANE_M4]), .pass(pass[RV_LANE_M4]), .clk, .rst_n);
 
-    // Reports done once every lane has finished, with push held until ack.
-    `DFF_INST(logic, donePush)
-    `DFF_INST(logic, doneSent)
-
-    always_comb begin
-        n_donePush = donePush;
-        n_doneSent = doneSent;
-        if (donePush && done.ack) begin
-            n_donePush = 1'b0;
-            n_doneSent = 1'b1;
-        end else if (&finished && !doneSent && !donePush) begin
-            n_donePush = 1'b1;
-        end
-        done.push = donePush;
-        done.data = '{pass: benchBit1T'(&pass), xfers: benchCountT'(32'd4 * n)};
-    end
+    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
 
 endmodule: rdyVldSnd

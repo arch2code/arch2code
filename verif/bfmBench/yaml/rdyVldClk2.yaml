@@ -1,0 +1,57 @@
+# The rdy_vld bench on a second clock, selected with +bench=rdy_vld_clk2
+# (G12). Each Verilated block's wrapper drives the clock its YAML declares, so
+# this chain needs block types of its own on clk2, at a period that does not
+# divide clk's. It carries lanes A and B of the rdy_vld lane modules, which
+# take every clock from the clk2 edges.
+
+include:
+    - bfmBenchTypes.yaml
+    - rdyVld.yaml
+
+constants:
+    RV_CLK2_LANES: { value: 2, desc: "Lanes in the clk2 chain: A and B" }
+
+blocks:
+    rdyVldClk2Snd:
+        desc: "rdyVldSnd's lanes A and B on clk2"
+        hasVl: true
+        clocks:
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst2_n: { clock: clk2 }
+    rdyVldClk2Relay:
+        desc: "rdyVldRelay's lanes A and B on clk2"
+        hasVl: true
+        clocks:
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst2_n: { clock: clk2 }
+    rdyVldClk2Rcv:
+        desc: "rdyVldRcv's lanes A and B on clk2"
+        hasVl: true
+        clocks:
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst2_n: { clock: clk2 }
+    rdyVldClk2Bench:
+        desc: "The rdy_vld chain on clk2"
+        hasVl: true
+        clocks:
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst2_n: { clock: clk2 }
+
+instances:
+    uSnd:   { container: rdyVldClk2Bench, instanceType: rdyVldClk2Snd,   clocks: { clk2: clk2 }, resets: { rst2_n: rst2_n } }
+    uRelay: { container: rdyVldClk2Bench, instanceType: rdyVldClk2Relay, clocks: { clk2: clk2 }, resets: { rst2_n: rst2_n } }
+    uRcv:   { container: rdyVldClk2Bench, instanceType: rdyVldClk2Rcv,   clocks: { clk2: clk2 }, resets: { rst2_n: rst2_n } }
+
+connections:
+    - { interface: rvPay1If,  src: uSnd,   srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA, clock: clk2 }
+    - { interface: rvPay37If, src: uSnd,   srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB, clock: clk2 }
+    - { interface: rvPay1If,  src: uRelay, srcport: outA, dst: uRcv,   dstport: inA, interfaceName: relayRcvA, clock: clk2 }
+    - { interface: rvPay37If, src: uRelay, srcport: outB, dst: uRcv,   dstport: inB, interfaceName: relayRcvB, clock: clk2 }
+
+connectionMaps:
+    - { interface: benchDoneIf, block: rdyVldClk2Bench, direction: src, instance: uSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: rdyVldClk2Bench, direction: src, instance: uRcv, port: rcvDone, instancePort: done }

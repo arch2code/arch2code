@@ -52,10 +52,10 @@ public:
 
     sc_signal<bool> clk;
 
-    push_ack_src_bfm<doneSt, sc_bv<33>> sndDone_bfm_inst;
-    push_ack_src_bfm<doneSt, sc_bv<33>> rcvDone_bfm_inst;
-    push_ack_src_bfm<doneSt, sc_bv<33>> endsSndDone_bfm_inst;
-    push_ack_src_bfm<doneSt, sc_bv<33>> endsRcvDone_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> sndDone_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> rcvDone_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> endsSndDone_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> endsRcvDone_bfm_inst;
 
     SC_HAS_PROCESS (rdyVldBench_hdl_sc_wrapper);
 
@@ -130,10 +130,10 @@ public:
 
 private:
 
-    push_ack_hdl_if<sc_bv<33>> sndDone_hdl_inst;
-    push_ack_hdl_if<sc_bv<33>> rcvDone_hdl_inst;
-    push_ack_hdl_if<sc_bv<33>> endsSndDone_hdl_inst;
-    push_ack_hdl_if<sc_bv<33>> endsRcvDone_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> sndDone_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> rcvDone_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> endsSndDone_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> endsRcvDone_hdl_inst;
 
     sc_signal<bool> rst_n;
     sc_time clk_half_;

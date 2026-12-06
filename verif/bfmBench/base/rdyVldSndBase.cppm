@@ -27,6 +27,12 @@ public:
     rdy_vld_out< pay130St > outC;
     // rvPay37NbpIf->uRelay: Lane N, 37-bit payload, valid only: the sender ignores rdy and every receiver holds it high
     rdy_vld_out< pay37St > outN;
+    // rvPay64Mc1If->uRelay: Lane M1, 64-bit beats in fixed 1-beat bursts
+    rdy_vld_out< pay64St > outM1;
+    // rvPay64Mc2If->uRelay: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_out< pay64St > outM2;
+    // rvPay64Mc4If->uRelay: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_out< pay64St > outM4;
     // benchDoneIf->External: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > done;
 
@@ -36,6 +42,9 @@ public:
         ,outB("outB")
         ,outC("outC")
         ,outN("outN")
+        ,outM1("outM1")
+        ,outM2("outM2")
+        ,outM4("outM4")
         ,done("done")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
@@ -44,6 +53,9 @@ public:
         outB->setTimed(nsec, mode);
         outC->setTimed(nsec, mode);
         outN->setTimed(nsec, mode);
+        outM1->setTimed(nsec, mode);
+        outM2->setTimed(nsec, mode);
+        outM4->setTimed(nsec, mode);
         done->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
@@ -53,6 +65,9 @@ public:
         outB->setLogging(verbosity);
         outC->setLogging(verbosity);
         outN->setLogging(verbosity);
+        outM1->setLogging(verbosity);
+        outM2->setLogging(verbosity);
+        outM4->setLogging(verbosity);
         done->setLogging(verbosity);
     };
 };
@@ -68,6 +83,12 @@ public:
     rdy_vld_in< pay130St > outC;
     // rvPay37NbpIf->uRelay: Lane N, 37-bit payload, valid only: the sender ignores rdy and every receiver holds it high
     rdy_vld_in< pay37St > outN;
+    // rvPay64Mc1If->uRelay: Lane M1, 64-bit beats in fixed 1-beat bursts
+    rdy_vld_in< pay64St > outM1;
+    // rvPay64Mc2If->uRelay: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_in< pay64St > outM2;
+    // rvPay64Mc4If->uRelay: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_in< pay64St > outM4;
     // benchDoneIf->External: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > done;
 
@@ -77,6 +98,9 @@ public:
         ,outB(("outB"+name).c_str())
         ,outC(("outC"+name).c_str())
         ,outN(("outN"+name).c_str())
+        ,outM1(("outM1"+name).c_str())
+        ,outM2(("outM2"+name).c_str())
+        ,outM4(("outM4"+name).c_str())
         ,done(("done"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
@@ -85,6 +109,9 @@ public:
         outB->setTimed(nsec, mode);
         outC->setTimed(nsec, mode);
         outN->setTimed(nsec, mode);
+        outM1->setTimed(nsec, mode);
+        outM2->setTimed(nsec, mode);
+        outM4->setTimed(nsec, mode);
         done->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
@@ -94,6 +121,9 @@ public:
         outB->setLogging(verbosity);
         outC->setLogging(verbosity);
         outN->setLogging(verbosity);
+        outM1->setLogging(verbosity);
+        outM2->setLogging(verbosity);
+        outM4->setLogging(verbosity);
         done->setLogging(verbosity);
     };
 };
@@ -109,6 +139,12 @@ public:
     rdy_vld_channel< pay130St > outC;
     // Lane N, 37-bit payload, valid only: the sender ignores rdy and every receiver holds it high
     rdy_vld_channel< pay37St > outN;
+    // Lane M1, 64-bit beats in fixed 1-beat bursts
+    rdy_vld_channel< pay64St > outM1;
+    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_channel< pay64St > outM2;
+    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_channel< pay64St > outM4;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > done;
 
@@ -118,6 +154,9 @@ public:
     ,outB(("outB"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,outC(("outC"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,outN(("outN"+name).c_str(), srcName, BACKPRESSURE_NONE)
+    ,outM1(("outM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
+    ,outM2(("outM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
+    ,outM4(("outM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
     ,done(("done"+name).c_str(), srcName)
     {};
     void bind( rdyVldSndBase *a, rdyVldSndInverted *b)
@@ -130,6 +169,12 @@ public:
         b->outC( outC );
         a->outN( outN );
         b->outN( outN );
+        a->outM1( outM1 );
+        b->outM1( outM1 );
+        a->outM2( outM2 );
+        b->outM2( outM2 );
+        a->outM4( outM4 );
+        b->outM4( outM4 );
         a->done( done );
         b->done( done );
     };

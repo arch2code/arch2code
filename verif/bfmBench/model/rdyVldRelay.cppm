@@ -10,15 +10,18 @@ module;
 // GENERATED_CODE_END
 // user #includes here (global module fragment - attaches to the global module)
 // Plain non-modular headers, including any whose definitions live in a .cpp.
-#include "bfmBenchLanes.h"
+#include "bfmBenchSys.h"
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_rdyVldRelay.block;
 import bfmBench_rdyVldRelay.base;
 import bfmBench_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
+import bfmBench_rdyVld;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
+#include "bfmBenchShared.h"
+#include "rdyVldLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
 using namespace bfmBench_bfmBenchTypes_ns;
 export SC_MODULE(rdyVldRelay), public blockBase, public rdyVldRelayBase
@@ -34,13 +37,17 @@ public:
     // block implementation members
 private:
     // One thread per lane, so each lane moves a beat per clock against RTL.
-    // +sc_pair forwards lanes B and C from one thread instead (G18, R13).
-    void laneA(void) { bfmBenchGen::relayLane(log_, inA, outA, bfmBenchGen::LANE_A, label("A")); }
-    void laneB(void) { bfmBenchGen::relayLane(log_, inB, outB, bfmBenchGen::LANE_B, label("B")); }
-    void laneC(void) { bfmBenchGen::relayLane(log_, inC, outC, bfmBenchGen::LANE_C, label("C")); }
-    void laneN(void) { bfmBenchGen::relayLane(log_, inN, outN, bfmBenchGen::LANE_N, label("N")); }
-    void pairBC(void) { bfmBenchGen::relayPair(inB, outB, bfmBenchGen::LANE_B, inC, outC, bfmBenchGen::LANE_C); }
+    // +sc_pair runs lanes B and C from one thread instead (G18, R13).
+    void laneA(void) { bfmBench::relayLane(log_, m_cfg, inA, outA, bfmBench::RV_LANE_A, label("A"), false); }
+    void laneB(void) { bfmBench::relayLane(log_, m_cfg, inB, outB, bfmBench::RV_LANE_B, label("B"), false); }
+    void laneC(void) { bfmBench::relayLane(log_, m_cfg, inC, outC, bfmBench::RV_LANE_C, label("C"), false); }
+    void laneN(void) { bfmBench::relayLane(log_, m_cfg, inN, outN, bfmBench::RV_LANE_N, label("N"), false); }
+    void laneM1(void) { bfmBench::relayLane(log_, m_cfg, inM1, outM1, bfmBench::RV_LANE_M1, label("M1"), true); }
+    void laneM2(void) { bfmBench::relayLane(log_, m_cfg, inM2, outM2, bfmBench::RV_LANE_M2, label("M2"), true); }
+    void laneM4(void) { bfmBench::relayLane(log_, m_cfg, inM4, outM4, bfmBench::RV_LANE_M4, label("M4"), true); }
+    void pairBC(void) { bfmBench::relayPair(inB, outB, bfmBench::RV_LANE_B, inC, outC, bfmBench::RV_LANE_C); }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
+    const bfmBench::config m_cfg = bfmBench::configOf("rdy_vld");
 
 };
 
@@ -66,12 +73,17 @@ rdyVldRelay::rdyVldRelay(sc_module_name blockName, const char * variant, blockBa
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    SC_THREAD(laneA);
-    if (bfmBenchGen::plusargSet("sc_pair")) {
-        SC_THREAD(pairBC);
-    } else {
-        SC_THREAD(laneB);
-        SC_THREAD(laneC);
+    if (m_cfg.selected) {
+        SC_THREAD(laneA);
+        if (bfmBench::plusargSet("sc_pair")) {
+            SC_THREAD(pairBC);
+        } else {
+            SC_THREAD(laneB);
+            SC_THREAD(laneC);
+        }
+        SC_THREAD(laneN);
+        SC_THREAD(laneM1);
+        SC_THREAD(laneM2);
+        SC_THREAD(laneM4);
     }
-    SC_THREAD(laneN);
 }

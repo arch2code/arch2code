@@ -10,8 +10,7 @@ module;
 // GENERATED_CODE_END
 // user #includes here (global module fragment - attaches to the global module)
 // Plain non-modular headers, including any whose definitions live in a .cpp.
-#include <vector>
-#include "bfmBenchLanes.h"
+#include "bfmBenchSys.h"
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_benchVoter.block;
 import bfmBench_benchVoter.base;
@@ -21,6 +20,7 @@ import bfmBench_bfmBenchTypes;
 import a2c.endOfTest;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
+#include "bfmBenchShared.h"
 // GENERATED_CODE_BEGIN --template=classDecl
 using namespace bfmBench_bfmBenchTypes_ns;
 export SC_MODULE(benchVoter), public blockBase, public benchVoterBase
@@ -39,6 +39,7 @@ private:
     // serves, found among the block's child objects.
     std::vector<push_ack_in<doneSt> *> m_ports;
     unsigned m_reported = 0;
+    unsigned m_ran = 0;
     sc_event m_report;
     void collect(push_ack_in<doneSt> *port);
     void vote(void);
@@ -71,10 +72,12 @@ benchVoter::benchVoter(sc_module_name blockName, const char * variant, blockBase
     SC_THREAD(vote);
 }
 
-// Found here, once every child object is complete.
+// Found here, once every child object is complete. Each spawn adds a child,
+// so the loop walks a copy of the list.
 void benchVoter::end_of_elaboration(void)
 {
-    for (sc_object *child : get_child_objects()) {
+    const std::vector<sc_object *> children = get_child_objects();
+    for (sc_object *child : children) {
         if (auto *port = dynamic_cast<push_ack_in<doneSt> *>(child)) {
             m_ports.push_back(port);
             sc_spawn([this, port]() { collect(port); }, sc_gen_unique_name("collect", false));
@@ -82,35 +85,49 @@ void benchVoter::end_of_elaboration(void)
     }
 }
 
-// Takes one endpoint's report. Each endpoint reports once, after all its
-// lanes have moved n transfers, so a second report or a short count is a fault.
+// Takes one endpoint's report. Each endpoint reports once: after its lanes
+// have moved their transfers, or at once with ran 0 when +bench= did not
+// select its bench. A second report is a fault.
 void benchVoter::collect(push_ack_in<doneSt> *port)
 {
     doneSt d;
     (*port)->pushReceive(d);
     (*port)->ack();
-    const uint64_t expected = bfmBenchGen::LANES * bfmBenchGen::transfers();
-    log_.logPrint(std::format("DONE {} pass {} xfers {}", port->basename(), (unsigned)d.pass, (uint64_t)d.xfers), LOG_ALWAYS);
-    if (!d.pass) {
-        bfmBenchGen::benchError(log_, std::format("{} reported a failed check", port->basename()));
-    }
-    if (d.xfers != expected) {
-        bfmBenchGen::benchError(log_, std::format("{} reported {} transfers, expected {}", port->basename(), (uint64_t)d.xfers, expected));
+    log_.logPrint(std::format("DONE {} pass {} ran {}", port->name(), (unsigned)d.pass, (unsigned)d.ran), LOG_ALWAYS);
+    if (d.ran) {
+        m_ran++;
+        if (!d.pass) {
+            bfmBench::benchError(log_, std::format("{} reported a failed check", port->name()));
+        }
     }
     m_reported++;
     m_report.notify();
     (*port)->pushReceive(d);
-    bfmBenchGen::benchError(log_, std::format("{} reported done twice", port->basename()));
+    bfmBench::benchError(log_, std::format("{} reported done twice", port->name()));
 }
 
-// Ends the run once every endpoint has reported. A report that never comes
-// leaves the vote open, and the run ends on --scTimeLimit or the watchdog
-// with "Premature end of test detected".
+// Ends the run BENCH_DRAIN_NS after the last report, so a beat sent past the
+// n-th still reaches a receiver that fails on it. A report that never comes
+// leaves the vote open, and the run ends on --scTimeLimit with "Premature end
+// of test detected". +delayed and --delay must come together: +delayed tells
+// the bench's checks that the run is delayed.
 void benchVoter::vote(void)
 {
     endOfTest eot(true);
+    bool delayArg = false;
+    for (int i = 1; i < sc_argc(); i++) {
+        const std::string arg = sc_argv()[i];
+        delayArg = delayArg || arg == "--delay" || arg.rfind("--delay=", 0) == 0;
+    }
+    if (delayArg != bfmBench::plusargSet("delayed")) {
+        bfmBench::benchError(log_, "+delayed and --delay must be given together");
+    }
     while (m_reported < m_ports.size()) {
         wait(m_report);
     }
+    if (m_ran == 0) {
+        bfmBench::benchError(log_, "no endpoint ran: +bench= names no bench");
+    }
+    wait(BENCH_DRAIN_NS, SC_NS);
     eot.setEndOfTest(true);
 }

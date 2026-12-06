@@ -19,6 +19,19 @@ clocks:
         default: true
         period: 10
         timeUnit: ns
+    clk2:
+        desc: "second testbench clock, for the rdy_vld_clk2 bench (G12)"
+        period: 7
+        timeUnit: ns
+
+resets:
+    rst_n:
+        desc: "testbench reset, clk domain"
+        default: true
+        clock: clk
+    rst2_n:
+        desc: "second testbench reset, clk2 domain"
+        clock: clk2
 
 instanceGroups:
     top:

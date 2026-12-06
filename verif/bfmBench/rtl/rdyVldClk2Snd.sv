@@ -1,0 +1,42 @@
+//copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
+
+// GENERATED_CODE_PARAM --block=rdyVldClk2Snd
+// GENERATED_CODE_BEGIN --template=moduleInterfacesInstances
+//module as defined by block: rdyVldClk2Snd
+module rdyVldClk2Snd
+// Generated Import package statement(s)
+import bfmBenchTypes_package::*;
+(
+    rdy_vld_if.src outA,
+    rdy_vld_if.src outB,
+    push_ack_if.src done,
+    input clk2, rst2_n
+);
+
+    // Default-domain aliases: the bare flop macros expand to clk / rst_n
+    wire clk = clk2;
+    wire rst_n = rst2_n;
+
+    // Interface Instances, needed for between instanced modules inside this module
+
+// Instances
+// GENERATED_CODE_END
+
+    import rdyVld_package::*;
+    import rdyVldClk2_package::*;
+
+    localparam string BENCH = "rdy_vld_clk2";
+
+    // Edges since reset release; the first edge that can transfer is clock
+    // BENCH_FIRST_CLOCK.
+    `DFF_INST(benchCountT, cyc)
+    assign n_cyc = cyc + 32'd1;
+
+    logic [RV_CLK2_LANES-1:0] finished, pass;
+
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.out(outA), .cyc, .finished(finished[0]), .pass(pass[0]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_B)) uLaneB (.out(outB), .cyc, .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
+
+    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
+
+endmodule: rdyVldClk2Snd

@@ -15,19 +15,154 @@
     "rules": [
       "default.json"
     ],
-    "count": 1,
-    "seed": 1,
+    "count": 3,
+    "seed": [
+      1,
+      2,
+      3
+    ],
     "labels": [],
-    "model_tests": {
+    "selector": {
       "labels+": [
-        "mdl",
-        "rdy_vld",
-        "T0"
+        "selector"
       ],
       "test_group": {
-        "g1": {},
-        "g5_long": {
-          "args+": "+n=10000"
+        "no_bench": {
+          "args+": "--scTimeLimit 25",
+          "labels+": [
+            "oracle"
+          ],
+          "seed": 1,
+          "count": 1,
+          "expect_lines": [
+            {
+              "regex": "BENCH_ERROR\\ no\\ endpoint\\ ran:\\ \\+bench=\\ names\\ no\\ bench",
+              "count": 3
+            },
+            {
+              "regex": "^exit code : 1",
+              "count": 1
+            }
+          ],
+          "expect_exit": "nonzero"
+        },
+        "delayed_alone": {
+          "args+": "+bench=rdy_vld +delayed --scTimeLimit 25",
+          "labels+": [
+            "oracle"
+          ],
+          "seed": 1,
+          "count": 1,
+          "expect_lines": [
+            {
+              "regex": "BENCH_ERROR\\ \\+delayed\\ and\\ \\-\\-delay\\ must\\ be\\ given\\ together",
+              "count": 3
+            },
+            {
+              "regex": "^exit code : 1",
+              "count": 1
+            }
+          ],
+          "expect_exit": "nonzero"
+        }
+      }
+    },
+    "model_tests": {
+      "labels+": [
+        "mdl"
+      ],
+      "rdy_vld": {
+        "labels+": [
+          "rdy_vld"
+        ],
+        "T0": {
+          "labels+": [
+            "T0"
+          ],
+          "args+": "+bench=rdy_vld",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_drop": {
+              "args+": "+bad_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        }
+      },
+      "rdy_vld_clk2": {
+        "labels+": [
+          "rdy_vld_clk2"
+        ],
+        "T0": {
+          "labels+": [
+            "T0"
+          ],
+          "args+": "+bench=rdy_vld_clk2",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            }
+          }
         }
       }
     },
@@ -43,108 +178,168 @@
           "labels+": [
             "T1"
           ],
-          "args+": "--vlInst bfmBench.uRdyVld.uSnd",
+          "args+": "+bench=rdy_vld --vlInst bfmBench.uRdyVld.uSnd",
           "test_group": {
-            "g1": {},
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
             "g4_gap_alt": {
-              "args+": "+gap=alt"
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g4_gap_long": {
-              "args+": "+gap=long"
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g4_gap_rand": {
-              "args+": "+gap=rand"
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g5_long": {
-              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
             },
             "g11_poll": {
-              "args+": "+sc_poll"
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "delay10": {
-              "args+": "--delay 10 +delayed",
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "delay7": {
-              "args+": "--delay 7 +delayed",
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "delay_rand": {
-              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "rv9_pause": {
-              "args+": "+sc_pause --scTimeLimit 10",
+              "args+": "+sc_pause --scTimeLimit 25",
               "labels+": [
                 "misuse"
               ],
-              "expect_exit": "nonzero",
+              "seed": 1,
+              "count": 1,
               "expect_lines": [
                 {
-                  "regex": "uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at ",
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer\\ at\\ ",
                   "count": 1
                 },
                 {
-                  "regex": "uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 3 clock edges in total",
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer,\\ 3\\ clock\\ edges\\ in\\ total",
                   "count": 1
                 },
                 {
-                  "regex": "BENCH_ERROR tb.bfmBench.uRdyVld.uRcv.inN transfer 8 is ",
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inN\\ transfer\\ 8\\ is\\ d:0x0000000200,\\ expected\\ d:0x0000000040",
                   "count": 1
                 },
                 {
-                  "regex": "Premature end of test detected",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
                   "count": 3
                 },
                 {
                   "regex": "^exit code : 1",
                   "count": 1
                 }
-              ]
-            },
-            "r8_reset_vld": {
-              "args+": "+bad_reset_vld",
-              "labels+": [
-                "oracle"
               ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "Assertion failed in .*uSnd.*uLaneA: BENCH_ERROR .* R8: vld high in reset",
-                  "count": 1
-                },
-                {
-                  "regex": "%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop",
-                  "count": 1
-                }
-              ]
+              "expect_exit": "nonzero"
             },
             "g17_corrupt_model": {
-              "args+": "+bad_corrupt",
+              "args+": "+bad_corrupt --scTimeLimit 25",
               "labels+": [
                 "oracle"
               ],
-              "expect_exit": "nonzero",
+              "seed": 1,
+              "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR tb.bfmBench.uRdyVld.uRcv.inB transfer 128 is ",
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x0889338699,\\ expected\\ d:0x0889338698",
                   "count": 1
                 },
                 {
-                  "regex": "BENCH_ERROR rdyVldRcvDone reported a failed check",
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVldRcvDone\\ reported\\ a\\ failed\\ check",
                   "count": 3
                 },
                 {
                   "regex": "^exit code : 1",
                   "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_drop": {
+              "args+": "+bad_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -152,75 +347,102 @@
           "labels+": [
             "T2"
           ],
-          "args+": "--vlInst bfmBench.uRdyVld.uRcv",
+          "args+": "+bench=rdy_vld --vlInst bfmBench.uRdyVld.uRcv",
           "test_group": {
-            "g1": {},
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
             "g3_stall_alt": {
-              "args+": "+stall=alt"
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g3_stall_long": {
-              "args+": "+stall=long"
+              "args+": "+stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g3_stall_rand": {
-              "args+": "+stall=rand"
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g5_long": {
-              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
             },
             "rv1_comb": {
-              "args+": "+rdy_mode=comb"
+              "args+": "+rdy_mode=comb --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "delay10": {
-              "args+": "--delay 10 +delayed",
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "delay7": {
-              "args+": "--delay 7 +delayed",
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "delay_rand": {
-              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "rv7_lower": {
-              "args+": "+bad_lower",
+              "args+": "+bad_lower --scTimeLimit 25",
               "labels+": [
                 "misuse"
               ],
-              "expect_exit": "nonzero",
+              "seed": 1,
+              "count": 1,
               "expect_lines": [
                 {
-                  "regex": "uRcv.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed at ",
+                  "regex": "bfmBench\\.uRdyVld\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ ",
                   "count": 3
                 },
                 {
-                  "regex": "uRcv.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed, 1 clock edges in total",
+                  "regex": "bfmBench\\.uRdyVld\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
                 },
                 {
                   "regex": "^exit code : 1",
                   "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "rv8_stall": {
-              "args+": "+bad_stall",
+              "args+": "+bad_stall --scTimeLimit 25",
               "labels+": [
                 "misuse"
               ],
+              "seed": 1,
+              "count": 1,
               "expect_lines": [
                 {
-                  "regex": "uRcv.inN_bfm_inst:HDL stalled a backpressure: false interface at ",
+                  "regex": "bfmBench\\.uRdyVld\\.uRcv\\.inN_bfm_inst:HDL\\ stalled\\ a\\ backpressure:\\ false\\ interface\\ at\\ ",
                   "count": 1
                 },
                 {
-                  "regex": "uRcv.inN_bfm_inst:HDL stalled a backpressure: false interface, 3 clock edges in total",
+                  "regex": "bfmBench\\.uRdyVld\\.uRcv\\.inN_bfm_inst:HDL\\ stalled\\ a\\ backpressure:\\ false\\ interface,\\ 3\\ clock\\ edges\\ in\\ total",
                   "count": 1
                 }
               ]
@@ -231,68 +453,747 @@
           "labels+": [
             "T3"
           ],
-          "args+": "--vlInst bfmBench.uRdyVld.uRelay",
+          "args+": "+bench=rdy_vld --vlInst bfmBench.uRdyVld.uRelay",
           "test_group": {
-            "g1": {},
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+relay_stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
             "g5_long": {
-              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
             },
             "g11_poll": {
-              "args+": "+sc_poll"
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g18_pair": {
-              "args+": "+sc_pair +rdy_mode=data +no_rate"
+              "args+": "+sc_pair +rdy_mode=data --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "delay10": {
-              "args+": "--delay 10 +delayed",
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
               "labels+": [
-                "delay",
-                "known_fail"
+                "function",
+                "delay"
               ]
             },
             "delay7": {
-              "args+": "--delay 7 +delayed",
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "delay_rand": {
-              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
               "labels+": [
+                "function",
                 "delay"
               ]
             },
             "r13_comb": {
-              "args+": "+bad_comb +sc_pair +no_rate",
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 25",
               "labels+": [
                 "misuse"
               ],
-              "expect_exit": "nonzero",
+              "seed": 1,
+              "count": 1,
               "expect_lines": [
                 {
-                  "regex": "uRelay.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed at .*drove a pin in the sample point's time step: .*uRelay.inC_bfm_inst",
+                  "regex": "bfmBench\\.uRdyVld\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ .*tb\\.bfmBench\\.uRdyVld\\.uRelay\\.inC_bfm_inst",
                   "count": 3
                 },
                 {
-                  "regex": "uRelay.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed, 256 clock edges in total",
+                  "regex": "bfmBench\\.uRdyVld\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
                   "count": 1
                 },
                 {
                   "regex": "^exit code : 1",
                   "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "g14_paced": {
-              "args+": "+sc_paced +no_rate",
+              "args+": "+sc_paced +no_rate --scTimeLimit 25",
               "labels+": [
                 "misuse"
               ],
+              "seed": 1,
+              "count": 1,
               "expect_lines": [
                 {
-                  "regex": "uRelay.outA_bfm_inst:.*the model came back exactly one clock after each of 32 transfers",
+                  "regex": "bfmBench\\.uRdyVld\\.uRelay\\.outA_bfm_inst:.*the\\ model\\ came\\ back\\ exactly\\ one\\ clock\\ after\\ each\\ of\\ 32\\ transfers",
                   "count": 1
                 }
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRelay\\.dut_hdl\\.rdyVldRelay_hdl_sv_wrapper\\.dut\\.uLaneB\\ in:\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 257:\\ 1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_drop": {
+              "args+": "+bad_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRelay\\.dut_hdl\\.rdyVldRelay_hdl_sv_wrapper\\.dut\\.uLaneB\\ in:\\ ready\\ at\\ clock\\ 256\\ with\\ no\\ beat\\ offered,\\ transfer\\ 255\\ due\\ at\\ clock\\ 256",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T4": {
+          "labels+": [
+            "T4"
+          ],
+          "args+": "+bench=rdy_vld --vlInst bfmBench.uRdyVld +rcv_first=2",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+relay_stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "rv1_comb": {
+              "args+": "+rdy_mode=comb --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_drop": {
+              "args+": "+bad_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ ready\\ at\\ clock\\ 256\\ with\\ no\\ beat\\ offered,\\ transfer\\ 255\\ due\\ at\\ clock\\ 256",
+                  "count": 2
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 257:\\ 1b68526812",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 258:\\ 1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 258:\\ 1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_dup": {
+              "args+": "+bad_dup --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0c613270e3,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0c613270e3,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_reorder": {
+              "args+": "+bad_reorder --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_idle": {
+              "args+": "+bad_idle --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ ready\\ at\\ clock\\ 129\\ with\\ no\\ beat\\ offered,\\ transfer\\ 128\\ due\\ at\\ clock\\ 129",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 130,\\ expected\\ clock\\ 129",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ ready\\ at\\ clock\\ 130\\ with\\ no\\ beat\\ offered,\\ transfer\\ 128\\ due\\ at\\ clock\\ 130",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_nodone": {
+              "args+": "+bad_nodone --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.rdyVldSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.rdyVldEndsSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.rdyVldRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.rdyVldEndsRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.rdyVldClk2SndDone\\ pass\\ 1\\ ran\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.rdyVldClk2RcvDone\\ pass\\ 1\\ ran\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_negedge": {
+              "args+": "+bad_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ R1:\\ a\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 129",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r2_wait_rdy": {
+              "args+": "+bad_r2 +relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ R2:\\ vld\\ never\\ seen\\ high\\ with\\ ready\\ low\\ under\\ a\\ relay\\ pattern",
+                  "count": 2
+                }
+              ]
+            },
+            "r3_withdraw": {
+              "args+": "+bad_r3 +relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ vld\\ or\\ data\\ changed\\ before\\ the\\ transfer",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_reset_vld": {
+              "args+": "+bad_reset_vld --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.rdyVldBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ vld\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T5": {
+          "labels+": [
+            "T5"
+          ],
+          "args+": "+bench=rdy_vld --vlInst bfmBench.uRdyVld.uEnds +rcv_first=2 +rcv_store_bursts",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +rdy_mode=data --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uEnds\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ .*tb\\.bfmBench\\.uRdyVld\\.uEnds\\.inC_bfm_inst",
+                  "count": 3
+                },
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uEnds\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g14_paced": {
+              "args+": "+sc_paced +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uEnds\\.inA_bfm_inst:.*the\\ model\\ came\\ back\\ exactly\\ one\\ clock\\ after\\ each\\ of\\ 32\\ transfers",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "rdy_vld_clk2": {
+        "labels+": [
+          "rdy_vld_clk2"
+        ],
+        "T1": {
+          "labels+": [
+            "T1"
+          ],
+          "args+": "+bench=rdy_vld_clk2 --vlInst bfmBench.uRdyVldClk2.uSnd",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            }
+          }
+        },
+        "T2": {
+          "labels+": [
+            "T2"
+          ],
+          "args+": "+bench=rdy_vld_clk2 --vlInst bfmBench.uRdyVldClk2.uRcv",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            }
+          }
+        },
+        "T3": {
+          "labels+": [
+            "T3"
+          ],
+          "args+": "+bench=rdy_vld_clk2 --vlInst bfmBench.uRdyVldClk2.uRelay",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
               ]
             }
           }
@@ -301,265 +1202,30 @@
           "labels+": [
             "T4"
           ],
-          "args+": "--vlInst bfmBench.uRdyVld",
+          "args+": "+bench=rdy_vld_clk2 --vlInst bfmBench.uRdyVldClk2 +rcv_first=2",
           "test_group": {
-            "g1": {},
-            "g3_stall_alt": {
-              "args+": "+stall=alt"
-            },
-            "g3_stall_long": {
-              "args+": "+stall=long"
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g3_stall_rand": {
-              "args+": "+stall=rand"
-            },
-            "g4_gap_alt": {
-              "args+": "+gap=alt"
-            },
-            "g4_gap_long": {
-              "args+": "+gap=long"
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             },
             "g4_gap_rand": {
-              "args+": "+gap=rand"
-            },
-            "g5_long": {
-              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
-            },
-            "rv1_comb": {
-              "args+": "+rdy_mode=comb"
-            },
-            "g17_drop": {
-              "args+": "+bad_drop --scTimeLimit 20",
+              "args+": "+gap=rand --scTimeLimit 25",
               "labels+": [
-                "oracle"
-              ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
-                  "count": 4
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
+                "function"
               ]
             },
-            "g17_dup": {
-              "args+": "+bad_dup --scTimeLimit 20",
+            "g13_relay_stall_rand": {
+              "args+": "+relay_stall=rand --scTimeLimit 25",
               "labels+": [
-                "oracle"
-              ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
-                  "count": 4
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ]
-            },
-            "g17_corrupt": {
-              "args+": "+bad_corrupt --scTimeLimit 20",
-              "labels+": [
-                "oracle"
-              ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
-                  "count": 4
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ]
-            },
-            "g17_reorder": {
-              "args+": "+bad_reorder --scTimeLimit 20",
-              "labels+": [
-                "oracle"
-              ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
-                  "count": 1
-                },
-                {
-                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
-                  "count": 4
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ]
-            },
-            "g17_idle": {
-              "args+": "+bad_idle --scTimeLimit 20",
-              "labels+": [
-                "oracle"
-              ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "BENCH_ERROR .*uLaneB transfer 128 at clock 130, expected clock 129",
-                  "count": 2
-                },
-                {
-                  "regex": "BENCH_ERROR .*uLaneB ready at clock 130 with no beat offered, after 128 transfers",
-                  "count": 2
-                },
-                {
-                  "regex": "BENCH_ERROR .*uLaneB in: no transfer at clock 129 with ideal peers, after 128 transfers",
-                  "count": 2
-                },
-                {
-                  "regex": "BENCH_ERROR rdyVld(Ends)?(Snd|Rcv)Done reported a failed check",
-                  "count": 6
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ]
-            },
-            "g17_nodone": {
-              "args+": "+bad_nodone --scTimeLimit 20",
-              "labels+": [
-                "oracle"
-              ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "Premature end of test detected",
-                  "count": 3
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ]
-            }
-          }
-        },
-        "T5": {
-          "labels+": [
-            "T5"
-          ],
-          "args+": "--vlInst bfmBench.uRdyVld.uEnds",
-          "test_group": {
-            "g1": {},
-            "g3_stall_alt": {
-              "args+": "+stall=alt"
-            },
-            "g3_stall_long": {
-              "args+": "+stall=long"
-            },
-            "g3_stall_rand": {
-              "args+": "+stall=rand"
-            },
-            "g4_gap_alt": {
-              "args+": "+gap=alt"
-            },
-            "g4_gap_long": {
-              "args+": "+gap=long"
-            },
-            "g4_gap_rand": {
-              "args+": "+gap=rand"
-            },
-            "g5_long": {
-              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
-            },
-            "g18_pair": {
-              "args+": "+sc_pair +rdy_mode=data +no_rate",
-              "labels+": [
-                "known_fail"
-              ]
-            },
-            "delay10": {
-              "args+": "--delay 10 +delayed",
-              "labels+": [
-                "delay",
-                "known_fail"
-              ]
-            },
-            "delay7": {
-              "args+": "--delay 7 +delayed",
-              "labels+": [
-                "delay"
-              ]
-            },
-            "delay_rand": {
-              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
-              "labels+": [
-                "delay"
-              ]
-            },
-            "r13_comb": {
-              "args+": "+bad_comb +sc_pair +no_rate",
-              "labels+": [
-                "misuse"
-              ],
-              "expect_exit": "nonzero",
-              "expect_lines": [
-                {
-                  "regex": "uEnds.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed at .*drove a pin in the sample point's time step: .*uEnds.inC_bfm_inst",
-                  "count": 3
-                },
-                {
-                  "regex": "uEnds.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed, 256 clock edges in total",
-                  "count": 1
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ]
-            },
-            "g14_paced": {
-              "args+": "+sc_paced +no_rate",
-              "labels+": [
-                "misuse"
-              ],
-              "expect_lines": [
-                {
-                  "regex": "uEnds.inA_bfm_inst:.*the model came back exactly one clock after each of 32 transfers",
-                  "count": 1
-                }
+                "function"
               ]
             }
           }

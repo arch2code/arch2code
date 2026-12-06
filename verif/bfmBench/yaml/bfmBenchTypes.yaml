@@ -1,24 +1,34 @@
-# Payloads and the done report every interface type's bench shares.
+# Constants, payloads and the done report every interface type's bench shares.
+# The constants feed the SV package and the C++ module, so the RTL and the
+# models read each value from here.
+
+constants:
+    BENCH_N_DEFAULT:     { value: 256, desc: "Transfers per lane when +n= is not given" }
+    BENCH_FIRST_CLOCK:   { value: 1,   desc: "Clock count of the first edge out of reset that can transfer" }
+    BENCH_LONG_CLOCKS:   { value: 16,  desc: "Length of the long gap and the long stall patterns, in clocks" }
+    BENCH_DRAIN_NS:      { value: 500, desc: "Time the voter waits after the last done report, so a beat past the n-th still reaches its receiver" }
 
 types:
     benchBit1T:  { width: 1,  desc: "1-bit payload field" }
     benchBit2T:  { width: 2,  desc: "2-bit payload field" }
     benchBit37T: { width: 37, desc: "37-bit payload field, wider than a 32-bit word" }
-    benchBit64T: { width: 64, desc: "64-bit payload field" }
-    benchCountT: { width: 32, desc: "Transfer count in a done report" }
+    benchBit64T: { width: 64, desc: "64-bit payload field, and the generator seed" }
+    benchCountT: { width: 32, desc: "Transfer index, clock count or pattern length in the bench RTL" }
 
 structures:
     pay1St:
         d: { varType: benchBit1T, desc: "1-bit payload" }
     pay37St:
         d: { varType: benchBit37T, desc: "37-bit payload" }
+    pay64St:
+        d: { varType: benchBit64T, desc: "64-bit payload, one beat of a multicycle burst" }
     pay130St:
         hi:  { varType: benchBit2T,  desc: "Bits 129:128" }
         mid: { varType: benchBit64T, desc: "Bits 127:64" }
         lo:  { varType: benchBit64T, desc: "Bits 63:0" }
     doneSt:
-        pass:  { varType: benchBit1T,  desc: "1 when every check of the endpoint passed" }
-        xfers: { varType: benchCountT, desc: "Transfers the endpoint made, over all its lanes" }
+        pass: { varType: benchBit1T, desc: "1 when every check of the endpoint passed" }
+        ran:  { varType: benchBit1T, desc: "1 when +bench= selected the endpoint's bench; 0 when it reported at once without traffic" }
 
 interfaces:
     benchDoneIf:

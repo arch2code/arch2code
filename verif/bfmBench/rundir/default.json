@@ -44,6 +44,20 @@
       "file": null,
       "sev": "error"
     },
+    "bfm_request_changed": {
+      "description": "BFM contract check: the HDL dropped or changed a request a src BFM took",
+      "re": "HDL dropped or changed a request(?P<msg>.*)",
+      "msg": "HDL dropped or changed a request",
+      "file": null,
+      "sev": "error"
+    },
+    "bfm_read_data_changed": {
+      "description": "BFM contract check: the HDL changed read data after a dst BFM handed it to the model",
+      "re": "HDL changed read data(?P<msg>.*)",
+      "msg": "HDL changed read data",
+      "file": null,
+      "sev": "error"
+    },
     "bfm_clock_paced": {
       "description": "BFM notice: a model came back one clock after each of 32 transfers in a row",
       "re": "the model came back exactly one clock after each of (?P<msg>.*)",

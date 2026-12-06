@@ -31,6 +31,12 @@ public:
     rdy_vld_in< pay130St > inC;
     // uRelay->rvPay37NbpIf: Lane N, 37-bit payload, valid only: the sender ignores rdy and every receiver holds it high
     rdy_vld_in< pay37St > inN;
+    // uRelay->rvPay64Mc1If: Lane M1, 64-bit beats in fixed 1-beat bursts
+    rdy_vld_in< pay64St > inM1;
+    // uRelay->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_in< pay64St > inM2;
+    // uRelay->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_in< pay64St > inM4;
 
 
     rdyVldRcvBase(std::string name, const char * variant) :
@@ -39,6 +45,9 @@ public:
         ,inB("inB")
         ,inC("inC")
         ,inN("inN")
+        ,inM1("inM1")
+        ,inM2("inM2")
+        ,inM4("inM4")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -47,6 +56,9 @@ public:
         inB->setTimed(nsec, mode);
         inC->setTimed(nsec, mode);
         inN->setTimed(nsec, mode);
+        inM1->setTimed(nsec, mode);
+        inM2->setTimed(nsec, mode);
+        inM4->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -56,6 +68,9 @@ public:
         inB->setLogging(verbosity);
         inC->setLogging(verbosity);
         inN->setLogging(verbosity);
+        inM1->setLogging(verbosity);
+        inM2->setLogging(verbosity);
+        inM4->setLogging(verbosity);
     };
 };
 export class rdyVldRcvInverted : public virtual blockPortBase
@@ -74,6 +89,12 @@ public:
     rdy_vld_out< pay130St > inC;
     // uRelay->rvPay37NbpIf: Lane N, 37-bit payload, valid only: the sender ignores rdy and every receiver holds it high
     rdy_vld_out< pay37St > inN;
+    // uRelay->rvPay64Mc1If: Lane M1, 64-bit beats in fixed 1-beat bursts
+    rdy_vld_out< pay64St > inM1;
+    // uRelay->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_out< pay64St > inM2;
+    // uRelay->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_out< pay64St > inM4;
 
 
     rdyVldRcvInverted(std::string name) :
@@ -82,6 +103,9 @@ public:
         ,inB(("inB"+name).c_str())
         ,inC(("inC"+name).c_str())
         ,inN(("inN"+name).c_str())
+        ,inM1(("inM1"+name).c_str())
+        ,inM2(("inM2"+name).c_str())
+        ,inM4(("inM4"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -90,6 +114,9 @@ public:
         inB->setTimed(nsec, mode);
         inC->setTimed(nsec, mode);
         inN->setTimed(nsec, mode);
+        inM1->setTimed(nsec, mode);
+        inM2->setTimed(nsec, mode);
+        inM4->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -99,6 +126,9 @@ public:
         inB->setLogging(verbosity);
         inC->setLogging(verbosity);
         inN->setLogging(verbosity);
+        inM1->setLogging(verbosity);
+        inM2->setLogging(verbosity);
+        inM4->setLogging(verbosity);
     };
 };
 export class rdyVldRcvChannels
@@ -117,6 +147,12 @@ public:
     rdy_vld_channel< pay130St > inC;
     // Lane N, 37-bit payload, valid only: the sender ignores rdy and every receiver holds it high
     rdy_vld_channel< pay37St > inN;
+    // Lane M1, 64-bit beats in fixed 1-beat bursts
+    rdy_vld_channel< pay64St > inM1;
+    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_channel< pay64St > inM2;
+    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    rdy_vld_channel< pay64St > inM4;
 
 
     rdyVldRcvChannels(std::string name, std::string srcName) :
@@ -125,6 +161,9 @@ public:
     ,inB(("inB"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,inC(("inC"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,inN(("inN"+name).c_str(), srcName, BACKPRESSURE_NONE)
+    ,inM1(("inM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
+    ,inM2(("inM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
+    ,inM4(("inM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
     {};
     void bind( rdyVldRcvBase *a, rdyVldRcvInverted *b)
     {
@@ -138,6 +177,12 @@ public:
         b->inC( inC );
         a->inN( inN );
         b->inN( inN );
+        a->inM1( inM1 );
+        b->inM1( inM1 );
+        a->inM2( inM2 );
+        b->inM2( inM2 );
+        a->inM4( inM4 );
+        b->inM4( inM4 );
     };
 };
 

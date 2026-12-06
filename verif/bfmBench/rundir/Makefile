@@ -9,7 +9,7 @@ include $(A2C_ROOT)/include/make/a2c-systemc.mk
 
 REGR_JOBS ?= 8
 
-.PHONY : run regr
+.PHONY : run regr regr-json
 
 run: $(BIN_DIR)/$(BIN)
 ifndef VL_DUT
@@ -20,3 +20,7 @@ endif
 
 regr:
 	$(A2C_ROOT)/regrLauncher.py --build -j$(REGR_JOBS) regr_bfmBench.json $(REGR_USER_OPTS)
+
+# regr_bfmBench.json is written by mkregr.py; edit the rows there.
+regr-json:
+	python3 mkregr.py regr_bfmBench.json

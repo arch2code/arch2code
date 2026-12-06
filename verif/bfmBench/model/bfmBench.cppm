@@ -14,6 +14,7 @@ module;
 export module bfmBench.block;
 import bfmBench.base;
 import bfmBench_rdyVldBench.base;
+import bfmBench_rdyVldClk2Bench.base;
 import bfmBench_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
@@ -28,6 +29,7 @@ private:
 public:
     //instances contained in block
     std::shared_ptr<rdyVldBenchBase> uRdyVld;
+    std::shared_ptr<rdyVldClk2BenchBase> uRdyVldClk2;
 
     bfmBench(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
     ~bfmBench() override = default;
@@ -55,6 +57,7 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
         ,blockBase("bfmBench", name(), bbMode)
         ,bfmBenchBase(name(), variant)
         ,uRdyVld(std::dynamic_pointer_cast<rdyVldBenchBase>(instanceFactory::createInstance(name(), "uRdyVld", "rdyVldBench", "", "bfmBench")))
+        ,uRdyVldClk2(std::dynamic_pointer_cast<rdyVldClk2BenchBase>(instanceFactory::createInstance(name(), "uRdyVldClk2", "rdyVldClk2Bench", "", "bfmBench")))
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
@@ -63,6 +66,8 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
     uRdyVld->rcvDone(rdyVldRcvDone);
     uRdyVld->endsSndDone(rdyVldEndsSndDone);
     uRdyVld->endsRcvDone(rdyVldEndsRcvDone);
+    uRdyVldClk2->sndDone(rdyVldClk2SndDone);
+    uRdyVldClk2->rcvDone(rdyVldClk2RcvDone);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

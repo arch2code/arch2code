@@ -67,10 +67,16 @@ rdyVldEnds::rdyVldEnds(sc_module_name blockName, const char * variant, blockBase
     uEndSnd->outB(outB);
     uEndSnd->outC(outC);
     uEndSnd->outN(outN);
+    uEndSnd->outM1(outM1);
+    uEndSnd->outM2(outM2);
+    uEndSnd->outM4(outM4);
     uEndRcv->inA(inA);
     uEndRcv->inB(inB);
     uEndRcv->inC(inC);
     uEndRcv->inN(inN);
+    uEndRcv->inM1(inM1);
+    uEndRcv->inM2(inM2);
+    uEndRcv->inM4(inM4);
     uEndSnd->done(sndDone);
     uEndRcv->done(rcvDone);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
