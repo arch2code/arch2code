@@ -7,7 +7,8 @@ source, a four-entry FIFO in SystemVerilog and a model sink. `--vlInst`
 swaps the FIFO for its Verilated wrapper, so the source reaches the RTL through
 the dst BFM and the RTL reaches the sink through the src BFM. The FIFO's own
 latency is one clock from the edge that takes a beat to the edge that gives
-it up, and its in.rdy follows its fill level only.
+it up. Its in.rdy follows its fill level, and in the refuse run also its own
+in.vld and in.data.
 
 The rule any BFM fix keeps: no lost throughput, no added clock of latency,
 back-to-back beats one per clock, and the first beat's vld driven in the
@@ -27,6 +28,15 @@ Runs, picked with BVH_MODE:
 - pause: 16 beats, the sink reading back to back, stopping for 52 ns before
   beat 8 while the FIFO holds more beats, then reading the rest.
 - poweron: one beat sent and read at time 0, while reset is still low.
+- refuse: four beats, each sent at a sample point, the sink reading back to
+  back. The FIFO's in.rdy also follows in.vld and in.data in the same clock,
+  as a ready may follow its own port. It refuses each odd beat, which sets
+  the payload's top bit, at its first edge. in.rdy is high from the last beat and falls for
+  the new one some deltas after the BFM drives it. The BFM must not read
+  in.rdy in the timestep where it drove the beat. It ends an even beat's
+  send at its handshake edge, and an odd beat's at the sample point before
+  its handshake edge. The RTL takes each beat at the first edge it accepts
+  it.
 
 single, burst, hold and pause run again with BVH_ON_EDGE set, which moves the
 send, the hold read and the pause 3 or 2 ns earlier, onto a clock edge. A
@@ -76,7 +86,9 @@ PAUSE = 52000                   # ps
 RUN_TIMEOUT = 120               # s
 TIME_LIMIT_US = 5
 
-MODES = ('single', 'burst', 'hold', 'pause', 'poweron')
+MODES = ('single', 'burst', 'hold', 'pause', 'poweron', 'refuse')
+REFUSE_BEATS = 4
+REFUSE_MARK = 0x8000            # the top bit of the 16-bit payload, which the FIFO refuses at a beat's first edge
 EDGE_MODES = ('single', 'burst', 'hold', 'pause')
 SEND_SHIFT = 3000               # ps BVH_ON_EDGE moves the send, onto the edge at 100 ns
 READ_SHIFT = 2000               # ps it moves the hold read and the pause
@@ -95,6 +107,8 @@ RATE_OUT = "back to back beats reach the sink one per clock"
 RECV_EDGE = "each receive returns at the RTL's handshake edge"
 HAND_WAITING = "the RTL hands a beat over only while the sink waits in read()"
 ORDER = "order kept, no beat lost"
+REFUSE_EDGE = "the RTL takes each beat at the first edge it accepts it"
+REFUSE_RETURN = "a send that goes on the pins at a sample point is not ended there"
 RDY_DROPS = "RTL rdy deasserts while the FIFO is full and the sink holds off"
 SEND_BLOCKS = "a send is blocked while the RTL has no room"
 NO_AHEAD = "no send returns ahead of the RTL's handshakes"
@@ -243,7 +257,14 @@ def times(entries):
 
 
 def beatCount(mode):
-    return 1 if mode.split()[0] in ('single', 'poweron') else BEATS
+    return {'single': 1, 'poweron': 1, 'refuse': REFUSE_BEATS}.get(mode.split()[0], BEATS)
+
+
+def sentBeats(mode):
+    """The beats the source sends, in order: refuse marks each odd one."""
+    if mode == 'refuse':
+        return [k | REFUSE_MARK if k % 2 else k for k in range(REFUSE_BEATS)]
+    return list(range(beatCount(mode)))
 
 
 def checkRun(mode, run):
@@ -264,7 +285,7 @@ def checkComplete(mode, log, inHs, outHs):
 
 def checkOrder(mode, log):
     got = log['data']
-    check(mode, ORDER, got == list(range(beatCount(mode))), f"sink got {got}")
+    check(mode, ORDER, got == sentBeats(mode), f"sink got {got}")
 
 
 def checkRecvEdge(mode, recv, outHs):
@@ -359,6 +380,18 @@ def powerOnChecks(log, edges, changes, inHs):
     checkOrder(mode, log)
 
 
+def refuseChecks(log, inHs, mode):
+    calls, rets = times(log['src call']), times(log['src ret'])
+    want = [nextEdge(c) + (k % 2) * PERIOD for k, c in enumerate(calls)]
+    late = next((k for k, (h, w) in enumerate(zip(inHs, want)) if h != w), None)
+    check(mode, REFUSE_EDGE, late is None, f"sends at {calls} ps, RTL takes at {inHs} ps, expected {want} ps",
+          f"first at beat {late}")
+    want = [h - (k % 2) * SAMPLE_LEAD for k, h in enumerate(inHs)]
+    wrong = next((k for k, (r, w) in enumerate(zip(rets, want)) if r != w), None)
+    check(mode, REFUSE_RETURN, wrong is None, f"returns at {rets} ps, expected {want} ps", f"first at beat {wrong}")
+    checkOrder(mode, log)
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix='bfm_vl_handover_', dir=test_dir)
     try:
@@ -387,7 +420,7 @@ def main():
             if not checkComplete(mode, log, inHs, outHs):
                 SKIPPED.add(mode)
             else:
-                if base != 'poweron':
+                if base not in ('poweron', 'refuse'):
                     sendAt = SEND_AT - shift[0]
                     assert log['src call'][0][1] == sendAt, \
                         f"the source sends at {log['src call'][0][1]} ps, expected {sendAt} ps"
@@ -399,6 +432,8 @@ def main():
                     holdChecks(log, edges, inHs, outHs, mode, HOLD_READ_AT - shift[1])
                 elif base == 'pause':
                     pauseChecks(log, outHs, mode, PAUSE - shift[1])
+                elif base == 'refuse':
+                    refuseChecks(log, inHs, mode)
                 else:
                     powerOnChecks(log, edges, changes, inHs)
             if len(FAILURES) > before:

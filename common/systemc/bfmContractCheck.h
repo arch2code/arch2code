@@ -70,7 +70,7 @@ struct bfmSameClockAnswer;
 // part that stands for RTL storage clocked like one of the model's ports
 // takes that port's BFM clock from here; a channel with no BFM has none.
 // A BFM registered with its bfmSameClockAnswer is also named by
-// droveAt() when it drove a pin at a given time.
+// droveSince() when it drove a pin from a given time up to now.
 struct bfmClocks {
     struct entry {
         sc_port_base *port;
@@ -99,14 +99,14 @@ struct bfmClocks {
         return std::format("{} on {}", e.port->get_parent_object()->name(), chnl != nullptr ? chnl->name() : "an unbound port");
     }
     static std::string portOf(const bfmSameClockAnswer *answer);
-    static std::vector<std::string> droveAt(const sc_time &at, const bfmSameClockAnswer *except);
+    static std::vector<std::string> droveSince(const sc_time &from, const bfmSameClockAnswer *except);
 };
 
-// The tail of a break of the sample-point precondition: the port, what was
-// sampled when, and the BFM ports that drove a pin in that time step, the
-// candidates for the combinational path.
+// The tail of a break of the sample-point precondition, found at the rising
+// edge: the port, what was sampled when, and the BFM ports that drove a pin
+// from then to the edge, the candidates for the combinational path.
 inline std::string bfmPreconditionBreak(const bfmSameClockAnswer *self, const std::string &sampledWhat, const sc_time &sampled) {
-    const std::vector<std::string> drove = bfmClocks::droveAt(sampled, self);
+    const std::vector<std::string> drove = bfmClocks::droveSince(sampled, self);
     std::string ports;
     for (const std::string &p : drove) {
         ports += (ports.empty() ? "" : ", ") + p;
@@ -115,8 +115,8 @@ inline std::string bfmPreconditionBreak(const bfmSameClockAnswer *self, const st
         " ({}, {} at {}). The RTL breaks the precondition that on BFM ports an HDL ready, ack "
         "or read data does not depend combinationally on a pin another BFM drives; {}",
         bfmClocks::portOf(self), sampledWhat, sampled.to_string(),
-        drove.empty() ? std::string("no other tracked BFM port drove a pin in the sample point's time step")
-                      : "BFM ports that drove a pin in the sample point's time step: " + ports);
+        drove.empty() ? std::string("no other tracked BFM port drove a pin from then to the edge")
+                      : "BFM ports that drove a pin from then to the edge: " + ports);
 }
 
 // A dst BFM completes the model's call at the sample point, when ready is
@@ -262,16 +262,23 @@ struct bfmHeldRequest {
     }
 };
 
-// Lets an ack-style src BFM answer a request in the clock the HDL raised it,
-// as a destination whose ack follows the request combinationally does. Every
-// source changes its pins between a rising edge and the next falling edge, so
-// the BFM takes the request one time-resolution step before the falling edge.
-// A model that answers in zero time then has ack on the pins at the falling
-// edge, where a UVM monitor samples, and the next rising edge transfers it.
-// The same sample point serves a dst BFM, which completes a send there (see
-// waitTaken()). The high phase is measured at every falling edge, so the BFM
-// follows the clock it is given. rose() may be called by both a rising-edge
-// method and a thread woken by that edge, in either order.
+// Lets a BFM answer the HDL in the clock the HDL asked, as RTL whose ready
+// or ack follows its input combinationally does. Two points in the clock's
+// high phase serve this:
+// - The offer point, two time-resolution steps before the falling edge. A
+//   src BFM hands the model what the HDL drove there: an ack-style request,
+//   a beat for peek() or isActive(), and memory read data. Every source
+//   changes its pins between a rising edge and the next falling edge, so
+//   they have settled.
+// - The sample point, one step before the falling edge. A dst BFM completes
+//   a send there when ready is high (waitTaken()).
+// A model woken at the offer point drives its answers and sends one step
+// before the sample point, so ready that follows them has settled there. Its
+// answer is on the pins at the falling edge, where a UVM monitor samples, and
+// the next rising edge transfers it. The high phase is measured at every
+// falling edge, so the BFM follows the clock it is given, and it must be at
+// least three steps. rose() may be called by both a rising-edge method and a
+// thread woken by that edge, in either order.
 struct bfmSameClockAnswer {
     sc_time rise_;
     sc_time high_;
@@ -279,22 +286,30 @@ struct bfmSameClockAnswer {
     bool hasDriven_ = false;
     sc_time sampled_;
     void rose() { rise_ = sc_time_stamp(); }
-    void fell() { high_ = sc_time_stamp() - rise_; }
-    bool drove(const sc_time &at) const { return hasDriven_ && drove_ == at; }
+    // Called from the BFM's falling-edge method.
+    void fell() {
+        high_ = sc_time_stamp() - rise_;
+        Q_ASSERT_CTX(high_ == SC_ZERO_TIME || measured(), sc_get_current_process_handle().get_parent_object()->name(),
+                     std::format("the clock's high phase of {} is shorter than three time-resolution steps, so the "
+                                 "BFM has no offer point and sample point after the rising edge. Use a longer clock "
+                                 "or a finer time resolution", high_.to_string()));
+    }
+    bool droveSince(const sc_time &from) const {
+        return hasDriven_ && drove_ >= from && drove_ < sc_time_stamp();
+    }
+    // False until a high phase of at least three steps has been measured.
+    bool measured() const { return high_ >= 3 * sc_get_time_resolution(); }
+    sc_time offerPoint() const { return rise_ + high_ - 2 * sc_get_time_resolution(); }
+    sc_time samplePoint() const { return rise_ + high_ - sc_get_time_resolution(); }
     // Called at a rising edge, after leaveRise(), so rise_ is this edge's.
     // False, with the request not to be taken in this clock, until a high
     // phase has been measured, or when the clock fell earlier than the last
     // one did.
-    bool waitSamplePoint(const sc_in<bool> &clk) {
-        const sc_time step = sc_get_time_resolution();
-        if (high_ <= step) {
+    bool waitOfferPoint(const sc_in<bool> &clk) {
+        if (!measured() || sc_time_stamp() > offerPoint()) {
             return false;
         }
-        const sc_time at = rise_ + high_ - step;
-        if (sc_time_stamp() > at) {
-            return false;
-        }
-        wait(at - sc_time_stamp());
+        wait(offerPoint() - sc_time_stamp());
         return clk.read();
     }
     // An answer the model gives while the clock is high goes on the pins at
@@ -319,21 +334,12 @@ struct bfmSameClockAnswer {
         bfmLeaveRise(clk, rise_);
     }
     // Called at any point in a clock. False when the clock is low or this
-    // clock's sample point has passed.
+    // clock's sample point, or offer point, has passed.
     bool waitSamplePointInClock(const sc_in<bool> &clk) {
-        const sc_time step = sc_get_time_resolution();
-        if (!clk.read() || high_ <= step) {
-            return false;
-        }
-        const sc_time at = rise_ + high_ - step;
-        const sc_time now = sc_time_stamp();
-        if (now > at) {
-            return false;
-        }
-        if (now < at) {
-            wait(at - now);
-        }
-        return clk.read();
+        return measured() && waitInClock(clk, samplePoint());
+    }
+    bool waitOfferPointInClock(const sc_in<bool> &clk) {
+        return measured() && waitInClock(clk, offerPoint());
     }
     // Lets a dst BFM complete the model's send when the HDL's transfer of the
     // beat on its pins becomes certain: ready is high at the sample point,
@@ -343,10 +349,15 @@ struct bfmSameClockAnswer {
     // output's ready does. True at that sample point. False at a rising edge
     // that took the beat with no such sample point, where the send completes
     // instead. edge() runs at each rising edge waited on.
+    // A BFM calls it as it drives the beat's pins. Ready may follow those
+    // pins some deltas later, so a sample point in the timestep of the call,
+    // as for a send the model chains after one completed at that sample
+    // point, is skipped and the rising edge decides.
     template <typename READY, typename EDGE>
     bool waitTaken(const sc_in<bool> &clk, READY ready, EDGE edge) {
+        const sc_time calledAt = sc_time_stamp();
         while (true) {
-            if (waitSamplePointInClock(clk) && ready()) {
+            if (waitSamplePointInClock(clk) && sc_time_stamp() != calledAt && ready()) {
                 sampled_ = sc_time_stamp();
                 return true;
             }
@@ -365,17 +376,16 @@ struct bfmSameClockAnswer {
     // entered fires as a receive starts.
     template <typename READY>
     bool waitReadyInClock(const sc_in<bool> &clk, const sc_event &entered, READY ready) {
-        const sc_time step = sc_get_time_resolution();
-        if (high_ <= step) {
+        if (!measured()) {
             return false;
         }
-        const sc_time last = rise_ + high_ - step;
+        const sc_time last = samplePoint();
         while (clk.read() && sc_time_stamp() <= last) {
             if (ready()) {
                 driving();
                 return true;
             }
-            wait(last + step - sc_time_stamp(), entered);
+            wait(last + sc_get_time_resolution() - sc_time_stamp(), entered);
         }
         return false;
     }
@@ -394,13 +404,24 @@ struct bfmSameClockAnswer {
         }
         return false;
     }
-    // Called as the BFM changes its pins, for bfmReadyLowered. A BFM drives
-    // its next beat one step after the rising edge, so at the edge, where
-    // waitTakenEdge() asks who drove at the sample point, the latest drive
-    // is still the one at the sample point.
+    // Called as the BFM changes its pins, for bfmPreconditionBreak(). A BFM
+    // drives its next beat one step after the rising edge, so at the edge,
+    // where a break asks who drove since the read, the latest drive is still
+    // the one before the edge.
     void driving() {
         drove_ = sc_time_stamp();
         hasDriven_ = true;
+    }
+private:
+    bool waitInClock(const sc_in<bool> &clk, const sc_time &at) {
+        const sc_time now = sc_time_stamp();
+        if (!clk.read() || now > at) {
+            return false;
+        }
+        if (now < at) {
+            wait(at - now);
+        }
+        return clk.read();
     }
 };
 
@@ -445,10 +466,10 @@ inline std::string bfmClocks::portOf(const bfmSameClockAnswer *answer) {
     return "unregistered";
 }
 
-inline std::vector<std::string> bfmClocks::droveAt(const sc_time &at, const bfmSameClockAnswer *except) {
+inline std::vector<std::string> bfmClocks::droveSince(const sc_time &from, const bfmSameClockAnswer *except) {
     std::vector<std::string> ports;
     for (const entry &e : all()) {
-        if (e.answer != nullptr && e.answer != except && e.answer->drove(at)) {
+        if (e.answer != nullptr && e.answer != except && e.answer->droveSince(from)) {
             ports.push_back(describe(e));
         }
     }

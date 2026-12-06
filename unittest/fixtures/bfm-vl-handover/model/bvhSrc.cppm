@@ -12,6 +12,7 @@ module;
 // Plain non-modular headers, including any whose definitions live in a .cpp.
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <string>
 #include "q_assert.h"
 #include "bfmContractCheck.h"
@@ -98,16 +99,29 @@ void bvhSrc::send(void)
         return;
     }
     const std::string mode = env;
-    const bool known = mode == "single" || mode == "burst" || mode == "hold" || mode == "pause" || mode == "poweron";
+    const bool known = mode == "single" || mode == "burst" || mode == "hold" || mode == "pause" || mode == "poweron"
+                       || mode == "refuse";
     Q_ASSERT(known, "unknown BVH_MODE " + mode);
     if (!known) {
         return;
     }
-    const unsigned beats = (mode == "single" || mode == "poweron") ? 1 : 16;
+    const bool refuse = mode == "refuse";
+    const unsigned beats = (mode == "single" || mode == "poweron") ? 1 : refuse ? 4 : 16;
+    // refuse sends each beat at a sample point, one step before a falling
+    // edge, from the rising edge at 90 ns (95 ns on a clock that starts
+    // low). The FIFO's in.rdy has not settled for the new beat there. Odd
+    // beats set the payload's top bit, which the FIFO refuses at their first
+    // edge.
+    const sc_in<bool> *refuseClk = nullptr;
+    sc_time refuseRise;
+    if (refuse) {
+        refuseClk = waitEdgeAfter(name(), out.get_interface(), sc_time(87, SC_NS));
+        refuseRise = sc_time_stamp();
+    }
     // The send is 3 ns after the rising edge at 100 ns (105 ns on a clock
     // that starts low), long after reset releases, so the BFM is already
     // waiting for a beat. BVH_ON_EDGE moves the send onto that edge.
-    if (mode != "poweron") {
+    if (mode != "poweron" && !refuse) {
         const sc_in<bool> *clk = waitEdgeAfter(name(), out.get_interface(), sc_time(87, SC_NS));
         const bool onEdge = std::getenv("BVH_ON_EDGE") != nullptr;
         wait(sc_time(onEdge ? 10 : 13, SC_NS));
@@ -118,6 +132,16 @@ void bvhSrc::send(void)
     for (unsigned k = 0; k < beats; k++) {
         bvhBeat beat;
         beat.data = k;
+        if (refuse) {
+            sc_time at = refuseRise + sc_time(4999, SC_PS);
+            while (at <= sc_time_stamp()) {
+                at += sc_time(10, SC_NS);
+            }
+            wait(at - sc_time_stamp());
+            Q_ASSERT(refuseClk == nullptr || refuseClk->read(), "the refuse send is not in the clock's high phase");
+            const bvhDataT refuseMark = bvhDataT(1u << (std::numeric_limits<bvhDataT>::digits - 1));
+            beat.data = k % 2 ? (k | refuseMark) : k;
+        }
         std::cout << "BVH src call " << k << " " << sc_time_stamp().value() << std::endl;
         out->write(beat);
         std::cout << "BVH src ret " << k << " " << sc_time_stamp().value() << std::endl;

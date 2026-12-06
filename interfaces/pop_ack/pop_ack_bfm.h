@@ -54,7 +54,7 @@ public:
             hdl_if_p->ack = false;
             hdl_if_p->rdata = VL_RDATA_T(0);
             // No request is taken while reset is asserted.
-            if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->pop || !rst_n) {
+            if (!m_clock.waitOfferPoint(clk) || !hdl_if_p->pop || !rst_n) {
                 wait(clk.posedge_event());
                 continue;
             }

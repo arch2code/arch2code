@@ -33,18 +33,20 @@ standing in for the RTL, outside UVM, and expects:
   later deltas, so the probe makes one read in each. bfmInRise() alone
   finds the edge through posedge() in the delta where the clock rose,
   before lastRise records it, and through lastRise two deltas later;
-- a push_ack dst BFM that raises push at its own sample point, because a
-  src BFM handed the model its input there, against a destination whose ack
-  follows push combinationally, as a UVM same-clock responder's does, reads
-  the ack it had before its own push and takes each push at the next rising
-  edge: every value once, in order, one per clock, and no break;
+- a push_ack dst BFM that raises push at the offer point, one step before
+  its sample point, because a src BFM handed the model its input there,
+  against a destination whose ack follows push combinationally, as a UVM
+  same-clock responder's does, reads the settled ack at the sample point and
+  takes each push at the next rising edge: every value once, in order, one
+  per clock, and no break;
 - req_ack, pop_ack, memory and apb dst BFMs whose HDL read data follows
-  push_ack port P's push, with P's push raised at each one's sample point,
-  hand the model the read data from before P's push and each fail the run
-  once with `HDL changed read data after the sample point` (on apb,
-  `HDL changed read data or PSLVERR after the sample point`), naming its own
-  BFM and channel, the sample point and P as the BFM port that drove a pin
-  in that time step.
+  push_ack port P's push, with P's push raised at the sample point, hand
+  the model the read data from before P's push and each fail the run once
+  with `HDL changed read data after the sample point` (on apb,
+  `HDL changed read data or PSLVERR after the sample point`; on memory,
+  which reads at the offer point, `HDL changed read data after the offer
+  point`), naming its own BFM and channel, the time it read and P as the
+  BFM port that drove a pin from then to the edge.
 """
 
 import os
@@ -235,10 +237,10 @@ SC_MODULE( bursts )
 
 // A model that relays a push_ack input to a push_ack output. From 200 ns,
 // clear of the arbiter, the HDL source pushes a new value every clock. The src BFM hands each to the
-// model at its sample point, so the model's output push reaches the dst BFM
-// there, and the dst BFM raises push in the time step it samples ack. The
-// destination's ack follows push combinationally, as a UVM same-clock
-// responder's does, and is the only process that drives it.
+// model at its offer point, so the model's output push reaches the dst BFM
+// there, one step before the dst BFM samples ack. The destination's ack
+// follows push combinationally, as a UVM same-clock responder's does, and is
+// the only process that drives it.
 SC_MODULE( follow )
 {
     sc_in<bool> clk, rst_n;
@@ -557,6 +559,7 @@ int sc_main( int, char *[] )
 LOWERED = 'HDL lowered ready after the sample point'
 CHANGED = 'HDL changed read data after the sample point where the model received it'
 APB_CHANGED = 'HDL changed read data or PSLVERR after the sample point where the model received it'
+MEM_CHANGED = 'HDL changed read data after the offer point where the model received it'
 FAILURES = []
 
 
@@ -593,7 +596,7 @@ def test_bfm_pin_timing():
         check(len(lowered) == 2 and 'at 50 ns' in first and '(p.arb.bA on p.arb.chA, ready sampled high at 44999 ps)' in first,
               f"arbiter: ack on A lowered by B's push logs the break on A at the 50 ns edge, naming A's BFM, its "
               f"channel and its sample point, and its total at the end (got {lowered})")
-        check(first.endswith("BFM ports that drove a pin in the sample point's time step: p.arb.bB on p.arb.chB")
+        check(first.endswith("BFM ports that drove a pin from then to the edge: p.arb.bB on p.arb.chB")
               and 'depend combinationally on a pin another BFM drives' in first,
               f"arbiter: the break names the precondition and lists B, which drove its push then, and not C "
               f"(got {first[-160:]})")
@@ -605,7 +608,7 @@ def test_bfm_pin_timing():
             line = next((line for line in output.splitlines()
                          if line.startswith(f'p.{mod}.{victimBfm}:') and LOWERED in line), '')
             check(f'at {edge}' in line and line.endswith(
-                      f"BFM ports that drove a pin in the sample point's time step: p.{mod}.{culpritBfm} on p.{mod}.ch{culpritBfm[1]}"),
+                      f"BFM ports that drove a pin from then to the edge: p.{mod}.{culpritBfm} on p.{mod}.ch{culpritBfm[1]}"),
                   f"{mod}: a culprit that drove at the sample point and drives again one step after the next rising edge is "
                   f"named, whichever BFM thread runs first there (got {line[-200:]})")
 
@@ -646,29 +649,29 @@ def test_bfm_pin_timing():
         mf = re.search(r'^rec follow (.*)$', output, re.M)
         fol = dict(re.findall(r'(\w+)=([\d,]*)', mf.group(1))) if mf else {}
         pushed, taken = nums(fol, 'pushed'), nums(fol, 'taken')
-        check(len(pushed) == 6 and all(t % 10000 == 4999 for t in pushed),
-              f"follow: the model gets each input at the src BFM's sample point (pushed in ps={pushed})")
+        check(len(pushed) == 6 and all(t % 10000 == 4998 for t in pushed),
+              f"follow: the model gets each input at the src BFM's offer point (pushed in ps={pushed})")
         check(fol.get('vals', '').split(',')[:-1] == [str(200 + k) for k in range(6)]
-              and len(taken) == 6 and all(t == p + 5001 for p, t in zip(pushed, taken)),
-              f"follow: each push raised at the sample point is taken at the next rising edge, once and in order "
+              and len(taken) == 6 and all(t == p + 5002 for p, t in zip(pushed, taken)),
+              f"follow: each push raised at the offer point is taken at the next rising edge, once and in order "
               f"(taken={taken} vals={fol.get('vals')})")
         check(not any(line.startswith('p.fol.') and LOWERED in line for line in output.splitlines()),
-              "follow: an ack that follows push in the sample point's time step breaks nothing")
+              "follow: an ack that follows push in the offer point's time step breaks nothing")
         mr = re.search(r'^rec rdataFollows (.*)$', output, re.M)
         rdf = dict(re.findall(r'(\w+)=([\d,]*)', mr.group(1))) if mr else {}
         check(rdf.get('got') == '500,800,600,700,',
               f"rdataFollows: each model call gets the read data from before P's push (got={rdf.get('got')})")
         for bfm, edge, sampled in [('bD', '170 ns', '164999 ps'), ('bO', '190 ns', '184999 ps'),
-                                   ('bM', '290 ns', '284999 ps'), ('bA', '340 ns', '334999 ps')]:
-            text = APB_CHANGED if bfm == 'bA' else CHANGED
+                                   ('bM', '290 ns', '284998 ps'), ('bA', '340 ns', '334999 ps')]:
+            text = {'bA': APB_CHANGED, 'bM': MEM_CHANGED}.get(bfm, CHANGED)
             changed = [line for line in output.splitlines() if line.startswith(f'p.rdf.{bfm}:') and text in line]
             first = changed[0] if changed else ''
             check(len(changed) == 2 and f'at {edge}' in first
                   and f'(p.rdf.{bfm} on p.rdf.ch{bfm[1]}, read data sampled at {sampled})' in first
                   and 'depend combinationally on a pin another BFM drives' in first
-                  and first.endswith("BFM ports that drove a pin in the sample point's time step: p.rdf.bP on p.rdf.chP"),
+                  and first.endswith("BFM ports that drove a pin from then to the edge: p.rdf.bP on p.rdf.chP"),
                   f"rdataFollows {bfm}: read data that follows P's push logs the break at the {edge} edge, naming the "
-                  f"port, its sample point and P, and its total at the end (got {changed})")
+                  f"port, the time it read and P, and its total at the end (got {changed})")
         check(not any(line.startswith('p.rdf.') and LOWERED in line for line in output.splitlines()),
               "rdataFollows: an ack or ready that follows its request breaks nothing")
         if len(FAILURES) > before:

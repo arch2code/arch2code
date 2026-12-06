@@ -53,7 +53,7 @@ public:
             m_clock.leaveRise(clk);
             hdl_if_p->ack = false;
             // No request is taken while reset is asserted.
-            if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->notify || !rst_n) {
+            if (!m_clock.waitOfferPoint(clk) || !hdl_if_p->notify || !rst_n) {
                 wait(clk.posedge_event());
                 continue;
             }

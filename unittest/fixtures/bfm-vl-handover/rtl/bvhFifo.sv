@@ -18,10 +18,14 @@ import bvh_package::*;
 // GENERATED_CODE_END
 
     // A push at an edge is visible on out the next cycle, so a beat leaves one
-    // clock after it enters. in.rdy depends only on the fill level, never on
+    // clock after it enters. in.rdy depends on the fill level, never on
     // out.rdy, so a full FIFO stops the source until the sink pops.
     // The pointers wrap by overflowing, so the depth has to be a power of two.
+    // in.rdy also follows in.vld and in.data in the same clock: a beat with
+    // its top bit set is refused at its first edge and taken at the next.
+    // Only the refuse run sends such beats.
     localparam int unsigned PTR_W = $clog2(BVH_FIFO_DEPTH);
+    localparam int unsigned REFUSE_BIT = $bits(bvhDataT) - 1;
     typedef bvhBeat [BVH_FIFO_DEPTH-1:0] entriesT;
 
     if ((BVH_FIFO_DEPTH & (BVH_FIFO_DEPTH - 1)) != 0) begin : gen_depthCheck
@@ -32,10 +36,11 @@ import bvh_package::*;
     `DFF_INST(logic [PTR_W-1:0], wrPtr)
     `DFF_INST(logic [PTR_W-1:0], rdPtr)
     `DFF_INST(logic [PTR_W:0], count)
+    `DFF_INST(logic, refused)
 
     logic push, pop;
 
-    assign in.rdy  = (count != (PTR_W+1)'(BVH_FIFO_DEPTH));
+    assign in.rdy  = (count != (PTR_W+1)'(BVH_FIFO_DEPTH)) && !(in.vld && in.data.data[REFUSE_BIT] && !refused);
     assign out.vld = (count != '0);
     assign out.data = entries[rdPtr];
     assign push = in.vld && in.rdy;
@@ -54,6 +59,7 @@ import bvh_package::*;
             n_rdPtr = rdPtr + PTR_W'(1);
         end
         n_count = count + (PTR_W+1)'(push) - (PTR_W+1)'(pop);
+        n_refused = in.vld && !in.rdy;
     end
 
 endmodule: bvhFifo
