@@ -54,6 +54,30 @@ public:
     push_ack_in< doneSt > notifyAckEndsSndDone;
     // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > notifyAckEndsRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > reqAckSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > reqAckRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > reqAckEndsSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > reqAckEndsRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > popAckSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > popAckRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > popAckEndsSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > popAckEndsRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > memorySndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > memoryRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > externalRegSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > externalRegRcvDone;
 
 
     benchVoterBase(std::string name, const char * variant) :
@@ -75,6 +99,18 @@ public:
         ,notifyAckRcvDone("notifyAckRcvDone")
         ,notifyAckEndsSndDone("notifyAckEndsSndDone")
         ,notifyAckEndsRcvDone("notifyAckEndsRcvDone")
+        ,reqAckSndDone("reqAckSndDone")
+        ,reqAckRcvDone("reqAckRcvDone")
+        ,reqAckEndsSndDone("reqAckEndsSndDone")
+        ,reqAckEndsRcvDone("reqAckEndsRcvDone")
+        ,popAckSndDone("popAckSndDone")
+        ,popAckRcvDone("popAckRcvDone")
+        ,popAckEndsSndDone("popAckEndsSndDone")
+        ,popAckEndsRcvDone("popAckEndsRcvDone")
+        ,memorySndDone("memorySndDone")
+        ,memoryRcvDone("memoryRcvDone")
+        ,externalRegSndDone("externalRegSndDone")
+        ,externalRegRcvDone("externalRegRcvDone")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -96,6 +132,18 @@ public:
         notifyAckRcvDone->setTimed(nsec, mode);
         notifyAckEndsSndDone->setTimed(nsec, mode);
         notifyAckEndsRcvDone->setTimed(nsec, mode);
+        reqAckSndDone->setTimed(nsec, mode);
+        reqAckRcvDone->setTimed(nsec, mode);
+        reqAckEndsSndDone->setTimed(nsec, mode);
+        reqAckEndsRcvDone->setTimed(nsec, mode);
+        popAckSndDone->setTimed(nsec, mode);
+        popAckRcvDone->setTimed(nsec, mode);
+        popAckEndsSndDone->setTimed(nsec, mode);
+        popAckEndsRcvDone->setTimed(nsec, mode);
+        memorySndDone->setTimed(nsec, mode);
+        memoryRcvDone->setTimed(nsec, mode);
+        externalRegSndDone->setTimed(nsec, mode);
+        externalRegRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -118,6 +166,18 @@ public:
         notifyAckRcvDone->setLogging(verbosity);
         notifyAckEndsSndDone->setLogging(verbosity);
         notifyAckEndsRcvDone->setLogging(verbosity);
+        reqAckSndDone->setLogging(verbosity);
+        reqAckRcvDone->setLogging(verbosity);
+        reqAckEndsSndDone->setLogging(verbosity);
+        reqAckEndsRcvDone->setLogging(verbosity);
+        popAckSndDone->setLogging(verbosity);
+        popAckRcvDone->setLogging(verbosity);
+        popAckEndsSndDone->setLogging(verbosity);
+        popAckEndsRcvDone->setLogging(verbosity);
+        memorySndDone->setLogging(verbosity);
+        memoryRcvDone->setLogging(verbosity);
+        externalRegSndDone->setLogging(verbosity);
+        externalRegRcvDone->setLogging(verbosity);
     };
 };
 export class benchVoterInverted : public virtual blockPortBase
@@ -160,6 +220,30 @@ public:
     push_ack_out< doneSt > notifyAckEndsSndDone;
     // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > notifyAckEndsRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > reqAckSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > reqAckRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > reqAckEndsSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > reqAckEndsRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > popAckSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > popAckRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > popAckEndsSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > popAckEndsRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > memorySndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > memoryRcvDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > externalRegSndDone;
+    // u_bfmBench->benchDoneIf: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > externalRegRcvDone;
 
 
     benchVoterInverted(std::string name) :
@@ -181,6 +265,18 @@ public:
         ,notifyAckRcvDone(("notifyAckRcvDone"+name).c_str())
         ,notifyAckEndsSndDone(("notifyAckEndsSndDone"+name).c_str())
         ,notifyAckEndsRcvDone(("notifyAckEndsRcvDone"+name).c_str())
+        ,reqAckSndDone(("reqAckSndDone"+name).c_str())
+        ,reqAckRcvDone(("reqAckRcvDone"+name).c_str())
+        ,reqAckEndsSndDone(("reqAckEndsSndDone"+name).c_str())
+        ,reqAckEndsRcvDone(("reqAckEndsRcvDone"+name).c_str())
+        ,popAckSndDone(("popAckSndDone"+name).c_str())
+        ,popAckRcvDone(("popAckRcvDone"+name).c_str())
+        ,popAckEndsSndDone(("popAckEndsSndDone"+name).c_str())
+        ,popAckEndsRcvDone(("popAckEndsRcvDone"+name).c_str())
+        ,memorySndDone(("memorySndDone"+name).c_str())
+        ,memoryRcvDone(("memoryRcvDone"+name).c_str())
+        ,externalRegSndDone(("externalRegSndDone"+name).c_str())
+        ,externalRegRcvDone(("externalRegRcvDone"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -202,6 +298,18 @@ public:
         notifyAckRcvDone->setTimed(nsec, mode);
         notifyAckEndsSndDone->setTimed(nsec, mode);
         notifyAckEndsRcvDone->setTimed(nsec, mode);
+        reqAckSndDone->setTimed(nsec, mode);
+        reqAckRcvDone->setTimed(nsec, mode);
+        reqAckEndsSndDone->setTimed(nsec, mode);
+        reqAckEndsRcvDone->setTimed(nsec, mode);
+        popAckSndDone->setTimed(nsec, mode);
+        popAckRcvDone->setTimed(nsec, mode);
+        popAckEndsSndDone->setTimed(nsec, mode);
+        popAckEndsRcvDone->setTimed(nsec, mode);
+        memorySndDone->setTimed(nsec, mode);
+        memoryRcvDone->setTimed(nsec, mode);
+        externalRegSndDone->setTimed(nsec, mode);
+        externalRegRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -224,6 +332,18 @@ public:
         notifyAckRcvDone->setLogging(verbosity);
         notifyAckEndsSndDone->setLogging(verbosity);
         notifyAckEndsRcvDone->setLogging(verbosity);
+        reqAckSndDone->setLogging(verbosity);
+        reqAckRcvDone->setLogging(verbosity);
+        reqAckEndsSndDone->setLogging(verbosity);
+        reqAckEndsRcvDone->setLogging(verbosity);
+        popAckSndDone->setLogging(verbosity);
+        popAckRcvDone->setLogging(verbosity);
+        popAckEndsSndDone->setLogging(verbosity);
+        popAckEndsRcvDone->setLogging(verbosity);
+        memorySndDone->setLogging(verbosity);
+        memoryRcvDone->setLogging(verbosity);
+        externalRegSndDone->setLogging(verbosity);
+        externalRegRcvDone->setLogging(verbosity);
     };
 };
 export class benchVoterChannels
@@ -266,6 +386,30 @@ public:
     push_ack_channel< doneSt > notifyAckEndsSndDone;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > notifyAckEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > reqAckSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > reqAckRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > reqAckEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > reqAckEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > popAckSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > popAckRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > popAckEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > popAckEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > memorySndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > memoryRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > externalRegSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > externalRegRcvDone;
 
 
     benchVoterChannels(std::string name, std::string srcName) :
@@ -287,6 +431,18 @@ public:
     ,notifyAckRcvDone(("notifyAckRcvDone"+name).c_str(), srcName)
     ,notifyAckEndsSndDone(("notifyAckEndsSndDone"+name).c_str(), srcName)
     ,notifyAckEndsRcvDone(("notifyAckEndsRcvDone"+name).c_str(), srcName)
+    ,reqAckSndDone(("reqAckSndDone"+name).c_str(), srcName)
+    ,reqAckRcvDone(("reqAckRcvDone"+name).c_str(), srcName)
+    ,reqAckEndsSndDone(("reqAckEndsSndDone"+name).c_str(), srcName)
+    ,reqAckEndsRcvDone(("reqAckEndsRcvDone"+name).c_str(), srcName)
+    ,popAckSndDone(("popAckSndDone"+name).c_str(), srcName)
+    ,popAckRcvDone(("popAckRcvDone"+name).c_str(), srcName)
+    ,popAckEndsSndDone(("popAckEndsSndDone"+name).c_str(), srcName)
+    ,popAckEndsRcvDone(("popAckEndsRcvDone"+name).c_str(), srcName)
+    ,memorySndDone(("memorySndDone"+name).c_str(), srcName)
+    ,memoryRcvDone(("memoryRcvDone"+name).c_str(), srcName)
+    ,externalRegSndDone(("externalRegSndDone"+name).c_str(), srcName)
+    ,externalRegRcvDone(("externalRegRcvDone"+name).c_str(), srcName)
     {};
     void bind( benchVoterBase *a, benchVoterInverted *b)
     {
@@ -326,6 +482,30 @@ public:
         b->notifyAckEndsSndDone( notifyAckEndsSndDone );
         a->notifyAckEndsRcvDone( notifyAckEndsRcvDone );
         b->notifyAckEndsRcvDone( notifyAckEndsRcvDone );
+        a->reqAckSndDone( reqAckSndDone );
+        b->reqAckSndDone( reqAckSndDone );
+        a->reqAckRcvDone( reqAckRcvDone );
+        b->reqAckRcvDone( reqAckRcvDone );
+        a->reqAckEndsSndDone( reqAckEndsSndDone );
+        b->reqAckEndsSndDone( reqAckEndsSndDone );
+        a->reqAckEndsRcvDone( reqAckEndsRcvDone );
+        b->reqAckEndsRcvDone( reqAckEndsRcvDone );
+        a->popAckSndDone( popAckSndDone );
+        b->popAckSndDone( popAckSndDone );
+        a->popAckRcvDone( popAckRcvDone );
+        b->popAckRcvDone( popAckRcvDone );
+        a->popAckEndsSndDone( popAckEndsSndDone );
+        b->popAckEndsSndDone( popAckEndsSndDone );
+        a->popAckEndsRcvDone( popAckEndsRcvDone );
+        b->popAckEndsRcvDone( popAckEndsRcvDone );
+        a->memorySndDone( memorySndDone );
+        b->memorySndDone( memorySndDone );
+        a->memoryRcvDone( memoryRcvDone );
+        b->memoryRcvDone( memoryRcvDone );
+        a->externalRegSndDone( externalRegSndDone );
+        b->externalRegSndDone( externalRegSndDone );
+        a->externalRegRcvDone( externalRegRcvDone );
+        b->externalRegRcvDone( externalRegRcvDone );
     };
 };
 

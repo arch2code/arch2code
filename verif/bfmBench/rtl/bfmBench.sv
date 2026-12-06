@@ -25,6 +25,18 @@ import bfmBenchTypes_package::*;
     push_ack_if.src notifyAckRcvDone,
     push_ack_if.src notifyAckEndsSndDone,
     push_ack_if.src notifyAckEndsRcvDone,
+    push_ack_if.src reqAckSndDone,
+    push_ack_if.src reqAckRcvDone,
+    push_ack_if.src reqAckEndsSndDone,
+    push_ack_if.src reqAckEndsRcvDone,
+    push_ack_if.src popAckSndDone,
+    push_ack_if.src popAckRcvDone,
+    push_ack_if.src popAckEndsSndDone,
+    push_ack_if.src popAckEndsRcvDone,
+    push_ack_if.src memorySndDone,
+    push_ack_if.src memoryRcvDone,
+    push_ack_if.src externalRegSndDone,
+    push_ack_if.src externalRegRcvDone,
     input clk, clk2, rst_n, rst2_n
 );
 
@@ -70,6 +82,38 @@ notifyAckBench uNotifyAck (
     .rcvDone (notifyAckRcvDone),
     .endsSndDone (notifyAckEndsSndDone),
     .endsRcvDone (notifyAckEndsRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+reqAckBench uReqAck (
+    .sndDone (reqAckSndDone),
+    .rcvDone (reqAckRcvDone),
+    .endsSndDone (reqAckEndsSndDone),
+    .endsRcvDone (reqAckEndsRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+popAckBench uPopAck (
+    .sndDone (popAckSndDone),
+    .rcvDone (popAckRcvDone),
+    .endsSndDone (popAckEndsSndDone),
+    .endsRcvDone (popAckEndsRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+memoryBench uMemory (
+    .sndDone (memorySndDone),
+    .rcvDone (memoryRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+externalRegBench uExternalReg (
+    .sndDone (externalRegSndDone),
+    .rcvDone (externalRegRcvDone),
     .clk (clk),
     .rst_n (rst_n)
 );

@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""The apb src BFM answers no transfer a reset abandoned (G9).
+
+The probe drives the src BFM's hdl_if pins from a SystemC thread that stands
+in for an RTL APB requester. It reads addresses 0 to 7 back to back, drops
+psel in reset, and the model completer answers each read with its address
+plus 1000. The completer is away from the read of address 1 until 120 ns,
+so the BFM is inside the model's call when a reset asserts from 75 to 95 ns.
+The model, which has no reset (SIMULATOR_INTEGRATION.md section 10.1), still
+completes the call, but the BFM gives the HDL no PREADY for it and takes the
+next transfer afresh, from its setup phase or, when the BFM missed that
+setup phase in the call, from its access phase. After the reset the
+requester:
+
+- srcAway: reads address 1 again and then 2 to 7;
+- srcNone: reads nothing;
+- srcOther: reads addresses 100 to 106.
+
+Each expects the model to receive the abandoned read and then every read
+the HDL makes after the reset, the HDL to get the answer to each of its own
+reads, never the abandoned one's, no edge out of reset with pready high
+outside an access phase, and no BFM contract report.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from test_watchdog_no_terminator import buildProbe
+from test_push_ack_reset_probe import Checker, bfmLines, parseRecords
+
+PROBE_SRC = """
+#include "systemc.h"
+#include "logging.h"
+#include "q_assert.h"
+#include "apb_bfm.h"
+#include <cstdint>
+#include <cstdio>
+#include <format>
+#include <string>
+#include <vector>
+
+struct wordSt {
+    std::uint32_t w = 0;
+    static constexpr std::uint16_t _bitWidth = 32;
+    static constexpr std::uint16_t _byteWidth = 4;
+    typedef std::uint32_t _packedSt;
+    static const char* getValueType() { return ""; }
+    std::uint64_t getStructValue() const { return w; }
+    std::uint64_t _getAddress() const { return w; }
+    std::uint32_t _getData() const { return w; }
+    void _setData( std::uint32_t v ) { w = v; }
+    void pack( _packedSt& v ) const { v = w; }
+    void unpack( const _packedSt& v ) { w = v; }
+    sc_bv<32> sc_pack() const { sc_bv<32> p; p = w; return p; }
+    void sc_unpack( sc_bv<32> p ) { w = (std::uint32_t)p.to_uint64(); }
+    std::string prt( bool = false ) const { return std::format( "0x{:08x}", w ); }
+    bool operator==( const wordSt& o ) const { return w == o.w; }
+};
+
+using hdlT = apb_hdl_if<sc_bv<32>, sc_bv<32>>;
+using srcBfmT = apb_src_bfm<wordSt, wordSt, sc_bv<32>, sc_bv<32>>;
+
+constexpr int BEATS = 8;
+
+std::uint64_t nowNs() { return sc_time_stamp().value() / 1000; }
+
+std::string join( const std::vector<std::uint64_t> &v )
+{
+    std::string s;
+    for (auto x : v) { s += std::format( "{},", x ); }
+    return s;
+}
+
+enum afterReset { SAME, NONE, OTHER };
+
+SC_MODULE( srcReset )
+{
+    sc_in<bool> clk, rst_n;
+    apb_channel<wordSt, wordSt> ch;
+    sc_port<apb_in_if<wordSt, wordSt>> in;
+    hdlT hdl;
+    srcBfmT bfm;
+    afterReset after;
+    std::vector<std::uint64_t> times, recv, rdatas, readyIdle;
+
+    SC_HAS_PROCESS( srcReset );
+    srcReset( sc_module_name n, afterReset after_ )
+      : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), after( after_ )
+    {
+        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( hdlThread );
+    }
+    void model()
+    {
+        while (true) {
+            if (recv.size() == 1 && nowNs() < 120) { wait( sc_time( 120, SC_NS ) - sc_time_stamp() ); }
+            bool isWrite;
+            wordSt addr, data;
+            in->reqReceive( isWrite, addr, data );
+            recv.push_back( addr.w );
+            data.w = addr.w + 1000;
+            in->complete( data );
+        }
+    }
+    // Back-to-back reads: a setup phase, then an access phase held until
+    // pready, then the next setup phase at once.
+    void hdlThread()
+    {
+        int sent = 0, atReset = -1;
+        while (true) {
+            wait( clk.posedge_event() );
+            if (!rst_n) {
+                if (sent > 0 && atReset < 0) { atReset = sent; }
+                hdl.psel = 0; hdl.penable = 0;
+                continue;
+            }
+            const bool access = hdl.psel && hdl.penable;
+            if (hdl.pready && !access) { readyIdle.push_back( nowNs() ); }
+            if (hdl.psel && !hdl.penable) { hdl.penable = 1; continue; }
+            if (access && !hdl.pready) { continue; }
+            if (access) {
+                times.push_back( nowNs() );
+                rdatas.push_back( hdl.prdata.read().to_uint64() );
+                sent++;
+            }
+            const bool resetDone = atReset >= 0;
+            const bool more = sent < (after == NONE && resetDone ? atReset : BEATS);
+            hdl.psel = more; hdl.penable = 0; hdl.pwrite = 0;
+            sc_bv<32> a;
+            a = after == OTHER && resetDone ? 100 + sent - atReset : sent;
+            hdl.paddr = a;
+        }
+    }
+    void print() { std::printf( "rec %s times=%s recv=%s rdata=%s readyIdle=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( rdatas ).c_str(), join( readyIdle ).c_str() ); }
+};
+
+SC_MODULE( probe )
+{
+    sc_clock clk;
+    sc_signal<bool> rst;
+    srcReset srcAway, srcNone, srcOther;
+
+    SC_HAS_PROCESS( probe );
+    probe( sc_module_name n )
+      : sc_module( n ), clk( "clk", 10, SC_NS ), srcAway( "srcAway", SAME ), srcNone( "srcNone", NONE ),
+        srcOther( "srcOther", OTHER )
+    {
+        for (srcReset *s : { &srcAway, &srcNone, &srcOther }) { s->clk( clk ); s->rst_n( rst ); }
+        SC_THREAD( run );
+    }
+
+    // The boot reset lasts to 25 ns. The second reset asserts from 75 to
+    // 95 ns, over the 80 and 90 ns edges.
+    void run()
+    {
+        rst = 0;
+        wait( 25, SC_NS );
+        rst = 1;
+        wait( 50, SC_NS );
+        rst = 0;
+        wait( 20, SC_NS );
+        rst = 1;
+        wait( 1, SC_US );
+        srcAway.print(); srcNone.print(); srcOther.print();
+        sc_stop();
+    }
+};
+
+int sc_main( int, char *[] )
+{
+    logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
+    probe p( "p" );
+    sc_start();
+    std::printf( "probe done\\n" );
+    return 0;
+}
+"""
+
+BEATS = 8
+ABANDONED = 1
+RESET_EDGES = (80, 90)
+EXPECT = {
+    'srcAway': list(range(ABANDONED + 1)) + list(range(ABANDONED, BEATS)),
+    'srcNone': list(range(ABANDONED + 1)),
+    'srcOther': list(range(ABANDONED + 1)) + [100 + i for i in range(BEATS - ABANDONED)],
+}
+
+
+def main():
+    check = Checker()
+    scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
+    tmpdir = tempfile.mkdtemp(prefix='a2c_apb_reset_')
+    try:
+        binPath = buildProbe(tmpdir, PROBE_SRC)
+        if not os.path.isfile(binPath):
+            check(False, f"reset probe must build and link: {binPath}")
+        else:
+            try:
+                run = subprocess.run([binPath], capture_output=True, text=True, timeout=60,
+                                     env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
+                output = run.stdout + run.stderr
+            except subprocess.TimeoutExpired:
+                run, output = None, ''
+                check(False, "reset probe finishes within 60 s")
+            if run is not None:
+                check(run.returncode == 0 and 'probe done' in output,
+                      f"reset probe runs to completion (status {run.returncode})")
+                records = parseRecords(output)
+                for scenario, want in EXPECT.items():
+                    rec = records.get(scenario, {})
+                    check(rec.get('recv') == want, f"{scenario}: the model receives reads of {want} (got {rec.get('recv')})")
+                    wantData = [v + 1000 for i, v in enumerate(want) if i != ABANDONED]
+                    check(rec.get('rdata') == wantData, f"{scenario}: the HDL gets rdata {wantData} (got {rec.get('rdata')})")
+                    times = rec.get('times', [])
+                    check(len(times) == len(wantData) and not any(t in RESET_EDGES for t in times),
+                          f"{scenario}: the HDL completes {len(wantData)} reads, none on an edge in reset (times={times})")
+                    check(rec.get('readyIdle') == [],
+                          f"{scenario}: no edge out of reset has pready high outside an access phase "
+                          f"(edges: {rec.get('readyIdle')})")
+                    check(bfmLines(output, scenario) == [],
+                          f"{scenario}: logs no BFM contract report (got {bfmLines(output, scenario)})")
+                if not all(check.passed):
+                    print(output)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+    if check.failures:
+        print(f"\n  SOME TESTS FAILED ({len(check.failures)})")
+        sys.exit(1)
+    print("\n  ALL TESTS PASSED!")
+    sys.exit(0)
+
+
+if __name__ == '__main__':
+    main()

@@ -61,13 +61,17 @@ public:
         hdl_if_p->pready = false;
         hdl_if_p->prdata = VL_DATA_T(0);
         do { wait(clk.posedge_event()); } while (!rst_n);
+        // While the BFM was in an abandoned call, the HDL may have passed
+        // the setup phase of its next transfer, so an access phase starts one.
+        bool afterAbandon = false;
         while (true) {
             // Only an edge out of reset that samples a setup phase starts a
             // transfer.
-            if (!(rst_n && hdl_if_p->psel && !hdl_if_p->penable)) {
+            if (!(rst_n && hdl_if_p->psel && (!hdl_if_p->penable || afterAbandon))) {
                 wait(clk.posedge_event());
                 continue;
             }
+            afterAbandon = false;
             ADDR_T addr;
             DATA_T data;
             const bool is_write = hdl_if_p->pwrite;
@@ -81,6 +85,13 @@ public:
             const bool slverr = if_p->requestWithResponse(is_write, addr, data);
             m_held.inCall_ = false;
             waitDrivePoint();
+            // A reset during the call abandoned the transfer, so the HDL gets
+            // no PREADY for it.
+            if (m_held.abandoned_ || !rst_n) {
+                afterAbandon = true;
+                wait(clk.posedge_event());
+                continue;
+            }
             hdl_if_p->pready = true;
             hdl_if_p->pslverr = slverr;
             if( !is_write ) {

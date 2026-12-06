@@ -16,14 +16,23 @@ A second reset asserts while a transfer is outstanding:
   the HDL receiver holding ack low across the reset;
 - srcAway: an HDL sender behind a src BFM whose model receiver is away
   across the reset, so the BFM is inside the model's push() when reset
-  asserts;
-- srcPoll: the same with a receiver that polls isActive().
+  asserts. The sender raises the same request again after the reset;
+- srcPoll: the same with a receiver that polls isActive();
+- srcNone: as srcAway, but the sender raises no request after the reset;
+- srcOther: as srcAway, but the sender raises requests with other data
+  after the reset.
 
-Each expects every request to reach the other side once and in order, no
-transfer on an edge in reset, and no BFM contract report. In dstStalled the
-BFM keeps push high in reset, which the probe checks.
+The reset abandons the request the src BFM is serving. The model, which has
+no reset, still completes its call, but the BFM gives the HDL no ack for it
+and takes the next request afresh. So behind a src BFM the model receives
+the abandoned request and then each request the HDL raises after the reset,
+and no edge out of reset has ack high without a request. Every scenario
+expects the HDL side to see each of its requests transfer once and in
+order, no transfer on an edge in reset, and no BFM contract report. In
+dstStalled the BFM keeps push high in reset, which the probe checks.
 
-test_notify_ack_reset_probe.py runs the same probe on notify_ack.
+test_notify_ack_reset_probe.py, test_req_ack_reset_probe.py and
+test_pop_ack_reset_probe.py run the same probe on the other _ack types.
 """
 
 import os
@@ -45,22 +54,6 @@ PROBE_SRC = """
 #include <string>
 #include <vector>
 
-#ifdef NOTIFY
-#include "notify_ack_bfm.h"
-using chanT = notify_ack_channel<bool>;
-using inT = notify_ack_in<bool>;
-using outT = notify_ack_out<bool>;
-using hdlT = notify_ack_hdl_if<bool>;
-using srcBfmT = notify_ack_src_bfm<bool>;
-using dstBfmT = notify_ack_dst_bfm<bool>;
-// An event carries no data, so the k-th event stands for request k.
-std::uint64_t take( inT &in, std::size_t k ) { in->waitNotify(); return k; }
-void send( outT &out, int ) { out->notify(); }
-sc_signal<bool> &reqOf( hdlT &h ) { return h.notify; }
-void setData( hdlT &, int ) {}
-std::uint64_t dataOf( hdlT &, std::size_t k ) { return k; }
-#else
-#include "push_ack_bfm.h"
 struct wordSt {
     std::uint64_t w = 0;
     static constexpr std::uint16_t _bitWidth = 64;
@@ -75,6 +68,63 @@ struct wordSt {
     std::string prt( bool = false ) const { return std::format( "0x{:016x}", w ); }
     bool operator==( const wordSt& o ) const { return w == o.w; }
 };
+
+sc_bv<64> bv( std::uint64_t v ) { sc_bv<64> b; b = v; return b; }
+// The answer to a request: its data on req_ack, its call index on pop_ack.
+std::uint64_t resp( std::uint64_t v ) { return v + 1000; }
+
+#if defined(NOTIFY)
+#include "notify_ack_bfm.h"
+using chanT = notify_ack_channel<bool>;
+using inT = notify_ack_in<bool>;
+using outT = notify_ack_out<bool>;
+using hdlT = notify_ack_hdl_if<bool>;
+using srcBfmT = notify_ack_src_bfm<bool>;
+using dstBfmT = notify_ack_dst_bfm<bool>;
+// An event carries no data, so the k-th event stands for request k.
+std::uint64_t take( inT &in, std::size_t k ) { in->waitNotify(); return k; }
+void answer( inT &in, std::uint64_t ) { in->ack(); }
+std::uint64_t send( outT &out, int ) { out->notify(); return 0; }
+sc_signal<bool> &reqOf( hdlT &h ) { return h.notify; }
+void setData( hdlT &, int ) {}
+std::uint64_t dataOf( hdlT &, std::size_t k ) { return k; }
+std::uint64_t rdataOf( hdlT & ) { return 0; }
+void setRdata( hdlT &, std::uint64_t ) {}
+#elif defined(POP)
+#include "pop_ack_bfm.h"
+using chanT = pop_ack_channel<wordSt>;
+using inT = pop_ack_in<wordSt>;
+using outT = pop_ack_out<wordSt>;
+using hdlT = pop_ack_hdl_if<sc_bv<64>>;
+using srcBfmT = pop_ack_src_bfm<wordSt, sc_bv<64>>;
+using dstBfmT = pop_ack_dst_bfm<wordSt, sc_bv<64>>;
+// A pop carries no data, so the k-th pop stands for request k.
+std::uint64_t take( inT &in, std::size_t k ) { in->popReceive(); return k; }
+void answer( inT &in, std::uint64_t v ) { wordSt r; r.w = resp( v ); in->ack( r ); }
+std::uint64_t send( outT &out, int ) { wordSt r; out->pop( r ); return r.w; }
+sc_signal<bool> &reqOf( hdlT &h ) { return h.pop; }
+void setData( hdlT &, int ) {}
+std::uint64_t dataOf( hdlT &, std::size_t k ) { return k; }
+std::uint64_t rdataOf( hdlT &h ) { return h.rdata.read().to_uint64(); }
+void setRdata( hdlT &h, std::uint64_t v ) { h.rdata = bv( v ); }
+#elif defined(REQ)
+#include "req_ack_bfm.h"
+using chanT = req_ack_channel<wordSt, wordSt>;
+using inT = req_ack_in<wordSt, wordSt>;
+using outT = req_ack_out<wordSt, wordSt>;
+using hdlT = req_ack_hdl_if<sc_bv<64>, sc_bv<64>>;
+using srcBfmT = req_ack_src_bfm<wordSt, wordSt, sc_bv<64>, sc_bv<64>>;
+using dstBfmT = req_ack_dst_bfm<wordSt, wordSt, sc_bv<64>, sc_bv<64>>;
+std::uint64_t take( inT &in, std::size_t ) { wordSt v; in->reqReceive( v ); return v.w; }
+void answer( inT &in, std::uint64_t v ) { wordSt r; r.w = resp( v ); in->ack( r ); }
+std::uint64_t send( outT &out, int k ) { wordSt q, r; q.w = k; out->req( q, r ); return r.w; }
+sc_signal<bool> &reqOf( hdlT &h ) { return h.req; }
+void setData( hdlT &h, int k ) { h.data = bv( k ); }
+std::uint64_t dataOf( hdlT &h, std::size_t ) { return h.data.read().to_uint64(); }
+std::uint64_t rdataOf( hdlT &h ) { return h.rdata.read().to_uint64(); }
+void setRdata( hdlT &h, std::uint64_t v ) { h.rdata = bv( v ); }
+#else
+#include "push_ack_bfm.h"
 using chanT = push_ack_channel<wordSt>;
 using inT = push_ack_in<wordSt>;
 using outT = push_ack_out<wordSt>;
@@ -82,10 +132,13 @@ using hdlT = push_ack_hdl_if<sc_bv<64>>;
 using srcBfmT = push_ack_src_bfm<wordSt, sc_bv<64>>;
 using dstBfmT = push_ack_dst_bfm<wordSt, sc_bv<64>>;
 std::uint64_t take( inT &in, std::size_t ) { wordSt v; in->pushReceive( v ); return v.w; }
-void send( outT &out, int k ) { wordSt v; v.w = k; out->push( v ); }
+void answer( inT &in, std::uint64_t ) { in->ack(); }
+std::uint64_t send( outT &out, int k ) { wordSt v; v.w = k; out->push( v ); return 0; }
 sc_signal<bool> &reqOf( hdlT &h ) { return h.push; }
-void setData( hdlT &h, int k ) { h.data = sc_bv<64>( k ); }
-std::uint64_t dataOf( hdlT &h, std::size_t ) { return sc_bv<64>( h.data.read() ).to_uint64(); }
+void setData( hdlT &h, int k ) { h.data = bv( k ); }
+std::uint64_t dataOf( hdlT &h, std::size_t ) { return h.data.read().to_uint64(); }
+std::uint64_t rdataOf( hdlT & ) { return 0; }
+void setRdata( hdlT &, std::uint64_t ) {}
 #endif
 
 constexpr int BEATS = 8;
@@ -99,11 +152,12 @@ std::string join( const std::vector<std::uint64_t> &v )
     return s;
 }
 
-// A model sender behind a dst BFM. The HDL receiver acks registered: ack
+// A model requester behind a dst BFM. The HDL completer acks registered: ack
 // rises the clock after the request and drops for a clock after each
-// transfer. It takes `stallAfter` requests, holds ack low from then until the
-// first edge out of the second reset, and acks every request after. In reset
-// ack is low and nothing transfers.
+// transfer, with the answer to the request on rdata. It takes `stallAfter`
+// requests, holds ack low from then until the first edge out of the second
+// reset, and acks every request after. In reset ack is low and nothing
+// transfers.
 SC_MODULE( dstReset )
 {
     sc_in<bool> clk, rst_n;
@@ -112,7 +166,7 @@ SC_MODULE( dstReset )
     hdlT hdl;
     dstBfmT bfm;
     int stallAfter;
-    std::vector<std::uint64_t> times, vals, reqInReset;
+    std::vector<std::uint64_t> times, vals, reqInReset, got;
 
     SC_HAS_PROCESS( dstReset );
     dstReset( sc_module_name n, int stallAfter_ )
@@ -123,7 +177,7 @@ SC_MODULE( dstReset )
     }
     void model()
     {
-        for (int i = 0; i < BEATS; i++) { send( out, i ); }
+        for (int i = 0; i < BEATS; i++) { got.push_back( send( out, i ) ); }
     }
     void hdlThread()
     {
@@ -141,17 +195,26 @@ SC_MODULE( dstReset )
                 vals.push_back( dataOf( hdl, vals.size() ) );
             }
             released = released || resetSeen;
-            hdl.ack = reqOf( hdl ) && !hdl.ack.read() && (released || (int)vals.size() < stallAfter);
+            const bool ack = reqOf( hdl ) && !hdl.ack.read() && (released || (int)vals.size() < stallAfter);
+            hdl.ack = ack;
+            if (ack) { setRdata( hdl, resp( dataOf( hdl, vals.size() ) ) ); }
         }
     }
-    void print() { std::printf( "rec %s times=%s recv=%s reqInReset=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( reqInReset ).c_str() ); }
+    void print() { std::printf( "rec %s times=%s recv=%s reqInReset=%s got=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( reqInReset ).c_str(), join( got ).c_str() ); }
 };
 
-// An HDL sender behind a src BFM. It holds each request until the edge that
-// takes it and raises the next one at once, drops the request in reset and
-// raises the same one again after it. The model receiver takes `awayAfter`
-// requests, then is away until `backNs`. With poll it takes a request only
-// while isActive() is true, and the probe samples isActive() in reset.
+// What an HDL requester behind a src BFM raises after the second reset: the
+// request the reset cut off again, no request at all, or requests with other
+// data, 100 up.
+enum afterReset { SAME, NONE, OTHER };
+
+// An HDL requester behind a src BFM. It holds each request until the edge
+// that takes it and raises the next one at once, and drops the request in
+// reset. The model completer takes `awayAfter` requests, then is away until
+// `backNs`, so the BFM is inside the model's call when reset asserts. With
+// poll it takes a request only while isActive() is true, and the probe
+// samples isActive() in reset. The HDL records each edge out of reset with
+// ack high and no request.
 SC_MODULE( srcReset )
 {
     sc_in<bool> clk, rst_n;
@@ -160,14 +223,16 @@ SC_MODULE( srcReset )
     hdlT hdl;
     srcBfmT bfm;
     bool poll;
+    afterReset after;
     int awayAfter;
     std::uint64_t backNs;
     sc_event offered;
-    std::vector<std::uint64_t> times, recv, activeInReset;
+    std::vector<std::uint64_t> times, recv, activeInReset, rdatas, ackNoReq;
 
     SC_HAS_PROCESS( srcReset );
-    srcReset( sc_module_name n, bool poll_, int awayAfter_, std::uint64_t backNs_ )
-      : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), poll( poll_ ), awayAfter( awayAfter_ ), backNs( backNs_ )
+    srcReset( sc_module_name n, bool poll_, afterReset after_, int awayAfter_, std::uint64_t backNs_ )
+      : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), poll( poll_ ), after( after_ ),
+        awayAfter( awayAfter_ ), backNs( backNs_ )
     {
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         if (poll) { ch.setExternalEvent( &offered ); }
@@ -178,19 +243,26 @@ SC_MODULE( srcReset )
         while (true) {
             if ((int)recv.size() == awayAfter && nowNs() < backNs) { wait( sc_time( backNs, SC_NS ) - sc_time_stamp() ); }
             while (poll && !ch.isActive()) { wait( offered ); }
-            recv.push_back( take( in, recv.size() ) );
-            in->ack();
+            const std::uint64_t v = take( in, recv.size() );
+            recv.push_back( v );
+            answer( in, v );
         }
     }
     void hdlThread()
     {
-        int sent = 0;
+        int sent = 0, atReset = -1;
         while (true) {
             wait( clk.posedge_event() );
-            if (!rst_n) { reqOf( hdl ) = 0; continue; }
-            if (reqOf( hdl ) && hdl.ack) { times.push_back( nowNs() ); sent++; }
-            reqOf( hdl ) = sent < BEATS;
-            setData( hdl, sent );
+            if (!rst_n) {
+                if (sent > 0 && atReset < 0) { atReset = sent; }
+                reqOf( hdl ) = 0;
+                continue;
+            }
+            if (hdl.ack && !reqOf( hdl )) { ackNoReq.push_back( nowNs() ); }
+            if (reqOf( hdl ) && hdl.ack) { times.push_back( nowNs() ); rdatas.push_back( rdataOf( hdl ) ); sent++; }
+            const bool resetDone = atReset >= 0;
+            reqOf( hdl ) = sent < (after == NONE && resetDone ? atReset : BEATS);
+            setData( hdl, after == OTHER && resetDone ? 100 + sent - atReset : sent );
         }
     }
     // isActive() at the falling edge after each rising edge in the second
@@ -204,7 +276,7 @@ SC_MODULE( srcReset )
             if (inReset) { activeInReset.push_back( ch.isActive() ); }
         }
     }
-    void print() { std::printf( "rec %s times=%s recv=%s activeInReset=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( activeInReset ).c_str() ); }
+    void print() { std::printf( "rec %s times=%s recv=%s activeInReset=%s rdata=%s ackNoReq=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( activeInReset ).c_str(), join( rdatas ).c_str(), join( ackNoReq ).c_str() ); }
 };
 
 SC_MODULE( probe )
@@ -214,16 +286,18 @@ SC_MODULE( probe )
     dstReset dstStalled;
     srcReset srcAway;
     srcReset srcPoll;
+    srcReset srcNone;
+    srcReset srcOther;
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ),
-        dstStalled( "dstStalled", 3 ), srcAway( "srcAway", false, 3, 120 ),
-        srcPoll( "srcPoll", true, 3, 120 )
+        dstStalled( "dstStalled", 3 ), srcAway( "srcAway", false, SAME, 3, 120 ),
+        srcPoll( "srcPoll", true, SAME, 3, 120 ), srcNone( "srcNone", false, NONE, 3, 120 ),
+        srcOther( "srcOther", false, OTHER, 3, 120 )
     {
         dstStalled.clk( clk ); dstStalled.rst_n( rst );
-        srcAway.clk( clk ); srcAway.rst_n( rst );
-        srcPoll.clk( clk ); srcPoll.rst_n( rst );
+        for (srcReset *s : { &srcAway, &srcPoll, &srcNone, &srcOther }) { s->clk( clk ); s->rst_n( rst ); }
         SC_THREAD( run );
     }
 
@@ -239,7 +313,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        dstStalled.print(); srcAway.print(); srcPoll.print();
+        dstStalled.print(); srcAway.print(); srcPoll.print(); srcNone.print(); srcOther.print();
         sc_stop();
     }
 };
@@ -258,6 +332,11 @@ int sc_main( int, char *[] )
 BEATS = 8
 IN_ORDER = list(range(BEATS))
 RESET_EDGES = (80, 90)
+# The src BFM is inside the model's call for request 3 when reset asserts.
+ABANDONED = 3
+# Kinds whose requests carry data, and kinds whose completer answers with rdata.
+DATA_KINDS = ('push', 'req')
+RESPOND_KINDS = ('req', 'pop')
 
 
 def parseRecords(output):
@@ -269,6 +348,21 @@ def parseRecords(output):
 
 def bfmLines(output, scenario):
     return [line for line in output.splitlines() if line.startswith(f'p.{scenario}.bfm:')]
+
+
+def expectedRecv(kind, scenario):
+    """What the other side receives. Behind a src BFM the model completes the
+    request the reset abandoned, then every request the HDL raises after the
+    reset. A kind without data numbers each request by its call."""
+    if scenario.startswith('dst'):
+        return IN_ORDER
+    before = list(range(ABANDONED + 1))
+    if scenario == 'srcNone':
+        return before
+    if scenario == 'srcOther':
+        return before + [100 + i for i in range(BEATS - ABANDONED)]
+    first = ABANDONED if kind in DATA_KINDS else ABANDONED + 1
+    return before + list(range(first, first + BEATS - ABANDONED))
 
 
 def runAckProbe(kind, src, scenarios, check):
@@ -293,12 +387,28 @@ def runAckProbe(kind, src, scenarios, check):
 
         for scenario in scenarios:
             rec = records.get(scenario, {})
-            check(rec.get('recv') == IN_ORDER, f"{scenario} delivers all {BEATS} requests once and in order ({rec})")
+            want = expectedRecv(kind, scenario)
+            check(rec.get('recv') == want, f"{scenario} delivers {want} in order (got {rec.get('recv')})")
+            hdlTransfers = ABANDONED if scenario == 'srcNone' else BEATS
             times = rec.get('times', [])
-            check(len(times) == BEATS and not any(t in RESET_EDGES for t in times),
-                  f"{scenario} transfers {BEATS} requests, none on an edge in reset (times={times})")
+            check(len(times) == hdlTransfers and not any(t in RESET_EDGES for t in times),
+                  f"{scenario} transfers {hdlTransfers} requests on the HDL side, none on an edge in reset (times={times})")
             check(bfmLines(output, scenario) == [],
                   f"{scenario} logs no BFM contract report (got {bfmLines(output, scenario)})")
+            if scenario.startswith('src'):
+                # The BFM answers no request the reset abandoned, so ack never
+                # rises without a request.
+                check(rec.get('ackNoReq') == [],
+                      f"{scenario}: no edge out of reset has ack high with {kind} low (edges: {rec.get('ackNoReq')})")
+            if kind in RESPOND_KINDS:
+                if scenario.startswith('dst'):
+                    wantData, gotData, who = [v + 1000 for v in IN_ORDER], rec.get('got'), 'model'
+                else:
+                    # The HDL gets the answer to each request it raised, never
+                    # the answer to the abandoned one.
+                    wantData = [v + 1000 for i, v in enumerate(want) if i != ABANDONED]
+                    gotData, who = rec.get('rdata'), 'HDL'
+                check(gotData == wantData, f"{scenario}: the {who} gets rdata {wantData} (got {gotData})")
 
         # The model, its channels and its BFMs have no mid-run reset
         # (SIMULATOR_INTEGRATION.md section 10.1), so the dst BFM keeps the
@@ -344,4 +454,4 @@ def main(kind, src, scenarios):
 
 
 if __name__ == '__main__':
-    main('push', PROBE_SRC, ['dstStalled', 'srcAway', 'srcPoll'])
+    main('push', PROBE_SRC, ['dstStalled', 'srcAway', 'srcPoll', 'srcNone', 'srcOther'])

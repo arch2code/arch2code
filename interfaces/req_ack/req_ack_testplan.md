@@ -1,0 +1,78 @@
+# req_ack BFM test plan
+
+This plan lists what the `req_ack` BFMs (`req_ack_src_bfm`, `req_ack_dst_bfm`) must do and the regression test that proves each item. The bench is `verif/bfmBench`, shared with the other types. `interfaces/rdy_vld/rdy_vld_testplan.md` describes the shared parts: the generator, the voter, the exact-clock checks, the model return-point check, the rules file, and the T0 to T5 topologies. The req_ack lanes are the push_ack lanes with an answer added: `rtl/ackLanes.sv` and `model/ackLanes.h` hold both, so `interfaces/push_ack/push_ack_testplan.md` describes the lane checks, the ack modes and `+out_same`. This plan gives only what req_ack adds. The regression is `verif/bfmBench/rundir/regr_bfmBench.json`, written by `rundir/mkregr.py` (`make regr-json`), under `/hdl_tests/req_ack/` and `/model_tests/req_ack/`. The reset cases run in `unittest/test_req_ack_reset_probe.py`.
+
+## Requirements
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| Q1 | A request transfers on each rising edge where `req` and `ack` are high. The source holds `req` and `data` until the transfer. `rdata` is valid while `ack` is high and answers that request. One request is in flight. | `rtl-interfaces` skill, section 4 |
+| Q2 | `ack` is high only while `req` is high, once per request. A registered `ack` gives one transfer per 2 clocks and is the reference; an `ack` in the request's first clock is legal and gives one per clock. | `rtl-interfaces` skill, section 4; BFM testbench proposal, Timing contracts |
+| Q3 | The src BFM takes each request at the offer point of its first clock and acks with the model's answer, so a zero-time model gives one transfer per clock. It logs `HDL dropped or changed a request` when the HDL drops or changes a request inside the model's call, and the run passes. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
+| Q4 | The dst BFM completes the model's `req()` with the `rdata` of the edge that takes the request, at a sample point of that clock, against an RTL completer in either ack mode. It fails the run with `HDL lowered ready after the sample point` when `ack` falls after the sample point, and with `HDL changed read data after the sample point` when `rdata` changes there. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
+| Q5 | No `ack` or `rdata` depends combinationally on another port's input (R13). | `rtl-interfaces` skill, section 5 |
+| Q6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
+| Q7 | In reset `req` is low and nothing transfers. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh. | BFM testbench proposal, rule R8; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+
+## How the bench checks them
+
+- `yaml/reqAck.yaml` declares three lanes. Lane A carries 1 bit, B 37 bits and C 130 bits, in both directions. Lane B carries the faults, and lane A the reset fault.
+- Every completer answers a request with its data inverted. The RTL sender, the RTL relay's output and the model sender check each answer against the inverse of the request they sent (RA2). The RTL relay answers its input itself, with the inverse of the request, so a bad answer from the receiver stops at the relay's output check.
+- The RTL sender and the relay's output also check R6: `rdata` must not change between the falling edge and the rising edge while `ack` is high.
+- The model relay passes the answer back from its output to its input, so in T5 the RTL sender sees the RTL receiver's answer.
+- Everything else is the push_ack bench: the exact-clock checks, the pin rules R1, R3, R5 and R8, the stall check, and the model return-point check.
+
+## Topologies
+
+| Topology | `--vlInst` | Topology arguments |
+| --- | --- | --- |
+| T0 | none | none |
+| T1 | `bfmBench.uReqAck.uSnd` | `+ack_mode=same` |
+| T2 | `bfmBench.uReqAck.uRcv` | none |
+| T3 | `bfmBench.uReqAck.uRelay` | `+out_same` |
+| T4 | `bfmBench.uReqAck` | per row: `+rcv_first=3`, or `+ack_mode=same +rcv_first=2` |
+| T5 | `bfmBench.uReqAck.uEnds` | none |
+
+## Test list
+
+Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows named `_same` run with `+ack_mode=same`.
+
+| ID | Kind | Requirement | Case | Topologies | Tests |
+| --- | --- | --- | --- | --- | --- |
+| RA1 | Function | Q1, Q2 | Every request once, in order and intact, with its answer; receiver stalls every other clock, for 16 clocks and at random; sender gaps of the same three patterns | T0 to T5 | `g1`, `g1_same`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
+| RA2 | Function | Q1 | Each answer pairs with its own request: every sender checks the inverse of the data it sent | T0 to T5 | every function row |
+| RA2 | Oracle | Q1 | The receiver answers lane B's request n/2 with the request itself (`+bad_answer`): the sender's answer check fires | T1 (model receiver), T2 (RTL receiver), T4 | `ra2_answer` |
+| RA3 | Function | Q3 | A zero-time model completer acks in the request's first clock, one per clock, every clock checked | T1 | `g1`, `g4_gap_*` |
+| RA4 | Function | Q4 | The model sender's call returns with the answer of the edge that takes the request, at a Q6 return point of the rdy_vld plan | T2, T3, T5 | every function row without `--delay` |
+| RA5 | Function | Q1, Q4 | The RTL receiver or relay asserts R3 and R8 on the dst BFM's pins | T2, T3, T5 | every function row |
+| RA6 | Misuse | Q4 | The RTL receiver flips lane B's answer from the falling edge before its ack (`+bad_rdata`): one break, run fails | T2 | `r6_rdata` |
+| RA6 | Oracle | Q1 | The same fault in T4: the sender's and the relay output's R6 and answer checks fire | T4 | `r6_rdata` |
+| RA7 | Misuse | Q3, Q4 | RTL sender lowers (`+bad_drop`) or changes (`+bad_change`) lane B's request inside the model's call (`+sc_ack_wait`): one report, run passes. The receiver lowers ack after the sample point (`+bad_lower`): one break, run fails | T1; T2 | `r3_drop`, `r3_change`; `r4_lower`, `r4_lower_same` |
+| RA8 | Function | Q2, Q3 | Same-clock ack: the RTL receiver acks in the request's first clock with its answer; the RTL sender holds `req` into the src BFM | T1, T2, T4 | `g1` (T1), `g1_same`, `g3_stall_same_*`, `g4_gap_same_rand` |
+| RA9 | Function | Q2 | Registered ack at one transfer per 2 clocks | T2, T3, T5 | `g1` |
+| G6 | Function | Q6 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
+| G7 | Oracle | Q4 | Lane B receiver acks in the first clock under a registered `+ack_mode` (`+bad_same`) | T2 | `g7_early_return` |
+| G11 | Function | Q3 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
+| G18 | Function | Q4 | Lanes B and C sent from one thread into a same-clock relay or receiver | T3, T5 | `g18_pair` |
+| R13 | Misuse | Q5 | Lane B ack interlocked with lane C's request (`+bad_comb`, `+sc_pair`) | T3, T5 | `r13_comb` |
+| S4 | Oracle | Q1, Q2 | The push_ack S4 faults on each RTL hop | T4 | `r1_req`, `r1_relay_ack`, `r1_relay_req`, `r4_lower`, `r5_ack`, `r3_drop`, `r3_change`, `r3_relay_drop` |
+| G3, G13 | Oracle | Q1 | One request per lane meets no clock a 16-clock stall refuses | T2; T4 | `g3_stall_unseen`; `g13_relay_stall_unseen` |
+| G15 | Oracle | Q7 | Lane A sender raises `req` in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
+| G17 | Oracle | Q1 | Lane B: a skipped request, an extra one, a duplicate, a corrupt one, a reorder, one idle clock, one idle clock too few, a withheld done report | skip and extra in T0, T1, T3, T4; the rest in T4; `g17_corrupt_model` in T1 | `g17_skip`, `g17_extra`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_early`, `g17_nodone`, `g17_corrupt_model` |
+| G9 | Function | Q7 | Reset with a request outstanding, behind each BFM; each requester gets the answer to its own request, never one a reset abandoned | unit test | `unittest/test_req_ack_reset_probe.py` |
+
+The RTL relay answers its input itself, so in T4 a bad answer from the receiver reaches only the relay's output check. The relay sends no done report, so `ra2_answer` in T4 exits 0, as `g13_relay_stall_unseen` does, and the rules file fails any function row on its `BENCH_ERROR` lines.
+
+## Throughput
+
+The target is one request and its answer per clock against a same-clock peer, and one per 2 clocks against a registered one. The exact-clock checks of the RTL lanes prove it: in T1 the RTL sender transfers on clocks 1 to 256, and against a registered ack on clocks 2 to 512.
+
+## BFM defects
+
+- Fixed: a reset during the model's call left the src BFM acking the abandoned request on the first edge out of reset. The BFM now gives the HDL no ack for it (`req_ack_bfm.h`, after `waitDrivePoint`), and `unittest/test_req_ack_reset_probe.py` checks it.
+
+## Departures from the proposal
+
+- RA1's ack delays of 0, 1 and 3 clocks come from the receiver patterns, as on push_ack.
+- RA7's R3 control waits two clocks in the model receiver (`+sc_ack_wait`), as the proposal says, and logs without failing the run, as PA6 does.
+- `ra2_answer` in T4 exits 0; see the note under the test list.

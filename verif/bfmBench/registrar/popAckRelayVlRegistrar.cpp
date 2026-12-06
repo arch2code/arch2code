@@ -1,0 +1,38 @@
+//copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
+
+// GENERATED_CODE_PARAM --block=popAckRelay --parent=popAckBench/../yaml/popAck.yaml
+// GENERATED_CODE_BEGIN --template=vlRegistrar
+#if defined(VERILATOR) || defined(VCS_DUT) || defined(XCELIUM_DUT)
+#include "instanceFactory.h"
+#include "blockBase.h"
+#include "popAckRelay_hdl_sc_wrapper.h"
+#if defined(VERILATOR)
+#include "VpopAckRelay_hdl_sv_wrapper.h"
+#elif defined(VCS_DUT)
+#include "popAckRelay_hdl_sv_wrapper.h"
+#else
+#include "popAckRelay_hdl_sv_wrapper_xcelium.h"
+#endif
+
+namespace {
+#if defined(VERILATOR)
+using popAckRelay_hdl_sv_wrapper_dut_t = VpopAckRelay_hdl_sv_wrapper;
+#elif defined(VCS_DUT)
+using popAckRelay_hdl_sv_wrapper_dut_t = popAckRelay_hdl_sv_wrapper;
+#else
+using popAckRelay_hdl_sv_wrapper_dut_t = popAckRelay_hdl_sv_wrapper;
+#endif
+struct _popAckRelay_vl_registrar {
+    _popAckRelay_vl_registrar() {
+        instanceFactory::registerBlock(
+            "popAckRelay_verif",
+            [](const char * blockName, const char * variant, blockBaseMode bbMode) -> std::shared_ptr<blockBase> {
+                return static_cast<std::shared_ptr<blockBase>>(std::make_shared<popAckRelay_hdl_sc_wrapper>(blockName, variant, bbMode));
+            },
+            "", "bfmBench");
+    }
+};
+static _popAckRelay_vl_registrar _popAckRelay_vl_registrar_instance;
+} // namespace
+#endif // VERILATOR || VCS_DUT || XCELIUM_DUT
+// GENERATED_CODE_END

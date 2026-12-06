@@ -68,6 +68,30 @@ T payload(uint64_t seed, unsigned stream, unsigned id, uint64_t k)
     return v;
 }
 
+// v with every bit of its width inverted: what a req_ack completer answers.
+template <class T>
+T invert(const T &v)
+{
+    using P = typename T::_packedSt;
+    constexpr unsigned width = T::_bitWidth;
+    P p;
+    v.pack(p);
+    if constexpr (std::is_array_v<P>) {
+        constexpr unsigned words = std::extent_v<P>;
+        for (unsigned w = 0; w < words; w++) {
+            p[w] = ~p[w];
+        }
+        if (width % 64 != 0) {
+            p[words - 1] &= (1ull << (width % 64)) - 1;
+        }
+    } else {
+        p = P(~uint64_t(p) & (width < 64 ? (1ull << width) - 1 : ~0ull));
+    }
+    T r;
+    r.unpack(p);
+    return r;
+}
+
 // The value of +name=value on the command line, or "" for a bare +name.
 inline std::optional<std::string> plusarg(const std::string &name)
 {

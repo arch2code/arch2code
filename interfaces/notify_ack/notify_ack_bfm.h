@@ -64,6 +64,11 @@ public:
             // waits for its drive point, so the check runs until then.
             m_clock.waitDrivePoint(clk);
             m_held.inCall_ = false;
+            // A reset during the call abandoned the request, so the HDL gets
+            // no ack for it, and the next request is taken afresh.
+            if (m_held.abandoned_ || !rst_n) {
+                continue;
+            }
             hdl_if_p->ack = true;
             wait(clk.posedge_event());
             if (rst_n) {

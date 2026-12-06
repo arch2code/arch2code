@@ -3,33 +3,80 @@
 
 // copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
 
-// One lane of a push_ack or notify_ack model sender, relay or receiver. A
-// push_ack lane carries its port's payload; a notify_ack lane carries a bool
-// that is always false, so its checks count events. The models run in zero
-// time, and every timing pattern comes from the RTL. The relay forwards a request
-// before it acks it, so its input ack follows its output ack, and a src BFM
-// on its input sees the timing of the RTL behind the dst BFM on its output.
+// One lane of a push_ack, notify_ack, req_ack or pop_ack model sender, relay
+// or receiver. A push_ack or req_ack lane carries its port's payload; a
+// notify_ack lane carries a bool that is always false, so its checks count
+// events; a pop_ack request carries nothing. A req_ack completer answers a
+// request with its data inverted, and a pop_ack completer answers pop k with
+// payload k, so a sender checks every answer. The models run in zero time, and
+// every timing pattern comes from the RTL. The relay forwards a request before
+// it acks it, so its input ack follows its output ack, a src BFM on its input
+// sees the timing of the RTL behind the dst BFM on its output, and the answer
+// it gives is the one it got.
 // Some plusargs change how a model uses a port that a BFM serves, and only
 // such a port, so a model-to-model channel never changes:
 //   +sc_poll      reads the poll lane, lane A, only while isActive() is true
 //                 (G11)
 //   +sc_ack_wait  waits two clocks before it acks lane B's transfer n/2, the
 //                 window in which an R3 misuse control breaks the request
+//   +sc_empty     waits 0, 1 and 5 clocks in turn before it acks each
+//                 request, as a pop_ack completer with an empty queue (PO2)
 // Faults on lane B of a model sender, at transfer n/2: +bad_skip skips a
-// payload and sends n-1, +bad_extra sends n+1 (G17).
+// payload and sends n-1, except on pop_ack, +bad_extra sends n+1 (G17).
 // Include after bfmBenchShared.h.
 
 namespace bfmBench {
 
+enum ackKind { ACK_PUSH, ACK_NOTIFY, ACK_REQ, ACK_POP };
+
+// The kind of a lane's port, either end.
+template <class P>
+struct ackKindOf;
 template <class T>
-void ackSend(push_ack_out<T> &out, const T &v)
+struct ackKindOf<push_ack_out<T>> { static constexpr ackKind value = ACK_PUSH; };
+template <class T>
+struct ackKindOf<push_ack_in<T>> { static constexpr ackKind value = ACK_PUSH; };
+template <>
+struct ackKindOf<notify_ack_out<>> { static constexpr ackKind value = ACK_NOTIFY; };
+template <>
+struct ackKindOf<notify_ack_in<>> { static constexpr ackKind value = ACK_NOTIFY; };
+template <class T, class U>
+struct ackKindOf<req_ack_out<T, U>> { static constexpr ackKind value = ACK_REQ; };
+template <class T, class U>
+struct ackKindOf<req_ack_in<T, U>> { static constexpr ackKind value = ACK_REQ; };
+template <class T>
+struct ackKindOf<pop_ack_out<T>> { static constexpr ackKind value = ACK_POP; };
+template <class T>
+struct ackKindOf<pop_ack_in<T>> { static constexpr ackKind value = ACK_POP; };
+
+// Sends a request and returns its answer; push_ack and notify_ack have none.
+template <class T>
+std::optional<T> ackSend(push_ack_out<T> &out, const T &v)
 {
     out->push(v);
+    return std::nullopt;
 }
 
-inline void ackSend(notify_ack_out<> &out, const bool &)
+inline std::optional<bool> ackSend(notify_ack_out<> &out, const bool &)
 {
     out->notify();
+    return std::nullopt;
+}
+
+template <class T>
+std::optional<T> ackSend(req_ack_out<T, T> &out, const T &v)
+{
+    T r;
+    out->req(v, r);
+    return r;
+}
+
+template <class T>
+std::optional<T> ackSend(pop_ack_out<T> &out, const T &)
+{
+    T r;
+    out->pop(r);
+    return r;
 }
 
 template <class T>
@@ -42,6 +89,42 @@ inline void ackTake(notify_ack_in<> &in, bool &v)
 {
     in->waitNotify();
     v = false;
+}
+
+template <class T>
+void ackTake(req_ack_in<T, T> &in, T &v)
+{
+    in->reqReceive(v);
+}
+
+template <class T>
+void ackTake(pop_ack_in<T> &in, T &)
+{
+    in->popReceive();
+}
+
+// Completes the request just taken; a has the answer for a type with one.
+template <class T>
+void ackAnswer(push_ack_in<T> &in, const T &)
+{
+    in->ack();
+}
+
+inline void ackAnswer(notify_ack_in<> &in, const bool &)
+{
+    in->ack();
+}
+
+template <class T>
+void ackAnswer(req_ack_in<T, T> &in, const T &a)
+{
+    in->ack(a);
+}
+
+template <class T>
+void ackAnswer(pop_ack_in<T> &in, const T &a)
+{
+    in->ack(a);
 }
 
 template <class T>
@@ -61,6 +144,20 @@ std::string ackPrt(const T &v)
         return "event";
     } else {
         return v.prt();
+    }
+}
+
+// The answer a completer gives request k with data v: v inverted on req_ack,
+// payload k on pop_ack, and v itself, unused, on the other kinds.
+template <ackKind KIND, class T>
+T ackAnswerOf(const config &cfg, unsigned stream, uint64_t k, const T &v)
+{
+    if constexpr (KIND == ACK_REQ) {
+        return invert(v);
+    } else if constexpr (KIND == ACK_POP) {
+        return ackPayload<T>(cfg, stream, k);
+    } else {
+        return v;
     }
 }
 
@@ -121,6 +218,7 @@ struct ackReader {
     const sc_in<bool> *clk_;
     bool poll_ = false;
     bool ackWait_ = false;
+    bool empty_ = false;
     uint64_t waitAt_ = 0;
     sc_event offered_;
     uint64_t k_ = 0;
@@ -131,6 +229,7 @@ struct ackReader {
         if (clk_ != nullptr) {
             poll_ = pollLane && plusargSet("sc_poll");
             ackWait_ = faults && plusargSet("sc_ack_wait");
+            empty_ = plusargSet("sc_empty");
         }
         if (poll_) {
             in_->setExternalEvent(&offered_);
@@ -148,40 +247,61 @@ struct ackReader {
             wait(clk_->posedge_event());
             wait(clk_->posedge_event());
         }
+        if (empty_) {
+            static constexpr unsigned clocks[] = {0, 1, 5};
+            for (unsigned i = 0; i < clocks[k_ % 3]; i++) {
+                wait(clk_->posedge_event());
+            }
+        }
         k_++;
     }
 
-    void ack() { in_->ack(); }
+    void ack(const T &a) { ackAnswer(in_, a); }
 };
 
-// Sends the lane's requests in order. A send into a BFM must return at a
-// point the BFM may return it, in a clock the RTL relay acks. Only the first
-// bad return is reported. Returns true when every send passed. Under --delay
-// the return is not checked: the channel's ack() waits out the delay after
-// the dst BFM completes the push at the sample point.
+// Sends the lane's requests in order and checks each answer: a req_ack
+// request's data inverted, the payload of the pop's index on pop_ack. A send
+// into a BFM must return at a point the BFM may return it, in a clock the RTL
+// relay acks. Only the first bad return and the first bad answer are
+// reported. Returns true when every send passed. Under --delay the return is
+// not checked: the channel's ack() waits out the delay after the dst BFM
+// completes the push at the sample point.
 template <class T, class OUT>
 bool ackSendLane(logBlock &log, const config &cfg, OUT &out, unsigned stream, bool faults, const std::string &label)
 {
-    const bool skip = faults && plusargSet("bad_skip");
+    // A pop carries no payload to skip; pop_ack's payload faults are in the
+    // receiver.
+    const bool skip = faults && ackKindOf<OUT>::value != ACK_POP && plusargSet("bad_skip");
     const uint64_t sends = cfg.n + (faults && plusargSet("bad_extra") ? 1 : 0);
     const auto clock = benchClock::of(out.get_interface());
     ackFirstClock first{clock.get()};
     uint64_t from = 0;
     const auto accepts = ackRelayAccepts(cfg, stream, from);
     bool pass = true;
+    bool answersOk = true;
+    uint64_t calls = 0;
     for (uint64_t k = 0; k < sends; k++) {
         if (skip && k == cfg.faultAt) {
             continue;
         }
         const sc_time called = sc_time_stamp();
         from = first.atCall();
-        ackSend(out, ackPayload<T>(cfg, stream, k));
+        const T v = ackPayload<T>(cfg, stream, k);
+        const std::optional<T> r = ackSend(out, v);
         first.returned();
         if (pass && !cfg.delayed) {
             pass = checkReturn(log, cfg, clock.get(), called, label, accepts);
         }
+        if (r && answersOk) {
+            const T exp = ackAnswerOf<ackKindOf<OUT>::value>(cfg, stream, calls, v);
+            if (!(*r == exp)) {
+                benchError(log, std::format("{} transfer {} answer is {}, expected {}", label, calls, ackPrt(*r), ackPrt(exp)));
+                answersOk = false;
+            }
+        }
+        calls++;
     }
-    return pass;
+    return pass && answersOk;
 }
 
 // Sends two lanes from one thread, the second in the time step the first
@@ -191,14 +311,15 @@ template <class T, class U, class OUT1, class OUT2>
 void ackSendPair(const config &cfg, OUT1 &out1, unsigned stream1, OUT2 &out2, unsigned stream2)
 {
     for (uint64_t k = 0; k < cfg.n; k++) {
-        ackSend(out1, ackPayload<T>(cfg, stream1, k));
-        ackSend(out2, ackPayload<U>(cfg, stream2, k));
+        (void)ackSend(out1, ackPayload<T>(cfg, stream1, k));
+        (void)ackSend(out2, ackPayload<U>(cfg, stream2, k));
     }
 }
 
-// Forwards the lane for ever: takes a request, sends it on, and acks it once
-// the send returns. Each send is checked as ackSendLane() does, against the
-// RTL receiver's pattern. pollLane marks the lane +sc_poll reads.
+// Forwards the lane for ever: takes a request, sends it on, and acks it with
+// the answer the send got once the send returns. Each send is checked as
+// ackSendLane() checks its return, against the RTL receiver's pattern.
+// pollLane marks the lane +sc_poll reads.
 template <class T, class IN, class OUT>
 void ackRelayLane(logBlock &log, const config &cfg, IN &in, OUT &out, unsigned stream, bool pollLane, bool faults,
                   const std::string &label)
@@ -214,12 +335,12 @@ void ackRelayLane(logBlock &log, const config &cfg, IN &in, OUT &out, unsigned s
         reader.take(v);
         const sc_time called = sc_time_stamp();
         from = first.atCall();
-        ackSend(out, v);
+        const std::optional<T> r = ackSend(out, v);
         first.returned();
         if (pass && !cfg.delayed) {
             pass = checkReturn(log, cfg, clock.get(), called, label, accepts);
         }
-        reader.ack();
+        reader.ack(r.value_or(v));
     }
 }
 
@@ -235,28 +356,39 @@ void ackRelayPair(const config &cfg, IN1 &in1, OUT1 &out1, IN2 &in2, OUT2 &out2)
     U v2;
     while (true) {
         reader1.take(v1);
-        ackSend(out1, v1);
-        reader1.ack();
+        reader1.ack(ackSend(out1, v1).value_or(v1));
         reader2.take(v2);
-        ackSend(out2, v2);
-        reader2.ack();
+        reader2.ack(ackSend(out2, v2).value_or(v2));
     }
 }
 
-// Takes the lane's n requests, acks each, checks each against the generator,
-// and hands the result to finished. It then keeps taking, and any further
-// request is an error. Only the first mismatch of a lane is reported.
-// pollLane marks the lane +sc_poll reads.
+// Takes the lane's n requests, answers each, checks each against the
+// generator, and hands the result to finished. A req_ack answer is the
+// request's data inverted and a pop_ack answer is payload k; a pop carries
+// nothing to check. It then keeps taking, and any further request is an
+// error. Only the first mismatch of a lane is reported. pollLane marks the
+// lane +sc_poll reads. On the faults lane, +bad_answer gives transfer n/2 a
+// wrong answer: the request's data itself, or payload n/2+1.
 template <class T, class IN>
-void ackRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool pollLane, const std::string &label,
-                const std::function<void(bool)> &finished)
+void ackRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool pollLane, bool faults,
+                const std::string &label, const std::function<void(bool)> &finished)
 {
+    constexpr ackKind kind = ackKindOf<IN>::value;
+    const bool badAnswer = faults && plusargSet("bad_answer");
     ackReader<T, IN> reader(in, pollLane, false, cfg);
     bool pass = true;
-    T v;
+    T v{};
     for (uint64_t k = 0; k < cfg.n; k++) {
         reader.take(v);
-        reader.ack();
+        if (badAnswer && k == cfg.faultAt) {
+            reader.ack(kind == ACK_REQ ? v : ackPayload<T>(cfg, stream, k + 1));
+        } else {
+            reader.ack(ackAnswerOf<kind>(cfg, stream, k, v));
+        }
+        if constexpr (kind == ACK_POP) {
+            log.logPrint([&]() { return std::format("XFER {} {}", label, k); }, LOG_DEBUG);
+            continue;
+        }
         const T exp = ackPayload<T>(cfg, stream, k);
         log.logPrint([&]() { return std::format("XFER {} {} {}", label, k, ackPrt(v)); }, LOG_DEBUG);
         if (pass && !(v == exp)) {
@@ -267,8 +399,12 @@ void ackRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
     finished(pass);
     for (uint64_t k = cfg.n;; k++) {
         reader.take(v);
-        reader.ack();
-        benchError(log, std::format("{} transfer {} beyond the {} expected: {}", label, k, cfg.n, ackPrt(v)));
+        reader.ack(ackAnswerOf<kind>(cfg, stream, k, v));
+        if constexpr (kind == ACK_POP) {
+            benchError(log, std::format("{} transfer {} beyond the {} expected", label, k, cfg.n));
+        } else {
+            benchError(log, std::format("{} transfer {} beyond the {} expected: {}", label, k, cfg.n, ackPrt(v)));
+        }
     }
 }
 

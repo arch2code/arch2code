@@ -50,3 +50,15 @@ connections:
     - { interface: benchDoneIf, src: u_bfmBench, srcport: notifyAckRcvDone, dst: uVoter, dstport: notifyAckRcvDone }
     - { interface: benchDoneIf, src: u_bfmBench, srcport: notifyAckEndsSndDone, dst: uVoter, dstport: notifyAckEndsSndDone }
     - { interface: benchDoneIf, src: u_bfmBench, srcport: notifyAckEndsRcvDone, dst: uVoter, dstport: notifyAckEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckSndDone, dst: uVoter, dstport: reqAckSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckRcvDone, dst: uVoter, dstport: reqAckRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckEndsSndDone, dst: uVoter, dstport: reqAckEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckEndsRcvDone, dst: uVoter, dstport: reqAckEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckSndDone, dst: uVoter, dstport: popAckSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckRcvDone, dst: uVoter, dstport: popAckRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckEndsSndDone, dst: uVoter, dstport: popAckEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckEndsRcvDone, dst: uVoter, dstport: popAckEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: memorySndDone, dst: uVoter, dstport: memorySndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: memoryRcvDone, dst: uVoter, dstport: memoryRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: externalRegSndDone, dst: uVoter, dstport: externalRegSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: externalRegRcvDone, dst: uVoter, dstport: externalRegRcvDone }

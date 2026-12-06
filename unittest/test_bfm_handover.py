@@ -304,11 +304,11 @@ EXPECTED_FAILURES = [
 # The _ack BFMs: (family, dst lines, how a dst reset run loses order, src
 # line, how a src reset run loses order).
 ACK_BFMS = (
-    ('pushack', 'push_ack_bfm.h:142-149', 'hs missing, model ok', 'push_ack_bfm.h:56',
+    ('pushack', 'push_ack_bfm.h:147-154', 'hs missing, model ok', 'push_ack_bfm.h:56',
      'hs missing, model missing+duplicate'),
-    ('popack', 'pop_ack_bfm.h:137-152', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:55', 'hs missing, model ok'),
-    ('notifyack', 'notify_ack_bfm.h:134-141', 'hs missing, model ok', 'notify_ack_bfm.h:54', 'hs missing, model ok'),
-    ('reqack', 'req_ack_bfm.h:142-157', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:57',
+    ('popack', 'pop_ack_bfm.h:142-157', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:55', 'hs missing, model ok'),
+    ('notifyack', 'notify_ack_bfm.h:139-146', 'hs missing, model ok', 'notify_ack_bfm.h:54', 'hs missing, model ok'),
+    ('reqack', 'req_ack_bfm.h:147-162', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:57',
      'hs missing, model missing+duplicate'),
 )
 # The fixture asserts the mid-run reset at a falling edge, after the offer
@@ -317,8 +317,15 @@ ACK_SRC_RESET = ("takes the request at the offer point, before the falling edge 
                  "the model has a request the RTL drops at the reset edge. Only power-on reset is supported")
 ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the request taken at the 72500 ps offer "
                          "point, before reset asserts at 75000 ps, reaches the model at 87500 ps, inside reset")
+# With the delay, the reset abandons the request inside the model's call: the
+# model completes it, the BFM gives the RTL no ack for it, and the model then
+# serves the RTL's repeat of it.
+ACK_SRC_ABANDONED = (f"{ACK_SRC_RESET_DELAYED}. The reset abandons that request, so the BFM gives the RTL no ack "
+                     "for it and the model also serves the RTL's repeat")
 for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
+        XFail((fam,), 'src', (ORDER,), resetDelayed, srcOrder, f"{srcLine} {ACK_SRC_ABANDONED}"),
+        XFail((fam,), 'src', (ACK_RULE_1,), resetDelayed, 'count', f"{srcLine} {ACK_SRC_ABANDONED}"),
         XFail((fam,), 'dst', DST_RULE_1, inReset, None, f"{dstLines} {RESET_DST}"),
         XFail((fam,), 'dst', (ORDER,), inReset, dstOrder, f"{dstLines} {RESET_DST}"),
         XFail((fam,), 'src', (ORDER,), lambda c: inReset(c) and c.delay == 0, srcOrder, f"{srcLine} {ACK_SRC_RESET}"),
@@ -339,11 +346,11 @@ EXPECTED_FAILURES += [
 
 MEM_RESET = "reads rst_n only before the first reset, never in its loop"
 BUS_RESET = "never reads rst_n after the first reset, so a transfer in flight at the reset is lost or completes later"
-APB_SRC_RESET = ("apb_bfm.h:59-95 reads rst_n only where it samples a setup phase. A reset that cuts off a "
+APB_SRC_RESET = ("apb_bfm.h:59-106 reads rst_n only where it samples a setup phase. A reset that cuts off a "
                  "transfer after the model has answered loses the answer, and the model serves the RTL's repeat "
                  "of it as the next operation")
 EXPECTED_FAILURES += [
-    XFail(('apb',), 'dst', ('served once',), lambda c: inReset(c) and c.delay == 0, None, f"apb_bfm.h:190-247 {BUS_RESET}"),
+    XFail(('apb',), 'dst', ('served once',), lambda c: inReset(c) and c.delay == 0, None, f"apb_bfm.h:201-258 {BUS_RESET}"),
     XFail(('apb',), 'src', ('served once',), resetDelayed, 'RTL 4/3, model 4', APB_SRC_RESET),
     XFail(('apb',), 'src', ('values',), resetDelayed, None, APB_SRC_RESET),
     XFail(('apb',), 'src', ('an error reaches the RTL on its own transfer',), resetDelayed, '[0, 0, 0]', APB_SRC_RESET),
@@ -834,9 +841,9 @@ def visible(writes, resetEdges, end):
 
 
 def inOrderAcrossReset(case, who, got, want):
-    """external_reg loses a write issued in reset, which the dst BFM drops (external_reg_bfm.h:139-141),
-    and a write whose strobe edge finds the RTL in reset. The src BFM drives rdata 0 in reset
-    (external_reg_bfm.h:60). So across a reset this checks that the values seen come in order,
+    """external_reg loses a write whose strobe edge finds the RTL in reset; the dst BFM holds a write
+    issued in reset until reset releases (external_reg_bfm.h:160-165). The src BFM drives rdata 0 in reset
+    (external_reg_bfm.h:62-65). So across a reset this checks that the values seen come in order,
     none extra or repeated, and the last one arrives."""
     seen = [v for v in got if v]
     rest = iter(want)
@@ -853,8 +860,8 @@ def levelChecks(case, ev):
         want = visible(wire, resetEdges, RUN_END)
         got = [v for v, _ in smp]
         if case.family == 'extreg' and case.rtl == 'reset':
-            # The dst BFM drops a write issued in reset (external_reg_bfm.h:139-141), and the RTL's reset
-            # loses a write whose strobe edge falls in reset. Every other write must reach the RTL.
+            # The RTL's reset loses a write whose strobe edge falls in reset. Every write issued out of
+            # reset must reach the RTL.
             kept = [v for v, t in calls if nextEdge(t) not in resetEdges and nextEdge(t) - PERIOD not in resetEdges]
             lost = [v for v in kept if v not in got]
             check(case, 'the RTL sees every write issued out of reset', not lost,
@@ -879,10 +886,10 @@ def levelChecks(case, ev):
             check(case, "the model's mirror follows the RTL's rdata", [v for v, _ in mirror] == [v for v, _ in drv],
                   f"RTL rdata {[v for v, _ in drv]}, mirror {[v for v, _ in mirror]}")
             if case.delay == 0 and [v for v, _ in mirror] == [v for v, _ in drv]:
-                check(case, "the mirror updates on the edge after the RTL's rdata",
-                      [t for _, t in mirror] == [t + PERIOD for _, t in drv],
+                check(case, "the mirror updates one step after the RTL's rdata",
+                      [t for _, t in mirror] == [t + STEP for _, t in drv],
                       f"RTL rdata {[t for _, t in drv]}, mirror {[t for _, t in mirror]}",
-                      lagHow([t for _, t in mirror], [t + PERIOD for _, t in drv]))
+                      lagHow([t for _, t in mirror], [t + STEP for _, t in drv]))
         return
     if case.family == 'raw':
         # raw has no handshake: the model gets the RTL's value from every edge.

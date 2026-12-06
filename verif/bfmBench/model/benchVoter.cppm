@@ -85,9 +85,10 @@ void benchVoter::end_of_elaboration(void)
     }
 }
 
-// Takes one endpoint's report. Each endpoint reports once: after its lanes
-// have moved their transfers, or at once with ran 0 when +bench= did not
-// select its bench. A second report is a fault.
+// Takes one endpoint's report: after its lanes have moved their transfers, or
+// at once with ran 0 when +bench= did not select its bench. An endpoint
+// reports again only when a check fails after it reported a pass, so a second
+// report, logged with its pass value, fails the run as a late failure.
 void benchVoter::collect(push_ack_in<doneSt> *port)
 {
     doneSt d;
@@ -103,7 +104,8 @@ void benchVoter::collect(push_ack_in<doneSt> *port)
     m_reported++;
     m_report.notify();
     (*port)->pushReceive(d);
-    bfmBench::benchError(log_, std::format("{} reported done twice", port->name()));
+    bfmBench::benchError(log_, std::format("{} reported done twice, the second time with pass {}", port->name(),
+                                           (unsigned)d.pass));
 }
 
 // Ends the run BENCH_DRAIN_NS after the last report, so a beat sent past the

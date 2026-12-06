@@ -31,13 +31,13 @@ import pushAck_package::*;
     logic [PA_LANES-1:0] finished, pass;
 
     ackRcvLane #(.BENCH(BENCH), .STREAM(PA_LANE_A), .W($bits(pay1St)), .HAS_DATA(1'b1), .FAULTS(1'b0)) uLaneA (
-        .req(inA.push), .data(inA.data), .ack(inA.ack), .cyc, .interlock(1'b0),
+        .req(inA.push), .data(inA.data), .ack(inA.ack), .rdata(), .cyc, .interlock(1'b0),
         .finished(finished[PA_LANE_A]), .pass(pass[PA_LANE_A]), .clk, .rst_n);
     ackRcvLane #(.BENCH(BENCH), .STREAM(PA_LANE_B), .W($bits(pay37St)), .HAS_DATA(1'b1), .FAULTS(1'b1)) uLaneB (
-        .req(inB.push), .data(inB.data), .ack(inB.ack), .cyc, .interlock(inC.push),
+        .req(inB.push), .data(inB.data), .ack(inB.ack), .rdata(), .cyc, .interlock(inC.push),
         .finished(finished[PA_LANE_B]), .pass(pass[PA_LANE_B]), .clk, .rst_n);
     ackRcvLane #(.BENCH(BENCH), .STREAM(PA_LANE_C), .W($bits(pay130St)), .HAS_DATA(1'b1), .FAULTS(1'b0)) uLaneC (
-        .req(inC.push), .data(inC.data), .ack(inC.ack), .cyc, .interlock(1'b0),
+        .req(inC.push), .data(inC.data), .ack(inC.ack), .rdata(), .cyc, .interlock(1'b0),
         .finished(finished[PA_LANE_C]), .pass(pass[PA_LANE_C]), .clk, .rst_n);
 
     // Oracle control G17: +bad_nodone withholds the done report.

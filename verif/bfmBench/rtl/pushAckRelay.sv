@@ -31,16 +31,16 @@ import pushAck_package::*;
     assign n_cyc = cyc + 32'd1;
 
     ackRelayLane #(.BENCH(BENCH), .STREAM(PA_LANE_A), .W($bits(pay1St)), .HAS_DATA(1'b1), .FAULTS(1'b0)) uLaneA (
-        .inReq(inA.push), .inData(inA.data), .inAck(inA.ack),
-        .outReq(outA.push), .outData(outA.data), .outAck(outA.ack),
+        .inReq(inA.push), .inData(inA.data), .inAck(inA.ack), .inRdata(),
+        .outReq(outA.push), .outData(outA.data), .outAck(outA.ack), .outRdata(1'b0),
         .cyc, .interlock(1'b0), .clk, .rst_n);
     ackRelayLane #(.BENCH(BENCH), .STREAM(PA_LANE_B), .W($bits(pay37St)), .HAS_DATA(1'b1), .FAULTS(1'b1)) uLaneB (
-        .inReq(inB.push), .inData(inB.data), .inAck(inB.ack),
-        .outReq(outB.push), .outData(outB.data), .outAck(outB.ack),
+        .inReq(inB.push), .inData(inB.data), .inAck(inB.ack), .inRdata(),
+        .outReq(outB.push), .outData(outB.data), .outAck(outB.ack), .outRdata(1'b0),
         .cyc, .interlock(inC.push), .clk, .rst_n);
     ackRelayLane #(.BENCH(BENCH), .STREAM(PA_LANE_C), .W($bits(pay130St)), .HAS_DATA(1'b1), .FAULTS(1'b0)) uLaneC (
-        .inReq(inC.push), .inData(inC.data), .inAck(inC.ack),
-        .outReq(outC.push), .outData(outC.data), .outAck(outC.ack),
+        .inReq(inC.push), .inData(inC.data), .inAck(inC.ack), .inRdata(),
+        .outReq(outC.push), .outData(outC.data), .outAck(outC.ack), .outRdata(1'b0),
         .cyc, .interlock(1'b0), .clk, .rst_n);
 
 endmodule: pushAckRelay

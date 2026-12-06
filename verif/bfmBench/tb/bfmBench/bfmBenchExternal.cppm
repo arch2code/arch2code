@@ -77,6 +77,18 @@ bfmBenchExternal::bfmBenchExternal(sc_module_name modulename) :
     uVoter->notifyAckRcvDone(notifyAckRcvDone);
     uVoter->notifyAckEndsSndDone(notifyAckEndsSndDone);
     uVoter->notifyAckEndsRcvDone(notifyAckEndsRcvDone);
+    uVoter->reqAckSndDone(reqAckSndDone);
+    uVoter->reqAckRcvDone(reqAckRcvDone);
+    uVoter->reqAckEndsSndDone(reqAckEndsSndDone);
+    uVoter->reqAckEndsRcvDone(reqAckEndsRcvDone);
+    uVoter->popAckSndDone(popAckSndDone);
+    uVoter->popAckRcvDone(popAckRcvDone);
+    uVoter->popAckEndsSndDone(popAckEndsSndDone);
+    uVoter->popAckEndsRcvDone(popAckEndsRcvDone);
+    uVoter->memorySndDone(memorySndDone);
+    uVoter->memoryRcvDone(memoryRcvDone);
+    uVoter->externalRegSndDone(externalRegSndDone);
+    uVoter->externalRegRcvDone(externalRegRcvDone);
 
     SC_THREAD(eotThread);
     // GENERATED_CODE_END

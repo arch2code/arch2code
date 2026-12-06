@@ -405,6 +405,256 @@
             }
           }
         }
+      },
+      "req_ack": {
+        "labels+": [
+          "req_ack"
+        ],
+        "T0": {
+          "labels+": [
+            "T0"
+          ],
+          "args+": "+bench=req_ack",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_skip": {
+              "args+": "+bad_skip --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckEndsSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        }
+      },
+      "pop_ack": {
+        "labels+": [
+          "pop_ack"
+        ],
+        "T0": {
+          "labels+": [
+            "T0"
+          ],
+          "args+": "+bench=pop_ack",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "po1_answer": {
+              "args+": "+bad_answer --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.uEndSnd\\.outB\\ transfer\\ 128\\ answer\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uSnd\\.outB\\ transfer\\ 128\\ answer\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        }
+      },
+      "memory": {
+        "labels+": [
+          "memory"
+        ],
+        "T0": {
+          "labels+": [
+            "T0"
+          ],
+          "args+": "+bench=memory",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uRcv\\.inA\\ access\\ 256\\ beyond\\ the\\ 256\\ expected:\\ read\\ 2",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        }
+      },
+      "external_reg": {
+        "labels+": [
+          "external_reg"
+        ],
+        "T0": {
+          "labels+": [
+            "T0"
+          ],
+          "args+": "+bench=external_reg",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uRcv\\.inA\\ write\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1eba5761f5",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        }
       }
     },
     "hdl_tests": {
@@ -986,7 +1236,7 @@
                   "count": 1
                 },
                 {
-                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ done\\ twice",
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.rdyVld(Ends)?RcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
                   "count": 4
                 },
                 {
@@ -2043,7 +2293,7 @@
                   "count": 2
                 },
                 {
-                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axi4Stream(Ends)?RcvDone\\ reported\\ done\\ twice",
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axi4Stream(Ends)?RcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
                   "count": 4
                 },
                 {
@@ -3002,7 +3252,7 @@
                   "count": 2
                 },
                 {
-                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.pushAck(Ends)?RcvDone\\ reported\\ done\\ twice",
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.pushAck(Ends)?RcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
                   "count": 4
                 },
                 {
@@ -3200,7 +3450,7 @@
                   "count": 2
                 },
                 {
-                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.pushAck(Ends)?SndDone\\ reported\\ done\\ twice",
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.pushAck(Ends)?SndDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
                   "count": 4
                 },
                 {
@@ -4192,7 +4442,7 @@
                   "count": 2
                 },
                 {
-                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.notifyAck(Ends)?RcvDone\\ reported\\ done\\ twice",
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.notifyAck(Ends)?RcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
                   "count": 4
                 },
                 {
@@ -4390,7 +4640,7 @@
                   "count": 2
                 },
                 {
-                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.notifyAck(Ends)?SndDone\\ reported\\ done\\ twice",
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.notifyAck(Ends)?SndDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
                   "count": 4
                 },
                 {
@@ -4679,6 +4929,3524 @@
               "labels+": [
                 "function"
               ]
+            }
+          }
+        }
+      },
+      "req_ack": {
+        "labels+": [
+          "req_ack"
+        ],
+        "T1": {
+          "labels+": [
+            "T1"
+          ],
+          "args+": "+bench=req_ack --vlInst bfmBench.uReqAck.uSnd +ack_mode=same",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r3_drop": {
+              "args+": "+bad_drop +sc_ack_wait +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_skip": {
+              "args+": "+bad_skip --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckEndsSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_change": {
+              "args+": "+bad_change +sc_ack_wait +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_corrupt_model": {
+              "args+": "+bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x0889338699,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAckRcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "ra2_answer": {
+              "args+": "+bad_answer --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndSnd\\.outB\\ transfer\\ 128\\ answer\\ is\\ d:0x0889338698,\\ expected\\ d:0x1776cc7967",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uSnd\\.dut_hdl\\.reqAckSnd_hdl_sv_wrapper\\.dut\\.uLaneB\\ transfer\\ 128\\ answer\\ is\\ 0889338698,\\ expected\\ 1776cc7967",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T2": {
+          "labels+": [
+            "T2"
+          ],
+          "args+": "+bench=req_ack --vlInst bfmBench.uReqAck.uRcv",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_same_alt": {
+              "args+": "+ack_mode=same +stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_same_rand": {
+              "args+": "+ack_mode=same +stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r4_lower": {
+              "args+": "+bad_lower --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ ",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.dut_hdl\\.reqAckRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAckRcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r4_lower_same": {
+              "args+": "+ack_mode=same +bad_lower --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ ",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.dut_hdl\\.reqAckRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 129,\\ transfer\\ 128\\ due\\ at\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAckRcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g7_early_return": {
+              "args+": "+bad_same --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.dut_hdl\\.reqAckRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ transfer\\ 0\\ at\\ clock\\ 1,\\ before\\ its\\ due\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRelay\\.outB\\ send\\ returned\\ at\\ 52500\\ ps\\ in\\ clock\\ 2,\\ which\\ the\\ RTL\\ peer\\ does\\ not\\ accept",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g3_stall_unseen": {
+              "args+": "+n=1 +stall=long --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.dut_hdl\\.reqAckRcv_hdl_sv_wrapper\\.dut\\.uLane[ABC]\\ no\\ request\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 3
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "ra2_answer": {
+              "args+": "+bad_answer --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndSnd\\.outB\\ transfer\\ 128\\ answer\\ is\\ d:0x0889338698,\\ expected\\ d:0x1776cc7967",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB\\ transfer\\ 128\\ answer\\ is\\ d:0x1776cc7966,\\ expected\\ d:0x1776cc7967",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r6_rdata": {
+              "args+": "+bad_rdata --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB_bfm_inst:HDL\\ changed\\ read\\ data\\ after\\ the\\ sample\\ point\\ where\\ the\\ model\\ received\\ it\\ at\\ 2620\\ ns",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB_bfm_inst:HDL\\ changed\\ read\\ data\\ after\\ the\\ sample\\ point\\ where\\ the\\ model\\ received\\ it,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T3": {
+          "labels+": [
+            "T3"
+          ],
+          "args+": "+bench=req_ack --vlInst bfmBench.uReqAck.uRelay +out_same",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+relay_stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ tb\\.bfmBench\\.uReqAck\\.uRelay\\.inC_bfm_inst\\ on\\ tb\\.bfmBench\\.uReqAck\\.reqAckRelay_sndRelayC",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRelay\\.dut_hdl\\.reqAckRelay_hdl_sv_wrapper\\.dut\\.uLaneB\\ in:\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 514:\\ 1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1b68526812",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_skip": {
+              "args+": "+bad_skip --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRelay\\.dut_hdl\\.reqAckRelay_hdl_sv_wrapper\\.dut\\.uLaneB\\ in:\\ no\\ transfer\\ at\\ clock\\ 512,\\ transfer\\ 255\\ due\\ at\\ clock\\ 512",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 128\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckEndsSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +ack_mode=same +rdy_mode=data --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            }
+          }
+        },
+        "T4": {
+          "labels+": [
+            "T4"
+          ],
+          "args+": "+bench=req_ack --vlInst bfmBench.uReqAck",
+          "test_group": {
+            "g1": {
+              "args+": "+rcv_first=3 --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same +rcv_first=2 --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+rcv_first=3 +stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+rcv_first=3 +stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+rcv_first=3 +stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+rcv_first=3 +gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+rcv_first=3 +gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+rcv_first=3 +gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+rcv_first=3 +relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+rcv_first=3 +relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+rcv_first=3 +relay_stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_same_rand": {
+              "args+": "+ack_mode=same +rcv_first=2 +stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_same_rand": {
+              "args+": "+ack_mode=same +rcv_first=2 +gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +rcv_first=3 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+rcv_first=3 +bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 514:\\ 1b68526812",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 516:\\ 1b68526812",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
+                  "count": 4
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck.*reported\\ a\\ failed\\ check",
+                  "count": 0
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_early": {
+              "args+": "+rcv_first=3 +gap=alt +bad_early --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 385,\\ expected\\ clock\\ 386",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ transfer\\ 128\\ at\\ clock\\ 385,\\ before\\ its\\ due\\ clock\\ 386",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 387,\\ before\\ its\\ due\\ clock\\ 388",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_req": {
+              "args+": "+rcv_first=3 +bad_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ R1:\\ a\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 257\\ \\(req\\ 1\\->0\\ ack\\ 0\\->0\\)",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 259,\\ expected\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 260,\\ transfer\\ 128\\ due\\ at\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_ack": {
+              "args+": "+rcv_first=3 +bad_relay_lower --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R1:\\ ack\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 260,\\ transfer\\ 128\\ due\\ at\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_req": {
+              "args+": "+rcv_first=3 +bad_relay_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R1:\\ request\\ or\\ data\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r4_lower": {
+              "args+": "+rcv_first=3 +bad_lower --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ R1:\\ a\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 260\\ \\(req\\ 1\\->1\\ ack\\ 1\\->0\\)",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ refused\\ at\\ clock\\ 260\\ by\\ a\\ receiver\\ that\\ should\\ not\\ refuse",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 260,\\ transfer\\ 128\\ due\\ at\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 130\\ at\\ clock\\ 263,\\ expected\\ clock\\ 262",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r5_ack": {
+              "args+": "+rcv_first=3 +bad_r5 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 1",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 513",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop": {
+              "args+": "+rcv_first=3 +bad_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_drop": {
+              "args+": "+rcv_first=3 +bad_relay_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g13_relay_stall_unseen": {
+              "args+": "+rcv_first=3 +n=1 +relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLane[ABC]\\ no\\ request\\ met\\ a\\ clock\\ the\\ relay\\ pattern\\ refuses",
+                  "count": 6
+                }
+              ]
+            },
+            "g17_idle": {
+              "args+": "+rcv_first=3 +bad_idle --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 259,\\ expected\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 260,\\ transfer\\ 128\\ due\\ at\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_nodone": {
+              "args+": "+rcv_first=3 +bad_nodone --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckEndsSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.reqAckEndsRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_reset_vld": {
+              "args+": "+rcv_first=3 +bad_reset_vld --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ request\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_skip": {
+              "args+": "+rcv_first=3 +bad_skip --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ transfer\\ 128\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ transfer\\ at\\ clock\\ 512,\\ transfer\\ 255\\ due\\ at\\ clock\\ 512",
+                  "count": 2
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_dup": {
+              "args+": "+rcv_first=3 +bad_dup --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0c613270e3,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0c613270e3,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+rcv_first=3 +bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_reorder": {
+              "args+": "+rcv_first=3 +bad_reorder --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ transfer\\ 128\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_change": {
+              "args+": "+rcv_first=3 +bad_change --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r6_rdata": {
+              "args+": "+rcv_first=3 +bad_rdata --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R6:\\ rdata\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ answer\\ is\\ 1776cc7966,\\ expected\\ 1776cc7967",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R6:\\ rdata\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ transfer\\ 128\\ answer\\ is\\ 1776cc7966,\\ expected\\ 1776cc7967",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.reqAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "ra2_answer": {
+              "args+": "+rcv_first=3 +bad_answer --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.reqAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ transfer\\ 128\\ answer\\ is\\ 1776cc7966,\\ expected\\ 1776cc7967",
+                  "count": 2
+                }
+              ]
+            }
+          }
+        },
+        "T5": {
+          "labels+": [
+            "T5"
+          ],
+          "args+": "+bench=req_ack --vlInst bfmBench.uReqAck.uEnds",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uEnds\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.outA_bfm_inst\\ on\\ tb\\.bfmBench\\.uReqAck\\.reqAckRelay_endsRelayA,\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.outB_bfm_inst\\ on\\ tb\\.bfmBench\\.uReqAck\\.reqAckRelay_endsRelayB,\\ tb\\.bfmBench\\.uReqAck\\.uEnds\\.inC_bfm_inst\\ on\\ tb\\.bfmBench\\.uReqAck\\.reqAckEnds_relayEndsC",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uReqAck\\.uEnds\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +ack_mode=same +rdy_mode=data --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            }
+          }
+        }
+      },
+      "pop_ack": {
+        "labels+": [
+          "pop_ack"
+        ],
+        "T1": {
+          "labels+": [
+            "T1"
+          ],
+          "args+": "+bench=pop_ack --vlInst bfmBench.uPopAck.uSnd +ack_mode=same",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r3_drop": {
+              "args+": "+bad_drop +sc_ack_wait +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "po1_answer": {
+              "args+": "+bad_answer --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.uEndSnd\\.outB\\ transfer\\ 128\\ answer\\ is\\ d:0x1d677263dc,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uSnd\\.dut_hdl\\.popAckSnd_hdl_sv_wrapper\\.dut\\.uLaneB\\ transfer\\ 128\\ answer\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "po2_empty": {
+              "args+": "+sc_empty +no_rate --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            }
+          }
+        },
+        "T2": {
+          "labels+": [
+            "T2"
+          ],
+          "args+": "+bench=pop_ack --vlInst bfmBench.uPopAck.uRcv",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_same_alt": {
+              "args+": "+ack_mode=same +stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_same_rand": {
+              "args+": "+ack_mode=same +stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r4_lower": {
+              "args+": "+bad_lower --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ ",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRcv\\.dut_hdl\\.popAckRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAckRcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r4_lower_same": {
+              "args+": "+ack_mode=same +bad_lower --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ ",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRcv\\.dut_hdl\\.popAckRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 129,\\ transfer\\ 128\\ due\\ at\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAckRcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g7_early_return": {
+              "args+": "+bad_same --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRcv\\.dut_hdl\\.popAckRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ transfer\\ 0\\ at\\ clock\\ 1,\\ before\\ its\\ due\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRelay\\.outB\\ send\\ returned\\ at\\ 52500\\ ps\\ in\\ clock\\ 2,\\ which\\ the\\ RTL\\ peer\\ does\\ not\\ accept",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g3_stall_unseen": {
+              "args+": "+n=1 +stall=long --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRcv\\.dut_hdl\\.popAckRcv_hdl_sv_wrapper\\.dut\\.uLane[ABC]\\ no\\ request\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 3
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uSnd\\.outB\\ transfer\\ 128\\ answer\\ is\\ d:0x0889338699,\\ expected\\ d:0x0889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r6_rdata": {
+              "args+": "+bad_rdata --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB_bfm_inst:HDL\\ changed\\ read\\ data\\ after\\ the\\ sample\\ point\\ where\\ the\\ model\\ received\\ it\\ at\\ 2620\\ ns",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRcv\\.inB_bfm_inst:HDL\\ changed\\ read\\ data\\ after\\ the\\ sample\\ point\\ where\\ the\\ model\\ received\\ it,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T3": {
+          "labels+": [
+            "T3"
+          ],
+          "args+": "+bench=pop_ack --vlInst bfmBench.uPopAck.uRelay +out_same",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+relay_stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ tb\\.bfmBench\\.uPopAck\\.uRelay\\.inC_bfm_inst\\ on\\ tb\\.bfmBench\\.uPopAck\\.popAckRelay_sndRelayC",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uRelay\\.dut_hdl\\.popAckRelay_hdl_sv_wrapper\\.dut\\.uLaneB\\ in:\\ request\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 513",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.uEndRcv\\.inB\\ transfer\\ 256\\ beyond\\ the\\ 256\\ expected",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "po2_empty": {
+              "args+": "+sc_empty +no_rate --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +ack_mode=same +no_rate --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            }
+          }
+        },
+        "T4": {
+          "labels+": [
+            "T4"
+          ],
+          "args+": "+bench=pop_ack --vlInst bfmBench.uPopAck",
+          "test_group": {
+            "g1": {
+              "args+": "+snd_first=2 --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same +snd_first=2 --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+snd_first=2 +stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+snd_first=2 +stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+snd_first=2 +stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+snd_first=2 +gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+snd_first=2 +gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+snd_first=2 +gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+snd_first=2 +relay_stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+snd_first=2 +relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+snd_first=2 +relay_stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_same_rand": {
+              "args+": "+ack_mode=same +snd_first=2 +stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_same_rand": {
+              "args+": "+ack_mode=same +snd_first=2 +gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +snd_first=2 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+snd_first=2 +bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ request\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 514",
+                  "count": 2
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_early": {
+              "args+": "+snd_first=2 +gap=alt +bad_early --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 386,\\ expected\\ clock\\ 387",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ request\\ 128\\ raised\\ at\\ clock\\ 385,\\ before\\ its\\ due\\ clock\\ 386",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_req": {
+              "args+": "+snd_first=2 +bad_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ R1:\\ a\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 258\\ \\(req\\ 1\\->0\\ ack\\ 1\\->1\\)",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ request\\ at\\ clock\\ 258,\\ request\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 260,\\ expected\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_ack": {
+              "args+": "+snd_first=2 +bad_relay_lower --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R1:\\ ack\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_req": {
+              "args+": "+snd_first=2 +bad_relay_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R1:\\ request\\ or\\ data\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 257",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 260,\\ expected\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r4_lower": {
+              "args+": "+snd_first=2 +bad_lower --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ R1:\\ a\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 258\\ \\(req\\ 1\\->1\\ ack\\ 1\\->0\\)",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ refused\\ at\\ clock\\ 258\\ by\\ a\\ receiver\\ that\\ should\\ not\\ refuse",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 261,\\ expected\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r5_ack": {
+              "args+": "+snd_first=2 +bad_r5 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 513",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 514",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop": {
+              "args+": "+snd_first=2 +bad_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_drop": {
+              "args+": "+snd_first=2 +bad_relay_drop --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g13_relay_stall_unseen": {
+              "args+": "+snd_first=2 +n=1 +relay_stall=long --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLane[ABC]\\ no\\ request\\ met\\ a\\ clock\\ the\\ relay\\ pattern\\ refuses",
+                  "count": 6
+                }
+              ]
+            },
+            "g17_idle": {
+              "args+": "+snd_first=2 +bad_idle --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ request\\ at\\ clock\\ 258,\\ request\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ at\\ clock\\ 260,\\ expected\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_nodone": {
+              "args+": "+snd_first=2 +bad_nodone --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.popAckSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.popAckEndsSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.popAckRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.popAckEndsRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_reset_vld": {
+              "args+": "+snd_first=2 +bad_reset_vld --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ request\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r6_rdata": {
+              "args+": "+snd_first=2 +bad_rdata --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R6:\\ rdata\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R6:\\ rdata\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ transfer\\ 128\\ answer\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_skip": {
+              "args+": "+snd_first=2 +bad_skip --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ answer\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ transfer\\ 128\\ answer\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_dup": {
+              "args+": "+snd_first=2 +bad_dup --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ answer\\ is\\ 0c613270e3,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ transfer\\ 128\\ answer\\ is\\ 0c613270e3,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+snd_first=2 +bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ answer\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ transfer\\ 128\\ answer\\ is\\ 0889338699,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_reorder": {
+              "args+": "+snd_first=2 +bad_reorder --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ transfer\\ 128\\ answer\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.popAckBench_hdl_sv_wrapper\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ transfer\\ 128\\ answer\\ is\\ 1d677263dc,\\ expected\\ 0889338698",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.popAck(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T5": {
+          "labels+": [
+            "T5"
+          ],
+          "args+": "+bench=pop_ack --vlInst bfmBench.uPopAck.uEnds",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g1_same": {
+              "args+": "+ack_mode=same --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed --scTimeLimit 25",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "+n=10000 --delay 10 --delayMode randFull +delayed +gap=rand +stall=rand --scTimeLimit 805",
+              "labels+": [
+                "function",
+                "delay"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uEnds\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.outA_bfm_inst\\ on\\ tb\\.bfmBench\\.uPopAck\\.popAckRelay_endsRelayA,\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.outB_bfm_inst\\ on\\ tb\\.bfmBench\\.uPopAck\\.popAckRelay_endsRelayB,\\ tb\\.bfmBench\\.uPopAck\\.uEnds\\.inC_bfm_inst\\ on\\ tb\\.bfmBench\\.uPopAck\\.popAckEnds_relayEndsC",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uPopAck\\.uEnds\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +ack_mode=same +no_rate --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            }
+          }
+        }
+      },
+      "memory": {
+        "labels+": [
+          "memory"
+        ],
+        "T1": {
+          "labels+": [
+            "T1"
+          ],
+          "args+": "+bench=memory --vlInst bfmBench.uMemory.uSnd",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uRcv\\.inA\\ access\\ 256\\ beyond\\ the\\ 256\\ expected:\\ read\\ 2",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uRcv\\.inA\\ access\\ 128\\ is\\ read\\ 6,\\ expected\\ read\\ 7",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uSnd\\.dut_hdl\\.memorySnd_hdl_sv_wrapper\\.dut\\.uLaneA\\ read\\ 128\\ of\\ word\\ 7\\ at\\ clock\\ 130\\ is\\ 08a5003be5,\\ expected\\ 0fd40e38c3",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "me6_wait": {
+              "args+": "+sc_mem_wait --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:HDL\\ made\\ a\\ memory\\ access\\ while\\ SystemC\\ was\\ still\\ serving\\ the\\ previous\\ one,\\ so\\ the\\ BFM\\ did\\ not\\ take\\ it\\ at\\ 1340\\ ns",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:HDL\\ made\\ a\\ memory\\ access\\ while\\ SystemC\\ was\\ still\\ serving\\ the\\ previous\\ one,\\ so\\ the\\ BFM\\ did\\ not\\ take\\ it,\\ 1\\ accesses\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uRcv\\.inA\\ access\\ 129\\ is\\ read\\ 5,\\ expected\\ read\\ 7",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uSnd\\.dut_hdl\\.memorySnd_hdl_sv_wrapper\\.dut\\.uLaneA\\ read\\ 128\\ of\\ word\\ 7\\ at\\ clock\\ 130\\ is\\ 0010000000,\\ expected\\ 0fd40e38c3",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T2": {
+          "labels+": [
+            "T2"
+          ],
+          "args+": "+bench=memory --vlInst bfmBench.uMemory.uRcv",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uRcv\\.dut_hdl\\.memoryRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ access\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 257",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?RcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "me7_latency": {
+              "args+": "+bad_latency --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uSnd\\.outA\\ read\\ 17\\ of\\ word\\ 5\\ is\\ d:0x0000000000,\\ expected\\ d:0x0000004000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "me9_rdata": {
+              "args+": "+bad_rdata --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uRcv\\.inA_bfm_inst:HDL\\ changed\\ read\\ data\\ after\\ the\\ offer\\ point\\ where\\ the\\ model\\ received\\ it\\ at\\ 1340\\ ns",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uRcv\\.inA_bfm_inst:HDL\\ changed\\ read\\ data\\ after\\ the\\ offer\\ point\\ where\\ the\\ model\\ received\\ it,\\ 2\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uSnd\\.outA\\ read\\ 129\\ of\\ word\\ 7\\ is\\ d:0x0fd40e38c2,\\ expected\\ d:0x0fd40e38c3",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T4": {
+          "labels+": [
+            "T4"
+          ],
+          "args+": "+bench=memory --vlInst bfmBench.uMemory",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "me7_latency": {
+              "args+": "+bad_latency --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ read\\ 17\\ of\\ word\\ 5\\ at\\ clock\\ 19\\ is\\ 0000000000,\\ expected\\ 0000004000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "me4_hold": {
+              "args+": "+bad_hold --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ read\\ data\\ changed\\ to\\ 132a9171b0\\ at\\ clock\\ 136\\ with\\ no\\ read,\\ expected\\ 0100000000\\ held",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "me9_rdata": {
+              "args+": "+bad_rdata --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ R6:\\ read\\ data\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 130",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ read\\ 128\\ of\\ word\\ 7\\ at\\ clock\\ 130\\ is\\ 0fd40e38c2,\\ expected\\ 0fd40e38c3",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ access\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 257",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?RcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ access\\ 128\\ is\\ R\\ 6\\ 0000000000,\\ expected\\ R\\ 7\\ 0000000000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ read\\ 128\\ of\\ word\\ 7\\ at\\ clock\\ 130\\ is\\ 08a5003be5,\\ expected\\ 0fd40e38c3",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_idle": {
+              "args+": "+bad_idle --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ no\\ access\\ at\\ clock\\ 129,\\ access\\ 128\\ due\\ at\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_early": {
+              "args+": "+gap=alt +bad_early --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ access\\ 128\\ at\\ clock\\ 256,\\ before\\ its\\ due\\ clock\\ 257",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_access": {
+              "args+": "+bad_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ R1:\\ an\\ access\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ no\\ access\\ at\\ clock\\ 129,\\ access\\ 128\\ due\\ at\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.memory(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_reset_vld": {
+              "args+": "+bad_reset_vld --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uMemory\\.dut_hdl\\.memoryBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ enable\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*memoryLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_nodone": {
+              "args+": "+bad_nodone --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.memorySndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.memoryRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        }
+      },
+      "external_reg": {
+        "labels+": [
+          "external_reg"
+        ],
+        "T1": {
+          "labels+": [
+            "T1"
+          ],
+          "args+": "+bench=external_reg --vlInst bfmBench.uExternalReg.uSnd",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uRcv\\.inA\\ write\\ 256\\ beyond\\ the\\ 256\\ expected:\\ d:0x1eba5761f5",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uSnd\\.dut_hdl\\.externalRegSnd_hdl_sv_wrapper\\.dut\\.uLaneA\\ rdata\\ at\\ clock\\ 259\\ is\\ 0145a89e0a,\\ expected\\ 1bba3d20d6",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uRcv\\.inA\\ write\\ 128\\ is\\ d:0x1a847e7418,\\ expected\\ d:0x1a847e7419",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "er8_wait": {
+              "args+": "+sc_reg_wait --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "\\[Q_ASSERT\\]\\[tb\\.bfmBench\\.uExternalReg\\.uSnd\\.outA_bfm_inst\\]\\ external_reg\\ has\\ fixed\\ timing:\\ the\\ owner\\ must\\ complete\\ a\\ write\\ in\\ the\\ time\\ step\\ of\\ its\\ strobe,\\ but\\ it\\ took\\ 10\\ ns",
+                  "count": 3
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uSnd\\.dut_hdl\\.externalRegSnd_hdl_sv_wrapper\\.dut\\.uLaneA\\ rdata\\ at\\ clock\\ 130\\ is\\ 06e6b85151,\\ expected\\ 057b818be6",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T2": {
+          "labels+": [
+            "T2"
+          ],
+          "args+": "+bench=external_reg --vlInst bfmBench.uExternalReg.uRcv +rcv_first=0",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uRcv\\.dut_hdl\\.externalRegRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ write\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 256:\\ 1eba5761f5",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "er6_marker": {
+              "args+": "+bad_marker --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.externalRegRcvDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.externalRegSndDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T4": {
+          "labels+": [
+            "T4"
+          ],
+          "args+": "+bench=external_reg --vlInst bfmBench.uExternalReg",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand --scTimeLimit 805",
+              "labels+": [
+                "function"
+              ]
+            },
+            "er6_marker": {
+              "args+": "+bad_marker --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ rdata\\ at\\ clock\\ 258\\ is\\ 0dae554460,\\ expected\\ 1bba3d20d6",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "er4_level": {
+              "args+": "+bad_level --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ rdata\\ at\\ clock\\ 1\\ is\\ 1fffffffff,\\ expected\\ 0000000000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_corrupt": {
+              "args+": "+bad_corrupt --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ write\\ 128\\ is\\ 1a847e7418,\\ expected\\ 1a847e7419",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_idle": {
+              "args+": "+bad_idle --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ no\\ write\\ at\\ clock\\ 129,\\ write\\ 128\\ due\\ at\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_early": {
+              "args+": "+gap=alt +bad_early --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ write\\ 128\\ at\\ clock\\ 256,\\ before\\ its\\ due\\ clock\\ 257",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_extra": {
+              "args+": "+bad_extra --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ write\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 257:\\ 1eba5761f5",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneA\\ rdata\\ at\\ clock\\ 259\\ is\\ 0145a89e0a,\\ expected\\ 1bba3d20d6",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_write": {
+              "args+": "+bad_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ R1:\\ the\\ strobe\\ or\\ its\\ wdata\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA\\ no\\ write\\ at\\ clock\\ 129,\\ write\\ 128\\ due\\ at\\ clock\\ 129",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.externalReg(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_reset_vld": {
+              "args+": "+bad_reset_vld --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "Assertion\\ failed\\ in\\ tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.externalRegBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ write\\ strobe\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*externalRegLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_nodone": {
+              "args+": "+bad_nodone --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.externalRegSndDone\\ pass\\ 1\\ ran\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "DONE\\ tb\\.external\\.uVoter\\.externalRegRcvDone\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         }

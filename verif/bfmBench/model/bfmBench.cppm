@@ -18,6 +18,10 @@ import bfmBench_rdyVldClk2Bench.base;
 import bfmBench_axi4StreamBench.base;
 import bfmBench_pushAckBench.base;
 import bfmBench_notifyAckBench.base;
+import bfmBench_reqAckBench.base;
+import bfmBench_popAckBench.base;
+import bfmBench_memoryBench.base;
+import bfmBench_externalRegBench.base;
 import bfmBench_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
@@ -36,6 +40,10 @@ public:
     std::shared_ptr<axi4StreamBenchBase> uAxi4Stream;
     std::shared_ptr<pushAckBenchBase> uPushAck;
     std::shared_ptr<notifyAckBenchBase> uNotifyAck;
+    std::shared_ptr<reqAckBenchBase> uReqAck;
+    std::shared_ptr<popAckBenchBase> uPopAck;
+    std::shared_ptr<memoryBenchBase> uMemory;
+    std::shared_ptr<externalRegBenchBase> uExternalReg;
 
     bfmBench(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
     ~bfmBench() override = default;
@@ -67,6 +75,10 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
         ,uAxi4Stream(std::dynamic_pointer_cast<axi4StreamBenchBase>(instanceFactory::createInstance(name(), "uAxi4Stream", "axi4StreamBench", "", "bfmBench")))
         ,uPushAck(std::dynamic_pointer_cast<pushAckBenchBase>(instanceFactory::createInstance(name(), "uPushAck", "pushAckBench", "", "bfmBench")))
         ,uNotifyAck(std::dynamic_pointer_cast<notifyAckBenchBase>(instanceFactory::createInstance(name(), "uNotifyAck", "notifyAckBench", "", "bfmBench")))
+        ,uReqAck(std::dynamic_pointer_cast<reqAckBenchBase>(instanceFactory::createInstance(name(), "uReqAck", "reqAckBench", "", "bfmBench")))
+        ,uPopAck(std::dynamic_pointer_cast<popAckBenchBase>(instanceFactory::createInstance(name(), "uPopAck", "popAckBench", "", "bfmBench")))
+        ,uMemory(std::dynamic_pointer_cast<memoryBenchBase>(instanceFactory::createInstance(name(), "uMemory", "memoryBench", "", "bfmBench")))
+        ,uExternalReg(std::dynamic_pointer_cast<externalRegBenchBase>(instanceFactory::createInstance(name(), "uExternalReg", "externalRegBench", "", "bfmBench")))
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
@@ -89,6 +101,18 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
     uNotifyAck->rcvDone(notifyAckRcvDone);
     uNotifyAck->endsSndDone(notifyAckEndsSndDone);
     uNotifyAck->endsRcvDone(notifyAckEndsRcvDone);
+    uReqAck->sndDone(reqAckSndDone);
+    uReqAck->rcvDone(reqAckRcvDone);
+    uReqAck->endsSndDone(reqAckEndsSndDone);
+    uReqAck->endsRcvDone(reqAckEndsRcvDone);
+    uPopAck->sndDone(popAckSndDone);
+    uPopAck->rcvDone(popAckRcvDone);
+    uPopAck->endsSndDone(popAckEndsSndDone);
+    uPopAck->endsRcvDone(popAckEndsRcvDone);
+    uMemory->sndDone(memorySndDone);
+    uMemory->rcvDone(memoryRcvDone);
+    uExternalReg->sndDone(externalRegSndDone);
+    uExternalReg->rcvDone(externalRegRcvDone);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

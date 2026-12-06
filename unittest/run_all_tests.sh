@@ -734,6 +734,36 @@ python3 test_notify_ack_reset_probe.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: req_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_req_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: pop_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_pop_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: apb src BFM answers no transfer a reset abandoned (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_apb_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: memory BFMs keep every access across a reset (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_memory_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: external_reg src BFM takes no strobe in reset (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_external_reg_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: registeredFifo frees a read slot on the clock after the read, as rdyVldFifo does"
 echo "------------------------------------------------------------------------"
 python3 test_registered_fifo.py || FAILED=1

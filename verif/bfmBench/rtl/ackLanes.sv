@@ -1,11 +1,15 @@
 // copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
 
-// One lane of the push_ack and notify_ack benches' RTL sender, relay and
-// receiver. A lane takes the request, its data and the ack as plain signals,
-// so a push_ack block connects push and data and a notify_ack block connects
-// notify and leaves the data out (HAS_DATA 0, data always 0). Each lane prints
-// "XFER <port> <clock> <data>" per transfer and "BENCH_ERROR ..." for the
-// first failed check. The clock is the block's count of edges since reset
+// One lane of the push_ack, notify_ack, req_ack and pop_ack benches' RTL
+// sender, relay and receiver. A lane takes the request, its data, the ack and
+// the rdata as plain signals, so a push_ack block connects push and data, a
+// notify_ack block connects notify and leaves the data out (HAS_DATA 0, data
+// always 0), and a pop_ack block leaves the data out and connects rdata. KIND
+// says what a completer answers: nothing, the request's data inverted
+// (req_ack), or payload k for request k (pop_ack); the requester checks each
+// answer, and the R6 check on rdata. Each lane prints "XFER <port> <clock>
+// <data>" per transfer, with the rdata on pop_ack, and "BENCH_ERROR ..." for
+// the first failed check. The clock is the block's count of edges since reset
 // release, so the first edge that can transfer is clock BENCH_FIRST_CLOCK.
 //
 // The design logic uses the rtl-core flop macros. The checks are
@@ -23,6 +27,10 @@
 // fresh request whose data bit 0 is 0, so it follows its own data (G18).
 // +out_same tells a relay that its output's peer acks in the request's first
 // clock whatever +ack_mode says, as a src BFM does in T3.
+
+localparam int unsigned ACK_KIND_PUSH = 0;
+localparam int unsigned ACK_KIND_REQ  = 1;
+localparam int unsigned ACK_KIND_POP  = 2;
 
 localparam int unsigned ACK_REGISTERED = 0;
 localparam int unsigned ACK_SAME       = 1;
@@ -62,7 +70,13 @@ endfunction
 // as +gap=alt has). R3 misuse controls: +bad_drop lowers the request, and
 // +bad_change flips data bit 0, for one clock once the request has waited a
 // clock for its ack. R1 control: +bad_r1 lowers the request from the falling
-// edge of its first clock to the next falling edge.
+// edge of its first clock to the next falling edge. A pop_ack sender has no
+// payload to skip, so its payload faults are in the receiver.
+//
+// A req_ack or pop_ack sender checks the rdata of each transfer, and R6: no
+// rdata change between the falling edge and the rising edge while ack is
+// high. Its first transfer is due no earlier than +snd_first, the first clock
+// a pop_ack relay can answer.
 module ackSndLane
     import bfmBenchTypes_package::*;
 #(
@@ -71,11 +85,14 @@ module ackSndLane
     parameter int unsigned W = 1,
     parameter bit HAS_DATA = 1'b1,
     parameter bit FAULTS = 1'b0,
-    parameter bit RESET_FAULT = 1'b0
+    parameter bit RESET_FAULT = 1'b0,
+    parameter int unsigned KIND = ACK_KIND_PUSH,
+    parameter int unsigned RW = 1
 ) (
     output logic req,
     output logic [W-1:0] data,
     input logic ack,
+    input logic [RW-1:0] rdata,
     input benchCountT cyc,
     output logic finished,
     output logic pass,
@@ -96,7 +113,7 @@ module ackSndLane
         clockExact = cfg.rateOn && cfg.relayStall == BENCH_MODE_NONE && cfg.stall == BENCH_MODE_NONE
                      && cfg.rdyMode != "data";
         badResetVld = cfg.selected && RESET_FAULT && $test$plusargs("bad_reset_vld");
-        badSkip     = cfg.selected && FAULTS && $test$plusargs("bad_skip");
+        badSkip     = cfg.selected && FAULTS && KIND != ACK_KIND_POP && $test$plusargs("bad_skip");
         badExtra    = cfg.selected && FAULTS && $test$plusargs("bad_extra");
         badDup      = cfg.selected && FAULTS && HAS_DATA && $test$plusargs("bad_dup");
         badCorrupt  = cfg.selected && FAULTS && HAS_DATA && $test$plusargs("bad_corrupt");
@@ -119,6 +136,7 @@ module ackSndLane
 
     logic xfer, offered, r3Now;
     logic [191:0] word;
+    benchCountT firstAt;
     // Set by the +bad_r1 fault in the checker region.
     logic r1Low;
 
@@ -161,11 +179,13 @@ module ackSndLane
         n_idx      = idx;
         n_gapLeft  = gapLeft;
         n_expClock = expClock;
+        firstAt    = '0;
         n_waited   = rst_n && req && !xfer;
         n_r3Done   = r3Done || r3Now;
         if (!started) begin
             n_gapLeft  = benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
-            n_expClock = benchCountT'(BENCH_FIRST_CLOCK) + benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n) + regAck;
+            firstAt    = benchCountT'(BENCH_FIRST_CLOCK) + benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
+            n_expClock = (firstAt > cfg.sndFirst ? firstAt : cfg.sndFirst) + regAck;
         end else if (xfer) begin
             n_idx      = idx + 32'd1;
             n_gapLeft  = benchGap(cfg.gap, cfg.seed, STREAM, idx + 32'd1, cfg.n);
@@ -190,13 +210,15 @@ module ackSndLane
     // R1 and R5 on the ack the peer drives: no change between the falling
     // edge and the rising edge, and high only with the request.
     logic ackAtFall;
+    logic [RW-1:0] rdataAtFall;
     logic fellLive = 1'b0;
     logic r1Done = 1'b0;
     initial r1Low = 1'b0;
 
     always @(negedge clk) begin
-        ackAtFall <= ack;
-        fellLive  <= rst_n;
+        ackAtFall   <= ack;
+        rdataAtFall <= rdata;
+        fellLive    <= rst_n;
         if (r1Low) begin
             r1Low <= 1'b0;
         end else if (badR1 && !r1Done && rst_n && offered && idx == cfg.faultAt && !waited) begin
@@ -205,17 +227,27 @@ module ackSndLane
         end
     end
 
-    logic errR1, errR5, errClock;
+    logic [RW-1:0] expRdata;
+    logic errR1, errR5, errR6, errRdata, errClock;
 
     always_comb begin
+        if (KIND == ACK_KIND_REQ) begin
+            expRdata = RW'(~data);
+        end else if (KIND == ACK_KIND_POP) begin
+            expRdata = RW'(benchPayload(cfg.seed, STREAM, 0, RW, 64'(idx)));
+        end else begin
+            expRdata = '0;
+        end
         errR1 = fellLive && ack != ackAtFall;
         errR5 = rst_n && ack && !req;
+        errR6 = KIND != ACK_KIND_PUSH && fellLive && ack && rdata != rdataAtFall;
+        errRdata = KIND != ACK_KIND_PUSH && xfer && rdata != expRdata;
         errClock = clockExact && xfer && cyc != expClock;
     end
 
     `DFF_INST(logic, bad)
     `DFF_INST(benchCountT, first)
-    assign n_bad = bad || errR1 || errR5 || errClock;
+    assign n_bad = bad || errR1 || errR5 || errR6 || errRdata || errClock;
     assign n_first = (xfer && idx == '0) ? cyc : first;
     assign pass = !bad;
 
@@ -226,11 +258,21 @@ module ackSndLane
         if (errR5 && !bad) begin
             $display("BENCH_ERROR %s R5: ack high with no request at clock %0d", label, cyc);
         end
+        if (errR6 && !bad) begin
+            $display("BENCH_ERROR %s R6: rdata changed between the falling edge and clock %0d", label, cyc);
+        end
+        if (errRdata && !bad) begin
+            $display("BENCH_ERROR %s transfer %0d answer is %h, expected %h", label, idx, rdata, expRdata);
+        end
         if (errClock && !bad) begin
             $display("BENCH_ERROR %s transfer %0d at clock %0d, expected clock %0d", label, idx, cyc, expClock);
         end
-        if (xfer) begin
+        if (xfer && KIND == ACK_KIND_POP) begin
+            $display("XFER %s %0d %h", label, cyc, rdata);
+        end else if (xfer) begin
             $display("XFER %s %0d %h", label, cyc, data);
+        end
+        if (xfer) begin
             if (idx + 32'd1 == nSend) begin
                 $display("RATE %s transfers %0d first %0d last %0d", label, nSend, idx == '0 ? cyc : first, cyc);
             end
@@ -262,9 +304,17 @@ endmodule: ackSndLane
 // once, at transfer n/2, from a falling-edge flop (R4; it also breaks R1).
 // +bad_comb lowers the ack while interlock (lane C's request) is high, an
 // interlock between ports (R13). +bad_r5 raises the ack for one clock, the
-// first clock out of reset with no request (R5 control on the relay).
+// first clock after the lane starts with no request (R5 control on the relay).
 // +bad_same acks in the request's first clock whatever +ack_mode says (G7
-// control). +bad_nodone is in the block.
+// control). +bad_rdata flips rdata bit 0 from the falling edge of transfer
+// n/2 to the next falling edge (R6 control). On req_ack, +bad_answer flips
+// bit 0 of transfer n/2's answer. On pop_ack the payload faults act on the
+// answers: +bad_skip, +bad_dup, +bad_reorder and +bad_corrupt, as the sender
+// applies them to its data. +bad_nodone is in the block.
+//
+// A pop_ack receiver feeds a relay that pops ahead of its sender, so the
+// sender's gaps do not reach it: request k is due on the first clock it is on
+// the pins at or after the clock after transfer k-1.
 module ackRcvLane
     import bfmBenchTypes_package::*;
 #(
@@ -272,11 +322,14 @@ module ackRcvLane
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit HAS_DATA = 1'b1,
-    parameter bit FAULTS = 1'b0
+    parameter bit FAULTS = 1'b0,
+    parameter int unsigned KIND = ACK_KIND_PUSH,
+    parameter int unsigned RW = 1
 ) (
     input logic req,
     input logic [W-1:0] data,
     output logic ack,
+    output logic [RW-1:0] rdata,
     input benchCountT cyc,
     input logic interlock,
     output logic finished,
@@ -289,6 +342,7 @@ module ackRcvLane
     int unsigned mode;
     benchCountT regAck;
     bit dataMode, clockExact, checkStall, badLower, badComb, badR5, badSame;
+    bit badRdata, badAnswer, badSkip, badDup, badReorder, badCorrupt;
     string label;
 
     initial begin
@@ -303,8 +357,32 @@ module ackRcvLane
         badComb  = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         badR5    = cfg.selected && FAULTS && $test$plusargs("bad_r5");
         badSame  = cfg.selected && FAULTS && $test$plusargs("bad_same");
+        badRdata   = cfg.selected && FAULTS && KIND != ACK_KIND_PUSH && $test$plusargs("bad_rdata");
+        badAnswer  = cfg.selected && FAULTS && KIND == ACK_KIND_REQ && $test$plusargs("bad_answer");
+        badSkip    = cfg.selected && FAULTS && KIND == ACK_KIND_POP && $test$plusargs("bad_skip");
+        badDup     = cfg.selected && FAULTS && KIND == ACK_KIND_POP && $test$plusargs("bad_dup");
+        badReorder = cfg.selected && FAULTS && KIND == ACK_KIND_POP && $test$plusargs("bad_reorder");
+        badCorrupt = cfg.selected && FAULTS && KIND == ACK_KIND_POP && $test$plusargs("bad_corrupt");
         label = $sformatf("%m");
     end
+
+    // The payload index a pop_ack receiver answers transfer i with, which a
+    // fault changes.
+    function automatic benchCountT payIndex(input benchCountT i);
+        if (badSkip && i >= cfg.faultAt) begin
+            return i + 32'd1;
+        end
+        if (badDup && i >= cfg.faultAt) begin
+            return i - 32'd1;
+        end
+        if (badReorder && i == cfg.faultAt) begin
+            return cfg.faultAt + 32'd1;
+        end
+        if (badReorder && i == cfg.faultAt + 32'd1) begin
+            return cfg.faultAt;
+        end
+        return i;
+    endfunction
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)
@@ -314,8 +392,9 @@ module ackRcvLane
     `DFF_INST(logic, r5Done)
 
     logic allowedNow, ackBase, xfer, r5Now;
-    // Set by the +bad_lower fault in the checker region.
-    logic lowerNow;
+    logic [RW-1:0] answer;
+    // Set by the +bad_lower and +bad_rdata faults in the checker region.
+    logic lowerNow, rdataFlip;
 
     always_comb begin
         allowedNow = benchReady(cfg.stall, cfg.seed, STREAM, cyc);
@@ -327,6 +406,20 @@ module ackRcvLane
         r5Now = badR5 && !r5Done && started && rst_n && !req;
         ack = (ackBase && !lowerNow && !(badComb && interlock)) || r5Now;
         finished = !cfg.selected || idx >= cfg.n;
+        if (KIND == ACK_KIND_REQ) begin
+            answer = RW'(~data);
+            if (badAnswer && idx == cfg.faultAt) begin
+                answer[0] = !answer[0];
+            end
+        end else if (KIND == ACK_KIND_POP) begin
+            answer = RW'(benchPayload(cfg.seed, STREAM, 0, RW, 64'(payIndex(idx))));
+            if (badCorrupt && idx == cfg.faultAt) begin
+                answer[0] = !answer[0];
+            end
+        end else begin
+            answer = '0;
+        end
+        rdata = answer ^ RW'(rdataFlip);
     end
 
     assign xfer = rst_n && req && ack;
@@ -338,7 +431,13 @@ module ackRcvLane
         n_held    = xfer ? 1'b0 : req ? 1'b1 : held;
         n_ackReg  = rst_n && req && !ackReg && benchReady(cfg.stall, cfg.seed, STREAM, cyc + 32'd1);
         n_r5Done  = r5Done || r5Now;
-        if (!started) begin
+        if (KIND == ACK_KIND_POP) begin
+            if (!started) begin
+                n_due = benchCountT'(BENCH_FIRST_CLOCK);
+            end else if (xfer || (!req && cyc >= due)) begin
+                n_due = cyc + 32'd1;
+            end
+        end else if (!started) begin
             n_due = cfg.rcvFirst + benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
         end else if (xfer) begin
             n_due = cyc + 32'd1 + benchGap(cfg.gap, cfg.seed, STREAM, idx + 32'd1, cfg.n);
@@ -358,10 +457,12 @@ module ackRcvLane
     logic [W-1:0] dataAtFall;
     logic fellLive = 1'b0;
     logic lowered = 1'b0;
+    logic flipped = 1'b0;
     initial lowerNow = 1'b0;
+    initial rdataFlip = 1'b0;
 
-    // +bad_lower: ack low from the falling edge after the sample point to the
-    // next falling edge.
+    // +bad_lower: ack low, and +bad_rdata: rdata bit 0 flipped, from the
+    // falling edge after the sample point to the next falling edge.
     always @(negedge clk) begin
         reqAtFall  <= req;
         dataAtFall <= data;
@@ -371,6 +472,12 @@ module ackRcvLane
         end else if (badLower && !lowered && rst_n && idx == cfg.faultAt && req && ack) begin
             lowerNow <= 1'b1;
             lowered  <= 1'b1;
+        end
+        if (rdataFlip) begin
+            rdataFlip <= 1'b0;
+        end else if (badRdata && !flipped && rst_n && idx == cfg.faultAt && req && ack) begin
+            rdataFlip <= 1'b1;
+            flipped   <= 1'b1;
         end
     end
 
@@ -384,7 +491,8 @@ module ackRcvLane
         errExtra  = xfer && idx >= cfg.n;
         errData   = xfer && idx < cfg.n && data != expected;
         errEarly  = clockExact && xfer && idx < cfg.n && cyc < due + regAck;
-        errMissed = clockExact && rst_n && started && allowedNow && !xfer && idx < cfg.n && cyc >= due + regAck;
+        errMissed = clockExact && rst_n && started && allowedNow && !xfer && idx < cfg.n && cyc >= due + regAck
+                    && (KIND != ACK_KIND_POP || req);
         errStall  = checkStall && xfer && idx + 32'd1 == cfg.n && !stallSeen;
     end
 
@@ -414,8 +522,12 @@ module ackRcvLane
         if (errStall && !bad) begin
             $display("BENCH_ERROR %s no request met a clock the stall pattern refuses", label);
         end
-        if (xfer) begin
+        if (xfer && KIND == ACK_KIND_POP) begin
+            $display("XFER %s %0d %h", label, cyc, rdata);
+        end else if (xfer) begin
             $display("XFER %s %0d %h", label, cyc, data);
+        end
+        if (xfer) begin
             if (idx + 32'd1 == cfg.n) begin
                 $display("RATE %s transfers %0d first %0d last %0d", label, cfg.n, idx == '0 ? cyc : first, cyc);
             end
@@ -423,6 +535,7 @@ module ackRcvLane
     end
 `else
     assign lowerNow = 1'b0;
+    assign rdataFlip = 1'b0;
     assign pass = 1'b1;
 `endif
 
@@ -448,13 +561,24 @@ endmodule: ackRcvLane
 //
 // Faults on a FAULTS lane: +bad_comb lowers the input ack while interlock
 // (lane C's input request) is high, an interlock between ports (R13).
-// +bad_r5 raises the input ack for one clock, the first clock out of reset
-// with no request (R5 control on the sender). At transfer n/2: +bad_relay_lower drops the
+// +bad_r5 raises the input ack for one clock, the first clock after the lane
+// starts with no request (R5 control on the sender). At transfer n/2: +bad_relay_lower drops the
 // input ack after the sample point once, from a falling-edge flop (R1 control
 // on the sender); +bad_relay_r1 lowers the output request from the falling
 // edge of its first clock to the next falling edge (R1 control on the
 // receiver); +bad_relay_drop lowers the output request for one clock once it
-// has waited a clock for its ack (R3 control on the receiver).
+// has waited a clock for its ack (R3 control on the receiver). +bad_rdata
+// flips the input rdata's bit 0 from the falling edge of transfer n/2 to the
+// next falling edge (R6 control on the sender).
+//
+// A req_ack relay answers its input with the request's data inverted and
+// checks the rdata of each output transfer, and R6 on it. A pop_ack relay's
+// entries hold answers instead: it pops ahead on its output while it has
+// room, n times in all, and acks its input while it holds an answer. So its
+// input ack follows the fill level and its pattern, never the timing of its
+// output, and its input check is on the request instead of the transfer: a
+// request may not rise before its due clock, and must be on the pins from
+// then until it transfers.
 module ackRelayLane
     import bfmBenchTypes_package::*;
 #(
@@ -462,14 +586,18 @@ module ackRelayLane
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit HAS_DATA = 1'b1,
-    parameter bit FAULTS = 1'b0
+    parameter bit FAULTS = 1'b0,
+    parameter int unsigned KIND = ACK_KIND_PUSH,
+    parameter int unsigned RW = 1
 ) (
     input logic inReq,
     input logic [W-1:0] inData,
     output logic inAck,
+    output logic [RW-1:0] inRdata,
     output logic outReq,
     output logic [W-1:0] outData,
     input logic outAck,
+    input logic [RW-1:0] outRdata,
     input benchCountT cyc,
     input logic interlock,
     input clk, rst_n
@@ -479,7 +607,10 @@ module ackRelayLane
     benchCfgT cfg;
     int unsigned mode;
     benchCountT regAck;
-    bit dataMode, outSame, clockExact, checkStall, badComb, badR5, badLower, badOutR1, badOutDrop;
+    // An entry holds a request's data, or on pop_ack an answer.
+    localparam int unsigned EW = KIND == ACK_KIND_POP ? RW : W;
+
+    bit dataMode, outSame, clockExact, checkStall, badComb, badR5, badLower, badOutR1, badOutDrop, badRdata;
     string label;
 
     initial begin
@@ -496,10 +627,11 @@ module ackRelayLane
         badLower   = cfg.selected && FAULTS && $test$plusargs("bad_relay_lower");
         badOutR1   = cfg.selected && FAULTS && $test$plusargs("bad_relay_r1");
         badOutDrop = cfg.selected && FAULTS && $test$plusargs("bad_relay_drop");
+        badRdata   = cfg.selected && FAULTS && KIND != ACK_KIND_PUSH && $test$plusargs("bad_rdata");
         label = $sformatf("%m");
     end
 
-    `DFFNR_INST(logic [1:0][W-1:0], entries)
+    `DFFNR_INST(logic [1:0][EW-1:0], entries)
     `DFF_INST(logic, wrPtr)
     `DFF_INST(logic, rdPtr)
     `DFF_INST(logic [1:0], count)
@@ -513,46 +645,65 @@ module ackRelayLane
     `DFF_INST(logic, r5Done)
     `DFF_INST(logic, dropDone)
 
-    logic allowedNow, ackBase, r5Now, dropNow;
-    logic push, pop;
-    // Set by the +bad_relay_lower and +bad_relay_r1 faults in the checker
-    // region.
-    logic lowerNow, outR1Low;
+    logic allowedNow, ackBase, r5Now, dropNow, canTake, outWants;
+    // push and pop are the input and output transfers; fill and drain move
+    // the entries, which on pop_ack fill from the output.
+    logic push, pop, fill, drain;
+    // Set by the +bad_relay_lower, +bad_relay_r1 and +bad_rdata faults in the
+    // checker region.
+    logic lowerNow, outR1Low, rdataFlip;
 
     always_comb begin
         allowedNow = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
+        if (KIND == ACK_KIND_POP) begin
+            canTake  = count != '0;
+            outWants = started && count != 2'd2 && outIdx < cfg.n;
+        end else begin
+            canTake  = count != 2'd2;
+            outWants = count != '0;
+        end
         if (mode == ACK_REGISTERED) begin
             ackBase = ackReg;
         end else begin
-            ackBase = inReq && count != 2'd2 && allowedNow && !(dataMode && !inData[0] && !held);
+            ackBase = inReq && canTake && allowedNow && !(dataMode && !inData[0] && !held);
         end
         r5Now   = badR5 && !r5Done && started && rst_n && !inReq;
-        dropNow = badOutDrop && !dropDone && count != '0 && outWaited && outIdx == cfg.faultAt;
+        dropNow = badOutDrop && !dropDone && outWants && outWaited && outIdx == cfg.faultAt;
         inAck   = (ackBase && !lowerNow && !(badComb && interlock)) || r5Now;
-        outReq  = count != '0 && !dropNow && !outR1Low;
-        outData = entries[rdPtr];
+        outReq  = outWants && !dropNow && !outR1Low;
+        outData = KIND == ACK_KIND_POP ? '0 : W'(entries[rdPtr]);
+        if (KIND == ACK_KIND_REQ) begin
+            inRdata = RW'(~inData);
+        end else if (KIND == ACK_KIND_POP) begin
+            inRdata = RW'(entries[rdPtr]);
+        end else begin
+            inRdata = '0;
+        end
+        inRdata = inRdata ^ RW'(rdataFlip);
     end
 
-    assign push = rst_n && inReq && inAck;
-    assign pop  = rst_n && outReq && outAck;
+    assign push  = rst_n && inReq && inAck;
+    assign pop   = rst_n && outReq && outAck;
+    assign fill  = KIND == ACK_KIND_POP ? pop : push;
+    assign drain = KIND == ACK_KIND_POP ? push : pop;
 
     always_comb begin
         n_entries = entries;
         n_wrPtr   = wrPtr;
         n_rdPtr   = rdPtr;
-        if (push) begin
-            n_entries[wrPtr] = inData;
+        if (fill) begin
+            n_entries[wrPtr] = KIND == ACK_KIND_POP ? EW'(outRdata) : EW'(inData);
             n_wrPtr = !wrPtr;
         end
-        if (pop) begin
+        if (drain) begin
             n_rdPtr = !rdPtr;
         end
-        n_count     = count + 2'(push) - 2'(pop);
+        n_count     = count + 2'(fill) - 2'(drain);
         n_started   = cfg.selected;
         n_inIdx     = push ? inIdx + 32'd1 : inIdx;
         n_outIdx    = pop ? outIdx + 32'd1 : outIdx;
         n_held      = push ? 1'b0 : inReq ? 1'b1 : held;
-        n_ackReg    = rst_n && inReq && !ackReg && n_count != 2'd2
+        n_ackReg    = rst_n && inReq && !ackReg && (KIND == ACK_KIND_POP ? n_count != '0 : n_count != 2'd2)
                       && benchReady(cfg.relayStall, cfg.seed, STREAM, cyc + 32'd1);
         n_outWaited = rst_n && outReq && !pop;
         n_r5Done    = r5Done || r5Now;
@@ -575,18 +726,29 @@ module ackRelayLane
 
     logic reqAtFall, ackAtFall;
     logic [W-1:0] dataAtFall;
+    logic [RW-1:0] rdataAtFall;
     logic fellLive = 1'b0;
     logic lowered = 1'b0;
     logic outR1Done = 1'b0;
+    logic flipped = 1'b0;
     initial lowerNow = 1'b0;
     initial outR1Low = 1'b0;
+    initial rdataFlip = 1'b0;
 
-    // +bad_relay_lower and +bad_relay_r1, each from a falling edge to the next.
+    // +bad_relay_lower, +bad_relay_r1 and +bad_rdata, each from a falling
+    // edge to the next.
     always @(negedge clk) begin
-        reqAtFall  <= inReq;
-        dataAtFall <= inData;
-        ackAtFall  <= outAck;
-        fellLive   <= rst_n;
+        reqAtFall   <= inReq;
+        dataAtFall  <= inData;
+        ackAtFall   <= outAck;
+        rdataAtFall <= outRdata;
+        fellLive    <= rst_n;
+        if (rdataFlip) begin
+            rdataFlip <= 1'b0;
+        end else if (badRdata && !flipped && rst_n && inIdx == cfg.faultAt && inReq && inAck) begin
+            rdataFlip <= 1'b1;
+            flipped   <= 1'b1;
+        end
         if (lowerNow) begin
             lowerNow <= 1'b0;
         end else if (badLower && !lowered && rst_n && inIdx == cfg.faultAt && inReq && inAck) begin
@@ -602,21 +764,38 @@ module ackRelayLane
     end
 
     `DFF_INST(logic, stallSeen)
-    logic errR1, errR5, errInExtra, errOutExtra, errEarly, errMissed, errRefused, errStall;
+    logic [RW-1:0] expRdata;
+    logic errR1, errR5, errR6, errRdata, errInExtra, errOutExtra, errEarly, errMissed, errRefused, errStall;
 
     always_comb begin
+        if (KIND == ACK_KIND_REQ) begin
+            expRdata = RW'(~outData);
+        end else if (KIND == ACK_KIND_POP) begin
+            expRdata = RW'(benchPayload(cfg.seed, STREAM, 0, RW, 64'(outIdx)));
+        end else begin
+            expRdata = '0;
+        end
         errR1 = fellLive && (inReq != reqAtFall || (inReq && inData != dataAtFall) || outAck != ackAtFall);
         errR5       = rst_n && outAck && !outReq;
-        errInExtra  = push && inIdx >= cfg.n;
+        errR6       = KIND != ACK_KIND_PUSH && fellLive && outAck && outRdata != rdataAtFall;
+        errRdata    = KIND != ACK_KIND_PUSH && pop && outRdata != expRdata;
         errOutExtra = pop && outIdx >= cfg.n;
-        errEarly    = clockExact && push && inIdx < cfg.n && cyc < inDue + regAck;
-        errMissed   = clockExact && rst_n && started && allowedNow && !push && inIdx < cfg.n && cyc >= inDue + regAck;
+        if (KIND == ACK_KIND_POP) begin
+            errInExtra = rst_n && inReq && inIdx >= cfg.n;
+            errEarly   = clockExact && inReq && !held && inIdx < cfg.n && cyc < inDue;
+            errMissed  = clockExact && rst_n && started && !inReq && inIdx < cfg.n && cyc >= inDue;
+        end else begin
+            errInExtra = push && inIdx >= cfg.n;
+            errEarly   = clockExact && push && inIdx < cfg.n && cyc < inDue + regAck;
+            errMissed  = clockExact && rst_n && started && allowedNow && !push && inIdx < cfg.n && cyc >= inDue + regAck;
+        end
         errRefused  = clockExact && rst_n && outReq && !outAck && (outSame || outWaited);
         errStall    = checkStall && push && inIdx + 32'd1 == cfg.n && !stallSeen;
     end
 
     `DFF_INST(logic, bad)
-    assign n_bad = bad || errR1 || errR5 || errInExtra || errOutExtra || errEarly || errMissed || errRefused || errStall;
+    assign n_bad = bad || errR1 || errR5 || errR6 || errRdata || errInExtra || errOutExtra || errEarly || errMissed
+                   || errRefused || errStall;
     assign n_stallSeen = stallSeen || (rst_n && inReq && !allowedNow);
 
     always @(posedge clk) begin
@@ -627,16 +806,28 @@ module ackRelayLane
         if (errR5 && !bad) begin
             $display("BENCH_ERROR %s out: R5: ack high with no request at clock %0d", label, cyc);
         end
-        if (errInExtra && !bad) begin
+        if (errR6 && !bad) begin
+            $display("BENCH_ERROR %s out: R6: rdata changed between the falling edge and clock %0d", label, cyc);
+        end
+        if (errRdata && !bad) begin
+            $display("BENCH_ERROR %s out: transfer %0d answer is %h, expected %h", label, outIdx, outRdata, expRdata);
+        end
+        if (errInExtra && !bad && KIND == ACK_KIND_POP) begin
+            $display("BENCH_ERROR %s in: request %0d beyond the %0d expected, at clock %0d", label, inIdx, cfg.n, cyc);
+        end else if (errInExtra && !bad) begin
             $display("BENCH_ERROR %s in: transfer %0d beyond the %0d expected, at clock %0d: %h", label, inIdx, cfg.n, cyc, inData);
         end
         if (errOutExtra && !bad) begin
             $display("BENCH_ERROR %s out: transfer %0d beyond the %0d expected, at clock %0d", label, outIdx, cfg.n, cyc);
         end
-        if (errEarly && !bad) begin
+        if (errEarly && !bad && KIND == ACK_KIND_POP) begin
+            $display("BENCH_ERROR %s in: request %0d raised at clock %0d, before its due clock %0d", label, inIdx, cyc, inDue);
+        end else if (errEarly && !bad) begin
             $display("BENCH_ERROR %s in: transfer %0d at clock %0d, before its due clock %0d", label, inIdx, cyc, inDue + regAck);
         end
-        if (errMissed && !bad) begin
+        if (errMissed && !bad && KIND == ACK_KIND_POP) begin
+            $display("BENCH_ERROR %s in: no request at clock %0d, request %0d due at clock %0d", label, cyc, inIdx, inDue);
+        end else if (errMissed && !bad) begin
             $display("BENCH_ERROR %s in: no transfer at clock %0d, transfer %0d due at clock %0d", label, cyc, inIdx, inDue + regAck);
         end
         if (errRefused && !bad) begin
@@ -645,16 +836,21 @@ module ackRelayLane
         if (errStall && !bad) begin
             $display("BENCH_ERROR %s no request met a clock the relay pattern refuses", label);
         end
-        if (push) begin
+        if (push && KIND == ACK_KIND_POP) begin
+            $display("XFER %s.in %0d %h", label, cyc, inRdata);
+        end else if (push) begin
             $display("XFER %s.in %0d %h", label, cyc, inData);
         end
-        if (pop) begin
+        if (pop && KIND == ACK_KIND_POP) begin
+            $display("XFER %s.out %0d %h", label, cyc, outRdata);
+        end else if (pop) begin
             $display("XFER %s.out %0d %h", label, cyc, outData);
         end
     end
 `else
     assign lowerNow = 1'b0;
     assign outR1Low = 1'b0;
+    assign rdataFlip = 1'b0;
 `endif
 
 endmodule: ackRelayLane

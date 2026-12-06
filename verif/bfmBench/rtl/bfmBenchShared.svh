@@ -22,6 +22,9 @@
 //   +rcv_first=<n>    the clock of an RTL receiver's first transfer with
 //                     ideal peers, default BENCH_FIRST_CLOCK; set per
 //                     topology, since each hop adds a clock
+//   +snd_first=<n>    the first clock an RTL sender's peer can take a
+//                     request, default BENCH_FIRST_CLOCK; a pop_ack relay
+//                     that has popped nothing yet cannot answer
 //   +no_rate          turns off every clock check
 //   +delayed          for a --delay run, which the voter checks: turns off
 //                     the exact-clock checks, and lets a rdy a src BFM drives
@@ -40,6 +43,7 @@ typedef struct {
     benchCountT n;
     benchCountT faultAt;
     benchCountT rcvFirst;
+    benchCountT sndFirst;
     int unsigned gap;
     int unsigned relayStall;
     int unsigned stall;
@@ -141,6 +145,7 @@ function automatic benchCfgT benchConfig(input string bench);
     c.seed = 64'd1;
     c.n = benchCountT'(BENCH_N_DEFAULT);
     c.rcvFirst = benchCountT'(BENCH_FIRST_CLOCK);
+    c.sndFirst = benchCountT'(BENCH_FIRST_CLOCK);
     c.gap = BENCH_MODE_NONE;
     c.relayStall = BENCH_MODE_NONE;
     c.stall = BENCH_MODE_NONE;
@@ -159,6 +164,7 @@ function automatic benchCfgT benchConfig(input string bench);
         end
         void'($value$plusargs("n=%d", c.n));
         void'($value$plusargs("rcv_first=%d", c.rcvFirst));
+        void'($value$plusargs("snd_first=%d", c.sndFirst));
         s = "";
         void'($value$plusargs("gap=%s", s));
         c.gap = benchModeOf(s);

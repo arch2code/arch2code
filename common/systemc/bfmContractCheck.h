@@ -244,7 +244,8 @@ struct bfmClockPaced {
 // drops or changes in between is one the model took and the HDL did not
 // complete. The driver checks each edge it waits on itself; the monitor checks
 // the edges that pass while the driver is blocked in the model's call. A reset
-// abandons the request taken before it, so no edge after the reset checks it.
+// abandons the request taken before it: no edge after the reset checks it, and
+// the driver lets the model's call finish but gives the HDL no answer for it.
 template <typename PINS_T>
 struct bfmHeldRequest {
     bfmContractCheck check_;

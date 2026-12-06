@@ -10,6 +10,10 @@ include:
     - axi4Stream.yaml
     - pushAck.yaml
     - notifyAck.yaml
+    - reqAck.yaml
+    - popAck.yaml
+    - memory.yaml
+    - externalReg.yaml
 
 blocks:
     bfmBench:
@@ -28,6 +32,10 @@ instances:
     uAxi4Stream: { container: bfmBench, instanceType: axi4StreamBench, clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uPushAck:    { container: bfmBench, instanceType: pushAckBench,    clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uNotifyAck:  { container: bfmBench, instanceType: notifyAckBench,  clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uReqAck:     { container: bfmBench, instanceType: reqAckBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uPopAck:     { container: bfmBench, instanceType: popAckBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uMemory:     { container: bfmBench, instanceType: memoryBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uExternalReg: { container: bfmBench, instanceType: externalRegBench, clocks: { clk: clk }, resets: { rst_n: rst_n } }
 
 connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldSndDone,     instancePort: sndDone }
@@ -48,3 +56,15 @@ connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uNotifyAck, port: notifyAckRcvDone, instancePort: rcvDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uNotifyAck, port: notifyAckEndsSndDone, instancePort: endsSndDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uNotifyAck, port: notifyAckEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uReqAck, port: reqAckSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uReqAck, port: reqAckRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uReqAck, port: reqAckEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uReqAck, port: reqAckEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPopAck, port: popAckSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPopAck, port: popAckRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPopAck, port: popAckEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPopAck, port: popAckEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uMemory, port: memorySndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uMemory, port: memoryRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uExternalReg, port: externalRegSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uExternalReg, port: externalRegRcvDone, instancePort: rcvDone }

@@ -33,7 +33,7 @@ T5 needs no `+rcv_store_bursts`, because the channel has no burst mode.
 
 ## Test list
 
-Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Every row passes.
+Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Function rows pass. Oracle and misuse rows pass when the run prints their pinned lines and ends with the pinned exit status.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |

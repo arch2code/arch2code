@@ -3,6 +3,10 @@
 // GENERATED_CODE_BEGIN --template=rtlDotF
 +incdir+.
 bfmBenchTypes_package.sv
+externalReg_package.sv
+memory_package.sv
+popAck_package.sv
+reqAck_package.sv
 notifyAck_package.sv
 pushAck_package.sv
 axi4Stream_package.sv
@@ -13,3 +17,5 @@ bfmBenchShared.sv
 rdyVldLanes.sv
 axi4StreamLanes.sv
 ackLanes.sv
+memoryLanes.sv
+externalRegLanes.sv

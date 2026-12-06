@@ -1,0 +1,89 @@
+# req_ack bench, selected with +bench=req_ack. uSnd -> uRelay -> uRcv
+# carries three lanes, and so does uEnds -> uRelay2 -> uEnds, which puts both
+# BFMs face to face around a model relay when uEnds runs as RTL (T5). Every
+# completer answers a request with its data inverted. The RTL relay and
+# receiver ack in the request's first clock or a clock later, as +ack_mode
+# says. Plan: interfaces/req_ack/req_ack_testplan.md.
+
+include:
+    - bfmBenchTypes.yaml
+
+constants:
+    RA_LANE_A: { value: 0, desc: "Lane A, 1-bit payload" }
+    RA_LANE_B: { value: 1, desc: "Lane B, 37-bit payload; carries the oracle and misuse faults" }
+    RA_LANE_C: { value: 2, desc: "Lane C, 130-bit payload; its req is the far end of the +bad_comb interlock" }
+    RA_LANES:  { value: 3, desc: "Lanes in each req_ack chain" }
+
+interfaces:
+    raPay1If:
+        interfaceType: req_ack
+        desc: "Lane A, 1-bit request and response"
+        structures:
+            - { structure: pay1St, structureType: data_t }
+            - { structure: pay1St, structureType: rdata_t }
+    raPay37If:
+        interfaceType: req_ack
+        desc: "Lane B, 37-bit request and response"
+        structures:
+            - { structure: pay37St, structureType: data_t }
+            - { structure: pay37St, structureType: rdata_t }
+    raPay130If:
+        interfaceType: req_ack
+        desc: "Lane C, 130-bit struct request and response"
+        structures:
+            - { structure: pay130St, structureType: data_t }
+            - { structure: pay130St, structureType: rdata_t }
+
+blocks:
+    reqAckSnd:
+        desc: "Plays the seeded request sequence on each lane, checks each response, then reports done"
+        hasVl: true
+    reqAckRelay:
+        desc: "Two-entry stage per lane; answers its input and checks the answers its output gets; input ack follows the fill level, the relay's own pattern and +ack_mode"
+        hasVl: true
+    reqAckRcv:
+        desc: "Plays a seeded ack pattern on each lane in the +ack_mode timing, checks and answers each request, then reports done"
+        hasVl: true
+    reqAckEnds:
+        desc: "A sender and a receiver whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    reqAckBench:
+        desc: "The req_ack chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: reqAckBench, instanceType: reqAckSnd }
+    uRelay:  { container: reqAckBench, instanceType: reqAckRelay }
+    uRcv:    { container: reqAckBench, instanceType: reqAckRcv }
+    uEnds:   { container: reqAckBench, instanceType: reqAckEnds }
+    uRelay2: { container: reqAckBench, instanceType: reqAckRelay }
+    uEndSnd: { container: reqAckEnds,  instanceType: reqAckSnd }
+    uEndRcv: { container: reqAckEnds,  instanceType: reqAckRcv }
+
+connections:
+    - { interface: raPay1If, src: uSnd, srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA }
+    - { interface: raPay37If, src: uSnd, srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB }
+    - { interface: raPay130If, src: uSnd, srcport: outC, dst: uRelay, dstport: inC, interfaceName: sndRelayC }
+    - { interface: raPay1If, src: uRelay, srcport: outA, dst: uRcv, dstport: inA, interfaceName: relayRcvA }
+    - { interface: raPay37If, src: uRelay, srcport: outB, dst: uRcv, dstport: inB, interfaceName: relayRcvB }
+    - { interface: raPay130If, src: uRelay, srcport: outC, dst: uRcv, dstport: inC, interfaceName: relayRcvC }
+    - { interface: raPay1If, src: uEnds, srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: raPay37If, src: uEnds, srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: raPay130If, src: uEnds, srcport: outC, dst: uRelay2, dstport: inC, interfaceName: endsRelayC }
+    - { interface: raPay1If, src: uRelay2, srcport: outA, dst: uEnds, dstport: inA, interfaceName: relayEndsA }
+    - { interface: raPay37If, src: uRelay2, srcport: outB, dst: uEnds, dstport: inB, interfaceName: relayEndsB }
+    - { interface: raPay130If, src: uRelay2, srcport: outC, dst: uEnds, dstport: inC, interfaceName: relayEndsC }
+
+connectionMaps:
+    - { interface: raPay1If, block: reqAckEnds, direction: src, instance: uEndSnd, port: outA, instancePort: outA }
+    - { interface: raPay37If, block: reqAckEnds, direction: src, instance: uEndSnd, port: outB, instancePort: outB }
+    - { interface: raPay130If, block: reqAckEnds, direction: src, instance: uEndSnd, port: outC, instancePort: outC }
+    - { interface: raPay1If, block: reqAckEnds, direction: dst, instance: uEndRcv, port: inA, instancePort: inA }
+    - { interface: raPay37If, block: reqAckEnds, direction: dst, instance: uEndRcv, port: inB, instancePort: inB }
+    - { interface: raPay130If, block: reqAckEnds, direction: dst, instance: uEndRcv, port: inC, instancePort: inC }
+    - { interface: benchDoneIf, block: reqAckEnds,  direction: src, instance: uEndSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: reqAckEnds,  direction: src, instance: uEndRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: reqAckBench, direction: src, instance: uSnd,    port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: reqAckBench, direction: src, instance: uRcv,    port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: reqAckBench, direction: src, instance: uEnds,   port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: reqAckBench, direction: src, instance: uEnds,   port: endsRcvDone, instancePort: rcvDone }

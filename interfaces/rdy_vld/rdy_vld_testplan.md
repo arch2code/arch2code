@@ -58,7 +58,7 @@ G16. A SystemC start lines up with an RTL start. The T2 receiver and the T3 rela
 
 Kinds: Function rows use the interface correctly. Misuse rows break a rule on purpose and expect a BFM check to report it. Oracle rows break the bench on purpose and expect the bench's own checks to catch it.
 
-Test names are regression paths under `/hdl_tests/<bench>/<topology>/`, `/model_tests/<bench>/T0/` or `/selector/`. Function rows run on seeds 1, 2 and 3. Misuse and oracle rows run on seed 1, because they pin payloads and counts. Every row passes in the run that closed this rework.
+Test names are regression paths under `/hdl_tests/<bench>/<topology>/`, `/model_tests/<bench>/T0/` or `/selector/`. Function rows run on seeds 1, 2 and 3. Misuse and oracle rows run on seed 1, because they pin payloads and counts. Function rows pass. Oracle and misuse rows pass when the run prints their pinned lines and ends with the pinned exit status.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
