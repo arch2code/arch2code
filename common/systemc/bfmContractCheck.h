@@ -346,7 +346,11 @@ struct bfmSameClockAnswer {
     template <typename READY, typename EDGE>
     bool waitTaken(const sc_in<bool> &clk, READY ready, EDGE edge) {
         while (true) {
-            if (waitSamplePointInClock(clk) && ready()) {
+            // A beat put on the pins at the sample point itself has not reached
+            // the HDL there, so ready() still answers the pins before it (a ready
+            // that follows its own port's valid or data). That beat is taken at
+            // the rising edge instead.
+            if (waitSamplePointInClock(clk) && !drove(sc_time_stamp()) && ready()) {
                 sampled_ = sc_time_stamp();
                 return true;
             }
