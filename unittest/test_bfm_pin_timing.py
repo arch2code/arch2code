@@ -2,22 +2,22 @@
 """A dst BFM changes its pins only while the clock is high, and a ready the
 HDL lowers after the sample point fails the run.
 
-A dst BFM completes the model's call at the sample point, so the HDL must
+A dst BFM completes the model's call at a sample point, so the HDL must
 keep ready high to the next rising edge. On BFM ports an HDL ready, ack or
 read data must not depend combinationally on a pin another BFM drives: a
-BFM that drives at the sample point changes it after the first BFM read it.
+BFM that drives at that sample point changes it after the first BFM read it.
 The probe drives the hdl_if signals from SystemC methods and threads
 standing in for the RTL, outside UVM, and expects:
 
 - an arbiter whose req_ack ack on port A falls when push_ack port B's push
   rises, with B's push raised at A's sample point, fails the run once with
   `HDL lowered ready after the sample point`, naming A's BFM and channel
-  and B's as the BFM port that drove a pin in that time step, and not the
-  BFM on port C, which drove its pins earlier;
+  and B's as the BFM port that drove a pin from then to the edge, and not
+  the BFM on port C, which drove its pins earlier;
 - a rdy_vld dst BFM whose rdy falls when another rdy_vld dst BFM raises vld
-  at its sample point names that other BFM, though the other's transfer was
-  certain there and it drives its next beat one step after the rising edge
-  where the break is found, with either BFM constructed first;
+  at the last sample point names that other BFM, though the other drives
+  its next beat one step after the rising edge where the break is found,
+  with either BFM constructed first;
 - a rdy_vld dst BFM on a multicycle channel and an axi_write dst BFM
   carrying W bursts, behind model writers that send each burst in the
   clock's low phase, raise vld and wvalid only in the high phase, where a
@@ -33,14 +33,14 @@ standing in for the RTL, outside UVM, and expects:
   later deltas, so the probe makes one read in each. bfmInRise() alone
   finds the edge through posedge() in the delta where the clock rose,
   before lastRise records it, and through lastRise two deltas later;
-- a push_ack dst BFM that raises push at the offer point, one step before
-  its sample point, because a src BFM handed the model its input there,
-  against a destination whose ack follows push combinationally, as a UVM
-  same-clock responder's does, reads the settled ack at the sample point and
-  takes each push at the next rising edge: every value once, in order, one
-  per clock, and no break;
+- a push_ack dst BFM that raises push at the offer point, because a src
+  BFM handed the model its input there, against a destination whose ack
+  follows push combinationally, as a UVM same-clock responder's does, reads
+  the settled ack at its sample point one step later and takes each push at
+  the next rising edge: every value once, in order, one per clock, and no
+  break;
 - req_ack, pop_ack, memory and apb dst BFMs whose HDL read data follows
-  push_ack port P's push, with P's push raised at the sample point, hand
+  push_ack port P's push, with P's push raised at their sample point, hand
   the model the read data from before P's push and each fail the run once
   with `HDL changed read data after the sample point` (on apb,
   `HDL changed read data or PSLVERR after the sample point`; on memory,
@@ -371,10 +371,10 @@ SC_MODULE( riseDetect )
 
 // Two rdy_vld dst BFMs. The victim's HDL rdy is low while the culprit's vld
 // is high. The victim offers a beat early in the clock that starts at at_ and
-// samples rdy high at the sample point. The culprit's model offers two beats
-// at that sample point, so the culprit raises vld there, its own transfer is
-// certain there, and it drives its second beat one step after the next rising
-// edge, where the victim finds rdy low. culpritFirst constructs the culprit's BFM
+// samples rdy high at the offer point. The culprit's model offers two beats
+// at the last sample point, so the culprit raises vld there. Its BFM ends that
+// send at the next rising edge, where the victim finds rdy low, and drives
+// its second beat one step after it. culpritFirst constructs the culprit's BFM
 // before the victim's, which decides whose thread runs first at that edge.
 SC_MODULE( culprit )
 {
@@ -593,7 +593,7 @@ def test_bfm_pin_timing():
 
         lowered = [line for line in output.splitlines() if line.startswith('p.arb.bA:') and LOWERED in line]
         first = lowered[0] if lowered else ''
-        check(len(lowered) == 2 and 'at 50 ns' in first and '(p.arb.bA on p.arb.chA, ready sampled high at 44999 ps)' in first,
+        check(len(lowered) == 2 and 'at 50 ns' in first and '(p.arb.bA on p.arb.chA, ready sampled high at 42500 ps)' in first,
               f"arbiter: ack on A lowered by B's push logs the break on A at the 50 ns edge, naming A's BFM, its "
               f"channel and its sample point, and its total at the end (got {lowered})")
         check(first.endswith("BFM ports that drove a pin from then to the edge: p.arb.bB on p.arb.chB")
@@ -609,7 +609,7 @@ def test_bfm_pin_timing():
                          if line.startswith(f'p.{mod}.{victimBfm}:') and LOWERED in line), '')
             check(f'at {edge}' in line and line.endswith(
                       f"BFM ports that drove a pin from then to the edge: p.{mod}.{culpritBfm} on p.{mod}.ch{culpritBfm[1]}"),
-                  f"{mod}: a culprit that drove at the sample point and drives again one step after the next rising edge is "
+                  f"{mod}: a culprit that drove at the last sample point and drives again one step after the next rising edge is "
                   f"named, whichever BFM thread runs first there (got {line[-200:]})")
 
         rec = {}
@@ -649,10 +649,10 @@ def test_bfm_pin_timing():
         mf = re.search(r'^rec follow (.*)$', output, re.M)
         fol = dict(re.findall(r'(\w+)=([\d,]*)', mf.group(1))) if mf else {}
         pushed, taken = nums(fol, 'pushed'), nums(fol, 'taken')
-        check(len(pushed) == 6 and all(t % 10000 == 4998 for t in pushed),
+        check(len(pushed) == 6 and all(t % 10000 == 2500 for t in pushed),
               f"follow: the model gets each input at the src BFM's offer point (pushed in ps={pushed})")
         check(fol.get('vals', '').split(',')[:-1] == [str(200 + k) for k in range(6)]
-              and len(taken) == 6 and all(t == p + 5002 for p, t in zip(pushed, taken)),
+              and len(taken) == 6 and all(t == p + 7500 for p, t in zip(pushed, taken)),
               f"follow: each push raised at the offer point is taken at the next rising edge, once and in order "
               f"(taken={taken} vals={fol.get('vals')})")
         check(not any(line.startswith('p.fol.') and LOWERED in line for line in output.splitlines()),
@@ -661,8 +661,8 @@ def test_bfm_pin_timing():
         rdf = dict(re.findall(r'(\w+)=([\d,]*)', mr.group(1))) if mr else {}
         check(rdf.get('got') == '500,800,600,700,',
               f"rdataFollows: each model call gets the read data from before P's push (got={rdf.get('got')})")
-        for bfm, edge, sampled in [('bD', '170 ns', '164999 ps'), ('bO', '190 ns', '184999 ps'),
-                                   ('bM', '290 ns', '284998 ps'), ('bA', '340 ns', '334999 ps')]:
+        for bfm, edge, sampled in [('bD', '170 ns', '162500 ps'), ('bO', '190 ns', '182500 ps'),
+                                   ('bM', '290 ns', '282500 ps'), ('bA', '340 ns', '332500 ps')]:
             text = {'bA': APB_CHANGED, 'bM': MEM_CHANGED}.get(bfm, CHANGED)
             changed = [line for line in output.splitlines() if line.startswith(f'p.rdf.{bfm}:') and text in line]
             first = changed[0] if changed else ''

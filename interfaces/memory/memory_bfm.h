@@ -322,15 +322,13 @@ public:
             hdl_if_p->wr_en = false;
             hdl_if_p->write_data = VL_DATA_T(0);
             if (!is_write) {
-                // read_data changes after the access edge: deltas later from RTL,
-                // one drive skew later from a UVM agent. It is stable by the
-                // offer point before the falling edge, so the read completes
-                // there and an access the model makes next, in zero time, is
-                // on the pins before the falling edge where UVM monitors
-                // sample and is taken on the next rising edge, as RTL that
-                // drives its next access from read_data does. Until a high
-                // phase has been measured the read completes at the next
-                // rising edge, so the pins never change while the clock is low.
+                // read_data changes after the access edge: deltas later from RTL, one drive skew
+                // later from a UVM agent. It is stable by the offer point, halfway through the
+                // high phase, so the read completes there and an access the model makes next, in
+                // zero time, is on the pins before the falling edge where UVM monitors sample
+                // and is taken on the next rising edge, as RTL that drives its next access from
+                // read_data does. Until a high phase has been measured the read completes at the
+                // next rising edge, so the pins never change while the clock is low.
                 if (m_clock.waitOfferPointInClock(clk)) {
                     data.sc_unpack(hdl_if_p->read_data);
                     m_readDataChanged.sample(hdl_if_p->read_data.read());

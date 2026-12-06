@@ -1,36 +1,38 @@
 #!/usr/bin/env python3
 """A BFM moves each beat between the model and the RTL with no beat of its own.
 
-The BFMs follow the sample-point contract. The sample point is one
-time-resolution step before the falling edge. A dst BFM drives a model call
-only while the clock is high: at once if the call reaches it then, or one step
-after the next rising edge if the call comes while the clock is low.
+The BFMs follow the sample-point contract. In each clock's high phase the
+offer point is halfway through and the last sample point is one
+time-resolution step before the falling edge. A src BFM hands the model what
+the RTL offers at the offer point. A dst BFM reads ready one step after it
+drives a send, or at the offer point if that is later, and again at the last
+sample point if ready was low. A dst BFM drives a model call only while the
+clock is high: at once if the call reaches it then, or one step after the
+next rising edge if the call comes while the clock is low.
 
-Rule 1, no hidden buffer. Model to RTL (dst): the model's write returns at the
+Rule 1, no hidden buffer. Model to RTL (dst): the model's write returns at a
 sample point of the clock whose closing edge is the handshake, where vld and
-rdy are both high and the transfer is certain. A write never returns ahead of
-that sample point. RTL to model (src): the RTL sees rdy high at an edge only
-if the model called read() by the sample point before that edge, and each
-read returns at its handshake.
+rdy are both high and the transfer is certain, or at that edge. A write never
+returns ahead of that clock's offer point. RTL to model (src): the RTL sees
+rdy high at an edge only if the model called read() by the last sample point
+before that edge, and each read returns at its handshake.
 
 Rule 2, no lost throughput. With the RTL always ready, or the model reading
 back to back, there is one handshake per clock. dst drives vld at once if the
 model sends while the clock is high, and the RTL takes the first beat at the
-next edge. A send made while the clock is low, which includes one after the
-sample point and one in an edge's own timestep before the clock changes, goes
-on the pins one step after the next rising edge and costs that clock. src
-hands the first beat over at the first edge after vld rises and the model's
-read() starts by the sample point; a read() after the sample point raises rdy
-one step after the next edge.
+next edge. A send made while the clock is low, which includes one in an
+edge's own timestep before the clock changes, goes on the pins one step after
+the next rising edge and costs that clock. src hands the first beat over at
+the first edge after vld rises and the model's read() starts by the last
+sample point; a later read() raises rdy one step after the next edge.
 
 A src model that waits on setExternalEvent() and reads only an active port
 (rtl=arb) must not deadlock, and moves as fast as a model that waits in
-read(). The BFM offers it a beat at the offer point after vld rises, one
-step before the sample point, so the RTL takes the first beat at the next
-rising edge. In rtl=arbreset such a model must not see a beat that reset
-took off the wire, and in rtl=arbdrop a beat the RTL dropped with no
-handshake. rtl=arbdroplate drops it after the offer point, so the BFM
-withdraws it at the rising edge instead.
+read(). The BFM offers it a beat at the offer point after vld rises, so the
+RTL takes the first beat at the next rising edge. In rtl=arbreset such a
+model must not see a beat that reset took off the wire, and in rtl=arbdrop a
+beat the RTL dropped with no handshake. rtl=arbdroplate drops it after the
+offer point, so the BFM withdraws it at the rising edge instead.
 
 Every run also checks that it ends without a hang or a Q_ASSERT, that no
 pin the BFM drives changes in the timestep of a rising edge, raise or drop,
@@ -39,32 +41,35 @@ a reset edge. The no-backpressure contract checks still report a stall.
 
 A BFM never reads ready in the timestep where it drove the beat's pins.
 RTL ready may follow the port's own valid and data, and settles some deltas
-after them. In rtl=slowcomb the dst model sends each beat at a sample point,
-and ready follows the lane's own pins four deltas later. The RTL refuses each
+after them, so a send driven at the last sample point has no sample point.
+In rtl=slowcomb the dst model sends each beat at the last sample point, and
+ready follows the lane's own pins four deltas later. The RTL refuses each
 odd beat at its first edge, so ready, high since the last beat left, falls
-for the new beat. The BFM must end each send at the edge, or at the next
-sample point after a refusal. It must not add a clock or break the BFM
-contract. The _ack slowcomb rows cannot show the stale ready: ack is high
-only while the request is, so the ack read before the request settles is
-low. They cover only the refusal and the edge fallback. In rtl=join ready
-is a joined lane's valid, which rises four deltas into each sample point's
-timestep. The BFM ends each send at the edge, one beat per clock.
+for the new beat. The BFM must end each send at the edge, or at the offer
+point after a refusal. It must not add a clock or break the BFM contract.
+The _ack slowcomb rows cannot show the stale ready: ack is high only while
+the request is, so the ack read before the request settles is low. They
+cover only the refusal and the edge fallback. In rtl=passrdy ready passes
+through a downstream src BFM's rdy, which rises four deltas into each last
+sample point's timestep. The BFM ends each send at the edge, one beat per
+clock.
 
-A model woken by a src BFM, at the offer point one step before the sample
-point, drives its next send before the sample point, so ready has settled
-there and the send ends at the sample point. family=chain runs one model
-thread that chains port calls against flop-driven RTL: peek, send, read;
-take a push, send, ack; take and ack a push, then send on two ports. Each
-lane moves one beat per clock. rtl=samplereset runs the mid-run reset with
-the model sending each beat at a sample point, so a send lands just before
-a reset edge.
+A model woken at the offer point sends in that timestep, and the dst BFM
+reads that send's ready one step later, so a model can chain sends within a
+clock. family=chain runs one model thread that chains port calls against
+flop-driven RTL: peek, send, read; take a push, send, ack; take and ack a
+push, then send on two ports; read, then send on two ports; peek, send on
+two ports, read; take a push, send on two ports, ack. Each lane moves one
+beat per clock. rtl=samplereset runs the mid-run reset with the model
+sending each beat at the last sample point, so a send lands just before a
+reset edge.
 
 pop_ack, push_ack, notify_ack and req_ack run as handshake lanes, the
 request as vld and ack as rdy; their src handshake must follow the model's
 ack, on the next edge.
 
 memory, apb and ahb run four operations each way. Each is served once with
-the right data, a dst call that waits returns at the sample point before its
+the right data, a dst call that waits returns at a sample point before its
 completion edge (a memory read at the offer point after its access edge) and
 a posted write at its call, a src completes on the edge after the model, and
 first-write and first-read latency and throughput meet the protocol minimum.
@@ -132,7 +137,7 @@ RTL_MODES = ('always', 'hold', 'every3', 'random', 'comb', 'reset')
 # on any simulator. edgegated runs the same on a clock that changes a delta
 # after its timed wake, as the gated lockstep clock_gen does.
 EDGE = ('edge', 'edgegated')
-FULL_RATE = ('always', 'waiting', 'parked', 'join') + EDGE
+FULL_RATE = ('always', 'waiting', 'parked', 'passrdy') + EDGE
 # (rtl, busy ns) for src runs: each RTL mode with a model that reads back to
 # back, and slow models against an always-valid or random RTL.
 SRC_RUNS = ([(m, 0) for m in RTL_MODES] + [('waiting', 0), ('parked', 0)]
@@ -147,17 +152,20 @@ CASES += [Case(f, 'src', m, b, 'allowed', d) for f in HANDSHAKE for m, b in SRC_
 CASES += [Case('rvmulti', dr, 'always', 0, 'allowed', d) for dr in ('dst', 'src') for d in DELAYS]
 CASES += [Case(f, dr, m, 0, 'allowed', 0) for f in HANDSHAKE for dr in ('dst', 'src') for m in EDGE]
 # Ready settles some deltas after a pin changes. slowcomb: the model sends at
-# the sample point and ready follows the lane's own vld and beat four deltas
-# later. join: ready is another lane's valid, which rises four deltas into
-# the sample point's timestep.
-CASES += [Case(f, 'dst', m, 0, 'allowed', 0) for f in HANDSHAKE for m in ('slowcomb', 'join')]
+# the last sample point and ready follows the lane's own vld and beat four
+# deltas later. passrdy: ready passes through a downstream rdy, which rises
+# four deltas into the last sample point's timestep.
+CASES += [Case(f, 'dst', m, 0, 'allowed', 0) for f in HANDSHAKE for m in ('slowcomb', 'passrdy')]
 # One model thread chains port calls against RTL whose ready and valid come
 # from flops: peek, then send, then read; take a push, send, then ack; take
-# and ack a push, then send on two ports.
-CHAIN_LOOPS = {'peek': ('hs', 'hsout'), 'pushack': ('hs', 'hsout'), 'pushack2': ('hs', 'hsout', 'hsout2')}
+# and ack a push, then send on two ports. read2, peek2 and push2 send on two
+# ports between taking an input and the next input call.
+CHAIN_LOOPS = {'peek': ('hs', 'hsout'), 'pushack': ('hs', 'hsout'), 'pushack2': ('hs', 'hsout', 'hsout2'),
+               'read2': ('hs', 'hsout', 'hsout2'), 'peek2': ('hs', 'hsout', 'hsout2'),
+               'push2': ('hs', 'hsout', 'hsout2')}
 CASES += [Case('chain', 'dst', m, 0, 'allowed', 0) for m in CHAIN_LOOPS]
-# The mid-run reset, with the model sending each beat at a sample point, so a
-# send lands just before a reset edge.
+# The mid-run reset, with the model sending each beat at the last sample
+# point, so a send lands just before a reset edge.
 CASES += [Case('rv', 'dst', 'samplereset', 0, 'allowed', 0)]
 CASES += [Case('wfirst', 'src', 'always', 0, 'allowed', d) for d in DELAYS]
 # A delayed aw or w src run moves a beat every other edge. Its reset, 55 ns
@@ -179,7 +187,7 @@ CASES += [Case(f, 'src', 'arbreset', 25, 'allowed', d) for f in ('rv', 'axis', '
 # The same busy model, with an RTL that lowers vld on an offered beat for two
 # edges, with no handshake.
 CASES += [Case(f, 'src', 'arbdrop', 25, 'allowed', 0) for f in ('rv', 'axis', 'ar', 'aw')]
-# The same, with vld lowered after the sample point that offered the beat.
+# The same, with vld lowered after the offer point that offered the beat.
 CASES += [Case(f, 'src', 'arbdroplate', 25, 'allowed', 0) for f in ('rv', 'axis', 'ar', 'aw')]
 CASES += [Case(f, dr, m, 0, 'allowed', d) for f in BUS for dr in BUS_MODES for m in BUS_MODES[dr] for d in DELAYS
           if not (m == 'error' and f == 'mem') and not (m == 'slow' and f == 'mem' and dr == 'dst')
@@ -203,7 +211,7 @@ TAKE_IN_RESET = f"rdy_vld_src_driver.h:90-101 {RESET_SRC}"
 R_TAKE_IN_RESET = f"axi_read_bfm.h:269 adds no reset handling, and {TAKE_IN_RESET}"
 B_TAKE_IN_RESET = f"axi_write_bfm.h:388 adds no reset handling, and {TAKE_IN_RESET}"
 DST_RULE_1 = ('dst write returns never run ahead of handshakes',
-              'dst write returns at the sample point before its handshake edge')
+              'dst write returns at a sample point before its handshake edge')
 SRC_RULE_1 = 'src handshake only while the model waits in read()'
 SRC_RETURN = 'src read returns at its handshake edge'
 SRC_COUNT = 'src read count matches handshakes'
@@ -240,6 +248,10 @@ def resetDelayed(case):
 
 def resetLate(case):
     return case.rtl == 'resetlate'
+
+
+def sampleReset(case):
+    return case.rtl == 'samplereset'
 
 
 # The src families whose delayed reset the fixture moves off the default 45 ns.
@@ -299,12 +311,12 @@ ACK_BFMS = (
     ('reqack', 'req_ack_bfm.h:142-157', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:57',
      'hs missing, model missing+duplicate'),
 )
-# The fixture asserts the mid-run reset at a falling edge, two steps after
-# the offer point where an _ack src BFM takes a request.
-ACK_SRC_RESET = ("takes the request at the offer point, two steps before the falling edge where reset asserts, so "
+# The fixture asserts the mid-run reset at a falling edge, after the offer
+# point where an _ack src BFM takes a request.
+ACK_SRC_RESET = ("takes the request at the offer point, before the falling edge where reset asserts, so "
                  "the model has a request the RTL drops at the reset edge. Only power-on reset is supported")
-ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the request taken at the 74998 ps offer "
-                         "point, two steps before reset asserts at 75000 ps, reaches the model at 89998 ps, inside reset")
+ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the request taken at the 72500 ps offer "
+                         "point, before reset asserts at 75000 ps, reaches the model at 87500 ps, inside reset")
 for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'dst', DST_RULE_1, inReset, None, f"{dstLines} {RESET_DST}"),
@@ -315,13 +327,14 @@ for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
         XFail((fam,), 'src', (RESET_CALL,), resetDelayed, None, f"{srcLine} {ACK_SRC_RESET_DELAYED}"),
     ]
 
-# A send at the sample point just before a reset edge is not ended there, so
-# its edge fallback meets the reset edge.
-SAMPLE_RESET = ("bfmContractCheck.h:367 ends a send at the first edge with ready high whether or not reset is low. "
-                "A send made at a sample point is ended at the next edge, so the model returns on a reset edge too")
+# A send at the last sample point just before a reset edge is not ended
+# there, so its edge fallback meets the reset edge.
+SAMPLE_RESET = ("bfmContractCheck.h:369 ends a send at the first edge with ready high whether or not reset is low. "
+                "A send made at the last sample point is ended at the next edge, so the model returns on a reset "
+                "edge too")
 EXPECTED_FAILURES += [
-    XFail(('rv',), 'dst', DST_RULE_1 + (RESET_RETURN,), lambda c: c.rtl == 'samplereset', None, SAMPLE_RESET),
-    XFail(('rv',), 'dst', (ORDER,), lambda c: c.rtl == 'samplereset', 'hs missing, model ok', SAMPLE_RESET),
+    XFail(('rv',), 'dst', DST_RULE_1 + (RESET_RETURN,), sampleReset, None, SAMPLE_RESET),
+    XFail(('rv',), 'dst', (ORDER,), sampleReset, 'hs missing, model ok', SAMPLE_RESET),
 ]
 
 MEM_RESET = "reads rst_n only before the first reset, never in its loop"
@@ -396,11 +409,13 @@ def nextEdge(t):
     return (t // PERIOD + 1) * PERIOD
 
 
-# The clock is high for the first half of each period. The sample point is
-# one time-resolution step before the falling edge, SAMPLE_LEAD before the
-# next rising edge.
+# The clock is high for the first half of each period. The offer point is
+# halfway through the high phase, OFFER_LEAD before the next rising edge. The
+# last sample point is one time-resolution step before the falling edge,
+# SAMPLE_LEAD before the next rising edge.
 STEP = 1
 HIGH = PERIOD // 2
+OFFER_LEAD = PERIOD - HIGH // 2
 SAMPLE_LEAD = HIGH + STEP
 
 
@@ -416,10 +431,23 @@ def driveEdge(t):
 def readyEdge(t):
     """The edge where the RTL first sees ready a src BFM raises for a read() at t.
 
-    A read by the sample point raises ready in that clock. A later one raises
+    A read by the last sample point raises ready in that clock. A later one raises
     it one step after the next rising edge.
     """
     return nextEdge(t) if t % PERIOD <= HIGH - STEP else nextEdge(t) + PERIOD
+
+
+def dstReturns(h, c):
+    """Where a dst send called at c with no delay may return, for its handshake at h.
+
+    At the offer point of the handshake's clock, one step after a drive later
+    in that clock, at the last sample point when ready was low before it, or
+    at the edge.
+    """
+    times = {h, h - OFFER_LEAD, h - SAMPLE_LEAD}
+    if h - OFFER_LEAD < c + STEP < h - SAMPLE_LEAD:
+        times.add(c + STEP)
+    return times
 
 
 def liveEdge(t, resetEdges):
@@ -536,33 +564,35 @@ def handshakeChecks(case, ev, output):
             ok = got == want
         check(case, name, ok, f"returns {got}, handshakes {want}")
     if judged and case.dir == 'dst':
-        # A dst BFM completes the model's write at the sample point before the
+        # A dst BFM completes the model's write at a sample point before the
         # edge that transfers the beat, where the transfer is certain, or at
         # that edge when ready rose with no sample point before it.
-        lead = max(i + 1 - sum(h <= t + SAMPLE_LEAD for h in hsTimes) for i, (_, t) in enumerate(rets))
+        lead = max(i + 1 - sum(h <= t + OFFER_LEAD for h in hsTimes) for i, (_, t) in enumerate(rets))
         check(case, DST_RULE_1[0], lead <= 0, f"returns at most {lead} ahead of handshakes", f"{lead} ahead")
         if case.delay == 0:
             check(case, DST_RULE_1[1],
-                  len(rets) == len(hs) and all(r[1] in (h[1] - SAMPLE_LEAD, h[1]) for r, h in zip(rets, hs)),
-                  f"returns={[t for _, t in rets]} hs={hsTimes}", f"{lead} ahead")
+                  len(rets) == len(hs) == len(calls)
+                  and all(r in dstReturns(h, c) for (_, r), (_, h), (_, c) in zip(rets, hs, calls)),
+                  f"returns={[t for _, t in rets]} hs={hsTimes} calls={[t for _, t in calls]}", f"{lead} ahead")
         if case.rtl == 'slowcomb' and len(rets) == len(hs) == len(calls):
-            # Each send goes on the pins at a sample point, where ready has
-            # not settled, so the BFM ends it at the edge instead. The RTL
-            # refuses an odd beat at its first edge, and the BFM ends it at
-            # the next sample point, where ready has settled.
+            # Each send goes on the pins at the last sample point, where
+            # ready has not settled, so the BFM ends it at the edge instead.
+            # The RTL refuses an odd beat at its first edge, and the BFM ends
+            # it at the next offer point, where ready has settled.
             want = [nextEdge(c) + (k % 2) * PERIOD for k, (_, c) in enumerate(calls)]
             late = [k for k, (h, w) in enumerate(zip(hsTimes, want)) if h != w]
             check(case, 'the RTL takes each beat at the first edge it accepts it', not late,
                   f"calls={[t for _, t in calls]} hs={hsTimes}, expected {want}",
                   f"first at beat {late[0]}" if late else '')
-            want = [h - SAMPLE_LEAD * (k % 2) for k, h in enumerate(hsTimes)]
+            want = [h - OFFER_LEAD * (k % 2) for k, h in enumerate(hsTimes)]
             wrong = [k for k, ((_, r), w) in enumerate(zip(rets, want)) if r != w]
-            check(case, "a send that goes on the pins at a sample point is not ended there", not wrong,
+            check(case, "a send that goes on the pins at the last sample point is not ended there", not wrong,
                   f"returns={[t for _, t in rets]}, expected {want}", f"first at beat {wrong[0]}" if wrong else '')
-        if case.rtl == 'join' and len(rets) == len(hs):
-            # Ready is low at the sample point and rises later in its
-            # timestep, so the BFM ends each send at the edge.
-            check(case, 'a send whose ready rises in the sample point timestep ends at its handshake edge',
+        if case.rtl == 'passrdy' and len(rets) == len(hs):
+            # Ready is low at the offer point and at the last sample point,
+            # and rises later in that timestep, so the BFM ends each send at
+            # the edge.
+            check(case, "a send whose ready rises in the last sample point's timestep ends at its handshake edge",
                   [t for _, t in rets] == hsTimes, f"returns={[t for _, t in rets]} hs={hsTimes}")
     elif judged and case.family in TWO_PHASE:
         early = [i for i, (h, r) in enumerate(zip(hsTimes, rets)) if h <= r[1]]
@@ -660,12 +690,12 @@ MIN_GAP = {'mem': PERIOD, 'apb': 2 * PERIOD, 'ahb': PERIOD}
 # that answers there adds no wait state.
 ERROR_OPS = [0, 1, 1, 0]
 # Where a dst bus call that waits for the RTL returns, against the RTL's
-# completion edge. apb completes the model's call at the sample point before
-# the edge where PREADY is high, and memory a read at the offer point after
-# the edge that takes the access, where the read data has settled. ahb
-# completes it at the edge.
-DST_BUS_OFFSET = {'apb': -SAMPLE_LEAD, 'mem': HIGH - 2 * STEP, 'ahb': 0}
-DST_BUS_RETURN = {'apb': 'dst call returns at the sample point before its completion edge',
+# completion edge. apb completes the model's call at the offer point before
+# the edge where PREADY is high, its first sample point in the access phase,
+# and memory a read at the offer point after the edge that takes the access,
+# where the read data has settled. ahb completes it at the edge.
+DST_BUS_OFFSET = {'apb': -OFFER_LEAD, 'mem': HIGH // 2, 'ahb': 0}
+DST_BUS_RETURN = {'apb': 'dst call returns at the offer point before its completion edge',
                   'mem': 'dst read returns at the offer point after its access edge',
                   'ahb': 'dst call returns at its completion edge'}
 

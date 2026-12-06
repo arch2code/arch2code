@@ -183,7 +183,7 @@ public:
     }
 
     // A request stays the model's until the HDL completes it. The BFM shows
-    // the offered request on the pins and takes it with reqReceive() at the
+    // the offered request on the pins and takes it with reqReceive() at a
     // sample point of the access phase whose closing edge PREADY completes
     // (bfmSameClockAnswer::waitTaken()), so a posted write holds the model's
     // next request() as the RTL's single APB transfer would, and the BFM

@@ -120,7 +120,7 @@ public:
         m_lowered.report();
     }
 
-    // The model's notify() blocks until ack(), which the BFM calls at the
+    // The model's notify() blocks until ack(), which the BFM calls at a
     // sample point of the clock whose closing edge takes the notification
     // (bfmSameClockAnswer::waitTaken()), so the BFM holds no notification of
     // its own.

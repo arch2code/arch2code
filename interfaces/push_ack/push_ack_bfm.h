@@ -124,7 +124,7 @@ public:
     }
 
     // pushReceive() copies the value, but the model's push() blocks until
-    // ack(). The BFM calls it at the sample point of the clock whose closing
+    // ack(). The BFM calls it at a sample point of the clock whose closing
     // edge takes the push (bfmSameClockAnswer::waitTaken()), so the push
     // stays the model's outstanding write and the BFM holds no value of its
     // own. A push whose ack falls after that point stays on the pins until

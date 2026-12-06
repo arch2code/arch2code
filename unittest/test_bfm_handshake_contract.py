@@ -19,19 +19,19 @@ for the RTL, with bfmContractCheck::toUvm set as in a UVM run, and expects:
   With a model that answers in zero time it raises PREADY in the first
   access phase, as a slave with no wait states does, for writes and reads
   back to back;
-- an apb dst BFM takes a posted write at the sample point before the edge
+- an apb dst BFM takes a posted write at a sample point before the edge
   the HDL completes it, so the model's next request() returns there and not
   before, and returns the HDL's PSLVERR to a requestWithResponse() read or
   write;
 - a push_ack, notify_ack, req_ack or pop_ack dst BFM completes the model's
-  call at the sample point before the edge the HDL takes the request, with
+  call at a sample point before the edge the HDL takes the request, with
   the rdata of its ack, one request per clock. A timed delay on the
   completion that outlasts the edge still drops the request there, and an
-  ack that falls after the sample point fails the run with `HDL lowered
+  ack that falls after that sample point fails the run with `HDL lowered
   ready` and keeps the request on the pins until the HDL takes it, or under
   a reset asserted then logs nothing;
 - on every axi_read and axi_write channel, a beat the HDL sends reaches the
-  model on the edge the HDL transfers it, and a model send returns at the
+  model on the edge the HDL transfers it, and a model send returns at a
   sample point before the edge the HDL takes the beat, whether the model or
   the HDL is slow;
 - a model that reads and then writes in one thread, between a rdy_vld or
@@ -40,7 +40,7 @@ for the RTL, with bfmContractCheck::toUvm set as in a UVM run, and expects:
   Into a sink ready on odd clocks its input ready follows the sink's ready
   once the model holds a beat. An axi_read slave model that takes an address
   and sends its one R beat takes an address on every clock;
-- a dst BFM whose HDL lowers ready after the model's send completed at the
+- a dst BFM whose HDL lowers ready after the model's send completed at a
   sample point fails the run with `HDL lowered ready`, naming its port, and
   queues it, outside reset, and still delivers the beat; under a reset that
   asserts in that window it logs nothing and delivers the beat after reset;
@@ -116,10 +116,10 @@ std::string join( const std::vector<std::string> &v )
 }
 
 // How long the model of an ack-style port takes to answer. The models of
-// modes 3 and 4 answer 11 ns after the sample point where the BFM takes the
+// modes 3 and 4 answer 14 ns after the offer point where the BFM takes the
 // request, in the low phase of the next clock, so the BFM waits for the
 // rising edge after it to drive ack. The others take three clocks.
-int answerNs( int mode ) { return mode == 3 || mode == 4 ? 11 : 30; }
+int answerNs( int mode ) { return mode == 3 || mode == 4 ? 14 : 30; }
 
 // The HDL requester of an ack-style port: 0 holds the request until the ack,
 // 1 drops it one edge after raising it, 2 changes its data one edge after
@@ -1428,7 +1428,7 @@ def test_bfm_handshake_contract():
         returns, done = r.get('returns', []), r.get('done', [])
         returns, done = [int(v) for v in returns], [int(v) for v in done]
         check(len(returns) == 3 and len(done) == 3 and all(d - 10 < r < d for r, d in zip(returns[1:], done)),
-              f"apb dst: each posted write holds the next request() until the sample point before the edge the "
+              f"apb dst: each posted write holds the next request() until a sample point before the edge the "
               f"HDL completes it (returns={returns} done={done})")
 
         # The model sends R on axiRdSrc, AR on axiRdDst, B on axiWrSrc and AW
@@ -1442,7 +1442,7 @@ def test_bfm_handshake_contract():
                 hdlNs, modelNs = [int(v) for v in r.get(hdl, [])], [int(v) for v in r.get(model, [])]
                 if modelSends:
                     check(len(hdlNs) == 4 and len(modelNs) == 4 and all(h - 10 < m < h for h, m in zip(hdlNs, modelNs)),
-                          f"{scenario}: every {hdl[:-3].upper()} send returns at the sample point before the edge the "
+                          f"{scenario}: every {hdl[:-3].upper()} send returns at a sample point before the edge the "
                           f"HDL takes the beat (hdl={hdlNs} model={modelNs})")
                 else:
                     check(len(hdlNs) == 4 and hdlNs == modelNs,
@@ -1500,7 +1500,7 @@ def test_bfm_handshake_contract():
             r = rec.get(scenario, {})
             returns, take = [int(v) for v in r.get('returns', [])], [int(v) for v in r.get('take', [])]
             check(len(returns) == 4 and len(take) == 4 and all(t - 10 < m < t for m, t in zip(returns, take)),
-                  f"{scenario}: every model call returns at the sample point before the edge the HDL takes the "
+                  f"{scenario}: every model call returns at a sample point before the edge the HDL takes the "
                   f"request (returns={returns} take={take})")
             check(sorted({b - a for a, b in zip(take, take[1:])}) == [gap],
                   f"{scenario}: a zero-time model's requests transfer one per {gap // 10} clock(s) (take={take})")
@@ -1525,7 +1525,7 @@ def test_bfm_handshake_contract():
               and any('at 70 ns' in line for line in logged(output, 'pushDstLowered', LOWERED)),
               f"pushDstLowered: ack lowered in the low phase logs the break at the 70 ns edge and queues it once "
               f"(got {logged(output, 'pushDstLowered', LOWERED)})")
-        check(all('(p.pushDstLowered.bfm on p.pushDstLowered.ch, ready sampled high at 64999 ps)' in line
+        check(all('(p.pushDstLowered.bfm on p.pushDstLowered.ch, ready sampled high at 62500 ps)' in line
                   for line in queued(output, 'pushDstLowered', LOWERED))
               and 'exit code 1' in output,
               "pushDstLowered: the break names the port and its sample point, and fails the run")

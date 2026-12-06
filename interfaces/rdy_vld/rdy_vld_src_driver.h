@@ -12,16 +12,15 @@
 // the model waits in read(), so the BFM never takes a beat the model has no
 // room for. The driver sets ready one time-resolution step after a rising
 // edge, once the model's zero-time work at that edge is done. A read() that
-// starts later in the clock, up to the sample point one step before the
+// starts later in the clock, up to the last sample point one step before the
 // falling edge, raises ready then. A reader leaves read() only with a beat,
 // so ready that is high on an edge with no transfer stays high without a new
 // sample.
 //
-// A beat the RTL holds with ready low is offered at the offer point, two
-// steps before the falling edge, where every source has settled its pins, so
-// a model that reads only an active port sees it and its read() raises ready
-// in time for the next rising edge. A send the model makes there reaches its
-// dst BFM before the sample point. A send that blocks across an edge, as
+// A beat the RTL holds with ready low is offered at the offer point, halfway
+// through the high phase, where every source has settled its pins, so a
+// model that reads only an active port sees it and its read() raises ready
+// in time for the next rising edge. A send that blocks across an edge, as
 // under --delay, offers the beat that edge left with the RTL as soon as it
 // returns. An offer is withdrawn when the RTL lowers vld with no handshake,
 // at the offer point or the next rising edge, and on a rising edge in reset.
@@ -138,15 +137,15 @@ private:
         }
     }
 
-    // True once ready() holds by this clock's sample point. At the offer
-    // point, one step earlier, a beat the RTL holds is offered, or an offer
-    // it dropped is withdrawn.
+    // True once ready() holds by this clock's last sample point. At the offer
+    // point a beat the RTL holds is offered, or an offer it dropped is
+    // withdrawn.
     bool raiseInClock() {
         if (!m_clock.measured()) {
             return false;
         }
         const sc_time offerAt = m_clock.offerPoint();
-        const sc_time last = m_clock.samplePoint();
+        const sc_time last = m_clock.lastSamplePoint();
         while (m_clk.read() && sc_time_stamp() <= last) {
             if (m_ready()) {
                 m_clock.driving();

@@ -59,7 +59,7 @@ struct axi_read_hdl_if: public sc_interface {
 // while it is low, and lowered on a transfer, so the BFM never takes a beat
 // the model has no room for. Where the model sends, the BFM shows the beat
 // the model offers on the pins from a point in the clock's high phase and
-// reads it at the sample point before the edge the HDL transfers it
+// reads it at a sample point before the edge the HDL transfers it
 // (bfmSameClockAnswer::waitTaken()), so the model's send returns before that
 // edge. Either way the BFM holds no beat of its own.
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T,

@@ -14,7 +14,9 @@
 // input). The SystemC BFMs drive at the edge or, for a ready, one
 // time-resolution step after it, except under --delay: a delayed model write
 // can return, or a model can offer a value, between edges, and the BFM's pins
-// change then. DRIVE_SKEW must stay below half the clock period.
+// change then. The SystemC BFMs read a driver's pins from halfway through the
+// clock's high phase, so DRIVE_SKEW must stay below a quarter of the clock
+// period (UVM_MIN_PERIOD_PS in pysrc/processYaml.py).
 interface a2c_clk_if (input logic clk, input logic rst_n);
 
     localparam realtime DRIVE_SKEW = 100ps;

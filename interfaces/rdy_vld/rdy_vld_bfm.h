@@ -162,7 +162,7 @@ public:
 
     // A value stays the writer's until the HDL is certain to take it. The
     // BFM shows the offered value on the pins from a point in the clock's high
-    // phase and reads it at the sample point before the edge that transfers
+    // phase and reads it at a sample point before the edge that transfers
     // it (bfmSameClockAnswer::waitTaken()), so the writer blocks as it would
     // on the RTL's output register and the BFM holds no value of its own. A
     // value whose rdy falls after that read is held on the pins until the HDL

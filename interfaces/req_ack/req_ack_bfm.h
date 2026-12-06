@@ -128,7 +128,7 @@ public:
     }
 
     // The model's req() blocks until ack(), which the BFM calls with rdata at
-    // the sample point of the clock whose closing edge takes the request
+    // a sample point of the clock whose closing edge takes the request
     // (bfmSameClockAnswer::waitTaken()), so the BFM holds no request of its
     // own.
     void bfm_driver_thread() {

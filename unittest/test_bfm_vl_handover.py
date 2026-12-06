@@ -13,10 +13,11 @@ in.vld and in.data.
 The rule any BFM fix keeps: no lost throughput, no added clock of latency,
 back-to-back beats one per clock, and the first beat's vld driven in the
 timestep of the model's send, or one step after a send on a rising edge. A
-send returns at the sample point, one step before the falling edge ahead of
-the handshake, as the BFM contract sets. Every send here is made in a high
-phase or on a rising edge, so none pays the extra clock of a send made after
-the sample point. The model logs every call and return with its simulation
+send returns at its first sample point in the clock ahead of the handshake,
+as the BFM contract sets: one step after the BFM drives it, or at the offer
+point halfway through the high phase if that is later. Every send here is
+made in a high phase or on a rising edge, so none pays the extra clock of a
+send made in the low phase. The model logs every call and return with its simulation
 time. `--vlTrace` gives the RTL pins, and the handshakes are the
 posedges where vld and rdy were both high just before the edge.
 
@@ -28,15 +29,16 @@ Runs, picked with BVH_MODE:
 - pause: 16 beats, the sink reading back to back, stopping for 52 ns before
   beat 8 while the FIFO holds more beats, then reading the rest.
 - poweron: one beat sent and read at time 0, while reset is still low.
-- refuse: four beats, each sent at a sample point, the sink reading back to
-  back. The FIFO's in.rdy also follows in.vld and in.data in the same clock,
-  as a ready may follow its own port. It refuses each odd beat, which sets
-  the payload's top bit, at its first edge. in.rdy is high from the last beat and falls for
-  the new one some deltas after the BFM drives it. The BFM must not read
-  in.rdy in the timestep where it drove the beat. It ends an even beat's
-  send at its handshake edge, and an odd beat's at the sample point before
-  its handshake edge. The RTL takes each beat at the first edge it accepts
-  it.
+- refuse: four beats, each sent at the last sample point, one step before
+  the first falling edge after the previous beat's handshake, the sink
+  reading back to back. The FIFO's in.rdy also follows in.vld and in.data in
+  the same clock, as a ready may follow its own port. It refuses each odd
+  beat, which sets the payload's top bit, at its first edge. in.rdy is high
+  from the last beat and falls for the new one some deltas after the BFM
+  drives it. The BFM must not read in.rdy in the timestep where it drove the
+  beat. It ends an even beat's send at its handshake edge, and an odd beat's
+  at the offer point before its handshake edge. The RTL takes each beat at
+  the first edge it accepts it.
 
 single, burst, hold and pause run again with BVH_ON_EDGE set, which moves the
 send, the hold read and the pause 3 or 2 ns earlier, onto a clock edge. A
@@ -66,6 +68,8 @@ import sys
 import tempfile
 from collections import namedtuple
 
+import yaml
+
 from _addrctl_helpers import base_dir, test_dir
 from _make_helpers import shell_make_env
 from _tmp_helpers import remove_tree
@@ -76,7 +80,7 @@ BUILD_JOBS = '8'
 VL_INST = 'tb.bvhTop.uFifo'
 PERIOD = 10000                  # ps
 STEP = 1                        # ps, the time resolution
-SAMPLE_LEAD = PERIOD // 2 + STEP  # ps from the sample point, one step before the falling edge, to the next rising edge
+OFFER_LEAD = PERIOD - PERIOD // 4  # ps from the offer point, halfway through the high phase, to the next rising edge
 FIFO_DEPTH = 4
 BEATS = 16
 SEND_AT = 103000                # ps, 3 ns after an edge
@@ -88,7 +92,9 @@ TIME_LIMIT_US = 5
 
 MODES = ('single', 'burst', 'hold', 'pause', 'poweron', 'refuse')
 REFUSE_BEATS = 4
-REFUSE_MARK = 0x8000            # the top bit of the 16-bit payload, which the FIFO refuses at a beat's first edge
+with open(os.path.join(FIXTURE, 'yaml', 'bvh.yaml')) as _fh:
+    DATA_WIDTH = yaml.safe_load(_fh)['types']['bvhDataT']['width']
+REFUSE_MARK = 1 << (DATA_WIDTH - 1)  # the payload's top bit, which the FIFO refuses at a beat's first edge
 EDGE_MODES = ('single', 'burst', 'hold', 'pause')
 SEND_SHIFT = 3000               # ps BVH_ON_EDGE moves the send, onto the edge at 100 ns
 READ_SHIFT = 2000               # ps it moves the hold read and the pause
@@ -99,7 +105,7 @@ RUN_CLEAN = "run exits 0 with no Q_ASSERT"
 COMPLETE = "every beat is sent, returned, handshaken and received"
 FIRST_VLD = "first beat's vld rises in the timestep of the send, or one step after a send on an edge"
 FIRST_EDGE = "the RTL takes the first beat at the first edge after the send"
-SEND_RETURN = "send returns at the sample point before the RTL's handshake edge"
+SEND_RETURN = "send returns at its first sample point before the RTL's handshake edge"
 RTL_LATENCY = "the FIFO gives a beat up one clock after it takes it"
 LATENCY = "send-to-receive latency equals the RTL's latency"
 RATE_IN = "back to back beats enter the RTL one per clock"
@@ -108,7 +114,7 @@ RECV_EDGE = "each receive returns at the RTL's handshake edge"
 HAND_WAITING = "the RTL hands a beat over only while the sink waits in read()"
 ORDER = "order kept, no beat lost"
 REFUSE_EDGE = "the RTL takes each beat at the first edge it accepts it"
-REFUSE_RETURN = "a send that goes on the pins at a sample point is not ended there"
+REFUSE_RETURN = "a send that goes on the pins at the last sample point is not ended there"
 RDY_DROPS = "RTL rdy deasserts while the FIFO is full and the sink holds off"
 SEND_BLOCKS = "a send is blocked while the RTL has no room"
 NO_AHEAD = "no send returns ahead of the RTL's handshakes"
@@ -302,11 +308,15 @@ def singleChecks(log, changes, inHs, outHs, mode='single'):
     want = call + STEP if call % PERIOD == 0 else call
     check(mode, FIRST_VLD, vld == want, f"send at {call} ps, vld rose at {vld} ps, expected {want} ps")
     check(mode, FIRST_EDGE, inHs[0] == nextEdge(call), f"send at {call} ps, RTL took the beat at {inHs[0]} ps")
+    # The BFM reads rdy one step after it drives vld, or at the offer point
+    # if that is later.
+    want = max(vld + STEP, inHs[0] - OFFER_LEAD) if vld is not None else None
     if ret == call:
         how = 'at the call'
     else:
-        how = 'ahead' if ret < inHs[0] - SAMPLE_LEAD else 'late'
-    check(mode, SEND_RETURN, ret == inHs[0] - SAMPLE_LEAD, f"returned at {ret} ps, the RTL took the beat at {inHs[0]} ps", how)
+        how = 'ahead' if want is not None and ret < want else 'late'
+    check(mode, SEND_RETURN, ret == want, f"returned at {ret} ps, expected {want} ps, the RTL took the beat at "
+          f"{inHs[0]} ps", how)
     rtlLatency = outHs[0] - inHs[0]
     check(mode, RTL_LATENCY, rtlLatency == PERIOD,
           f"the RTL took the beat at {inHs[0]} ps and gave it up at {outHs[0]} ps")
@@ -386,7 +396,7 @@ def refuseChecks(log, inHs, mode):
     late = next((k for k, (h, w) in enumerate(zip(inHs, want)) if h != w), None)
     check(mode, REFUSE_EDGE, late is None, f"sends at {calls} ps, RTL takes at {inHs} ps, expected {want} ps",
           f"first at beat {late}")
-    want = [h - (k % 2) * SAMPLE_LEAD for k, h in enumerate(inHs)]
+    want = [h - (k % 2) * OFFER_LEAD for k, h in enumerate(inHs)]
     wrong = next((k for k, (r, w) in enumerate(zip(rets, want)) if r != w), None)
     check(mode, REFUSE_RETURN, wrong is None, f"returns at {rets} ps, expected {want} ps", f"first at beat {wrong}")
     checkOrder(mode, log)

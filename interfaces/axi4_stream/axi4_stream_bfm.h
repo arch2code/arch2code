@@ -192,7 +192,7 @@ public:
 
     // A beat stays the writer's until the HDL is certain to take it. The BFM
     // shows the offered beat on the pins from a point in the clock's high
-    // phase and reads it at the sample point before the edge that transfers
+    // phase and reads it at a sample point before the edge that transfers
     // it (bfmSameClockAnswer::waitTaken()), so the writer blocks as it would
     // on the RTL's output register and the BFM holds no beat of its own. A
     // beat whose tready falls after that read is held on the pins until the

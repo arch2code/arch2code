@@ -5,8 +5,8 @@ memory_dst_bfm drives a model's memory requests onto the pins of a memory the
 HDL holds. The memory registers read_data on the access edge, so the word
 arrives after that edge: in later delta cycles from Verilated RTL or a vendor
 simulator, 100 ps later from a UVM memory agent. The BFM must read it after
-both and hand it to the model at the offer point two time-resolution steps
-before the falling edge, so the model's next pin writes land before the
+both and hand it to the model at the offer point, halfway through the
+clock's high phase, so the model's next pin writes land before the
 negedge where a UVM monitor samples, and the next rising edge takes them. The
 probe's stub memory answers either way. Four writes and four reads go out back
 to back; every read must return the word written to its address, every access
@@ -164,7 +164,7 @@ SC_MODULE( dstProbe )
             wordSt a, d;
             a.w = i;
             out->request( false, a, d );
-            if (sc_time_stamp() % sc_time( 10, SC_NS ) != sc_time( 5, SC_NS ) - 2 * sc_get_time_resolution() || !clk.read()) {
+            if (sc_time_stamp() % sc_time( 10, SC_NS ) != sc_time( 2500, SC_PS ) || !clk.read()) {
                 resumesAtOfferPoint = false;
             }
             reads += std::format( "{}0x{:x}", reads.empty() ? "" : ",", d.w );
@@ -609,7 +609,7 @@ def test_memory_bfms():
                   f"{scenario}: the accesses take consecutive edges, reads included "
                   f"(edges={field(output, 'edges')})")
             check(field(output, 'resumes_at_offer_point') == '1',
-                  f"{scenario}: every read resumes the model at the offer point before the falling edge")
+                  f"{scenario}: every read resumes the model at the offer point, halfway through the high phase")
 
         outputs['dst_credit'] = output = runScenario(binPath, 'dst_credit')
         check(field(output, 'done') == '1' and field(output, 'reads') == '0x102,0x100,0x103,0x101',

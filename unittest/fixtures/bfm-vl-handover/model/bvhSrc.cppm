@@ -107,11 +107,12 @@ void bvhSrc::send(void)
     }
     const bool refuse = mode == "refuse";
     const unsigned beats = (mode == "single" || mode == "poweron") ? 1 : refuse ? 4 : 16;
-    // refuse sends each beat at a sample point, one step before a falling
-    // edge, from the rising edge at 90 ns (95 ns on a clock that starts
-    // low). The FIFO's in.rdy has not settled for the new beat there. Odd
-    // beats set the payload's top bit, which the FIFO refuses at their first
-    // edge.
+    // refuse sends each beat at the last sample point, one step before a
+    // falling edge, from the rising edge at 90 ns (95 ns on a clock that
+    // starts low). The FIFO's in.rdy has not settled for the new beat there.
+    // Odd beats set the payload's top bit, which the FIFO refuses at their
+    // first edge. A send that returned before its handshake edge holds the
+    // BFM to that edge, so the next send comes in the clock after it.
     const sc_in<bool> *refuseClk = nullptr;
     sc_time refuseRise;
     if (refuse) {
@@ -134,7 +135,9 @@ void bvhSrc::send(void)
         beat.data = k;
         if (refuse) {
             sc_time at = refuseRise + sc_time(4999, SC_PS);
-            while (at <= sc_time_stamp()) {
+            const bool onEdge = (sc_time_stamp() - refuseRise) % sc_time(10, SC_NS) == SC_ZERO_TIME;
+            const sc_time after = onEdge ? sc_time_stamp() : sc_time_stamp() + sc_time(5, SC_NS);
+            while (at <= after) {
                 at += sc_time(10, SC_NS);
             }
             wait(at - sc_time_stamp());

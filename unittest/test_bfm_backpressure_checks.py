@@ -8,7 +8,7 @@ the RTL, and expects:
 - a dst BFM on a BACKPRESSURE_NONE channel warns once when the HDL holds rdy
   low under vld, and reports the stalled edge count at end of simulation;
 - a dst BFM reads a value from the channel only once the HDL is certain to
-  transfer it, at the sample point before that edge, so each write returns in
+  transfer it, at a sample point before that edge, so each write returns in
   the clock the HDL takes its value and the BFM holds no value of its own;
 - the same stall on a BACKPRESSURE_ALLOWED channel logs nothing;
 - a src BFM holds rdy low while a delayed channel write blocks, so on an
@@ -763,10 +763,11 @@ def test_bfm_backpressure_checks():
                                                   f'p.{scenario}.bfm:{STALL}, 2 clock edges in total'],
                   f"{scenario} warns once at the first stalled edge and reports two stalled edges")
             # The HDL takes the values at 40, 70, 80 and 90 ns, and each write
-            # returns at the sample point 5 ns before, printed in whole ns.
+            # returns at the offer point 7.5 ns before, its first sample point,
+            # printed in whole ns.
             writes = re.search(rf'^dst p\.{scenario} writes=([\d,]*)$', output, re.M)
-            check(writes is not None and writes.group(1) == '34,64,74,84,',
-                  f"{scenario}: each write returns at the sample point before the edge the HDL transfers its value "
+            check(writes is not None and writes.group(1) == '32,62,72,82,',
+                  f"{scenario}: each write returns at a sample point before the edge the HDL transfers its value "
                   f"(got {writes.group(1) if writes else None})")
         for scenario in ['rvDstAllowed', 'axDstAllowed']:
             check(bfmLines(output, scenario) == [], f"{scenario} stalls silently, backpressure is allowed")
@@ -862,7 +863,7 @@ def gaps(times):
 
 
 def returnsBefore(rec):
-    # A write that returns at the sample point lands in the clock before the
+    # A write that returns at a sample point lands in the clock before the
     # edge that takes its value.
     times, returns = rec.get('times', []), rec.get('returns', [])
     return len(times) == len(returns) and all(t - 10 < r < t for t, r in zip(times, returns))
@@ -889,7 +890,7 @@ def test_bfm_model_rates():
       on either port. Into the always-ready sink it moves one beat per clock,
       in one thread as in two threads with a channel between them;
     - a model with room for three beats behind a src BFM is handed exactly
-      three, and a dst write() returns at the sample point before the edge
+      three, and a dst write() returns at a sample point before the edge
       the HDL takes its value;
     - a multicycle rdy_vld dst BFM takes a burst from the model when the first
       beat goes on the pins, so the model's last writeClocked() of the burst
@@ -950,7 +951,7 @@ def test_bfm_model_rates():
                   f"{scenario}: a transactional model held up by a randomly ready peer logs no notice "
                   f"(got {pacedLines(output, scenario)})")
 
-            # The output's write returns at the sample point, so the model is
+            # The output's write returns at a sample point, so the model is
             # back at its input before the falling edge and both ports move a
             # beat on every edge.
             scenario = f'{family}RelayReady'
