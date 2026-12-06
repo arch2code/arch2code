@@ -38,7 +38,8 @@ class rlJobQueuer:
                 'RL_SEED': rl_seed,
                 'RL_RUN_ID': f'run_{self.run_id}',
             })
-            run_cmd = (key, self.run_id, subst_env(value['command'] + ' ' + value['args']), value['timeout'], value['rules'])
+            run_cmd = (key, self.run_id, subst_env(value['command'] + ' ' + value['args']), value['timeout'], value['rules'],
+                       value['expect_exit'], value['expect_lines'])
 
             self.run_id += 1
             yield run_cmd
