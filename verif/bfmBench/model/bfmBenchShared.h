@@ -153,6 +153,22 @@ inline bool ready(unsigned mode, uint64_t seed, unsigned stream, uint64_t c)
     }
 }
 
+// benchGap() in rtl/bfmBenchShared.svh: the idle clocks an RTL sender leaves
+// before transfer k.
+inline uint64_t gap(unsigned mode, uint64_t seed, unsigned stream, uint64_t k, uint64_t n)
+{
+    switch (mode) {
+    case MODE_ALT:
+        return k == 0 ? 0 : 1;
+    case MODE_LONG:
+        return k == n / 2 ? BENCH_LONG_CLOCKS : 0;
+    case MODE_RAND:
+        return mix(seed ^ 0x6761'7000ull ^ (uint64_t(stream) << 56) ^ k) & 3;
+    default:
+        return 0;
+    }
+}
+
 // The run options as the bench named bench sees them; benchConfig() in
 // rtl/bfmBenchShared.svh. An unselected bench gets the defaults and sends
 // nothing.
@@ -161,6 +177,7 @@ struct config {
     uint64_t seed = 1;
     uint64_t n = BENCH_N_DEFAULT;
     uint64_t faultAt = BENCH_N_DEFAULT / 2;
+    unsigned gap = MODE_NONE;
     unsigned relayStall = MODE_NONE;
     unsigned stall = MODE_NONE;
     std::string rdyMode;
@@ -175,6 +192,7 @@ inline config configOf(const std::string &bench)
     if (c.selected) {
         c.seed = plusargInt("seed", 1);
         c.n = plusargInt("n", BENCH_N_DEFAULT);
+        c.gap = modeOf(plusarg("gap").value_or(""));
         c.relayStall = modeOf(plusarg("relay_stall").value_or(""));
         c.stall = modeOf(plusarg("stall").value_or(""));
         c.rdyMode = plusarg("rdy_mode").value_or("");

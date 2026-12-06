@@ -24,11 +24,13 @@ T erMarker(const config &cfg, unsigned stream)
 }
 
 // Makes the lane's writes and checks the value read back after each. On a
-// port a dst BFM serves it then waits for the marker the RTL owner shows.
-// Only the first bad read-back is reported. Returns true when every
-// read-back passed.
+// port a dst BFM serves it then waits for the marker the RTL owner shows, and
+// sets waiting to what it waits for until the marker comes, for the block's
+// end-of-simulation report. Only the first bad read-back is reported.
+// Returns true when every read-back passed.
 template <class T, class OUT>
-bool erSendLane(logBlock &log, const config &cfg, OUT &out, unsigned stream, bool faults, const std::string &label)
+bool erSendLane(logBlock &log, const config &cfg, OUT &out, unsigned stream, bool faults, const std::string &label,
+                std::string &waiting)
 {
     const uint64_t writes = cfg.n + (faults && plusargSet("bad_extra") ? 1 : 0);
     bool pass = true;
@@ -44,8 +46,11 @@ bool erSendLane(logBlock &log, const config &cfg, OUT &out, unsigned stream, boo
     if (bfmClocks::of(out.get_interface()) != nullptr) {
         const T marker = erMarker<T>(cfg, stream);
         while (!(out->readNonBlocking() == marker)) {
+            waiting = std::format("{} still waits for the marker {}; rdata shows {}", label, marker.prt(),
+                                  out->readNonBlocking().prt());
             out->wait_mirror();
         }
+        waiting.clear();
     }
     return pass;
 }
@@ -61,6 +66,7 @@ void erRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool f
     const sc_in<bool> *clk = bfmClocks::of(in.get_interface());
     const bool regWait = faults && clk != nullptr && plusargSet("sc_reg_wait");
     bool pass = true;
+    uint64_t taken = 0;
     for (uint64_t k = 0;; k++) {
         T v;
         in->read(v);
@@ -78,13 +84,18 @@ void erRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool f
             wait(clk->posedge_event());
         }
         in->update_mirror(invert(v));
+        taken = k + 1;
         if (k + 1 == cfg.n) {
             finished(pass);
             if (clk != nullptr) {
-                // The marker, one clock after the last write.
-                sc_spawn([&in, clk, marker = erMarker<T>(cfg, stream)]() {
+                // The marker, one clock after the last write. A write past the
+                // n-th on that edge keeps its own value, whichever of the two
+                // threads the edge wakes first.
+                sc_spawn([&in, clk, &taken, n = cfg.n, marker = erMarker<T>(cfg, stream)]() {
                     wait(clk->posedge_event());
-                    in->update_mirror(marker);
+                    if (taken == n) {
+                        in->update_mirror(marker);
+                    }
                 });
             }
         }

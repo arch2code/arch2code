@@ -679,9 +679,8 @@ def ack_tables(prefix, bench, hdl, kind, clk):
         "r3_drop": oracle(f"{reg} +bad_drop", stopped(t4("uRelay2"), "R3: request or data changed before the ack")),
         "r3_relay_drop": oracle(f"{reg} +bad_relay_drop",
                                 stopped(t4("uEnds.uEndRcv"), "R3: request or data changed before the ack")),
-        # Control of the relay's stall check, as g3_stall_unseen in T2. The
-        # relay sends no done report, so the run exits 0 and the log rule
-        # bench_error fails a function row on these lines.
+        # Control of the relay's stall check, as g3_stall_unseen in T2.
+        # relay_seen() below adds the receivers' failed reports.
         "g13_relay_stall_unseen": oracle(f"{reg} +n=1 +relay_stall=long", [
             line(t4("uRelay") + "2?" + q(".uLane") + "[ABC]" + q(" no request met a clock the relay pattern refuses"), 6)],
             exit_nonzero=False),
@@ -822,8 +821,8 @@ def ack_tables(prefix, bench, hdl, kind, clk):
             voter_failed(prefix, "Snd", 4),
             EXIT1])
         # Only the RTL relay sees the bad answer, since the relay sends the
-        # sender its own inverse, and the relay sends no done report: the
-        # run exits 0 and the log rule bench_error fails a function row.
+        # sender its own inverse. relay_seen() below adds the receivers'
+        # failed reports.
         t4_["ra2_answer"] = oracle(f"{reg} +bad_answer", [
             t4_any("Relay", "out: transfer 128 answer is 1776cc7966, expected 1776cc7967", 2)], exit_nonzero=False)
     if pop:
@@ -864,6 +863,22 @@ def ack_tables(prefix, bench, hdl, kind, clk):
     pair = "+sc_pair +ack_mode=same" + (" +rdy_mode=data" if data else "") + (" +no_rate" if pop else "")
     t3["g18_pair"] = row(pair)
     t5["g18_pair"] = row(pair)
+    if kind in ("req", "pop"):
+        # Control of the pair's answer check: the model receiver answers
+        # transfer 128 of lane B wrongly (+bad_answer). The RTL relay checks
+        # it on its output; on req_ack it answers uSnd itself, so only
+        # uEnds.uEndSnd, which faces the model receiver, sees it there.
+        relay = f"tb.{bench}.uRelay.dut_hdl.{hdl}Relay_hdl_sv_wrapper.dut.uLaneB out: transfer 128 answer is "
+        if kind == "req":
+            got, exp, snds = "0889338698", "1776cc7967", ("uEnds.uEndSnd",)
+        else:
+            got, exp, snds = "1d677263dc", "0889338698", ("uEnds.uEndSnd", "uSnd")
+        t3["g18_pair_answer"] = oracle(f"{pair} +bad_answer", [
+            line(q(f"BENCH_ERROR {relay}{got}, expected {exp}"), 1),
+            *[line(q(f"BENCH_ERROR tb.{bench}.{snd}.outB transfer 128 answer is d:0x{got}, expected d:0x{exp}"), 1)
+              for snd in snds],
+            voter_failed(prefix, "Snd", 2 + len(snds)),
+            EXIT1])
     return t0, t1, t2, t3, t4_, t5
 
 
@@ -875,6 +890,34 @@ PA_T0, PA_T1, PA_T2, PA_T3, PA_T4, PA_T5 = ack_tables("pushAck", PA, "pushAck", 
 NA_T0, NA_T1, NA_T2, NA_T3, NA_T4, NA_T5 = ack_tables("notifyAck", NA, "notifyAck", "notify", CLK)
 RA_T0, RA_T1, RA_T2, RA_T3, RA_T4, RA_T5 = ack_tables("reqAck", RA, "reqAck", "req", CLK)
 PO_T0, PO_T1, PO_T2, PO_T3, PO_T4, PO_T5 = ack_tables("popAck", PO, "popAck", "pop", POP_CLK)
+
+
+def relay_seen(t4, name, prefix, add, drop=()):
+    """The RTL receivers fold a failed check of an RTL relay lane into their
+    done report (benchRelay_package in rtl/bfmBenchShared.sv), so in T4 a
+    fault the relay sees also fails the receivers' reports, and the run's
+    exit status. add is [(kind, how, count)]; drop names the voter pins the
+    earlier end of the run replaces."""
+    pins = {"failed": voter_failed, "twice": voter_twice}
+    row = t4[name]
+    gone = {pins[how](prefix, kind, 0)["regex"] for kind, how in drop}
+    row["expect_lines"] = [x for x in row["expect_lines"] if x["regex"] not in gone and x != EXIT1]
+    row["expect_lines"] += [pins[how](prefix, kind, n) for kind, how, n in add] + [EXIT1]
+    row["expect_exit"] = "nonzero"
+
+
+for t4, prefix in ((PA_T4, "pushAck"), (NA_T4, "notifyAck"), (RA_T4, "reqAck")):
+    relay_seen(t4, "g13_relay_stall_unseen", prefix, [("Rcv", "failed", 4)])
+    relay_seen(t4, "r5_ack", prefix, [("Snd", "twice", 2), ("Rcv", "failed", 4)], drop=[("Snd", "twice")])
+relay_seen(RA_T4, "ra2_answer", "reqAck", [("Rcv", "failed", 4)])
+relay_seen(RA_T4, "r6_rdata", "reqAck", [("Snd", "failed", 2), ("Rcv", "failed", 4)], drop=[("Snd", "failed")])
+# pop_ack's relay checks the presence of each pop, so every lane B fault in
+# T4 also trips it.
+for name in ("g17_corrupt", "g17_dup", "g17_early", "g17_idle", "g17_reorder", "g17_skip", "r1_req", "r6_rdata"):
+    relay_seen(PO_T4, name, "popAck", [("Rcv", "failed", 2)])
+relay_seen(PO_T4, "g17_extra", "popAck", [("Rcv", "twice", 2)])
+relay_seen(PO_T4, "r5_ack", "popAck", [("Rcv", "twice", 2)])
+relay_seen(PO_T4, "g13_relay_stall_unseen", "popAck", [("Rcv", "twice", 4)])
 
 
 # memory and external_reg: one lane each, lane A, which carries the faults.
@@ -1012,10 +1055,16 @@ ER_T2.update({
         fixed_err(fixed_lane(ER, "externalReg", "Rcv"), "write 256 beyond the 256 expected, at clock 256: 1eba5761f5"),
         PREMATURE, EXIT1]),
     # ER6 control: the RTL owner shows no marker, so the model sender waits
-    # for it until the time limit.
+    # for it until the time limit and then says what it waited for.
     "er6_marker": oracle("+bad_marker", [
         done_line("externalRegRcvDone", 1, 1, 1), line(q(f"DONE {VOTER}.externalRegSndDone "), 0),
+        line(q(f"tb.{ER}.uSnd.outA still waits for the marker d:0x1bba3d20d6; rdata shows d:0x0dae554460"), 1),
         PREMATURE, EXIT1]),
+    # ER4 control through the dst BFM: the RTL owner shows each value a clock
+    # late, so the model sender reads back the value before.
+    "er4_rdlate": oracle("+bad_rdlate", [
+        fixed_err(f"tb.{ER}.uSnd.outA", "write 0 reads back d:0x0000000000, expected d:0x1fffffffff"),
+        voter_failed("externalReg", "Snd", 3), EXIT1]),
 })
 ER_SND4 = fixed_t4(ER, "externalReg", "Snd")
 ER_RCV4 = fixed_t4(ER, "externalReg", "Rcv")
@@ -1049,6 +1098,89 @@ ER_T4.update({
                            fixed_stopped(ER, "externalReg", "externalRegLanes.sv", "R8: write strobe in reset")),
     "g17_nodone": oracle("+bad_nodone", nodone("externalReg")),
 })
+
+# status and raw: three lanes; lane A carries the faults and options. Neither
+# type has a handshake or a relay, so they have no T3 or T5 and no delay rows.
+# Both benches drive the same value sequences: at seed 1 value 128 of lane A
+# is 1c5344e8bb, value 127 is 1a847e7419, value 129 is 15d2ba2cb5 and the
+# extra value 256 is 09da178cc3.
+ST = "bfmBench.uStatus"
+RW = "bfmBench.uRaw"
+LOST = "SystemC had not taken the previous raw word at a clock edge, so the word on that edge was lost"
+
+
+def level_tables(bench, hdl):
+    """The status and raw rows in T0, T1, T2 and T4 that both types share."""
+    model_rcv = f"tb.{bench}.uRcv.inA"
+    rcv2 = fixed_lane(bench, hdl, "Rcv")
+    rcv4 = fixed_t4(bench, hdl, "Rcv")
+    after = "value changed to d:0x09da178cc3 after the last of 256 values"
+    long = {"g5_long": row("+gap=rand", n=N_LONG)}
+    t0 = {"g1": row(), "g5_long": row(n=N_LONG),
+          "g17_extra": oracle("+bad_extra", [fixed_err(model_rcv, after, 3), EXIT1])}
+    t1 = {"g1": row(), **patterns("gap", "g4_gap"), **long,
+          "g17_extra": oracle("+bad_extra", [fixed_err(model_rcv, after, 3), EXIT1]),
+          "g17_skip": oracle("+bad_skip", [
+              fixed_err(model_rcv, "value 128 is d:0x15d2ba2cb5, expected d:0x1c5344e8bb"),
+              voter_failed(hdl, "Rcv", 3), EXIT1]),
+          "g17_corrupt": oracle("+bad_corrupt", [
+              fixed_err(model_rcv, "value 128 is d:0x1c5344e8ba, expected d:0x1c5344e8bb"),
+              voter_failed(hdl, "Rcv", 3), EXIT1])}
+    # RW3 and ST2 from the model side: gaps of 0, 1, 0 to 3 and 5 clocks.
+    t2 = {"g1": row(), "g4_gap_alt": row("+gap=alt"), "g4_gap_rand": row("+gap=rand"),
+          "g4_hold5": row("+long_hold=5"), "g5_long": row(n=N_LONG),
+          "g17_extra": oracle("+bad_extra", [
+              fixed_err(rcv2, "value changed to 09da178cc3 at clock 258, after the last of 256 values"),
+              voter_twice(hdl, "Rcv", 3), EXIT1])}
+    t4 = {"g1": row(), **patterns("gap", "g4_gap"), **long,
+          "g17_skip": oracle("+bad_skip", [
+              fixed_err(rcv4, "value 128 at clock 130 is 15d2ba2cb5, expected 1c5344e8bb"),
+              voter_failed(hdl, "Rcv", 3), EXIT1]),
+          "g17_corrupt": oracle("+bad_corrupt", [
+              fixed_err(rcv4, "value 128 at clock 130 is 1c5344e8ba, expected 1c5344e8bb"),
+              voter_failed(hdl, "Rcv", 3), EXIT1]),
+          "g17_idle": oracle("+bad_idle", [
+              fixed_err(rcv4, "value 128 at clock 130 is 1a847e7419, expected 1c5344e8bb"),
+              voter_failed(hdl, "Rcv", 3), EXIT1]),
+          "g17_early": oracle("+gap=alt +bad_early", [
+              fixed_err(rcv4, "value 127 at clock 257 is 1c5344e8bb, expected 1a847e7419"),
+              voter_failed(hdl, "Rcv", 3), EXIT1]),
+          "g17_extra": oracle("+bad_extra", [
+              fixed_err(rcv4, "value changed to 09da178cc3 at clock 258, after the last of 256 values"),
+              voter_twice(hdl, "Rcv", 3), EXIT1]),
+          # ST1: a sender a clock late; every lane's first value misses clock 2.
+          # raw names the row first_late.
+          "st1_late": oracle("+snd_first=2", [
+              line(q(f"BENCH_ERROR {rcv4[:-1]}") + "[ABC]" + q(" first value at clock 3, expected at clock 2"), 3),
+              voter_failed(hdl, "Rcv", 3), EXIT1]),
+          "r8_reset_vld": oracle("+bad_reset_vld",
+                                 fixed_stopped(bench, hdl, "levelLanes.sv", "R8: data not 0 in reset")),
+          "g17_nodone": oracle("+bad_nodone", nodone(hdl))}
+    return t0, t1, t2, t4
+
+
+ST_T0, ST_T1, ST_T2, ST_T4 = level_tables(ST, "status")
+# ST6: a 1000-clock hold before value 128 wakes no model reader.
+ST_T1["st6_hold"] = row("+long_hold=1000", limit=time_limit(N_DEFAULT) + 10)
+# ST3 and ST5: two writes in one delta, and a write in the low phase, reach
+# the RTL receiver on the clock it expects.
+ST_T2["st3_double"] = row("+sc_double")
+ST_T2["st5_mid"] = row("+sc_mid")
+
+RW_T0, RW_T1, RW_T2, RW_T4 = level_tables(RW, "raw")
+RW_T4["first_late"] = RW_T4.pop("st1_late")
+RW_SRC = f"tb.{RW}.uSnd.outA_bfm_inst"
+# RW1: a reader that keeps up loses no edge.
+RW_T1["rw1_keeps_up"] = oracle("", [bfm_line(RW_SRC, LOST, 0)], exit_nonzero=False, kind="function")
+# RW2: the reader starts 20 clocks late, before the first value at clock 30;
+# the edges before its first read are not counted.
+RW_T1["rw2_late"] = oracle("+snd_first=30 +sc_late", [bfm_line(RW_SRC, LOST, 0)], exit_nonzero=False,
+                           kind="function")
+# RW4: the reader sleeps across an edge after every tenth read. Each value is
+# held two clocks, so no value is lost and the run passes.
+RW_T1["rw4_sleep"] = oracle("+gap=alt +sc_raw_sleep", [
+    bfm_line(RW_SRC, f"{LOST} at 120 ns", 1),
+    bfm_line(RW_SRC, f"{LOST}, 47 clock edges in total", 1)], exit_nonzero=False, kind="misuse")
 
 SELECTOR = {
     "no_bench": oracle("", [
@@ -1090,6 +1222,8 @@ regr = {
             "pop_ack": bench("pop_ack", {"T0": ("", PO_T0)}),
             "memory": bench("memory", {"T0": ("", ME_T0)}),
             "external_reg": bench("external_reg", {"T0": ("", ER_T0)}),
+            "status": bench("status", {"T0": ("", ST_T0)}),
+            "raw": bench("raw", {"T0": ("", RW_T0)}),
         },
         "hdl_tests": {
             "labels+": ["hdl"],
@@ -1150,12 +1284,25 @@ regr = {
                 "T2": (f"--vlInst {ME}.uRcv", ME_T2),
                 "T4": (f"--vlInst {ME}", ME_T4),
             }),
-            # The RTL owner in T2 takes its first write in clock 0, from the
-            # strobe the src BFM raised in reset.
+            # The RTL owner in T2 takes its first write in clock 0: the model
+            # issues it in reset, and the dst BFM strobes it on the first edge
+            # out of reset.
             "external_reg": bench("external_reg", {
                 "T1": (f"--vlInst {ER}.uSnd", ER_T1),
                 "T2": (f"--vlInst {ER}.uRcv +rcv_first=0", ER_T2),
                 "T4": (f"--vlInst {ER}", ER_T4),
+            }),
+            # An RTL receiver sees the first value at clock 2, from a model
+            # or an RTL sender that loads it at clock 1.
+            "status": bench("status", {
+                "T1": (f"--vlInst {ST}.uSnd", ST_T1),
+                "T2": (f"--vlInst {ST}.uRcv +rcv_first=2", ST_T2),
+                "T4": (f"--vlInst {ST} +rcv_first=2", ST_T4),
+            }),
+            "raw": bench("raw", {
+                "T1": (f"--vlInst {RW}.uSnd", RW_T1),
+                "T2": (f"--vlInst {RW}.uRcv +rcv_first=2", RW_T2),
+                "T4": (f"--vlInst {RW} +rcv_first=2", RW_T4),
             }),
         },
     },

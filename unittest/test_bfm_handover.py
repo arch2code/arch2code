@@ -304,17 +304,18 @@ EXPECTED_FAILURES = [
 # The _ack BFMs: (family, dst lines, how a dst reset run loses order, src
 # line, how a src reset run loses order).
 ACK_BFMS = (
-    ('pushack', 'push_ack_bfm.h:147-154', 'hs missing, model ok', 'push_ack_bfm.h:56',
+    ('pushack', 'push_ack_bfm.h:147-154', 'hs missing, model ok', 'push_ack_bfm.h:58',
      'hs missing, model missing+duplicate'),
-    ('popack', 'pop_ack_bfm.h:142-157', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:55', 'hs missing, model ok'),
-    ('notifyack', 'notify_ack_bfm.h:139-146', 'hs missing, model ok', 'notify_ack_bfm.h:54', 'hs missing, model ok'),
-    ('reqack', 'req_ack_bfm.h:147-162', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:57',
+    ('popack', 'pop_ack_bfm.h:142-157', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:57', 'hs missing, model ok'),
+    ('notifyack', 'notify_ack_bfm.h:139-146', 'hs missing, model ok', 'notify_ack_bfm.h:56', 'hs missing, model ok'),
+    ('reqack', 'req_ack_bfm.h:147-162', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:59',
      'hs missing, model missing+duplicate'),
 )
 # The fixture asserts the mid-run reset at a falling edge, after the offer
 # point where an _ack src BFM takes a request.
 ACK_SRC_RESET = ("takes the request at the offer point, before the falling edge where reset asserts, so "
-                 "the model has a request the RTL drops at the reset edge. Only power-on reset is supported")
+                 "the model has served a request the RTL drops at the reset edge. The BFM gives the RTL no ack "
+                 "for it but cannot take it back from the model")
 ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the request taken at the 72500 ps offer "
                          "point, before reset asserts at 75000 ps, reaches the model at 87500 ps, inside reset")
 # With the delay, the reset abandons the request inside the model's call: the
@@ -344,11 +345,17 @@ EXPECTED_FAILURES += [
     XFail(('rv',), 'dst', (ORDER,), sampleReset, 'hs missing, model ok', SAMPLE_RESET),
 ]
 
-MEM_RESET = "reads rst_n only before the first reset, never in its loop"
+# memory_testplan.md M5: a memory has no reset, so the memory BFMs serve an
+# access on a reset edge, as memory_sp.sv does. This fixture's RTL drops
+# operations on reset edges, as handshake RTL does, so for memory its counts
+# and values differ from the model's by design. test_memory_reset_probe.py
+# checks M5 against a memory that keeps them.
+MEM_RESET = ("serves accesses on reset edges, which memory_testplan.md M5 requires; the fixture's RTL drops "
+             "them, so this is the fixture's reset model, not a BFM defect")
 BUS_RESET = "never reads rst_n after the first reset, so a transfer in flight at the reset is lost or completes later"
-APB_SRC_RESET = ("apb_bfm.h:59-106 reads rst_n only where it samples a setup phase. A reset that cuts off a "
-                 "transfer after the model has answered loses the answer, and the model serves the RTL's repeat "
-                 "of it as the next operation")
+APB_SRC_RESET = ("apb_bfm.h:59-106 abandons a transfer when reset lands inside the model's call and gives the "
+                 "HDL no PREADY for it. The model has already served it and cannot take it back, so it also "
+                 "serves the RTL's repeat of it as the next operation")
 EXPECTED_FAILURES += [
     XFail(('apb',), 'dst', ('served once',), lambda c: inReset(c) and c.delay == 0, None, f"apb_bfm.h:201-258 {BUS_RESET}"),
     XFail(('apb',), 'src', ('served once',), resetDelayed, 'RTL 4/3, model 4', APB_SRC_RESET),
@@ -358,16 +365,16 @@ EXPECTED_FAILURES += [
     XFail(('ahb',), 'src', ('served once', 'values', 'an error reaches the RTL on its own transfer'), inReset, None,
           f"ahb_bfm.h:79-106 {BUS_RESET}; line 104 takes an address phase on a reset edge and sends it to the model"),
     XFail(('mem',), 'dst', ('served once',), inReset, 'RTL 2/2, model 4',
-          f"memory_bfm.h:262 {MEM_RESET}: 280-289 drive operations 2 and 3 on reset edges, where the RTL takes "
-          "neither, and the model's calls return"),
+          f"memory_dst_bfm {MEM_RESET}: it drives operations 2 and 3 on reset edges, where the fixture's RTL "
+          "takes neither, and the model's calls return"),
     XFail(('mem',), 'dst', ('values',), inReset, None,
-          f"memory_bfm.h:262 {MEM_RESET}: 298-320 complete the read the RTL never took with the previous read's "
-          "word, 0x11"),
+          f"memory_dst_bfm {MEM_RESET}: it completes the read the fixture's RTL never took with the previous "
+          "read's word, 0x11"),
     XFail(('mem',), 'src', ('values',), inReset, None,
-          f"memory_bfm.h:67 {MEM_RESET}: 70-80 take operation 2 on a reset edge and send it to the model, and "
-          "the RTL gets the stale read data"),
+          f"memory_src_bfm {MEM_RESET}: it takes operation 2 on a reset edge and sends it to the model, and "
+          "the fixture's RTL, which dropped the access, sees read data it did not ask for"),
     XFail(('mem',), 'src', ('src completes on the edge after the model',), inReset, '+2 clock',
-          f"memory_bfm.h:67 {MEM_RESET}: 70-80 take operation 2 on a reset edge and send it to the model"),
+          f"memory_src_bfm {MEM_RESET}: it takes operation 2 on a reset edge and sends it to the model"),
 ]
 
 
@@ -886,10 +893,12 @@ def levelChecks(case, ev):
             check(case, "the model's mirror follows the RTL's rdata", [v for v, _ in mirror] == [v for v, _ in drv],
                   f"RTL rdata {[v for v, _ in drv]}, mirror {[v for v, _ in mirror]}")
             if case.delay == 0 and [v for v, _ in mirror] == [v for v, _ in drv]:
-                check(case, "the mirror updates one step after the RTL's rdata",
-                      [t for _, t in mirror] == [t + STEP for _, t in drv],
+                # The BFM reads rdata at the offer point of the strobe edge's
+                # clock, after an owner that drives it late, as UVM does.
+                check(case, "the mirror updates at the offer point after the RTL's rdata",
+                      [t for _, t in mirror] == [t + HIGH // 2 for _, t in drv],
                       f"RTL rdata {[t for _, t in drv]}, mirror {[t for _, t in mirror]}",
-                      lagHow([t for _, t in mirror], [t + STEP for _, t in drv]))
+                      lagHow([t for _, t in mirror], [t + HIGH // 2 for _, t in drv]))
         return
     if case.family == 'raw':
         # raw has no handshake: the model gets the RTL's value from every edge.

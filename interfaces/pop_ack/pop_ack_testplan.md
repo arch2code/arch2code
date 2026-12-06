@@ -51,6 +51,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G7 | Function, Oracle | O4 | The model sender's call returns at a Q6 return point; the lane B receiver acks in the first clock under a registered `+ack_mode` (`+bad_same`) | T2, T3, T5; T2 | every function row without `--delay` or `+no_rate`; `g7_early_return` |
 | G11 | Function | O3 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
 | G18 | Function | O4 | Lanes B and C popped from one thread into a same-clock relay or receiver | T3, T5 | `g18_pair` |
+| G18 | Oracle | O4 | Both senders that run the pair check each answer. The model receiver answers lane B's transfer 128 with payload 129 (`+bad_answer`): the RTL relay's output check and the pair checks of `uSnd` and `uEnds.uEndSnd` fire | T3 | `g18_pair_answer` |
 | R13 | Misuse | O5 | Lane B ack interlocked with lane C's pop (`+bad_comb`, `+sc_pair`) | T3, T5 | `r13_comb` |
 | S4 | Oracle | O1, O2 | One RTL hop breaks a pin rule on lane B and the next hop's check fires: `+bad_r1`, `+bad_relay_lower`, `+bad_relay_r1`, `+bad_lower`, `+bad_r5`, `+bad_drop`, `+bad_relay_drop`, and `+bad_rdata` (sender and relay R6) | T4 | `r1_req`, `r1_relay_ack`, `r1_relay_req`, `r4_lower`, `r5_ack`, `r3_drop`, `r3_relay_drop`, `r6_rdata` |
 | G3, G13 | Oracle | O1 | One pop per lane meets no clock a 16-clock stall refuses | T2; T4 | `g3_stall_unseen`; `g13_relay_stall_unseen` |
@@ -59,6 +60,8 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G9 | Function | O7 | Reset with a pop outstanding, behind each BFM; each requester gets the answer to its own pop, never one a reset abandoned | unit test | `unittest/test_pop_ack_reset_probe.py` |
 
 The RTL relay asks for n pops only, so after `+bad_extra` in T3 and T4 the receiver behind it never sees the extra pop and the run ends on the time limit with "Premature end of test detected", which the rows pin.
+
+The RTL relay checks the presence of each pop, so every lane B fault in T4 also trips one of its checks. The RTL receivers fold the relay's failed checks into their done report (push_ack plan), so those rows pin the receivers' failed reports as well. In T3, where the receivers are models, a failed relay check fails a row only through the rules file.
 
 ## Throughput
 

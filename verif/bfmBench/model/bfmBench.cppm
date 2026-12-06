@@ -22,6 +22,8 @@ import bfmBench_reqAckBench.base;
 import bfmBench_popAckBench.base;
 import bfmBench_memoryBench.base;
 import bfmBench_externalRegBench.base;
+import bfmBench_statusBench.base;
+import bfmBench_rawBench.base;
 import bfmBench_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
@@ -44,6 +46,8 @@ public:
     std::shared_ptr<popAckBenchBase> uPopAck;
     std::shared_ptr<memoryBenchBase> uMemory;
     std::shared_ptr<externalRegBenchBase> uExternalReg;
+    std::shared_ptr<statusBenchBase> uStatus;
+    std::shared_ptr<rawBenchBase> uRaw;
 
     bfmBench(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
     ~bfmBench() override = default;
@@ -79,6 +83,8 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
         ,uPopAck(std::dynamic_pointer_cast<popAckBenchBase>(instanceFactory::createInstance(name(), "uPopAck", "popAckBench", "", "bfmBench")))
         ,uMemory(std::dynamic_pointer_cast<memoryBenchBase>(instanceFactory::createInstance(name(), "uMemory", "memoryBench", "", "bfmBench")))
         ,uExternalReg(std::dynamic_pointer_cast<externalRegBenchBase>(instanceFactory::createInstance(name(), "uExternalReg", "externalRegBench", "", "bfmBench")))
+        ,uStatus(std::dynamic_pointer_cast<statusBenchBase>(instanceFactory::createInstance(name(), "uStatus", "statusBench", "", "bfmBench")))
+        ,uRaw(std::dynamic_pointer_cast<rawBenchBase>(instanceFactory::createInstance(name(), "uRaw", "rawBench", "", "bfmBench")))
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
@@ -113,6 +119,10 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
     uMemory->rcvDone(memoryRcvDone);
     uExternalReg->sndDone(externalRegSndDone);
     uExternalReg->rcvDone(externalRegRcvDone);
+    uStatus->sndDone(statusSndDone);
+    uStatus->rcvDone(statusRcvDone);
+    uRaw->sndDone(rawSndDone);
+    uRaw->rcvDone(rawRcvDone);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

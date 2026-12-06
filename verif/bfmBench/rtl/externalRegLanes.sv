@@ -182,8 +182,9 @@ endmodule: erSndLane
 // pins its peer drives.
 //
 // Faults on a FAULTS lane: +bad_level drives rdata from wdata in the strobe's
-// own clock, a level that does not wait for the edge (R10). +bad_marker shows
-// no marker. +bad_nodone is in the block.
+// own clock, a level that does not wait for the edge (R10). +bad_rdlate shows
+// each value one clock late, through a second flop. +bad_marker shows no
+// marker. +bad_nodone is in the block.
 module erRcvLane
     import bfmBenchTypes_package::*;
 #(
@@ -203,13 +204,14 @@ module erRcvLane
     `include "bfmBenchShared.svh"
 
     benchCfgT cfg;
-    bit clockExact, badLevel, badMarker;
+    bit clockExact, badLevel, badRdlate, badMarker;
     string label;
 
     initial begin
         cfg = benchConfig(BENCH);
         clockExact = cfg.rateOn;
         badLevel   = cfg.selected && FAULTS && $test$plusargs("bad_level");
+        badRdlate  = cfg.selected && FAULTS && $test$plusargs("bad_rdlate");
         badMarker  = cfg.selected && FAULTS && $test$plusargs("bad_marker");
         label = $sformatf("%m");
     end
@@ -218,9 +220,12 @@ module erRcvLane
     `DFF_INST(benchCountT, idx)
     `DFF_INST(benchCountT, due)
     `DFF_INST(logic [W-1:0], q)
+    `DFF_INST(logic [W-1:0], qLate)
     `DFF_INST(logic, markerDone)
 
     logic acc;
+
+    assign n_qLate = q;
 
     assign acc = rst_n && write != '0;
 
@@ -243,7 +248,7 @@ module erRcvLane
         end else if (!started) begin
             n_due = cfg.rcvFirst + benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
         end
-        rdata = (badLevel && write != '0) ? ~wdata : q;
+        rdata = (badLevel && write != '0) ? ~wdata : badRdlate ? qLate : q;
         finished = !cfg.selected || markerDone;
     end
 

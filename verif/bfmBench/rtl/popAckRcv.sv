@@ -46,6 +46,8 @@ import popAck_package::*;
         noDone = $test$plusargs("bad_nodone");
     end
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
+    // A failed check in an RTL relay lane fails this report too.
+    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass && !benchRelay_package::failed),
+                                         .hold(noDone), .clk, .rst_n);
 
 endmodule: popAckRcv

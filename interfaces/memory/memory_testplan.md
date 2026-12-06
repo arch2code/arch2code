@@ -37,7 +37,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
-| ME1 | Function | M1, M2, M3 | Every access once, in order, on its exact clock; reads, writes and idle clocks at random | T0, T1, T2, T4 | `g1`, `g4_gap_alt`, `g4_gap_long`, `g4_gap_rand`, `g5_long` |
+| ME1 | Function | M1, M2, M3 | Every access once, in order, on its exact clock; reads, writes and idle clocks at random | T0, T1, T2, T4 | `g1` and `g5_long` everywhere; `g4_gap_alt`, `g4_gap_long` and `g4_gap_rand` in T1 and T4, where an RTL sender makes the gaps |
 | ME2 | Function | M1 | A read on the clock after a write to its word returns the new word | T1, T2, T4 | every function row |
 | ME3 | Function | M1 | Accesses every clock reach every word: the first 16 write words 0 to 15, then random addresses | T1, T2, T4 | every function row |
 | ME4 | Function | M1 | Read data holds while no read happens: the RTL sender checks it on every clock | T1, T4 | every function row |

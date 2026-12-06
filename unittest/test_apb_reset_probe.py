@@ -16,10 +16,17 @@ requester:
 - srcNone: reads nothing;
 - srcOther: reads addresses 100 to 106.
 
+srcEarly is srcAway with the completer back at 85 ns, while reset is still
+asserted, so the BFM keeps afterAbandon through the reset clocks. srcMidReset
+is srcAway on a reset of its own that asserts at 81 ns, inside a high phase,
+with the completer back at 83 ns: no edge in reset has passed when the call
+returns, so only the BFM's read of rst_n abandons the transfer.
+
 Each expects the model to receive the abandoned read and then every read
 the HDL makes after the reset, the HDL to get the answer to each of its own
 reads, never the abandoned one's, no edge out of reset with pready high
-outside an access phase, and no BFM contract report.
+outside an access phase, no edge in reset with pready high, and no BFM
+contract report.
 """
 
 import os
@@ -85,11 +92,12 @@ SC_MODULE( srcReset )
     hdlT hdl;
     srcBfmT bfm;
     afterReset after;
-    std::vector<std::uint64_t> times, recv, rdatas, readyIdle;
+    std::uint64_t backNs;
+    std::vector<std::uint64_t> times, recv, rdatas, readyIdle, readyInReset;
 
     SC_HAS_PROCESS( srcReset );
-    srcReset( sc_module_name n, afterReset after_ )
-      : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), after( after_ )
+    srcReset( sc_module_name n, afterReset after_, std::uint64_t backNs_ = 120 )
+      : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), after( after_ ), backNs( backNs_ )
     {
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
@@ -97,7 +105,7 @@ SC_MODULE( srcReset )
     void model()
     {
         while (true) {
-            if (recv.size() == 1 && nowNs() < 120) { wait( sc_time( 120, SC_NS ) - sc_time_stamp() ); }
+            if (recv.size() == 1 && nowNs() < backNs) { wait( sc_time( backNs, SC_NS ) - sc_time_stamp() ); }
             bool isWrite;
             wordSt addr, data;
             in->reqReceive( isWrite, addr, data );
@@ -114,6 +122,7 @@ SC_MODULE( srcReset )
         while (true) {
             wait( clk.posedge_event() );
             if (!rst_n) {
+                if (hdl.pready) { readyInReset.push_back( nowNs() ); }
                 if (sent > 0 && atReset < 0) { atReset = sent; }
                 hdl.psel = 0; hdl.penable = 0;
                 continue;
@@ -135,22 +144,37 @@ SC_MODULE( srcReset )
             hdl.paddr = a;
         }
     }
-    void print() { std::printf( "rec %s times=%s recv=%s rdata=%s readyIdle=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( rdatas ).c_str(), join( readyIdle ).c_str() ); }
+    void print() { std::printf( "rec %s times=%s recv=%s rdata=%s readyIdle=%s readyInReset=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( rdatas ).c_str(), join( readyIdle ).c_str(), join( readyInReset ).c_str() ); }
 };
 
 SC_MODULE( probe )
 {
     sc_clock clk;
     sc_signal<bool> rst;
-    srcReset srcAway, srcNone, srcOther;
+    sc_signal<bool> rstMid;
+    srcReset srcAway, srcNone, srcOther, srcEarly, srcMidReset;
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ), srcAway( "srcAway", SAME ), srcNone( "srcNone", NONE ),
-        srcOther( "srcOther", OTHER )
+        srcOther( "srcOther", OTHER ), srcEarly( "srcEarly", SAME, 85 ), srcMidReset( "srcMidReset", SAME, 83 )
     {
-        for (srcReset *s : { &srcAway, &srcNone, &srcOther }) { s->clk( clk ); s->rst_n( rst ); }
-        SC_THREAD( run );
+        for (srcReset *s : { &srcAway, &srcNone, &srcOther, &srcEarly }) { s->clk( clk ); s->rst_n( rst ); }
+        srcMidReset.clk( clk ); srcMidReset.rst_n( rstMid );
+        SC_THREAD( run ); SC_THREAD( runMid );
+    }
+
+    // srcMidReset's reset: the boot reset to 25 ns, then a second one from
+    // 81 ns, inside the 80 ns edge's high phase, to 95 ns.
+    void runMid()
+    {
+        rstMid = 0;
+        wait( 25, SC_NS );
+        rstMid = 1;
+        wait( 56, SC_NS );
+        rstMid = 0;
+        wait( 14, SC_NS );
+        rstMid = 1;
     }
 
     // The boot reset lasts to 25 ns. The second reset asserts from 75 to
@@ -165,7 +189,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        srcAway.print(); srcNone.print(); srcOther.print();
+        srcAway.print(); srcNone.print(); srcOther.print(); srcEarly.print(); srcMidReset.print();
         sc_stop();
     }
 };
@@ -188,6 +212,8 @@ EXPECT = {
     'srcNone': list(range(ABANDONED + 1)),
     'srcOther': list(range(ABANDONED + 1)) + [100 + i for i in range(BEATS - ABANDONED)],
 }
+EXPECT['srcEarly'] = EXPECT['srcAway']
+EXPECT['srcMidReset'] = EXPECT['srcAway']
 
 
 def main():
@@ -221,6 +247,8 @@ def main():
                     check(rec.get('readyIdle') == [],
                           f"{scenario}: no edge out of reset has pready high outside an access phase "
                           f"(edges: {rec.get('readyIdle')})")
+                    check(rec.get('readyInReset') == [],
+                          f"{scenario}: no edge in reset has pready high (edges: {rec.get('readyInReset')})")
                     check(bfmLines(output, scenario) == [],
                           f"{scenario}: logs no BFM contract report (got {bfmLines(output, scenario)})")
                 if not all(check.passed):

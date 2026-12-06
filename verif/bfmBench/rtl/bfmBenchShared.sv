@@ -1,5 +1,13 @@
 // copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
 
+// Set by a failed check in an RTL relay lane (ackLanes.sv). The relay has no
+// done port, so the RTL receivers of the ack types fold it into their done
+// report. It reaches a done report only when the receiver is RTL too, as in
+// T4.
+package benchRelay_package;
+    bit failed = 1'b0;
+endpackage
+
 // An endpoint's done report to the voter, shared by every interface type's
 // RTL sender and receiver. Once finished is high it pushes {pass, ran} and
 // holds push until ack. ran is 1 when +bench= selected BENCH; an unselected

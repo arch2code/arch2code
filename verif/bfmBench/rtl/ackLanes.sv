@@ -799,6 +799,9 @@ module ackRelayLane
     assign n_stallSeen = stallSeen || (rst_n && inReq && !allowedNow);
 
     always @(posedge clk) begin
+        if (bad) begin
+            benchRelay_package::failed = 1'b1;
+        end
         if (errR1 && !bad) begin
             $display("BENCH_ERROR %s R1: a pin changed between the falling edge and clock %0d (req %b->%b ack %b->%b)",
                      label, cyc, reqAtFall, inReq, ackAtFall, outAck);

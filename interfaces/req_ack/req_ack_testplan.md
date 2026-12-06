@@ -54,6 +54,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G7 | Oracle | Q4 | Lane B receiver acks in the first clock under a registered `+ack_mode` (`+bad_same`) | T2 | `g7_early_return` |
 | G11 | Function | Q3 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
 | G18 | Function | Q4 | Lanes B and C sent from one thread into a same-clock relay or receiver | T3, T5 | `g18_pair` |
+| G18 | Oracle | Q4 | Both senders that run the pair check each answer. The model receiver answers lane B's transfer 128 with its request (`+bad_answer`): the RTL relay's output check and `uEnds.uEndSnd`'s pair check fire. The relay answers `uSnd` itself, so `uSnd` sees no bad answer | T3 | `g18_pair_answer` |
 | R13 | Misuse | Q5 | Lane B ack interlocked with lane C's request (`+bad_comb`, `+sc_pair`) | T3, T5 | `r13_comb` |
 | S4 | Oracle | Q1, Q2 | The push_ack S4 faults on each RTL hop | T4 | `r1_req`, `r1_relay_ack`, `r1_relay_req`, `r4_lower`, `r5_ack`, `r3_drop`, `r3_change`, `r3_relay_drop` |
 | G3, G13 | Oracle | Q1 | One request per lane meets no clock a 16-clock stall refuses | T2; T4 | `g3_stall_unseen`; `g13_relay_stall_unseen` |
@@ -61,7 +62,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G17 | Oracle | Q1 | Lane B: a skipped request, an extra one, a duplicate, a corrupt one, a reorder, one idle clock, one idle clock too few, a withheld done report | skip and extra in T0, T1, T3, T4; the rest in T4; `g17_corrupt_model` in T1 | `g17_skip`, `g17_extra`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_early`, `g17_nodone`, `g17_corrupt_model` |
 | G9 | Function | Q7 | Reset with a request outstanding, behind each BFM; each requester gets the answer to its own request, never one a reset abandoned | unit test | `unittest/test_req_ack_reset_probe.py` |
 
-The RTL relay answers its input itself, so in T4 a bad answer from the receiver reaches only the relay's output check. The relay sends no done report, so `ra2_answer` in T4 exits 0, as `g13_relay_stall_unseen` does, and the rules file fails any function row on its `BENCH_ERROR` lines.
+The RTL relay answers its input itself, so in T4 a bad answer from the receiver reaches only the relay's output check. The RTL receivers fold the relay's failed checks into their done report (push_ack plan), so `ra2_answer` in T4 fails on its exit status. In T3, where the receivers are models, a failed relay check fails a row only through the rules file.
 
 ## Throughput
 

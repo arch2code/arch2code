@@ -10,4 +10,4 @@ repeat srcAway.
 from test_push_ack_reset_probe import PROBE_SRC, main
 
 if __name__ == '__main__':
-    main('notify', '#define NOTIFY 1\n' + PROBE_SRC, ['dstStalled', 'srcAway', 'srcPoll', 'srcNone'])
+    main('notify', '#define NOTIFY 1\n' + PROBE_SRC, ['dstStalled', 'srcAway', 'srcEarly', 'srcMidReset', 'srcPoll', 'srcNone'])

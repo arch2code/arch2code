@@ -58,6 +58,13 @@
       "file": null,
       "sev": "error"
     },
+    "bfm_memory_skipped": {
+      "description": "BFM contract check: the HDL made a memory access while SystemC was still serving the previous one",
+      "re": "HDL made a memory access while SystemC was still serving the previous one(?P<msg>.*)",
+      "msg": "HDL made a memory access while SystemC was still serving the previous one",
+      "file": null,
+      "sev": "error"
+    },
     "bfm_clock_paced": {
       "description": "BFM notice: a model came back one clock after each of 32 transfers in a row",
       "re": "the model came back exactly one clock after each of (?P<msg>.*)",

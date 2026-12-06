@@ -12,4 +12,4 @@ repeat srcAway; srcAway already gives the pop after the reset a fresh answer.
 from test_push_ack_reset_probe import PROBE_SRC, main
 
 if __name__ == '__main__':
-    main('pop', '#define POP 1\n' + PROBE_SRC, ['dstStalled', 'srcAway', 'srcPoll', 'srcNone'])
+    main('pop', '#define POP 1\n' + PROBE_SRC, ['dstStalled', 'srcAway', 'srcEarly', 'srcMidReset', 'srcPoll', 'srcNone'])

@@ -89,6 +89,10 @@ bfmBenchExternal::bfmBenchExternal(sc_module_name modulename) :
     uVoter->memoryRcvDone(memoryRcvDone);
     uVoter->externalRegSndDone(externalRegSndDone);
     uVoter->externalRegRcvDone(externalRegRcvDone);
+    uVoter->statusSndDone(statusSndDone);
+    uVoter->statusRcvDone(statusRcvDone);
+    uVoter->rawSndDone(rawSndDone);
+    uVoter->rawRcvDone(rawRcvDone);
 
     SC_THREAD(eotThread);
     // GENERATED_CODE_END

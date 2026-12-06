@@ -38,8 +38,19 @@ public:
     // block implementation members
 private:
     // One thread per lane, as a register handler has per register.
-    void laneA(void) { m_done.finish(1, bfmBench::erSendLane<pay37St>(log_, m_cfg, outA, bfmBench_externalReg_ns::ER_LANE_A, true, label("A"))); }
-    void laneB(void) { m_done.finish(1, bfmBench::erSendLane<pay130St>(log_, m_cfg, outB, bfmBench_externalReg_ns::ER_LANE_B, false, label("B"))); }
+    void laneA(void) { m_done.finish(1, bfmBench::erSendLane<pay37St>(log_, m_cfg, outA, bfmBench_externalReg_ns::ER_LANE_A, true, label("A"), m_waiting[0])); }
+    void laneB(void) { m_done.finish(1, bfmBench::erSendLane<pay130St>(log_, m_cfg, outB, bfmBench_externalReg_ns::ER_LANE_B, false, label("B"), m_waiting[1])); }
+    // A lane still waiting for its marker says so, so a run that ends on the
+    // time limit names what it waited for.
+    void end_of_simulation(void) override
+    {
+        for (const std::string &w : m_waiting) {
+            if (!w.empty()) {
+                log_.logPrint(w, LOG_ALWAYS);
+            }
+        }
+    }
+    std::string m_waiting[2];
     void report(void) { m_done.send(done, m_cfg.selected, bfmBench_externalReg_ns::ER_LANES); }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("external_reg");

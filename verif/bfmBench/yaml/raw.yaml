@@ -1,0 +1,54 @@
+# raw bench, selected with +bench=raw. uSnd drives a seeded sequence of words
+# on three lanes, each held for its pattern's clocks; uRcv checks them. raw
+# has fixed timing and no handshake, so the bench has no relay and no T3 or T5.
+# Plan: interfaces/raw/raw_testplan.md.
+
+include:
+    - bfmBenchTypes.yaml
+
+constants:
+    RW_LANE_A: { value: 0, desc: "Lane A, 37-bit word; carries the oracle and misuse faults" }
+    RW_LANE_B: { value: 1, desc: "Lane B, 1-bit word" }
+    RW_LANE_C: { value: 2, desc: "Lane C, 130-bit struct word" }
+    RW_LANES:  { value: 3, desc: "Lanes in the raw bench" }
+
+interfaces:
+    rwPay37If:
+        interfaceType: raw
+        desc: "Lane A, 37-bit word"
+        structures:
+            - { structure: pay37St, structureType: data_t }
+    rwPay1If:
+        interfaceType: raw
+        desc: "Lane B, 1-bit word"
+        structures:
+            - { structure: pay1St, structureType: data_t }
+    rwPay130If:
+        interfaceType: raw
+        desc: "Lane C, 130-bit struct word"
+        structures:
+            - { structure: pay130St, structureType: data_t }
+
+blocks:
+    rawSnd:
+        desc: "Drives the seeded word sequence on each lane, each word held for its pattern's clocks, then reports done"
+        hasVl: true
+    rawRcv:
+        desc: "Checks each lane's word on every clock, or every word a model reader takes, then reports done"
+        hasVl: true
+    rawBench:
+        desc: "The raw lanes"
+        hasVl: true
+
+instances:
+    uSnd: { container: rawBench, instanceType: rawSnd }
+    uRcv: { container: rawBench, instanceType: rawRcv }
+
+connections:
+    - { interface: rwPay37If,  src: uSnd, srcport: outA, dst: uRcv, dstport: inA, interfaceName: sndRcvA }
+    - { interface: rwPay1If,   src: uSnd, srcport: outB, dst: uRcv, dstport: inB, interfaceName: sndRcvB }
+    - { interface: rwPay130If, src: uSnd, srcport: outC, dst: uRcv, dstport: inC, interfaceName: sndRcvC }
+
+connectionMaps:
+    - { interface: benchDoneIf, block: rawBench, direction: src, instance: uSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: rawBench, direction: src, instance: uRcv, port: rcvDone, instancePort: done }

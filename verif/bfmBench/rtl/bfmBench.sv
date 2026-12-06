@@ -37,6 +37,10 @@ import bfmBenchTypes_package::*;
     push_ack_if.src memoryRcvDone,
     push_ack_if.src externalRegSndDone,
     push_ack_if.src externalRegRcvDone,
+    push_ack_if.src statusSndDone,
+    push_ack_if.src statusRcvDone,
+    push_ack_if.src rawSndDone,
+    push_ack_if.src rawRcvDone,
     input clk, clk2, rst_n, rst2_n
 );
 
@@ -114,6 +118,20 @@ memoryBench uMemory (
 externalRegBench uExternalReg (
     .sndDone (externalRegSndDone),
     .rcvDone (externalRegRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+statusBench uStatus (
+    .sndDone (statusSndDone),
+    .rcvDone (statusRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+rawBench uRaw (
+    .sndDone (rawSndDone),
+    .rcvDone (rawRcvDone),
     .clk (clk),
     .rst_n (rst_n)
 );

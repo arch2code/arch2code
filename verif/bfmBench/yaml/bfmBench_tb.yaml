@@ -62,3 +62,7 @@ connections:
     - { interface: benchDoneIf, src: u_bfmBench, srcport: memoryRcvDone, dst: uVoter, dstport: memoryRcvDone }
     - { interface: benchDoneIf, src: u_bfmBench, srcport: externalRegSndDone, dst: uVoter, dstport: externalRegSndDone }
     - { interface: benchDoneIf, src: u_bfmBench, srcport: externalRegRcvDone, dst: uVoter, dstport: externalRegRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: statusSndDone, dst: uVoter, dstport: statusSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: statusRcvDone, dst: uVoter, dstport: statusRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rawSndDone, dst: uVoter, dstport: rawSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rawRcvDone, dst: uVoter, dstport: rawRcvDone }

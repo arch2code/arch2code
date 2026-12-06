@@ -78,6 +78,14 @@ public:
     push_ack_out< doneSt > externalRegSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > externalRegRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > statusSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > statusRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > rawSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > rawRcvDone;
 
 
     bfmBenchBase(std::string name, const char * variant) :
@@ -111,6 +119,10 @@ public:
         ,memoryRcvDone("memoryRcvDone")
         ,externalRegSndDone("externalRegSndDone")
         ,externalRegRcvDone("externalRegRcvDone")
+        ,statusSndDone("statusSndDone")
+        ,statusRcvDone("statusRcvDone")
+        ,rawSndDone("rawSndDone")
+        ,rawRcvDone("rawRcvDone")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -144,6 +156,10 @@ public:
         memoryRcvDone->setTimed(nsec, mode);
         externalRegSndDone->setTimed(nsec, mode);
         externalRegRcvDone->setTimed(nsec, mode);
+        statusSndDone->setTimed(nsec, mode);
+        statusRcvDone->setTimed(nsec, mode);
+        rawSndDone->setTimed(nsec, mode);
+        rawRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -178,6 +194,10 @@ public:
         memoryRcvDone->setLogging(verbosity);
         externalRegSndDone->setLogging(verbosity);
         externalRegRcvDone->setLogging(verbosity);
+        statusSndDone->setLogging(verbosity);
+        statusRcvDone->setLogging(verbosity);
+        rawSndDone->setLogging(verbosity);
+        rawRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchInverted : public virtual blockPortBase
@@ -244,6 +264,14 @@ public:
     push_ack_in< doneSt > externalRegSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > externalRegRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > statusSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > statusRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > rawSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > rawRcvDone;
 
 
     bfmBenchInverted(std::string name) :
@@ -277,6 +305,10 @@ public:
         ,memoryRcvDone(("memoryRcvDone"+name).c_str())
         ,externalRegSndDone(("externalRegSndDone"+name).c_str())
         ,externalRegRcvDone(("externalRegRcvDone"+name).c_str())
+        ,statusSndDone(("statusSndDone"+name).c_str())
+        ,statusRcvDone(("statusRcvDone"+name).c_str())
+        ,rawSndDone(("rawSndDone"+name).c_str())
+        ,rawRcvDone(("rawRcvDone"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -310,6 +342,10 @@ public:
         memoryRcvDone->setTimed(nsec, mode);
         externalRegSndDone->setTimed(nsec, mode);
         externalRegRcvDone->setTimed(nsec, mode);
+        statusSndDone->setTimed(nsec, mode);
+        statusRcvDone->setTimed(nsec, mode);
+        rawSndDone->setTimed(nsec, mode);
+        rawRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -344,6 +380,10 @@ public:
         memoryRcvDone->setLogging(verbosity);
         externalRegSndDone->setLogging(verbosity);
         externalRegRcvDone->setLogging(verbosity);
+        statusSndDone->setLogging(verbosity);
+        statusRcvDone->setLogging(verbosity);
+        rawSndDone->setLogging(verbosity);
+        rawRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchChannels
@@ -410,6 +450,14 @@ public:
     push_ack_channel< doneSt > externalRegSndDone;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > externalRegRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > statusSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > statusRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > rawSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > rawRcvDone;
 
 
     bfmBenchChannels(std::string name, std::string srcName) :
@@ -443,6 +491,10 @@ public:
     ,memoryRcvDone(("memoryRcvDone"+name).c_str(), srcName)
     ,externalRegSndDone(("externalRegSndDone"+name).c_str(), srcName)
     ,externalRegRcvDone(("externalRegRcvDone"+name).c_str(), srcName)
+    ,statusSndDone(("statusSndDone"+name).c_str(), srcName)
+    ,statusRcvDone(("statusRcvDone"+name).c_str(), srcName)
+    ,rawSndDone(("rawSndDone"+name).c_str(), srcName)
+    ,rawRcvDone(("rawRcvDone"+name).c_str(), srcName)
     {};
     void bind( bfmBenchBase *a, bfmBenchInverted *b)
     {
@@ -506,6 +558,14 @@ public:
         b->externalRegSndDone( externalRegSndDone );
         a->externalRegRcvDone( externalRegRcvDone );
         b->externalRegRcvDone( externalRegRcvDone );
+        a->statusSndDone( statusSndDone );
+        b->statusSndDone( statusSndDone );
+        a->statusRcvDone( statusRcvDone );
+        b->statusRcvDone( statusRcvDone );
+        a->rawSndDone( rawSndDone );
+        b->rawSndDone( rawSndDone );
+        a->rawRcvDone( rawRcvDone );
+        b->rawRcvDone( rawRcvDone );
     };
 };
 

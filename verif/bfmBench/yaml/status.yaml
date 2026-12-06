@@ -1,0 +1,54 @@
+# status bench, selected with +bench=status. uSnd drives a seeded sequence of
+# values on three lanes, each held for its pattern's clocks; uRcv checks them.
+# status has fixed timing, so the bench has no relay and no T3 or T5.
+# Plan: interfaces/status/status_testplan.md.
+
+include:
+    - bfmBenchTypes.yaml
+
+constants:
+    ST_LANE_A: { value: 0, desc: "Lane A, 37-bit value; carries the oracle and misuse faults" }
+    ST_LANE_B: { value: 1, desc: "Lane B, 1-bit value" }
+    ST_LANE_C: { value: 2, desc: "Lane C, 130-bit struct value" }
+    ST_LANES:  { value: 3, desc: "Lanes in the status bench" }
+
+interfaces:
+    stPay37If:
+        interfaceType: status
+        desc: "Lane A, 37-bit value"
+        structures:
+            - { structure: pay37St, structureType: data_t }
+    stPay1If:
+        interfaceType: status
+        desc: "Lane B, 1-bit value"
+        structures:
+            - { structure: pay1St, structureType: data_t }
+    stPay130If:
+        interfaceType: status
+        desc: "Lane C, 130-bit struct value"
+        structures:
+            - { structure: pay130St, structureType: data_t }
+
+blocks:
+    statusSnd:
+        desc: "Drives the seeded value sequence on each lane, each value held for its pattern's clocks, then reports done"
+        hasVl: true
+    statusRcv:
+        desc: "Checks each lane's value on every clock, or each change a model reader wakes on, then reports done"
+        hasVl: true
+    statusBench:
+        desc: "The status lanes"
+        hasVl: true
+
+instances:
+    uSnd: { container: statusBench, instanceType: statusSnd }
+    uRcv: { container: statusBench, instanceType: statusRcv }
+
+connections:
+    - { interface: stPay37If,  src: uSnd, srcport: outA, dst: uRcv, dstport: inA, interfaceName: sndRcvA }
+    - { interface: stPay1If,   src: uSnd, srcport: outB, dst: uRcv, dstport: inB, interfaceName: sndRcvB }
+    - { interface: stPay130If, src: uSnd, srcport: outC, dst: uRcv, dstport: inC, interfaceName: sndRcvC }
+
+connectionMaps:
+    - { interface: benchDoneIf, block: statusBench, direction: src, instance: uSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: statusBench, direction: src, instance: uRcv, port: rcvDone, instancePort: done }

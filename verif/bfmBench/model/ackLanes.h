@@ -292,28 +292,44 @@ bool ackSendLane(logBlock &log, const config &cfg, OUT &out, unsigned stream, bo
         if (pass && !cfg.delayed) {
             pass = checkReturn(log, cfg, clock.get(), called, label, accepts);
         }
-        if (r && answersOk) {
-            const T exp = ackAnswerOf<ackKindOf<OUT>::value>(cfg, stream, calls, v);
-            if (!(*r == exp)) {
-                benchError(log, std::format("{} transfer {} answer is {}, expected {}", label, calls, ackPrt(*r), ackPrt(exp)));
-                answersOk = false;
-            }
-        }
+        ackCheckAnswer<OUT>(log, cfg, stream, calls, v, r, label, answersOk);
         calls++;
     }
     return pass && answersOk;
 }
 
+// Checks the answer r to request k with data v, as ackSendLane() does. ok
+// goes false at the first bad answer, and only that one is reported.
+template <class OUT, class T>
+void ackCheckAnswer(logBlock &log, const config &cfg, unsigned stream, uint64_t k, const T &v,
+                    const std::optional<T> &r, const std::string &label, bool &ok)
+{
+    if (!r || !ok) {
+        return;
+    }
+    const T exp = ackAnswerOf<ackKindOf<OUT>::value>(cfg, stream, k, v);
+    if (!(*r == exp)) {
+        benchError(log, std::format("{} transfer {} answer is {}, expected {}", label, k, ackPrt(*r), ackPrt(exp)));
+        ok = false;
+    }
+}
+
 // Sends two lanes from one thread, the second in the time step the first
 // returns, as a model that sends twice per input does (G18, and the R13
-// control).
+// control). Checks each answer. Returns true when every answer passed.
 template <class T, class U, class OUT1, class OUT2>
-void ackSendPair(const config &cfg, OUT1 &out1, unsigned stream1, OUT2 &out2, unsigned stream2)
+bool ackSendPair(logBlock &log, const config &cfg, OUT1 &out1, unsigned stream1, const std::string &label1,
+                 OUT2 &out2, unsigned stream2, const std::string &label2)
 {
+    bool ok1 = true;
+    bool ok2 = true;
     for (uint64_t k = 0; k < cfg.n; k++) {
-        (void)ackSend(out1, ackPayload<T>(cfg, stream1, k));
-        (void)ackSend(out2, ackPayload<U>(cfg, stream2, k));
+        const T v1 = ackPayload<T>(cfg, stream1, k);
+        ackCheckAnswer<OUT1>(log, cfg, stream1, k, v1, ackSend(out1, v1), label1, ok1);
+        const U v2 = ackPayload<U>(cfg, stream2, k);
+        ackCheckAnswer<OUT2>(log, cfg, stream2, k, v2, ackSend(out2, v2), label2, ok2);
     }
+    return ok1 && ok2;
 }
 
 // Forwards the lane for ever: takes a request, sends it on, and acks it with

@@ -3,7 +3,7 @@
 
 This is test_push_ack_reset_probe.py with REQ defined: the stand-ins drive
 req, data, ack and rdata, and the completer answers each request with its
-data plus 1000. It runs dstStalled, srcAway, srcPoll, srcNone and srcOther,
+data plus 1000. It runs dstStalled, srcAway, srcEarly, srcPoll, srcNone and srcOther,
 and checks that each requester gets the answer to its own request, never
 the answer to one a reset abandoned.
 """
@@ -11,4 +11,4 @@ the answer to one a reset abandoned.
 from test_push_ack_reset_probe import PROBE_SRC, main
 
 if __name__ == '__main__':
-    main('req', '#define REQ 1\n' + PROBE_SRC, ['dstStalled', 'srcAway', 'srcPoll', 'srcNone', 'srcOther'])
+    main('req', '#define REQ 1\n' + PROBE_SRC, ['dstStalled', 'srcAway', 'srcEarly', 'srcMidReset', 'srcPoll', 'srcNone', 'srcOther'])

@@ -37,14 +37,15 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
-| ER1 | Function | E1, E3 | Strobe codes 2'b01, 2'b10 and 2'b11 from the RTL sender; the dst BFM drives only 2'b01 | T1, T4; T2 | `g1`, `g4_gap_*`, `g5_long` |
+| ER1 | Function | E1, E3 | Strobe codes 2'b01, 2'b10 and 2'b11 from the RTL sender; the dst BFM drives only 2'b01 | T1, T4; T2 | `g1`, `g5_long`; `g4_gap_*` in T1 and T4 |
 | ER2 | Function | E1 | `wdata` changes between strobes | T1, T4 | every function row |
 | ER3 | Function | E2 | `rdata` is 0 out of reset | T1, T4 | every function row |
 | ER4 | Function | E2 | `rdata` follows a write one clock later, and the sender samples it on the next edge | T1, T2, T4 | every function row |
 | ER4 | Oracle | E2 | The RTL owner drives `rdata` combinationally from `wdata` (`+bad_level`): the sender's `rdata` check fires on clock 1 | T4 | `er4_level` |
-| ER5 | Function | E1, E4 | Strobes every clock, and with gaps of one clock, 16 clocks and 0 to 3 clocks | T1, T2, T4 | `g1`, `g4_gap_alt`, `g4_gap_long`, `g4_gap_rand`, `g5_long` |
+| ER4 | Oracle | E2, E4 | The RTL owner shows each value a clock late (`+bad_rdlate`): the model sender's read-back check fires on write 0 through the dst BFM | T2 | `er4_rdlate` |
+| ER5 | Function | E1, E4 | Strobes every clock, and with gaps of one clock, 16 clocks and 0 to 3 clocks. In T2 the model sender has no clock and writes back to back, so T2 has no gap rows; `unittest/test_external_reg_dst_bfm.py` covers commands with idle clocks between them (cases `1` to `3` and `readBack`, where a read separates the writes) | T1, T4; T2 back to back | `g1`, `g5_long`; `g4_gap_alt`, `g4_gap_long`, `g4_gap_rand` in T1 and T4 |
 | ER6 | Function | E2 | The owner shows the marker with no write, and the sender reads it at the next edge | T1, T2, T4 | every function row |
-| ER6 | Oracle | E2 | The RTL owner shows no marker (`+bad_marker`): the RTL sender's `rdata` check fires; the model sender waits for it to the time limit | T4; T2 | `er6_marker` |
+| ER6 | Oracle | E2 | The RTL owner shows no marker (`+bad_marker`). In T4 the RTL sender's `rdata` check fires. In T2 the model sender does no clock check: it waits for the marker to the time limit and, at the end of simulation, logs that it still waits for it and what `rdata` shows | T4; T2 | `er6_marker` |
 | ER7 | Function | E4 | Each `reg_write_cmd()` becomes exactly one strobe, on its exact clock, back to back | T2 | `g1`, `g5_long` |
 | ER8 | Misuse | E3 | The model owner waits a clock inside write n/2 (`+sc_reg_wait`): the src BFM asserts with the fixed-timing message and the RTL sender reads a stale value | T1 | `er8_wait` |
 | G6 | n/a | E5 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
@@ -62,7 +63,8 @@ The target is one strobe per clock. The RTL lanes' exact-clock checks prove it. 
 ## BFM defects
 
 - Fixed: the dst BFM dropped a command issued while `rst_n` was low. It now holds the command and strobes it once reset releases (`external_reg_bfm.h`, `write_driver_thread`). `unittest/test_external_reg_dst_bfm.py` case `inReset` checks it.
-- Fixed: the dst BFM waited a second clock after each strobe before it took the next command, one strobe per 2 clocks. It now publishes the `rdata` the strobe produced one step after the strobe's edge and takes the next command in time for the following edge, one strobe per clock. `unittest/test_external_reg_dst_bfm.py` case `rate` and the T2 rows check it.
+- Fixed: the dst BFM waited a second clock after each strobe before it took the next command, one strobe per 2 clocks. It now publishes the `rdata` the strobe produced within the strobe edge's clock and takes the next command in time for the following edge, one strobe per clock. `unittest/test_external_reg_dst_bfm.py` case `rate` and the T2 rows check it.
+- Fixed: the dst BFM read `rdata` one step after the strobe's edge, before an owner that drives it later in the clock, such as the UVM responder 100 ps after the edge, had driven it. A read-back right after `reg_write_cmd()` then returned the old value. It now reads `rdata` at the offer point of that clock. `unittest/test_external_reg_dst_bfm.py` case `skew` checks it, and fails on the earlier BFM.
 - Fixed: the src BFM did not sample a strobe on the first edge out of reset, because its reset wait took that edge. The main loop now handles every edge and takes no strobe at an edge in reset. `unittest/test_external_reg_src_bfm.py` case `resetEdge` checks it.
 
 ## Departures from the proposal

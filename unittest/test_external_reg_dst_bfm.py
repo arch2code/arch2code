@@ -21,9 +21,10 @@ for two clocks right after the first strobe, so the second and third writes
 arrive in reset. In the in-reset case rst_n starts low until 95 ns and
 firmware writes twice back to back from 30 ns. In the readBack case firmware
 reads the register right after each write, and must get the value it wrote,
-which the RTL publishes at the strobe's edge. In the rate case firmware
-writes four times back to back, and the RTL must see the pulses one clock
-apart.
+which the RTL publishes at the strobe's edge. The skew case is readBack with
+an RTL that drives rdata 100 ps after the edge, as the UVM responder does
+(DRIVE_SKEW in a2c_clk_if.sv). In the rate case firmware writes four times
+back to back, and the RTL must see the pulses one clock apart.
 """
 
 import os
@@ -158,6 +159,7 @@ SC_MODULE( driverSide )
 };
 
 // A stub RTL register: always_ff if (!rst_n) q <= 0; else if (|write) q <= wdata; assign rdata = q.
+// With skew it drives rdata 100 ps after the edge.
 SC_MODULE( rtlOwner )
 {
     sc_port<external_reg_hdl_if<sc_bv<32>>> hdl;
@@ -166,6 +168,7 @@ SC_MODULE( rtlOwner )
     sc_bv<32> q;
     std::vector<std::uint32_t> pulses;
     std::vector<sc_time> pulseTimes;
+    bool skew = false;
     SC_HAS_PROCESS( rtlOwner );
     rtlOwner( sc_module_name n ) : sc_module( n ), hdl( "hdl" ), clk( "clk" ), rst_n( "rst_n" ) { SC_THREAD( run ); }
     void run()
@@ -178,6 +181,9 @@ SC_MODULE( rtlOwner )
                 q = hdl->wdata.read();
                 pulses.push_back( (std::uint32_t)q.to_uint64() );
                 pulseTimes.push_back( sc_time_stamp() );
+            }
+            if (skew) {
+                wait( 100, SC_PS );
             }
             hdl->rdata = q;
         }
@@ -227,7 +233,8 @@ int sc_main( int argc, char *argv[] )
     std::string mode = argc > 2 ? argv[2] : "";
     bool withReset = mode == "reset";
     bool inReset = mode == "inReset";
-    bool readEach = mode == "readBack";
+    bool skew = mode == "skew";
+    bool readEach = mode == "readBack" || skew;
     bool rate = mode == "rate";
     driverSide drv( "drv", count, inReset, readEach );
     external_reg_channel<regSt> ch( "ch", "tb" );
@@ -236,6 +243,7 @@ int sc_main( int argc, char *argv[] )
     hdlIf hdl;
     external_reg_dst_bfm<regSt, sc_bv<32>> bfm( "bfm" );
     rtlOwner rtl( "rtl" );
+    rtl.skew = skew;
     drv.port( ch );
     bfm.if_p( ch );
     bfm.hdl_if_p( hdl );
@@ -291,10 +299,11 @@ int sc_main( int argc, char *argv[] )
 }
 """
 
-CASES = (('1',), ('2',), ('3',), ('3', 'reset'), ('2', 'inReset'), ('3', 'readBack'), ('4', 'rate'))
+CASES = (('1',), ('2',), ('3',), ('3', 'reset'), ('2', 'inReset'), ('3', 'readBack'), ('3', 'skew'), ('4', 'rate'))
 
 LABELS = {'reset': " with a reset after the first", 'inReset': " while rst_n is low",
-          'readBack': " each read back at once", 'rate': " back to back"}
+          'readBack': " each read back at once", 'skew': " each read back from an owner 100 ps after the edge",
+          'rate': " back to back"}
 
 FAILURES = []
 
@@ -326,7 +335,7 @@ def test_external_reg_dst_bfm():
             check('failures=' in output, f"{label}: the probe runs to its end")
             check(run.returncode == 0, f"{label}: exits with status 0 (got {run.returncode})")
             lines = [l for l in output.splitlines() if l.startswith(('PASS: ', 'FAIL: '))]
-            expected = 5 if 'readBack' in case or 'rate' in case else 4
+            expected = 5 if {'readBack', 'skew', 'rate'} & set(case) else 4
             check(len(lines) == expected, f"{label}: runs {expected} checks (got {len(lines)})")
             for line in lines:
                 what = line[6:]

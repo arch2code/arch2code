@@ -12,7 +12,7 @@ This plan lists what the `push_ack` BFMs (`push_ack_src_bfm`, `push_ack_dst_bfm`
 | P4 | The dst BFM completes the model's `push()` at a sample point of the clock whose edge takes the request, against an RTL receiver in either ack mode. It holds `push` and `data` until that edge, and fails the run with `HDL lowered ready after the sample point` when `ack` falls after the sample point. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | P5 | No `ack` depends combinationally on another port's input (R13). | `rtl-interfaces` skill, section 5 |
 | P6 | Under `--delay` the design still works. The channel's `ack()` waits out the delay after the dst BFM completes the push, so the model's `push()` returns later than the sample point. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 (`test_bfm_handshake_contract.py`) |
-| P7 | In reset `push` is low and nothing transfers. The model side has no mid-run reset. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh, so `ack` is never high without `push`. | BFM testbench proposal, rule R8; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+| P7 | In reset `push` is low and nothing transfers. The model side has no mid-run reset. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh, so `ack` is never high without `push`, provided the HDL keeps R3 and holds `push` until its ack. | BFM testbench proposal, rule R8; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
 
 ## How the bench checks them
 
@@ -69,7 +69,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 
 In T4's `g17_extra` the extra request reaches each receiver two clocks after its done report. The RTL done report then sends a second report with pass 0, and the voter fails the run on it.
 
-The RTL relay sends no done report, so `g13_relay_stall_unseen` exits 0. The rules file fails any function row on its `BENCH_ERROR` lines.
+The RTL relay has no done port. Its lanes set a flag on a failed check, `benchRelay_package::failed` in `rtl/bfmBenchShared.sv`, and the RTL receivers of the four ack types fold it into their done report. In T4 a failed relay check therefore fails the run's exit status, `g13_relay_stall_unseen` included. T3 is the exception: its receivers are models, so a failed relay check fails a row only through the rules file, on its `BENCH_ERROR` line, and the exit status stays 0.
 
 ## Departures from the proposal
 

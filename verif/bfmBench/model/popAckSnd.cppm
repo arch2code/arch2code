@@ -44,8 +44,8 @@ private:
     void laneC(void) { m_done.finish(1, bfmBench::ackSendLane<pay130St>(log_, m_cfg, outC, bfmBench_popAck_ns::PO_LANE_C, false, label("C"))); }
     void pairBC(void)
     {
-        bfmBench::ackSendPair<pay37St, pay130St>(m_cfg, outB, bfmBench_popAck_ns::PO_LANE_B, outC, bfmBench_popAck_ns::PO_LANE_C);
-        m_done.finish(2, true);
+        m_done.finish(2, bfmBench::ackSendPair<pay37St, pay130St>(log_, m_cfg, outB, bfmBench_popAck_ns::PO_LANE_B, label("B"), outC,
+                                                             bfmBench_popAck_ns::PO_LANE_C, label("C")));
     }
     void report(void) { m_done.send(done, m_cfg.selected, bfmBench_popAck_ns::PO_LANES); }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }

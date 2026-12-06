@@ -14,6 +14,8 @@ include:
     - popAck.yaml
     - memory.yaml
     - externalReg.yaml
+    - status.yaml
+    - raw.yaml
 
 blocks:
     bfmBench:
@@ -36,6 +38,8 @@ instances:
     uPopAck:     { container: bfmBench, instanceType: popAckBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uMemory:     { container: bfmBench, instanceType: memoryBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uExternalReg: { container: bfmBench, instanceType: externalRegBench, clocks: { clk: clk }, resets: { rst_n: rst_n } }
+    uStatus:     { container: bfmBench, instanceType: statusBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uRaw:        { container: bfmBench, instanceType: rawBench,        clocks: { clk: clk },   resets: { rst_n: rst_n } }
 
 connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldSndDone,     instancePort: sndDone }
@@ -68,3 +72,7 @@ connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uMemory, port: memoryRcvDone, instancePort: rcvDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uExternalReg, port: externalRegSndDone, instancePort: sndDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uExternalReg, port: externalRegRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uStatus, port: statusSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uStatus, port: statusRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRaw, port: rawSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRaw, port: rawRcvDone, instancePort: rcvDone }

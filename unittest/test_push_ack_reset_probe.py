@@ -17,6 +17,12 @@ A second reset asserts while a transfer is outstanding:
 - srcAway: an HDL sender behind a src BFM whose model receiver is away
   across the reset, so the BFM is inside the model's push() when reset
   asserts. The sender raises the same request again after the reset;
+- srcEarly: as srcAway, but the model receiver comes back at 85 ns, while
+  reset is still asserted, so the BFM sees reset low as the call returns;
+- srcMidReset: as srcAway on a reset of its own that asserts at 81 ns, inside
+  a high phase, with the model back at 83 ns. No edge in reset has passed
+  when the call returns, so only the BFM's read of rst_n abandons the
+  request;
 - srcPoll: the same with a receiver that polls isActive();
 - srcNone: as srcAway, but the sender raises no request after the reset;
 - srcOther: as srcAway, but the sender raises requests with other data
@@ -26,7 +32,8 @@ The reset abandons the request the src BFM is serving. The model, which has
 no reset, still completes its call, but the BFM gives the HDL no ack for it
 and takes the next request afresh. So behind a src BFM the model receives
 the abandoned request and then each request the HDL raises after the reset,
-and no edge out of reset has ack high without a request. Every scenario
+no edge out of reset has ack high without a request, and no edge in reset
+has ack high. Every scenario
 expects the HDL side to see each of its requests transfer once and in
 order, no transfer on an edge in reset, and no BFM contract report. In
 dstStalled the BFM keeps push high in reset, which the probe checks.
@@ -227,7 +234,7 @@ SC_MODULE( srcReset )
     int awayAfter;
     std::uint64_t backNs;
     sc_event offered;
-    std::vector<std::uint64_t> times, recv, activeInReset, rdatas, ackNoReq;
+    std::vector<std::uint64_t> times, recv, activeInReset, rdatas, ackNoReq, ackInReset;
 
     SC_HAS_PROCESS( srcReset );
     srcReset( sc_module_name n, bool poll_, afterReset after_, int awayAfter_, std::uint64_t backNs_ )
@@ -254,6 +261,7 @@ SC_MODULE( srcReset )
         while (true) {
             wait( clk.posedge_event() );
             if (!rst_n) {
+                if (hdl.ack) { ackInReset.push_back( nowNs() ); }
                 if (sent > 0 && atReset < 0) { atReset = sent; }
                 reqOf( hdl ) = 0;
                 continue;
@@ -276,15 +284,18 @@ SC_MODULE( srcReset )
             if (inReset) { activeInReset.push_back( ch.isActive() ); }
         }
     }
-    void print() { std::printf( "rec %s times=%s recv=%s activeInReset=%s rdata=%s ackNoReq=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( activeInReset ).c_str(), join( rdatas ).c_str(), join( ackNoReq ).c_str() ); }
+    void print() { std::printf( "rec %s times=%s recv=%s activeInReset=%s rdata=%s ackNoReq=%s ackInReset=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( activeInReset ).c_str(), join( rdatas ).c_str(), join( ackNoReq ).c_str(), join( ackInReset ).c_str() ); }
 };
 
 SC_MODULE( probe )
 {
     sc_clock clk;
     sc_signal<bool> rst;
+    sc_signal<bool> rstMid;
     dstReset dstStalled;
     srcReset srcAway;
+    srcReset srcEarly;
+    srcReset srcMidReset;
     srcReset srcPoll;
     srcReset srcNone;
     srcReset srcOther;
@@ -293,13 +304,17 @@ SC_MODULE( probe )
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ),
         dstStalled( "dstStalled", 3 ), srcAway( "srcAway", false, SAME, 3, 120 ),
+        srcEarly( "srcEarly", false, SAME, 3, 85 ), srcMidReset( "srcMidReset", false, SAME, 3, 83 ),
         srcPoll( "srcPoll", true, SAME, 3, 120 ), srcNone( "srcNone", false, NONE, 3, 120 ),
         srcOther( "srcOther", false, OTHER, 3, 120 )
     {
         dstStalled.clk( clk ); dstStalled.rst_n( rst );
-        for (srcReset *s : { &srcAway, &srcPoll, &srcNone, &srcOther }) { s->clk( clk ); s->rst_n( rst ); }
-        SC_THREAD( run );
+        for (srcReset *s : { &srcAway, &srcEarly, &srcPoll, &srcNone, &srcOther }) { s->clk( clk ); s->rst_n( rst ); }
+        srcMidReset.clk( clk ); srcMidReset.rst_n( rstMid );
+        SC_THREAD( run ); SC_THREAD( runMid );
     }
+
+    void runMid();
 
     // The boot reset lasts to 25 ns. The second reset asserts from 75 to
     // 95 ns, over the 80 and 90 ns edges.
@@ -313,10 +328,23 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        dstStalled.print(); srcAway.print(); srcPoll.print(); srcNone.print(); srcOther.print();
+        dstStalled.print(); srcAway.print(); srcEarly.print(); srcMidReset.print(); srcPoll.print(); srcNone.print(); srcOther.print();
         sc_stop();
     }
 };
+
+// srcMidReset's reset: the boot reset to 25 ns, then a second one from 81 ns,
+// inside the 80 ns edge's high phase, to 95 ns, over the 90 ns edge.
+void probe::runMid()
+{
+    rstMid = 0;
+    wait( 25, SC_NS );
+    rstMid = 1;
+    wait( 56, SC_NS );
+    rstMid = 0;
+    wait( 14, SC_NS );
+    rstMid = 1;
+}
 
 int sc_main( int, char *[] )
 {
@@ -400,6 +428,8 @@ def runAckProbe(kind, src, scenarios, check):
                 # rises without a request.
                 check(rec.get('ackNoReq') == [],
                       f"{scenario}: no edge out of reset has ack high with {kind} low (edges: {rec.get('ackNoReq')})")
+                check(rec.get('ackInReset') == [],
+                      f"{scenario}: no edge in reset has ack high (edges: {rec.get('ackInReset')})")
             if kind in RESPOND_KINDS:
                 if scenario.startswith('dst'):
                     wantData, gotData, who = [v + 1000 for v in IN_ORDER], rec.get('got'), 'model'
@@ -454,4 +484,4 @@ def main(kind, src, scenarios):
 
 
 if __name__ == '__main__':
-    main('push', PROBE_SRC, ['dstStalled', 'srcAway', 'srcPoll', 'srcNone', 'srcOther'])
+    main('push', PROBE_SRC, ['dstStalled', 'srcAway', 'srcEarly', 'srcMidReset', 'srcPoll', 'srcNone', 'srcOther'])
