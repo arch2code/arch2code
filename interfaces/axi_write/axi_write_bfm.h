@@ -213,9 +213,10 @@ public:
             hdl_if_p->bresp = b_data.bresp;
             if constexpr (hasOptionalPayload<BU>) { hdl_if_p->buser = b_data.user.sc_pack(); }
             auto taken = [this] { return !rst_n.read() || hdl_if_p->bready.read(); };
-            const bool certain = m_clock.waitTaken(clk, taken, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, taken, [] {}, sampled);
             if_p->receiveRespCycle(b_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, taken, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, taken, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();
@@ -331,9 +332,10 @@ public:
             hdl_if_p->awburst = aw_data.awburst;
             if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = aw_data.user.sc_pack(); }
             auto awready = [this] { return hdl_if_p->awready.read(); };
-            const bool certain = m_clock.waitTaken(clk, awready, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, awready, [] {}, sampled);
             if_p->receiveAddr(aw_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, awready, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, awready, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();
@@ -377,9 +379,10 @@ public:
                 continue;
             }
             auto wready = [this] { return hdl_if_p->wready.read(); };
-            const bool certain = m_clock.waitTaken(clk, wready, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, wready, [] {}, sampled);
             if_p->receiveDataCycle(w_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, wready, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, wready, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();

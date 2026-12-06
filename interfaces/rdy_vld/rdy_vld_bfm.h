@@ -201,9 +201,10 @@ public:
             const sc_dt::uint64 writeDelta = m_chnl->writeEnteredDelta();
             const sc_object *writer = m_chnl->writeEnteredProcess();
             auto rdy = [this] { return hdl_if_p->rdy.read(); };
-            const bool certain = m_clock.waitTaken(clk, rdy, [this] { stallCheck(); });
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, rdy, [this] { stallCheck(); }, sampled);
             if_p->read(data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, rdy, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, rdy, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();

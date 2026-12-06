@@ -210,11 +210,12 @@ public:
             hdl_if_p->penable = true;
             // Count access-phase cycles where the slave holds PREADY low (wait states).
             uint32_t wait_cycles = 0;
+            sc_time sampled;
             const bool certain = m_clock.waitTaken(clk, ready, [this, &wait_cycles] {
                 if (!hdl_if_p->pready && wait_cycles < 255u) {
                     ++wait_cycles;
                 }
-            });
+            }, sampled);
             m_slverr = hdl_if_p->pslverr;
             if ( !m_isWrite ) {
                 m_data.sc_unpack(hdl_if_p->prdata);
@@ -222,7 +223,7 @@ public:
             m_responseChanged.sample(response());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered)) {
+                if (m_clock.waitTakenEdge(clk, rst_n, ready, sampled, m_lowered)) {
                     if (rst_n.read()) {
                         m_responseChanged.check(&m_clock, response());
                     }

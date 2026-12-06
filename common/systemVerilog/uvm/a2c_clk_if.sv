@@ -11,12 +11,12 @@
 // The RTL changes a boundary pin in delta cycles at a rising edge and a UVM
 // driver at DRIVE_SKEW after it, so a value read at the falling edge is the
 // value the next rising edge samples (the #1step value of a clocking block
-// input). The SystemC BFMs drive at the edge or, for a ready, one
-// time-resolution step after it, except under --delay: a delayed model write
-// can return, or a model can offer a value, between edges, and the BFM's pins
-// change then. The SystemC BFMs read a driver's pins from halfway through the
-// clock's high phase, so DRIVE_SKEW must stay below a quarter of the clock
-// period (UVM_MIN_PERIOD_PS in pysrc/processYaml.py).
+// input). The SystemC BFMs change their pins between a rising edge and one
+// time-resolution step before the falling edge, so the same holds for them;
+// SIMULATOR_INTEGRATION.md section 9.10 lists the exceptions. They read a
+// driver's pins from the offer point, halfway through the clock's high
+// phase, so DRIVE_SKEW must end at least one step before a quarter of the
+// clock period (UVM_MIN_PERIOD_PS in pysrc/processYaml.py).
 interface a2c_clk_if (input logic clk, input logic rst_n);
 
     localparam realtime DRIVE_SKEW = 100ps;

@@ -142,9 +142,10 @@ public:
             m_clock.waitDrivePoint(clk);
             hdl_if_p->push = true;
             hdl_if_p->data = data.sc_pack();
-            const bool certain = m_clock.waitTaken(clk, ready, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);
             m_complete.start();
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, ready, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();

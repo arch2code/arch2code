@@ -329,7 +329,7 @@ for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
 
 # A send at the last sample point just before a reset edge is not ended
 # there, so its edge fallback meets the reset edge.
-SAMPLE_RESET = ("bfmContractCheck.h:369 ends a send at the first edge with ready high whether or not reset is low. "
+SAMPLE_RESET = ("bfmContractCheck.h:361 ends a send at the first edge with ready high whether or not reset is low. "
                 "A send made at the last sample point is ended at the next edge, so the model returns on a reset "
                 "edge too")
 EXPECTED_FAILURES += [

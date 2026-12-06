@@ -141,7 +141,7 @@ void bvhSrc::send(void)
                 at += sc_time(10, SC_NS);
             }
             wait(at - sc_time_stamp());
-            Q_ASSERT(refuseClk == nullptr || refuseClk->read(), "the refuse send is not in the clock's high phase");
+            Q_ASSERT(refuseClk->read(), "the refuse send is not in the clock's high phase");
             const bvhDataT refuseMark = bvhDataT(1u << (std::numeric_limits<bvhDataT>::digits - 1));
             beat.data = k % 2 ? (k | refuseMark) : k;
         }

@@ -15,6 +15,7 @@
 #include "multiCycleBase.h"
 #include "pingPongBuffer.h"
 #include "synchLock.h"
+#include "bfmContractCheck.h"
 #include <format>
 
 
@@ -305,6 +306,12 @@ protected:
     sc_time m_write_entered_time;
     sc_dt::uint64 m_write_entered_delta = 0;
     const sc_object *m_write_entered_process = nullptr;
+    // Whether the last write's timed delay took time, and when it ended; and
+    // whether the beat update() moved to the reader ended such a delay in the
+    // timestep of the move.
+    bool m_value_delayed = false;
+    sc_time m_value_delay_end;
+    bool m_transferred_on_delay_end = false;
     const int m_burst_size;
     const int m_pingpong_size;
     int cycleTransactionCount = 0;
@@ -317,6 +324,7 @@ protected:
             // order. A BFM writer may offer its next beat before the reader
             // runs, so read() returns this copy, not m_value.
             m_transferred = m_value;
+            m_transferred_on_delay_end = m_value_delayed && m_value_delay_end == sc_time_stamp();
             m_valid = false;
             m_ready = false;
             m_channel_sync_event.notify(SC_ZERO_TIME);
@@ -372,6 +380,12 @@ inline void rdy_vld_channel<T>::read( T& val_ )
     m_read_entered_event.notify();
     sc_prim_channel::request_update();
     sc_core::wait(m_channel_sync_event);
+    // A writer's timed delay that ended on a clock edge brings the reader
+    // back in that edge's first deltas, as a wait on the clock would. The
+    // clock-paced check does not count the reader's next calls there.
+    if (m_transferred_on_delay_end) {
+        bfmClockPaced::hdlWokeModel();
+    }
     val_ = m_transferred;
     m_value_written = false;
     int64_t tag;
@@ -428,6 +442,8 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     m_write_entered_process = sc_get_current_process_handle().get_process_object();
     m_multi_writer = true;
     interfaceBase::delay(m_value_written == true);
+    m_value_delayed = sc_time_stamp() > m_write_entered_time;
+    m_value_delay_end = sc_time_stamp();
     m_value_written = true;
     m_value = val_;
     m_valid = true;

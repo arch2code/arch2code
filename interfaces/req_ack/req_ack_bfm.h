@@ -141,12 +141,13 @@ public:
             m_clock.waitDrivePoint(clk);
             hdl_if_p->req = true;
             hdl_if_p->data = data.sc_pack();
-            const bool certain = m_clock.waitTaken(clk, ready, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);
             m_rdata.sc_unpack(hdl_if_p->rdata);
             m_rdataChanged.sample(hdl_if_p->rdata.read());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered)) {
+                if (m_clock.waitTakenEdge(clk, rst_n, ready, sampled, m_lowered)) {
                     if (rst_n.read()) {
                         m_rdataChanged.check(&m_clock, hdl_if_p->rdata.read());
                     }

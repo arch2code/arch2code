@@ -148,9 +148,10 @@ public:
             hdl_if_p->rlast = r_data.rlast;
             if constexpr (hasOptionalPayload<RU>) { hdl_if_p->ruser = r_data.user.sc_pack(); }
             auto taken = [this] { return !rst_n.read() || hdl_if_p->rready.read(); };
-            const bool certain = m_clock.waitTaken(clk, taken, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, taken, [] {}, sampled);
             if_p->receiveDataCycle(r_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, taken, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, taken, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();
@@ -256,9 +257,10 @@ public:
             hdl_if_p->arburst = ar_data.arburst;
             if constexpr (hasOptionalPayload<ARU>) { hdl_if_p->aruser = ar_data.user.sc_pack(); }
             auto arready = [this] { return hdl_if_p->arready.read(); };
-            const bool certain = m_clock.waitTaken(clk, arready, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(clk, arready, [] {}, sampled);
             if_p->receiveAddr(ar_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, arready, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, arready, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();

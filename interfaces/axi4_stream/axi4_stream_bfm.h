@@ -230,13 +230,14 @@ public:
             const sc_dt::uint64 writeDelta = m_tx->writeEnteredDelta();
             const sc_object *writer = m_tx->writeEnteredProcess();
             auto tready = [this] { return hdl_if_p->tready.read(); };
+            sc_time sampled;
             const bool certain = m_clock.waitTaken(clk, tready, [this] {
                 if (m_noBackpressure && rst_n && !hdl_if_p->tready) {
                     m_stalls.fail(sc_time_stamp());
                 }
-            });
+            }, sampled);
             if_p->receiveInfo(tinfo);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, tready, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(clk, rst_n, tready, sampled, m_lowered)) {
                 do {
                     wait(clk.posedge_event());
                     m_clock.rose();

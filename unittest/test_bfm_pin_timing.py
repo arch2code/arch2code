@@ -39,6 +39,10 @@ standing in for the RTL, outside UVM, and expects:
   the settled ack at its sample point one step later and takes each push at
   the next rising edge: every value once, in order, one per clock, and no
   break;
+- an axi_write dst BFM whose HDL awready falls while wvalid is high, with
+  the model sending W at once when its AW returns at the offer point, fails
+  the run once on the AW channel, naming the AW read's own time and not the
+  later W read's, and naming the BFM itself, whose W channel drove then;
 - req_ack, pop_ack, memory and apb dst BFMs whose HDL read data follows
   push_ack port P's push, with P's push raised at their sample point, hand
   the model the read data from before P's push and each fail the run once
@@ -502,6 +506,41 @@ SC_MODULE( rdataFollows )
     }
 };
 
+// One axi_write dst BFM whose awready falls while wvalid is high. The model
+// sends AW 2 ns into the clock that starts at 480 ns. The BFM reads awready
+// high at the offer point, 482500 ps, and the model sends W there, so wvalid
+// rises and the W channel reads wready one step later.
+SC_MODULE( axiLanes )
+{
+    sc_in<bool> clk, rst_n;
+    axi_write_channel<wordSt, wordSt, strbSt> ch;
+    axi_write_out<wordSt, wordSt, strbSt> out;
+    axi_write_hdl_if<bv, bv, sc_bv<4>> hdl;
+    axi_write_dst_bfm<wordSt, wordSt, strbSt, bv, bv, sc_bv<4>> bfm;
+    SC_HAS_PROCESS( axiLanes );
+    axiLanes( sc_module_name n ) : sc_module( n ), ch( "ch", "blk" ), out( "out" ), bfm( "bfm" )
+    {
+        out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_METHOD( comb ); sensitive << hdl.wvalid;
+        SC_THREAD( model );
+    }
+    void comb()
+    {
+        hdl.awready = !hdl.wvalid.read();
+        hdl.wready = 1;
+    }
+    void model()
+    {
+        wait( 482, SC_NS );
+        axiWriteAddressSt<wordSt> a;
+        a.awid = 0; a.awlen = 0; a.awsize = 2; a.awburst = AXIBURST_INCR;
+        out->sendAddr( a );
+        axiWriteDataSt<wordSt, strbSt> d;
+        d.wid = 0; d.wstrb.w = 0xf; d.wlast = true;
+        out->sendDataCycle( d );
+    }
+};
+
 SC_MODULE( probe )
 {
     sc_clock clk;
@@ -513,13 +552,14 @@ SC_MODULE( probe )
     riseDetect rd;
     culprit cuA, cuB;
     rdataFollows rdf;
+    axiLanes axl;
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ), arb( "arb" ), bur( "bur" ), fol( "fol" ), mem( "mem" ),
-        rd( "rd" ), cuA( "cuA", true, sc_time( 400, SC_NS ) ), cuB( "cuB", false, sc_time( 440, SC_NS ) ), rdf( "rdf" )
+        rd( "rd" ), cuA( "cuA", true, sc_time( 400, SC_NS ) ), cuB( "cuB", false, sc_time( 440, SC_NS ) ), rdf( "rdf" ), axl( "axl" )
     {
         arb.clk( clk ); arb.rst_n( rst_n ); bur.clk( clk ); bur.rst_n( rst_n ); fol.clk( clk ); fol.rst_n( rst_n );
         mem.clk( clk ); mem.rst_n( rst_n ); cuA.clk( clk ); cuA.rst_n( rst_n ); cuB.clk( clk ); cuB.rst_n( rst_n );
-        rdf.clk( clk ); rdf.rst_n( rst_n ); rd.clk( clk );
+        rdf.clk( clk ); rdf.rst_n( rst_n ); rd.clk( clk ); axl.clk( clk ); axl.rst_n( rst_n );
         SC_THREAD( run );
     }
     void run()
@@ -611,6 +651,15 @@ def test_bfm_pin_timing():
                       f"BFM ports that drove a pin from then to the edge: p.{mod}.{culpritBfm} on p.{mod}.ch{culpritBfm[1]}"),
                   f"{mod}: a culprit that drove at the last sample point and drives again one step after the next rising edge is "
                   f"named, whichever BFM thread runs first there (got {line[-200:]})")
+
+        lanes = [line for line in output.splitlines() if line.startswith('p.axl.bfm:') and LOWERED in line]
+        first = lanes[0] if lanes else ''
+        check(len(lanes) == 2 and 'at 490 ns' in first
+              and '(p.axl.bfm on p.axl.ch, ready sampled high at 482500 ps)' in first
+              and first.endswith("BFM ports that drove a pin from then to the edge: p.axl.bfm on p.axl.ch"),
+              f"axiLanes: awready lowered by the W channel's wvalid logs the break at the 490 ns edge with the AW "
+              f"read's time, not the W read's at 482501 ps, and names the BFM, whose W channel drove then "
+              f"(got {lanes})")
 
         rec = {}
         mb = re.search(r'^rec bursts (.*)$', output, re.M)
