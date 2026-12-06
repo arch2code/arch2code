@@ -243,22 +243,27 @@ struct bfmClockPaced {
 // transfer. The model has the transfer from the take on, so a request the HDL
 // drops or changes in between is one the model took and the HDL did not
 // complete. The driver checks each edge it waits on itself; the monitor checks
-// the edges that pass while the driver is blocked in the model's call.
+// the edges that pass while the driver is blocked in the model's call. A reset
+// abandons the request taken before it, so no edge after the reset checks it.
 template <typename PINS_T>
 struct bfmHeldRequest {
     bfmContractCheck check_;
     PINS_T taken_{};
     sc_time takeTime_;
     bool inCall_ = false;
+    bool abandoned_ = false;
     bfmHeldRequest(std::string name)
         : check_(name, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed",
                  "clock edges") {}
     void take(const PINS_T &pins) {
         taken_ = pins;
         takeTime_ = sc_time_stamp();
+        abandoned_ = false;
     }
+    // Called on each rising edge in reset.
+    void reset() { abandoned_ = true; }
     void check(bool held, const PINS_T &pins) {
-        if (!held || !(pins == taken_)) {
+        if (!abandoned_ && (!held || !(pins == taken_))) {
             check_.fail(sc_time_stamp());
         }
     }

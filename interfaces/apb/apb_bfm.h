@@ -99,6 +99,8 @@ public:
         m_edge = sc_time_stamp();
         if (rst_n) {
             m_held.monitor(selected(), pins());
+        } else {
+            m_held.reset();
         }
     }
 

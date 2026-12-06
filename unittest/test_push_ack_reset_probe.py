@@ -23,14 +23,6 @@ Each expects every request to reach the other side once and in order, no
 transfer on an edge in reset, and no BFM contract report. In dstStalled the
 BFM keeps push high in reset, which the probe checks.
 
-BFM defect, pinned until it is fixed: in srcAway and srcPoll the src BFM
-reports "HDL dropped or changed a request" at 100 ns, the first edge out of
-the reset. Its held-request check skips the edges in reset, but at the first
-edge after release the HDL has not raised the request again yet, as RTL
-coming out of reset cannot, so the check reads the request it took before
-the reset as dropped. The check only logs, and every request still moves
-once. The probe expects exactly those two lines in each src scenario.
-
 test_notify_ack_reset_probe.py runs the same probe on notify_ack.
 """
 
@@ -221,23 +213,17 @@ SC_MODULE( probe )
     sc_signal<bool> rst;
     dstReset dstStalled;
     srcReset srcAway;
-#ifndef NOTIFY
     srcReset srcPoll;
-#endif
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ),
-        dstStalled( "dstStalled", 3 ), srcAway( "srcAway", false, 3, 120 )
-#ifndef NOTIFY
-        , srcPoll( "srcPoll", true, 3, 120 )
-#endif
+        dstStalled( "dstStalled", 3 ), srcAway( "srcAway", false, 3, 120 ),
+        srcPoll( "srcPoll", true, 3, 120 )
     {
         dstStalled.clk( clk ); dstStalled.rst_n( rst );
         srcAway.clk( clk ); srcAway.rst_n( rst );
-#ifndef NOTIFY
         srcPoll.clk( clk ); srcPoll.rst_n( rst );
-#endif
         SC_THREAD( run );
     }
 
@@ -253,10 +239,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        dstStalled.print(); srcAway.print();
-#ifndef NOTIFY
-        srcPoll.print();
-#endif
+        dstStalled.print(); srcAway.print(); srcPoll.print();
         sc_stop();
     }
 };
@@ -275,10 +258,6 @@ int sc_main( int, char *[] )
 BEATS = 8
 IN_ORDER = list(range(BEATS))
 RESET_EDGES = (80, 90)
-# The src BFM's report of the BFM defect in the docstring.
-DROPPED = ["HDL dropped or changed a request between the edge the BFM took it and the edge it completed at 100 ns",
-           "HDL dropped or changed a request between the edge the BFM took it and the edge it completed, "
-           "1 clock edges in total"]
 
 
 def parseRecords(output):
@@ -318,10 +297,8 @@ def runAckProbe(kind, src, scenarios, check):
             times = rec.get('times', [])
             check(len(times) == BEATS and not any(t in RESET_EDGES for t in times),
                   f"{scenario} transfers {BEATS} requests, none on an edge in reset (times={times})")
-            want = [f"p.{scenario}.bfm:{line}" for line in DROPPED] if scenario.startswith('src') else []
-            check(bfmLines(output, scenario) == want,
-                  f"{scenario} logs {'only the pinned defect report' if want else 'no BFM contract report'} "
-                  f"(got {bfmLines(output, scenario)})")
+            check(bfmLines(output, scenario) == [],
+                  f"{scenario} logs no BFM contract report (got {bfmLines(output, scenario)})")
 
         # The model, its channels and its BFMs have no mid-run reset
         # (SIMULATOR_INTEGRATION.md section 10.1), so the dst BFM keeps the
@@ -334,11 +311,10 @@ def runAckProbe(kind, src, scenarios, check):
 
         # The src BFM is inside the model's call when reset asserts, so the
         # request stays offered to the model across the reset.
-        if 'srcPoll' in scenarios:
-            rec = records.get('srcPoll', {})
-            check(rec.get('activeInReset') == [1, 1],
-                  f"srcPoll: the request the src BFM took before the reset stays active in the channel "
-                  f"(isActive() at the falling edges in reset: {rec.get('activeInReset')})")
+        rec = records.get('srcPoll', {})
+        check(rec.get('activeInReset') == [1, 1],
+              f"srcPoll: the request the src BFM took before the reset stays active in the channel "
+              f"(isActive() at the falling edges in reset: {rec.get('activeInReset')})")
         if not all(check.passed):
             print(output)
     finally:

@@ -19,7 +19,7 @@ P1 to P7 of the push_ack plan, with `notify` for `push` and no data. An event ca
 
 ## Test list
 
-Function rows run on seeds 1, 2 and 3; misuse, oracle and defect rows on seed 1. Every row passes.
+Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Every row passes.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
@@ -28,20 +28,15 @@ Function rows run on seeds 1, 2 and 3; misuse, oracle and defect rows on seed 1.
 | NA1, NA2, G3, G4, G13 | Function | N1 | Receiver, sender and relay patterns: every other clock, 16 clocks, random; and same-clock receiver patterns in T2 | as push_ack | `g3_stall_*`, `g3_stall_same_*`, `g4_gap_*`, `g13_relay_stall_*` |
 | G5, NA1 | Function | N1 | 10,000 events per lane, random gaps and stalls | T0 to T5 | `g5_long` |
 | G6 | Function | P6 | `--delay 10`, `--delay 7` and `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
-| G11 | Defect | N2 | Lane A receiver polls `isActive()`; pinned on the hang the defect below causes | T1, T3 | `g11_poll` |
+| G11 | Function | N2 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
 | NA4, PA6 | Misuse | P3 | RTL sender lowers lane B's notify for one clock inside the model's call (`+bad_drop`, `+sc_ack_wait`): exactly one report, run passes | T1 | `r3_drop` |
 | NA4, PA7 | Misuse | P4 | Lane B receiver lowers ack after the sample point once (`+bad_lower`): one break, run fails | T2 | `r4_lower`, `r4_lower_same` |
 | R13 | Misuse | P5 | Lane B ack interlocked with lane C notify (`+bad_comb`, `+sc_pair`): the break names lane C's BFM | T3, T5 | `r13_comb` |
 | G15 | Oracle | P7 | Lane A sender raises notify in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | N1 | Lane B: a skipped event, an extra one, one idle clock, a withheld done report | skip and extra in T0, T1, T3, T4; idle and nodone in T4 | `g17_skip`, `g17_extra`, `g17_idle`, `g17_nodone` |
-| G9 | Function | P7 | Reset with an event outstanding behind the dst BFM, and inside a model call on the src BFM | unit test | `unittest/test_notify_ack_reset_probe.py` |
+| G9 | Function | P7 | Reset with an event outstanding: stalled behind the dst BFM, and inside a model call on the src BFM with the receiver away or polling | unit test | `unittest/test_notify_ack_reset_probe.py` |
 
 A skipped event cannot be told from a late one, so `g17_skip` in T0, T1 and T3 shows only the receivers waiting for event 256 until the time limit. The RTL receivers in T4 report the missing event by its clock.
-
-## BFM defects
-
-- `notify_ack_channel::setExternalEvent()` stores the shared event in `m_channel_notify_event_ptr`, but `notify()` and `waitNotify()` use only the channel's own `m_channel_notify_event`. A model that waits on the shared event for `isActive()` never wakes (N2). Reproduce with `build/run bfmBench +bench=notify_ack --vlInst bfmBench.uNotifyAck.uSnd +ack_mode=same +sc_poll --scTimeLimit 25`: the run ends `Premature end of test detected`. In T3 the RTL relay first reports `uLaneA out: refused at clock 3 by a receiver that should not refuse`. Both `g11_poll` rows pin these lines, and the reset probe leaves out its `srcPoll` case.
-- The src BFM's report after a mid-run reset, as in the push_ack plan. `test_notify_ack_reset_probe.py` pins it in `srcAway`.
 
 ## Departures from the proposal
 

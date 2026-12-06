@@ -38,7 +38,7 @@ Pass criterion 2. In T1 the src BFM acks in the request's first clock, so T1 run
 
 ## Test list
 
-Function rows run on seeds 1, 2 and 3; misuse, oracle and defect rows on seed 1. Rows named `_same` run with `+ack_mode=same`. Every row passes.
+Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows named `_same` run with `+ack_mode=same`. Every row passes.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
@@ -63,10 +63,6 @@ Function rows run on seeds 1, 2 and 3; misuse, oracle and defect rows on seed 1.
 | G9 | Function | P7 | Reset with a request outstanding: stalled behind the dst BFM, and inside a model call on the src BFM with the receiver away or polling | unit test | `unittest/test_push_ack_reset_probe.py` |
 
 T4's `g17_extra` exits 0. The extra request reaches each receiver two clocks after its done report, so the voter has already passed it. The row pins the four `BENCH_ERROR` lines, which the rules file turns into a failure in any function row.
-
-## BFM defect
-
-`push_ack_src_bfm` and `notify_ack_src_bfm` report `HDL dropped or changed a request` after a mid-run reset that lands inside a model call. The held-request check skips the edges in reset, but at the first edge after release the HDL has not raised the request again yet, as RTL leaving reset cannot. The check only logs, and every request still moves once. `test_push_ack_reset_probe.py` pins the two lines in `srcAway` and `srcPoll`.
 
 ## Departures from the proposal
 

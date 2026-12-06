@@ -78,6 +78,8 @@ public:
         m_clock.rose();
         if (rst_n) {
             m_held.monitor(hdl_if_p->pop, true);
+        } else {
+            m_held.reset();
         }
     }
 

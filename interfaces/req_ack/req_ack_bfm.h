@@ -81,6 +81,8 @@ public:
         m_clock.rose();
         if (rst_n) {
             m_held.monitor(hdl_if_p->req, hdl_if_p->data.read());
+        } else {
+            m_held.reset();
         }
     }
 

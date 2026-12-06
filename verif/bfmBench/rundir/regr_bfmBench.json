@@ -3264,21 +3264,8 @@
             "g11_poll": {
               "args+": "+sc_poll --scTimeLimit 25",
               "labels+": [
-                "defect"
-              ],
-              "seed": 1,
-              "count": 1,
-              "expect_lines": [
-                {
-                  "regex": "Premature\\ end\\ of\\ test\\ detected",
-                  "count": 3
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ],
-              "expect_exit": "nonzero"
+                "function"
+              ]
             },
             "delay10": {
               "args+": "--delay 10 +delayed --scTimeLimit 25",
@@ -3547,25 +3534,8 @@
             "g11_poll": {
               "args+": "+sc_poll --scTimeLimit 25",
               "labels+": [
-                "defect"
-              ],
-              "seed": 1,
-              "count": 1,
-              "expect_lines": [
-                {
-                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uNotifyAck\\.uRelay\\.dut_hdl\\.notifyAckRelay_hdl_sv_wrapper\\.dut\\.uLaneA\\ out:\\ refused\\ at\\ clock\\ 3\\ by\\ a\\ receiver\\ that\\ should\\ not\\ refuse",
-                  "count": 1
-                },
-                {
-                  "regex": "Premature\\ end\\ of\\ test\\ detected",
-                  "count": 3
-                },
-                {
-                  "regex": "^exit code : 1",
-                  "count": 1
-                }
-              ],
-              "expect_exit": "nonzero"
+                "function"
+              ]
             },
             "delay10": {
               "args+": "--delay 10 +delayed --scTimeLimit 25",

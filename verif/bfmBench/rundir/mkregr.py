@@ -621,15 +621,6 @@ def ack_tables(prefix, bench, hdl, data):
                                  f"tb.{bench}.uEnds.outB_bfm_inst on tb.{bench}.{hdl}Relay_endsRelayB, "
                                  f"tb.{bench}.uEnds.inC_bfm_inst on tb.{bench}.{hdl}Ends_relayEndsC"),
     }
-    if not data:
-        # BFM defect: notify_ack_channel::setExternalEvent() stores the event
-        # in m_channel_notify_event_ptr, but notify() notifies only its own
-        # m_channel_notify_event, so a reader that waits on the shared event
-        # for isActive() never wakes. Pinned on the hang until it is fixed.
-        t1["g11_poll"] = oracle("+sc_poll", [PREMATURE, EXIT1], kind="defect")
-        t3["g11_poll"] = oracle("+sc_poll", [
-            line(q(f"BENCH_ERROR {t3hdl}.uLaneA out: refused at clock 3 by a receiver that should not refuse"), 1),
-            PREMATURE, EXIT1], kind="defect")
     if data:
         t1["r3_change"] = dropped(f"tb.{bench}.uSnd.outB_bfm_inst", "bad_change")
         t1["g17_corrupt_model"] = oracle("+bad_corrupt", [
