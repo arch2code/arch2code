@@ -1,0 +1,39 @@
+# BFM testbench: a sender, a relay and a receiver per interface type, each with
+# a model and RTL, run so that every src and dst BFM carries traffic with RTL
+# on its pins. See interfaces/<type>/<type>_testplan.md for each type's rows.
+
+yamlFormat: 2
+projectName: bfmBench
+
+topInstance: bfmBench_tb
+
+projectFiles:
+    - ../yaml/bfmBench_tb.yaml
+
+dirs:
+    root: ..
+
+clocks:
+    clk:
+        desc: "testbench clock"
+        default: true
+        period: 10
+        timeUnit: ns
+
+instanceGroups:
+    top:
+        varType: inst_top
+        enumPrefix: INST_TOP_
+
+addressObjects:
+    memories:
+        alignment: memsize
+        sizeRoundUpPowerOf2: true
+        sortDescending: true
+    registers:
+        alignment: 8
+        sortDescending: true
+
+fileGeneration:
+    layout: hierarchical
+    fileCopyrightStatement: "copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE"

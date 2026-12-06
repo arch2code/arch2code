@@ -1,0 +1,570 @@
+{
+  "session": {
+    "name": "regr_bfmBench",
+    "jobs": 1,
+    "lrp": 1
+  },
+  "build": {
+    "command": "make -j8 all VL_DUT=1",
+    "timeout": 600
+  },
+  "run": {
+    "command": "build/run bfmBench",
+    "args": "+seed=${RL_SEED}",
+    "timeout": 120,
+    "rules": [
+      "default.json"
+    ],
+    "count": 1,
+    "seed": 1,
+    "labels": [],
+    "model_tests": {
+      "labels+": [
+        "mdl",
+        "rdy_vld",
+        "T0"
+      ],
+      "test_group": {
+        "g1": {},
+        "g5_long": {
+          "args+": "+n=10000"
+        }
+      }
+    },
+    "hdl_tests": {
+      "labels+": [
+        "hdl"
+      ],
+      "rdy_vld": {
+        "labels+": [
+          "rdy_vld"
+        ],
+        "T1": {
+          "labels+": [
+            "T1"
+          ],
+          "args+": "--vlInst bfmBench.uRdyVld.uSnd",
+          "test_group": {
+            "g1": {},
+            "g4_gap_alt": {
+              "args+": "+gap=alt"
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long"
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand"
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+            },
+            "g11_poll": {
+              "args+": "+sc_poll"
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "rv9_pause": {
+              "args+": "+sc_pause --scTimeLimit 10",
+              "labels+": [
+                "misuse"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at ",
+                  "count": 1
+                },
+                {
+                  "regex": "uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 3 clock edges in total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR tb.bfmBench.uRdyVld.uRcv.inN transfer 8 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature end of test detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "r8_reset_vld": {
+              "args+": "+bad_reset_vld",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "Assertion failed in .*uSnd.*uLaneA: BENCH_ERROR .* R8: vld high in reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_corrupt_model": {
+              "args+": "+bad_corrupt",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR tb.bfmBench.uRdyVld.uRcv.inB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR rdyVldRcvDone reported a failed check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        "T2": {
+          "labels+": [
+            "T2"
+          ],
+          "args+": "--vlInst bfmBench.uRdyVld.uRcv",
+          "test_group": {
+            "g1": {},
+            "g3_stall_alt": {
+              "args+": "+stall=alt"
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long"
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand"
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+            },
+            "rv1_comb": {
+              "args+": "+rdy_mode=comb"
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "rv7_lower": {
+              "args+": "+bad_lower",
+              "labels+": [
+                "misuse"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "uRcv.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed at ",
+                  "count": 3
+                },
+                {
+                  "regex": "uRcv.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed, 1 clock edges in total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "rv8_stall": {
+              "args+": "+bad_stall",
+              "labels+": [
+                "misuse"
+              ],
+              "expect_lines": [
+                {
+                  "regex": "uRcv.inN_bfm_inst:HDL stalled a backpressure: false interface at ",
+                  "count": 1
+                },
+                {
+                  "regex": "uRcv.inN_bfm_inst:HDL stalled a backpressure: false interface, 3 clock edges in total",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        "T3": {
+          "labels+": [
+            "T3"
+          ],
+          "args+": "--vlInst bfmBench.uRdyVld.uRelay",
+          "test_group": {
+            "g1": {},
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+            },
+            "g11_poll": {
+              "args+": "+sc_poll"
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +rdy_mode=data +no_rate"
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed",
+              "labels+": [
+                "delay",
+                "known_fail"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate",
+              "labels+": [
+                "misuse"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "uRelay.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed at .*drove a pin in the sample point's time step: .*uRelay.inC_bfm_inst",
+                  "count": 3
+                },
+                {
+                  "regex": "uRelay.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed, 256 clock edges in total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "g14_paced": {
+              "args+": "+sc_paced +no_rate",
+              "labels+": [
+                "misuse"
+              ],
+              "expect_lines": [
+                {
+                  "regex": "uRelay.outA_bfm_inst:.*the model came back exactly one clock after each of 32 transfers",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        "T4": {
+          "labels+": [
+            "T4"
+          ],
+          "args+": "--vlInst bfmBench.uRdyVld",
+          "test_group": {
+            "g1": {},
+            "g3_stall_alt": {
+              "args+": "+stall=alt"
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long"
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand"
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt"
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long"
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand"
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+            },
+            "rv1_comb": {
+              "args+": "+rdy_mode=comb"
+            },
+            "g17_drop": {
+              "args+": "+bad_drop --scTimeLimit 20",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_dup": {
+              "args+": "+bad_dup --scTimeLimit 20",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_corrupt": {
+              "args+": "+bad_corrupt --scTimeLimit 20",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_reorder": {
+              "args+": "+bad_reorder --scTimeLimit 20",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR .*dut.uRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR .*dut.uEnds.uEndRcv.uLaneB transfer 128 is ",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR rdyVld(Ends)?RcvDone reported a failed check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_idle": {
+              "args+": "+bad_idle --scTimeLimit 20",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR .*uLaneB transfer 128 at clock 130, expected clock 129",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR .*uLaneB ready at clock 130 with no beat offered, after 128 transfers",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR .*uLaneB in: no transfer at clock 129 with ideal peers, after 128 transfers",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR rdyVld(Ends)?(Snd|Rcv)Done reported a failed check",
+                  "count": 6
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "g17_nodone": {
+              "args+": "+bad_nodone --scTimeLimit 20",
+              "labels+": [
+                "oracle"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "Premature end of test detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        },
+        "T5": {
+          "labels+": [
+            "T5"
+          ],
+          "args+": "--vlInst bfmBench.uRdyVld.uEnds",
+          "test_group": {
+            "g1": {},
+            "g3_stall_alt": {
+              "args+": "+stall=alt"
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long"
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand"
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt"
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long"
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand"
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate"
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +rdy_mode=data +no_rate",
+              "labels+": [
+                "known_fail"
+              ]
+            },
+            "delay10": {
+              "args+": "--delay 10 +delayed",
+              "labels+": [
+                "delay",
+                "known_fail"
+              ]
+            },
+            "delay7": {
+              "args+": "--delay 7 +delayed",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "delay_rand": {
+              "args+": "--delay 10 --delayMode randFull +delayed +n=10000 +gap=rand +stall=rand",
+              "labels+": [
+                "delay"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate",
+              "labels+": [
+                "misuse"
+              ],
+              "expect_exit": "nonzero",
+              "expect_lines": [
+                {
+                  "regex": "uEnds.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed at .*drove a pin in the sample point's time step: .*uEnds.inC_bfm_inst",
+                  "count": 3
+                },
+                {
+                  "regex": "uEnds.inB_bfm_inst:HDL lowered ready after the sample point where the model's call completed, 256 clock edges in total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ]
+            },
+            "g14_paced": {
+              "args+": "+sc_paced +no_rate",
+              "labels+": [
+                "misuse"
+              ],
+              "expect_lines": [
+                {
+                  "regex": "uEnds.inA_bfm_inst:.*the model came back exactly one clock after each of 32 transfers",
+                  "count": 1
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

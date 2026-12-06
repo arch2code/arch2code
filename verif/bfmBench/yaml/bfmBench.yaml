@@ -1,0 +1,21 @@
+# The bench top: one <type>Bench instance per interface type, each in its own
+# include. The done ports of every endpoint leave through bfmBench to the
+# end-of-test voter in the testbench External.
+
+include:
+    - bfmBenchTypes.yaml
+    - rdyVld.yaml
+
+blocks:
+    bfmBench:
+        desc: "Every interface type's bench"
+        hasTb: true
+
+instances:
+    uRdyVld: { container: bfmBench, instanceType: rdyVldBench }
+
+connectionMaps:
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldSndDone,     instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldRcvDone,     instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld, port: rdyVldEndsRcvDone, instancePort: endsRcvDone }

@@ -649,6 +649,8 @@ doc-hash :
 # this rule. Each project's own clean:: reaches the sub-projects it composes.
 EXAMPLE_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,\
 	$(wildcard examples/*/include/make/shared.mk examples/*/*/include/make/shared.mk))
+# The BFM test benches. They stay out of PIPELINE_TARGETS; bfm-bench runs them.
+VERIF_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,$(wildcard verif/*/include/make/shared.mk))
 
 # This should remove all generated files. The db removals and the arch/
 # systemVerilog recursions below cover the legacy-layout examples that own no
@@ -661,7 +663,7 @@ clean :
 	make -C $(IN_OUT_DIR)/arch clean
 	make -C $(IN_OUT_DIR)/systemVerilog clean
 	make -C common/systemc clean
-	for d in $(EXAMPLE_PROJECT_DIRS); do \
+	for d in $(EXAMPLE_PROJECT_DIRS) $(VERIF_PROJECT_DIRS); do \
 		make -C $$d clean || exit $$?; \
 	done
 
@@ -695,6 +697,19 @@ newmodule-all:
 	make -C $(UVM_REGS_DIR) -j newmodule && make -C $(UVM_REGS_DIR) -j gen
 	make -C $(UVM_REUSE_DIR)/leaf -j newmodule && make -C $(UVM_REUSE_DIR)/leaf -j gen
 	make -C $(UVM_REUSE_DIR) -j newmodule && make -C $(UVM_REUSE_DIR) -j gen
+	for d in $(VERIF_PROJECT_DIRS); do \
+		(make -C $$d -j newmodule && make -C $$d -j gen) || exit $$?; \
+	done
+
+.PHONY : bfm-bench
+# Builds each BFM bench and runs its regression, regr_<project>.json in its
+# rundir. Pass launcher options in REGR_USER_OPTS, for example
+# REGR_USER_OPTS="--labels ~known_fail" to leave out the rows that record open
+# BFM defects.
+bfm-bench:
+	for d in $(VERIF_PROJECT_DIRS); do \
+		$(MAKE) -C $$d/rundir regr || exit $$?; \
+	done
 
 .PHONY : unittest
 unittest:

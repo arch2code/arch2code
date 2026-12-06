@@ -1,0 +1,26 @@
+# Testbench container. The External holds every instance here except
+# u_bfmBench: uVoter takes each endpoint's done report and ends the run.
+# Each interface type adds one connection per endpoint to uVoter.
+
+include:
+    - bfmBench.yaml
+
+blocks:
+    bfmBench_tb:
+        desc: "Testbench container for bfmBench"
+        hasMdl: false
+        hasRtl: false
+    benchVoter:
+        desc: "End-of-test voter: passes the run once every endpoint has reported done and passed"
+        hasRtl: false
+
+instances:
+    bfmBench_tb: { container: bfmBench_tb, instanceType: bfmBench_tb, instGroup: top }
+    u_bfmBench:  { container: bfmBench_tb, instanceType: bfmBench,    instGroup: top }
+    uVoter:      { container: bfmBench_tb, instanceType: benchVoter,  instGroup: top }
+
+connections:
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldSndDone,     dst: uVoter, dstport: rdyVldSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldRcvDone,     dst: uVoter, dstport: rdyVldRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldEndsSndDone, dst: uVoter, dstport: rdyVldEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldEndsRcvDone, dst: uVoter, dstport: rdyVldEndsRcvDone }

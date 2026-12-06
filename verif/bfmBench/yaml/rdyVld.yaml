@@ -1,0 +1,90 @@
+# rdy_vld bench. uSnd -> uRelay -> uRcv carries four lanes, and so does
+# uEnds -> uRelay2 -> uEnds, which puts both BFMs face to face around a model
+# relay when uEnds runs as RTL (T5). Each lane has its own payload width;
+# lane N has backpressure off. Plan: interfaces/rdy_vld/rdy_vld_testplan.md.
+
+include:
+    - bfmBenchTypes.yaml
+
+interfaces:
+    rvPay1If:
+        interfaceType: rdy_vld
+        desc: "Lane A, 1-bit payload"
+        structures:
+            - { structure: pay1St, structureType: data_t }
+    rvPay37If:
+        interfaceType: rdy_vld
+        desc: "Lane B, 37-bit payload"
+        structures:
+            - { structure: pay37St, structureType: data_t }
+    rvPay130If:
+        interfaceType: rdy_vld
+        desc: "Lane C, 130-bit struct payload"
+        structures:
+            - { structure: pay130St, structureType: data_t }
+    rvPay37NbpIf:
+        interfaceType: rdy_vld
+        desc: "Lane N, 37-bit payload, valid only: the sender ignores rdy and every receiver holds it high"
+        backpressure: false
+        structures:
+            - { structure: pay37St, structureType: data_t }
+
+blocks:
+    rdyVldSnd:
+        desc: "Plays the seeded transfer sequence on each lane, then reports done"
+        hasVl: true
+    rdyVldRelay:
+        desc: "Two-entry stage per lane; input ready follows the fill level only"
+        hasVl: true
+    rdyVldRcv:
+        desc: "Plays a seeded ready pattern on each lane, checks each transfer, then reports done"
+        hasVl: true
+    rdyVldEnds:
+        desc: "A sender and a receiver whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    rdyVldBench:
+        desc: "The rdy_vld chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: rdyVldBench, instanceType: rdyVldSnd }
+    uRelay:  { container: rdyVldBench, instanceType: rdyVldRelay }
+    uRcv:    { container: rdyVldBench, instanceType: rdyVldRcv }
+    uEnds:   { container: rdyVldBench, instanceType: rdyVldEnds }
+    uRelay2: { container: rdyVldBench, instanceType: rdyVldRelay }
+    uEndSnd: { container: rdyVldEnds,  instanceType: rdyVldSnd }
+    uEndRcv: { container: rdyVldEnds,  instanceType: rdyVldRcv }
+
+connections:
+    - { interface: rvPay1If,     src: uSnd,    srcport: outA, dst: uRelay,  dstport: inA, interfaceName: sndRelayA }
+    - { interface: rvPay37If,    src: uSnd,    srcport: outB, dst: uRelay,  dstport: inB, interfaceName: sndRelayB }
+    - { interface: rvPay130If,   src: uSnd,    srcport: outC, dst: uRelay,  dstport: inC, interfaceName: sndRelayC }
+    - { interface: rvPay37NbpIf, src: uSnd,    srcport: outN, dst: uRelay,  dstport: inN, interfaceName: sndRelayN }
+    - { interface: rvPay1If,     src: uRelay,  srcport: outA, dst: uRcv,    dstport: inA, interfaceName: relayRcvA }
+    - { interface: rvPay37If,    src: uRelay,  srcport: outB, dst: uRcv,    dstport: inB, interfaceName: relayRcvB }
+    - { interface: rvPay130If,   src: uRelay,  srcport: outC, dst: uRcv,    dstport: inC, interfaceName: relayRcvC }
+    - { interface: rvPay37NbpIf, src: uRelay,  srcport: outN, dst: uRcv,    dstport: inN, interfaceName: relayRcvN }
+    - { interface: rvPay1If,     src: uEnds,   srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: rvPay37If,    src: uEnds,   srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: rvPay130If,   src: uEnds,   srcport: outC, dst: uRelay2, dstport: inC, interfaceName: endsRelayC }
+    - { interface: rvPay37NbpIf, src: uEnds,   srcport: outN, dst: uRelay2, dstport: inN, interfaceName: endsRelayN }
+    - { interface: rvPay1If,     src: uRelay2, srcport: outA, dst: uEnds,   dstport: inA, interfaceName: relayEndsA }
+    - { interface: rvPay37If,    src: uRelay2, srcport: outB, dst: uEnds,   dstport: inB, interfaceName: relayEndsB }
+    - { interface: rvPay130If,   src: uRelay2, srcport: outC, dst: uEnds,   dstport: inC, interfaceName: relayEndsC }
+    - { interface: rvPay37NbpIf, src: uRelay2, srcport: outN, dst: uEnds,   dstport: inN, interfaceName: relayEndsN }
+
+connectionMaps:
+    - { interface: rvPay1If,     block: rdyVldEnds,  direction: src, instance: uEndSnd,  port: outA, instancePort: outA }
+    - { interface: rvPay37If,    block: rdyVldEnds,  direction: src, instance: uEndSnd,  port: outB, instancePort: outB }
+    - { interface: rvPay130If,   block: rdyVldEnds,  direction: src, instance: uEndSnd,  port: outC, instancePort: outC }
+    - { interface: rvPay37NbpIf, block: rdyVldEnds,  direction: src, instance: uEndSnd,  port: outN, instancePort: outN }
+    - { interface: rvPay1If,     block: rdyVldEnds,  direction: dst, instance: uEndRcv,  port: inA,  instancePort: inA }
+    - { interface: rvPay37If,    block: rdyVldEnds,  direction: dst, instance: uEndRcv,  port: inB,  instancePort: inB }
+    - { interface: rvPay130If,   block: rdyVldEnds,  direction: dst, instance: uEndRcv,  port: inC,  instancePort: inC }
+    - { interface: rvPay37NbpIf, block: rdyVldEnds,  direction: dst, instance: uEndRcv,  port: inN,  instancePort: inN }
+    - { interface: benchDoneIf,  block: rdyVldEnds,  direction: src, instance: uEndSnd,  port: sndDone, instancePort: done }
+    - { interface: benchDoneIf,  block: rdyVldEnds,  direction: src, instance: uEndRcv,  port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf,  block: rdyVldBench, direction: src, instance: uSnd,  port: sndDone, instancePort: done }
+    - { interface: benchDoneIf,  block: rdyVldBench, direction: src, instance: uRcv,  port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf,  block: rdyVldBench, direction: src, instance: uEnds, port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf,  block: rdyVldBench, direction: src, instance: uEnds, port: endsRcvDone, instancePort: rcvDone }

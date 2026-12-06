@@ -710,6 +710,12 @@ python3 test_bfm_backpressure_checks.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: rdy_vld BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_rdy_vld_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: registeredFifo frees a read slot on the clock after the read, as rdyVldFifo does"
 echo "------------------------------------------------------------------------"
 python3 test_registered_fifo.py || FAILED=1
@@ -1037,6 +1043,12 @@ echo ""
 echo "Test Suite ${idx}: uvm.json fails a run on UVM error reports and a missing or non-zero summary"
 echo "------------------------------------------------------------------------"
 python3 test_regr_rules_uvm.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: expect_exit and expect_lines decide a negative control's verdict"
+echo "------------------------------------------------------------------------"
+python3 test_regr_launcher_expect.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
