@@ -7,6 +7,7 @@ from pysrc.arch2codeHelper import printError, printWarning, warningAndErrorRepor
 from pysrc.textfileHelper import paramLineParser
 import os
 import importlib
+import subprocess
 from pysrc.renderer import renderer
 
 class newModule:
@@ -306,6 +307,30 @@ class newModule:
             hdlTop = tbTop
         return tbTop, hdlTop
 
+    def _gitSubdirs(self, prj, root):
+        # The scaffolded makefiles locate the project and the builder from
+        # `git rev-parse --show-toplevel`, so each needs its path below that
+        # top level. Returns (project subdir, builder subdir), '' for the top
+        # itself. A project outside any repository gets ('', None), so its
+        # makefiles keep the top-level spelling. The builder subdir is None when
+        # the builder is not inside the project's repository, because make
+        # cannot reach it from the git top level.
+        found = subprocess.run(['git', '-C', root, 'rev-parse', '--show-toplevel'],
+                               capture_output=True, text=True)
+        if found.returncode != 0:
+            return '', None
+        top = os.path.realpath(found.stdout.strip())
+
+        def subdir(path):
+            path = os.path.realpath(path)
+            if os.path.commonpath([top, path]) != top:
+                return None
+            if path == top:
+                return ''
+            return os.path.relpath(path, top)
+
+        return subdir(root), subdir(prj.config.getConfig('A2CROOT'))
+
     def scaffold_create(self, fileGenerationConfig, prj, args):
         # Write the project's user-owned build makefiles once. Each file is
         # emitted only if absent and is NEVER rewritten or deleted afterwards
@@ -326,6 +351,7 @@ class newModule:
         # fileMap entry; there is no schema flag. A firmware project additionally
         # needs the fw source dir and the BSP, which is not in the default set.
         hasFirmware = 'includeFW' in fileGenerationConfig['fileMap']
+        repoSubdir, a2cSubdir = self._gitSubdirs(prj, layout['root'])
 
         templateProg = processYaml.expandDirMacros(scaffoldConfig['template'])
         scaffoldRenderer = renderer(
@@ -359,6 +385,8 @@ class newModule:
                 'hdlTop': hdlTop,
                 'prjYaml': prjYaml,
                 'hasFirmware': hasFirmware,
+                'repoSubdir': repoSubdir,
+                'a2cSubdir': a2cSubdir,
             }
             vars = {'prj': prj.data, 'block': data, 'args': args}
             newFileContents = scaffoldRenderer.render('scaffold', vars)
