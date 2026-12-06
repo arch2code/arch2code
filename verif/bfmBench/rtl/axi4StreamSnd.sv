@@ -29,9 +29,9 @@ import axi4Stream_package::*;
 
     logic [AS_LANES-1:0] finished, pass;
 
-    axi4StreamSndLane #(.BENCH(BENCH), .STREAM(AS_LANE_A), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b0)) uLaneA (
+    axi4StreamSndLane #(.BENCH(BENCH), .STREAM(AS_LANE_A), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b0), .RESET_FAULT(1'b1)) uLaneA (
         .out(outA), .cyc, .finished(finished[AS_LANE_A]), .pass(pass[AS_LANE_A]), .clk, .rst_n);
-    axi4StreamSndLane #(.BENCH(BENCH), .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1)) uLaneB (
+    axi4StreamSndLane #(.BENCH(BENCH), .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1), .FAULTS(1'b1)) uLaneB (
         .out(outB), .cyc, .finished(finished[AS_LANE_B]), .pass(pass[AS_LANE_B]), .clk, .rst_n);
     axi4StreamSndLane #(.BENCH(BENCH), .STREAM(AS_LANE_N), .NO_BACKPRESSURE(1'b1), .HAS_USER(1'b0)) uLaneN (
         .out(outN), .cyc, .finished(finished[AS_LANE_N]), .pass(pass[AS_LANE_N]), .clk, .rst_n);

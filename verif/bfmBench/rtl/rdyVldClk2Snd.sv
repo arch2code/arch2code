@@ -34,8 +34,8 @@ import bfmBenchTypes_package::*;
 
     logic [RV_CLK2_LANES-1:0] finished, pass;
 
-    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.out(outA), .cyc, .finished(finished[0]), .pass(pass[0]), .clk, .rst_n);
-    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_B)) uLaneB (.out(outB), .cyc, .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_A), .RESET_FAULT(1'b1)) uLaneA (.out(outA), .cyc, .finished(finished[0]), .pass(pass[0]), .clk, .rst_n);
+    rdyVldSndLane #(.BENCH(BENCH), .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.out(outB), .cyc, .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
 
     benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
 

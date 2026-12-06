@@ -11,11 +11,12 @@ localparam int unsigned AS_LANE_N = 32'h0000_0002;  // Lane N, 64-bit TDATA, no 
 localparam int unsigned AS_LANES = 32'h0000_0003;  // Lanes in each axi4_stream chain
 localparam int unsigned AS_ID_BITS = 32'h0000_0004;  // TID and TDEST width
 localparam int unsigned AS_USER_BITS = 32'h0000_0008;  // TUSER width on lane B
+localparam int unsigned AS_DATA_A_BITS = 32'h0000_0028;  // TDATA width on lane A, five bytes
 
 // types
 typedef logic[AS_ID_BITS-1:0] asBit4T; //TID or TDEST field
 typedef logic[AS_USER_BITS-1:0] asBit8T; //TUSER field
-typedef logic[40-1:0] asBit40T; //40-bit TDATA field, five bytes
+typedef logic[AS_DATA_A_BITS-1:0] asBit40T; //40-bit TDATA field, five bytes
 
 // enums
 

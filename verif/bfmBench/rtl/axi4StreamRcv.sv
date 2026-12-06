@@ -31,7 +31,7 @@ import axi4Stream_package::*;
 
     axi4StreamRcvLane #(.BENCH(BENCH), .STREAM(AS_LANE_A), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b0)) uLaneA (
         .in(inA), .cyc, .interlock(1'b0), .finished(finished[AS_LANE_A]), .pass(pass[AS_LANE_A]), .clk, .rst_n);
-    axi4StreamRcvLane #(.BENCH(BENCH), .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1)) uLaneB (
+    axi4StreamRcvLane #(.BENCH(BENCH), .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1), .FAULTS(1'b1)) uLaneB (
         .in(inB), .cyc, .interlock(inA.tvalid), .finished(finished[AS_LANE_B]), .pass(pass[AS_LANE_B]), .clk, .rst_n);
     axi4StreamRcvLane #(.BENCH(BENCH), .STREAM(AS_LANE_N), .NO_BACKPRESSURE(1'b1), .HAS_USER(1'b0)) uLaneN (
         .in(inN), .cyc, .interlock(1'b0), .finished(finished[AS_LANE_N]), .pass(pass[AS_LANE_N]), .clk, .rst_n);

@@ -2,9 +2,12 @@
 
 // An endpoint's done report to the voter, shared by every interface type's
 // RTL sender and receiver. Once finished is high it pushes {pass, ran} and
-// holds push until ack, once. ran is 1 when +bench= selected BENCH; an
-// unselected endpoint's lanes finish at once, so it reports with ran 0.
-// hold withholds the report of a selected endpoint (oracle control G17).
+// holds push until ack. ran is 1 when +bench= selected BENCH; an unselected
+// endpoint's lanes finish at once, so it reports with ran 0. hold withholds
+// the report of a selected endpoint (oracle control G17). If pass falls after
+// a passing report, as when a request past the n-th arrives, it pushes a
+// second report with pass 0, and the voter fails the run on it. The data is
+// taken when push rises and held until the ack.
 module benchDoneReport
     import bfmBenchTypes_package::*;
 #(
@@ -26,18 +29,21 @@ module benchDoneReport
 
     `DFF_INST(logic, donePush)
     `DFF_INST(logic, doneSent)
+    `DFF_INST(logic, sentPass)
 
     always_comb begin
         n_donePush = donePush;
         n_doneSent = doneSent;
+        n_sentPass = sentPass;
         if (donePush && done.ack) begin
             n_donePush = 1'b0;
             n_doneSent = 1'b1;
-        end else if (finished && !doneSent && !donePush && !(ran && hold)) begin
+        end else if (!donePush && ((finished && !doneSent && !(ran && hold)) || (doneSent && sentPass && !pass))) begin
             n_donePush = 1'b1;
+            n_sentPass = pass;
         end
         done.push = donePush;
-        done.data = '{pass: benchBit1T'(pass), ran: benchBit1T'(ran)};
+        done.data = '{pass: benchBit1T'(sentPass), ran: benchBit1T'(ran)};
     end
 
 endmodule: benchDoneReport

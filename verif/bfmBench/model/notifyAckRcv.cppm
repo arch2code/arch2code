@@ -38,9 +38,9 @@ public:
     // block implementation members
 private:
     // One thread per lane, so each lane moves a request per clock against RTL.
-    void laneA(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inA, bfmBench_notifyAck_ns::NA_LANE_A, label("A"), finisher()); }
-    void laneB(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inB, bfmBench_notifyAck_ns::NA_LANE_B, label("B"), finisher()); }
-    void laneC(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inC, bfmBench_notifyAck_ns::NA_LANE_C, label("C"), finisher()); }
+    void laneA(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inA, bfmBench_notifyAck_ns::NA_LANE_A, true, label("A"), finisher()); }
+    void laneB(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inB, bfmBench_notifyAck_ns::NA_LANE_B, false, label("B"), finisher()); }
+    void laneC(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inC, bfmBench_notifyAck_ns::NA_LANE_C, false, label("C"), finisher()); }
     std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
     void report(void) { m_done.send(done, m_cfg.selected, bfmBench_notifyAck_ns::NA_LANES); }
     std::string label(const char *lane) const { return std::format("{}.in{}", name(), lane); }

@@ -26,6 +26,7 @@ inline constexpr uint32_t AS_LANE_N = 2;  // Lane N, 64-bit TDATA, no TUSER, bac
 inline constexpr uint32_t AS_LANES = 3;  // Lanes in each axi4_stream chain
 inline constexpr uint32_t AS_ID_BITS = 4;  // TID and TDEST width
 inline constexpr uint32_t AS_USER_BITS = 8;  // TUSER width on lane B
+inline constexpr uint32_t AS_DATA_A_BITS = 40;  // TDATA width on lane A, five bytes
 
 } // namespace bfmBench_axi4Stream_ns
 // GENERATED_CODE_END
@@ -52,7 +53,7 @@ struct asData40St {
 
     asData40St() {}
 
-    static constexpr uint16_t _bitWidth = 40;
+    static constexpr uint16_t _bitWidth = AS_DATA_A_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
     inline bool operator == (const asData40St & rhs) const {
@@ -327,12 +328,12 @@ inline void testRefUnpack(asUserSt &x, const sc_bv<asUserSt::_bitWidth> &packed_
 inline sc_bv<asData40St::_bitWidth> testRefPack(const asData40St &x)
 {
     sc_bv<asData40St::_bitWidth> packed_data;
-    packed_data.range(0+40-1, 0) = x.d;
+    packed_data.range(0+AS_DATA_A_BITS-1, 0) = x.d;
     return packed_data;
 }
 inline void testRefUnpack(asData40St &x, const sc_bv<asData40St::_bitWidth> &packed_data)
 {
-    x.d = (asBit40T) packed_data.range(0+40-1, 0).to_uint64();
+    x.d = (asBit40T) packed_data.range(0+AS_DATA_A_BITS-1, 0).to_uint64();
 }
 inline sc_bv<asIdSt::_bitWidth> testRefPack(const asIdSt &x)
 {

@@ -19,9 +19,11 @@ This plan lists what the `push_ack` BFMs (`push_ack_src_bfm`, `push_ack_dst_bfm`
 - `yaml/pushAck.yaml` declares three lanes on the shared payload structs: A carries 1 bit, B 37 bits and C 130 bits. Lane B carries the faults, and lane A the reset fault.
 - `rtl/ackLanes.sv` holds the sender, relay and receiver lanes that push_ack and notify_ack share. `model/ackLanes.h` holds the model side.
 - `+ack_mode=same|registered` sets how the RTL relay and receiver ack; registered is the default. `+out_same` tells an RTL relay that the peer on its output acks in the request's clock, as the src BFM does in T3.
-- Exact clocks. A request is due one clock after the previous transfer plus the sender's gap, and transfers on the first clock its receiver's pattern allows at or after that, one clock later against a registered ack. The RTL sender, relay input and receiver check it on every transfer. The RTL sender also checks that `ack` is never high without `push` (R5).
-- The model relay is cut-through: it pushes a request on before it acks it. So its input ack follows its output ack, and the RTL sender in T5 sees the timing of the RTL receiver behind the dst BFM.
-- A model send into a dst BFM is checked against the Q6 return points of the rdy_vld plan, except under `--delay` (P6).
+- Exact clocks. A request is due one clock after the previous transfer plus the sender's gap, and transfers on the first clock its receiver's pattern allows at or after that, one clock later against a registered ack. The RTL sender, relay input and receiver check it on every transfer.
+- Pin rules. Each RTL lane checks the pins its peer drives. The relay and receiver check R1 (no change between the falling and the rising edge), R3 (`push` and `data` held until the ack) and R8 on the request side. The sender and the relay output check R1 and R5 (`ack` high only with `push`) on the ack. These checks live in `rtl/ackLanes.sv`, which only the ack types use, so the T4 controls below prove them.
+- Under a stall pattern a request must meet a clock the pattern refuses at least once. This shows the pattern took effect.
+- The model relay is cut-through: it pushes a request on before it acks it. So its input ack follows its output ack, and the RTL sender in T5 sees the timing of the RTL receiver behind the dst BFM. The model relay exists only in this bench. Its timing does not match the RTL relay, which is a two-entry stage.
+- A model send into a dst BFM is checked against the Q6 return points of the rdy_vld plan, except under `--delay` (P6). Against a registered RTL ack it must also return after the first clock its request can be on the pins: the clock of the call, or the clock after the previous send returned, whichever is later.
 
 ## Topologies
 
@@ -38,7 +40,7 @@ Pass criterion 2. In T1 the src BFM acks in the request's first clock, so T1 run
 
 ## Test list
 
-Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows named `_same` run with `+ack_mode=same`. Every row passes.
+Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows named `_same` run with `+ack_mode=same`. Function rows pass. Oracle and misuse rows pass when the run prints their pinned lines and ends with the pinned exit status.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
@@ -52,24 +54,30 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G5 | Function | P1 | 10,000 requests per lane, random gaps and stalls | T0 to T5 | `g5_long` |
 | G6, PA4 | Function | P6 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
 | G7 | Function | P4 | Each model send into a dst BFM returns at a Q6 point, in a clock the RTL peer acks | T2, T3, T5 | every function row without `--delay` or `+no_rate` |
+| G7 | Oracle | P4 | Lane B receiver acks in the request's first clock under a registered `+ack_mode` (`+bad_same`): the model relay's return check and the receiver's exact-clock check fire | T2 | `g7_early_return` |
 | G11 | Function | P3 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
 | G18 | Function | P4 | Lanes B and C sent from one thread into a same-clock relay or receiver whose ack falls for a clock on a fresh request with data bit 0 clear | T3, T5 | `g18_pair` |
 | PA5, G13 | Function | P1, P4 | The RTL receiver or relay asserts R3 and R8 on the dst BFM's pins | T2, T3, T5 | every function row |
+| G3, G13 | Oracle | P1 | One request per lane (`+n=1`) meets no clock a 16-clock receiver or relay stall refuses: the stall check fires | T2; T4 | `g3_stall_unseen`; `g13_relay_stall_unseen` |
+| S4 | Oracle | P1, P2 | One RTL hop breaks a pin rule on lane B and the next hop's check fires: the sender lowers `push` from a falling edge (`+bad_r1`, relay R1); the relay drops its input ack after the sample point (`+bad_relay_lower`, sender R1); the relay lowers its output `push` from a falling edge (`+bad_relay_r1`, receiver R1); the receiver drops its ack after the sample point (`+bad_lower`, relay R1 and its refused-output check); the relay and the receiver raise `ack` once with no `push` (`+bad_r5`, sender and relay R5); the sender lowers `push` (`+bad_drop`) or changes `data` (`+bad_change`) while it waits (relay R3); the relay lowers its output `push` while it waits (`+bad_relay_drop`, receiver R3) | T4 | `r1_req`, `r1_relay_ack`, `r1_relay_req`, `r4_lower`, `r5_ack`, `r3_drop`, `r3_change`, `r3_relay_drop` |
 | PA6 | Misuse | P3 | RTL sender lowers (`+bad_drop`) or changes (`+bad_change`) lane B's request for one clock inside the model's call; the model receiver waits two clocks before that ack (`+sc_ack_wait`). Exactly one report, run passes | T1 | `r3_drop`, `r3_change` |
 | PA7 | Misuse | P4 | Lane B receiver lowers ack after the sample point once (`+bad_lower`): one break, run fails | T2 | `r4_lower`, `r4_lower_same` |
 | R13 | Misuse | P5 | Lane B ack interlocked with lane C push (`+bad_comb`, `+sc_pair`): the break names lane C's BFM | T3, T5 | `r13_comb` |
 | G15 | Oracle | P7 | Lane A sender raises push in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
-| G17 | Oracle | P1 | Lane B: a skipped request, an extra one, a duplicate, a corrupt one, a reorder, one idle clock, a withheld done report | skip and extra in T0, T1, T3, T4; the rest in T4; `g17_corrupt_model` in T1 | `g17_skip`, `g17_extra`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_nodone`, `g17_corrupt_model` |
+| G17 | Oracle | P1 | Lane B: a skipped request, an extra one, a duplicate, a corrupt one, a reorder, one idle clock, one idle clock too few (`+bad_early` with `+gap=alt`, the relay's early-transfer check), a withheld done report | skip and extra in T0, T1, T3, T4; the rest in T4; `g17_corrupt_model` in T1 | `g17_skip`, `g17_extra`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_early`, `g17_nodone`, `g17_corrupt_model` |
 | G9 | Function | P7 | Reset with a request outstanding: stalled behind the dst BFM, and inside a model call on the src BFM with the receiver away or polling | unit test | `unittest/test_push_ack_reset_probe.py` |
 
-T4's `g17_extra` exits 0. The extra request reaches each receiver two clocks after its done report, so the voter has already passed it. The row pins the four `BENCH_ERROR` lines, which the rules file turns into a failure in any function row.
+In T4's `g17_extra` the extra request reaches each receiver two clocks after its done report. The RTL done report then sends a second report with pass 0, and the voter fails the run on it.
+
+The RTL relay sends no done report, so `g13_relay_stall_unseen` exits 0. The rules file fails any function row on its `BENCH_ERROR` lines.
 
 ## Departures from the proposal
 
 - G17's dropped transfer is `+bad_skip` on the ack types, because `+bad_drop` is the R3 control, which drops the request pin and not a payload.
 - PA1's ack delays of 0, 1 and 3 clocks come from the receiver patterns: every clock (`g1_same`), every other clock, 16 clocks and random. No row sets one fixed delay per transfer.
 - G14 is n/a. The ack BFMs have no clock-paced notice.
-- G12 and S4 are not built for push_ack. They test shared code that the rdy_vld rows already cover.
+- G12 (a second clock) is not built for push_ack. The rdy_vld_clk2 rows do not cover it: the src BFM's `waitOfferPoint` path exists only in the ack BFMs. A push_ack lane on `clk2` needs its own sender, relay and receiver blocks and topologies, as rdy_vld_clk2 has, and is not built. That path is untested on a second clock.
+- S4 runs in T4 only, where every hop is RTL. The proposal's faults act on the RTL sender; the ack types add relay and receiver faults, because only the relay output drives the receiver's pins in T4.
 - `+out_same` and the per-row `+rcv_first` are bench options the proposal did not name. A relay needs the first to know which ack its output sees, and T4 needs the second because a registered ack moves the receiver's first transfer a clock later.
 - The model's return point is not checked under `--delay` (P6).
 

@@ -16,11 +16,12 @@ constants:
     AS_LANES:    { value: 3, desc: "Lanes in each axi4_stream chain" }
     AS_ID_BITS:  { value: 4, desc: "TID and TDEST width" }
     AS_USER_BITS: { value: 8, desc: "TUSER width on lane B" }
+    AS_DATA_A_BITS: { value: 40, desc: "TDATA width on lane A, five bytes" }
 
 types:
     asBit4T:  { width: AS_ID_BITS,   desc: "TID or TDEST field" }
     asBit8T:  { width: AS_USER_BITS, desc: "TUSER field" }
-    asBit40T: { width: 40, desc: "40-bit TDATA field, five bytes" }
+    asBit40T: { width: AS_DATA_A_BITS, desc: "40-bit TDATA field, five bytes" }
 
 structures:
     asData40St:

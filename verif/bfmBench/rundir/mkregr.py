@@ -213,7 +213,9 @@ T4 = {
         line(t4("uRelay") + "2?" + q(".uLaneB in: transfer 256 beyond the 256 expected, at clock 257: 1b68526812"), 2),
         line(t4("uRcv.uLaneB transfer 256 beyond the 256 expected, at clock 258: 1b68526812"), 1),
         line(t4("uEnds.uEndRcv.uLaneB transfer 256 beyond the 256 expected, at clock 258: 1b68526812"), 1),
-        line(q(f"BENCH_ERROR {VOTER}.rdyVld") + "(Ends)?" + q("RcvDone reported a failed check"), 4),
+        # The beat arrives while the done report is out: the report keeps pass
+        # 1, and a second report follows with pass 0.
+        line(q(f"BENCH_ERROR {VOTER}.rdyVld") + "(Ends)?" + q("RcvDone reported done twice"), 4),
         EXIT1]),
     "g17_dup": oracle("+bad_dup", t4_mismatch("0c613270e3")),
     "g17_corrupt": oracle("+bad_corrupt", t4_mismatch("0889338699")),
@@ -282,6 +284,10 @@ def model_rcv(bench, rcv, text, count):
 
 def voter_failed(prefix, kind, count):
     return line(q(f"BENCH_ERROR {VOTER}.{prefix}") + "(Ends)?" + q(f"{kind}Done reported a failed check"), count)
+
+
+def voter_twice(prefix, kind, count):
+    return line(q(f"BENCH_ERROR {VOTER}.{prefix}") + "(Ends)?" + q(f"{kind}Done reported done twice"), count)
 
 
 def lowered_once(path, total):
@@ -433,7 +439,7 @@ AS_T4 = {
                                         "118bf935a9c5e0d7b68526812"), 2),
         line(as_t4("u") + "(Ends\\.uEnd)?" + q("Rcv.uLaneB.uLane transfer 256 beyond the 256 expected, at clock 258: "
                                                "118bf935a9c5e0d7b68526812"), 2),
-        voter_failed("axi4Stream", "Rcv", 4),
+        voter_twice("axi4Stream", "Rcv", 4),
         EXIT1]),
     "g17_dup": oracle("+bad_dup", as_t4_mismatch("0932d09a6319f1d4c613270e3")),
     "g17_corrupt": oracle("+bad_corrupt", as_t4_mismatch("182bc7c130e2a4b4889338699")),
@@ -490,16 +496,32 @@ def ack_tables(prefix, bench, hdl, data):
     def t4(path):
         return q(f"{t4hdl}.{path}")
 
+    def hdlpath(block):
+        return f"tb.{bench}.u{block}.dut_hdl.{hdl}{block}_hdl_sv_wrapper.dut"
+
+    def t4_any(block, text, count):
+        """Lane B of both T4 chains: uSnd and uEnds.uEndSnd, uRelay and
+        uRelay2, uRcv and uEnds.uEndRcv."""
+        path = t4("uRelay") + "2?" if block == "Relay" else t4("u") + "(Ends\\.uEnd)?" + q(block)
+        return line(path + q(f".uLaneB {text}"), count)
+
+    def stopped(path, text):
+        """An R3 assertion on lane B of path stops the run."""
+        return [line(q("Assertion failed in ") + path + q(".uLaneB: BENCH_ERROR ") + ".*" + q(text), 1),
+                line("%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop", 1)]
+
     def extra(first_rcv, last_rcv):
         text = f"transfer 256 beyond the 256 expected: {b256}"
         return [model_rcv(bench, first_rcv, text, 1), model_rcv(bench, last_rcv, text, 3), EXIT1]
 
     def skip():
         # A notify_ack receiver cannot tell events apart: it waits for event
-        # 256 until the time limit.
+        # 256 until the time limit. Both senders report and no receiver does,
+        # which places the hang.
         rcv = [model_rcv(bench, r, f"transfer 128 is {b129}, expected {b128}", 1)
                for r in ("uRcv", "uEnds.uEndRcv")] if data else []
-        return rcv + [PREMATURE, EXIT1]
+        return rcv + [done_line(f"{prefix}SndDone", 1, 1, 1), done_line(f"{prefix}EndsSndDone", 1, 1, 1),
+                      line(q(f"DONE {VOTER}.{prefix}") + "(Ends)?" + q("RcvDone "), 0), PREMATURE, EXIT1]
 
     def mismatch(got):
         return [line(t4(f"uRcv.uLaneB transfer 128 is {got}, expected 0889338698"), 1),
@@ -548,6 +570,21 @@ def ack_tables(prefix, bench, hdl, data):
         **delays(),
         "r4_lower": lower("+bad_lower", 258),
         "r4_lower_same": lower("+ack_mode=same +bad_lower", 129),
+        # G7 control: lane B of the RTL receiver acks in the request's first
+        # clock although +ack_mode is registered, so the model relay's send
+        # returns a clock early.
+        "g7_early_return": oracle("+bad_same", [
+            line(q(f"BENCH_ERROR {hdlpath('Rcv')}.uLaneB transfer 0 at clock 1, before its due clock 2"), 1),
+            line(q(f"BENCH_ERROR tb.{bench}.uRelay.outB send returned at 52500 ps in clock 2, "
+                   "which the RTL peer does not accept"), 1),
+            voter_failed(prefix, "Rcv", 3),
+            EXIT1]),
+        # Control of the stall check: one request per lane meets no clock the
+        # 16-clock stall refuses.
+        "g3_stall_unseen": oracle("+n=1 +stall=long", [
+            line(q(f"BENCH_ERROR {hdlpath('Rcv')}.uLane") + "[ABC]" + q(" no request met a clock the stall pattern refuses"), 3),
+            voter_failed(prefix, "Rcv", 3),
+            EXIT1]),
     }
     t3 = {
         **both("g1"),
@@ -574,12 +611,62 @@ def ack_tables(prefix, bench, hdl, data):
         "g4_gap_same_rand": row(f"{CLK['same']} +gap=rand"),
         "g5_long": row(f"{reg} +gap=rand +stall=rand +no_rate", n=N_LONG),
         # The extra request reaches each receiver two clocks after its done
-        # report, so the voter passes it; the log rule bench_error fails a
-        # function row on these lines.
+        # report, so each receiver sends a second report with pass 0.
         "g17_extra": oracle(f"{reg} +bad_extra", [
-            line(t4("uRelay") + "2?" + q(f".uLaneB in: transfer 256 beyond the 256 expected, at clock 514: {w256}"), 2),
-            line(t4("u") + "(Ends\\.uEnd)?" + q(f"Rcv.uLaneB transfer 256 beyond the 256 expected, at clock 516: {w256}"), 2),
-            line(q(f"BENCH_ERROR {VOTER}.{prefix}"), 0)], exit_nonzero=False),
+            t4_any("Relay", f"in: transfer 256 beyond the 256 expected, at clock 514: {w256}", 2),
+            t4_any("Rcv", f"transfer 256 beyond the 256 expected, at clock 516: {w256}", 2),
+            voter_twice(prefix, "Rcv", 4),
+            line(q(f"BENCH_ERROR {VOTER}.{prefix}") + ".*" + q("reported a failed check"), 0),
+            EXIT1]),
+        "g17_early": oracle(f"{reg} +gap=alt +bad_early", [
+            t4_any("Snd", "transfer 128 at clock 385, expected clock 386", 2),
+            t4_any("Relay", "in: transfer 128 at clock 385, before its due clock 386", 2),
+            t4_any("Rcv", "transfer 128 at clock 387, before its due clock 388", 2),
+            voter_failed(prefix, "Snd", 2),
+            voter_failed(prefix, "Rcv", 4),
+            EXIT1]),
+        # Controls of the lane checks on the pins: each fault breaks a rule
+        # on one hop, and the next hop's check fires.
+        "r1_req": oracle(f"{reg} +bad_r1", [
+            t4_any("Relay", "R1: a pin changed between the falling edge and clock 257 (req 1->0 ack 0->0)", 2),
+            t4_any("Snd", "transfer 128 at clock 259, expected clock 258", 2),
+            t4_any("Rcv", "no transfer at clock 260, transfer 128 due at clock 260", 2),
+            voter_failed(prefix, "Snd", 2),
+            voter_failed(prefix, "Rcv", 4),
+            EXIT1]),
+        "r1_relay_ack": oracle(f"{reg} +bad_relay_lower", [
+            t4_any("Snd", "R1: ack changed between the falling edge and clock 258", 2),
+            t4_any("Relay", "in: no transfer at clock 258, transfer 128 due at clock 258", 2),
+            t4_any("Rcv", "no transfer at clock 260, transfer 128 due at clock 260", 2),
+            voter_failed(prefix, "Snd", 2),
+            voter_failed(prefix, "Rcv", 4),
+            EXIT1]),
+        "r1_relay_req": oracle(f"{reg} +bad_relay_r1", [
+            t4_any("Rcv", "R1: request or data changed between the falling edge and clock 259", 2),
+            voter_failed(prefix, "Rcv", 4),
+            EXIT1]),
+        "r4_lower": oracle(f"{reg} +bad_lower", [
+            t4_any("Relay", "R1: a pin changed between the falling edge and clock 260 (req 1->1 ack 1->0)", 2),
+            t4_any("Relay", "out: refused at clock 260 by a receiver that should not refuse", 2),
+            t4_any("Rcv", "no transfer at clock 260, transfer 128 due at clock 260", 2),
+            t4_any("Snd", "transfer 130 at clock 263, expected clock 262", 2),
+            voter_failed(prefix, "Snd", 2),
+            voter_failed(prefix, "Rcv", 4),
+            EXIT1]),
+        "r5_ack": oracle(f"{reg} +bad_r5", [
+            t4_any("Relay", "out: R5: ack high with no request at clock 1", 2),
+            t4_any("Snd", "R5: ack high with no request at clock 513", 2),
+            voter_twice(prefix, "Snd", 4),
+            EXIT1]),
+        "r3_drop": oracle(f"{reg} +bad_drop", stopped(t4("uRelay2"), "R3: request or data changed before the ack")),
+        "r3_relay_drop": oracle(f"{reg} +bad_relay_drop",
+                                stopped(t4("uEnds.uEndRcv"), "R3: request or data changed before the ack")),
+        # Control of the relay's stall check, as g3_stall_unseen in T2. The
+        # relay sends no done report, so the run exits 0 and the log rule
+        # bench_error fails a function row on these lines.
+        "g13_relay_stall_unseen": oracle(f"{reg} +n=1 +relay_stall=long", [
+            line(t4("uRelay") + "2?" + q(".uLane") + "[ABC]" + q(" no request met a clock the relay pattern refuses"), 6)],
+            exit_nonzero=False),
         "g17_idle": oracle(f"{reg} +bad_idle", [
             line(t4("uRelay") + "2?" + q(".uLaneB in: no transfer at clock 258, transfer 128 due at clock 258"), 2),
             line(t4("u") + "(Ends\\.uEnd)?" + q("Snd.uLaneB transfer 128 at clock 259, expected clock 258"), 2),
@@ -606,6 +693,7 @@ def ack_tables(prefix, bench, hdl, data):
         t4_["g17_dup"] = oracle(f"{reg} +bad_dup", mismatch("0c613270e3"))
         t4_["g17_corrupt"] = oracle(f"{reg} +bad_corrupt", mismatch("0889338699"))
         t4_["g17_reorder"] = oracle(f"{reg} +bad_reorder", mismatch("1d677263dc"))
+        t4_["r3_change"] = oracle(f"{reg} +bad_change", stopped(t4("uRelay2"), "R3: request or data changed before the ack"))
     else:
         t4_["g17_skip"] = oracle(f"{reg} +bad_skip", [
             line(t4("u") + "(Ends\\.uEnd)?" + q("Rcv.uLaneB no transfer at clock 514, transfer 255 due at clock 514"), 2),
@@ -627,8 +715,11 @@ def ack_tables(prefix, bench, hdl, data):
             model_rcv(bench, "uRcv", "transfer 128 is d:0x0889338699, expected d:0x0889338698", 1),
             line(q(f"BENCH_ERROR {VOTER}.{prefix}RcvDone reported a failed check"), 3),
             EXIT1])
-        t3["g18_pair"] = row("+sc_pair +ack_mode=same +rdy_mode=data")
-        t5["g18_pair"] = row("+sc_pair +ack_mode=same +rdy_mode=data")
+    # G18. A notify_ack ack cannot follow data, so its rows run the pair into
+    # a plain same-clock ack.
+    pair = "+sc_pair +ack_mode=same" + (" +rdy_mode=data" if data else "")
+    t3["g18_pair"] = row(pair)
+    t5["g18_pair"] = row(pair)
     return t0, t1, t2, t3, t4_, t5
 
 

@@ -15,7 +15,7 @@ This plan lists what the `axi4_stream` BFMs (`axi4_stream_src_bfm`, `axi4_stream
 
 - `yaml/axi4Stream.yaml` declares three lanes. A has 40-bit TDATA, 4-bit TID and TDEST, and no TUSER. B has 64-bit TDATA and an 8-bit TUSER, and carries the faults. N has 64-bit TDATA, no TUSER, and `backpressure: false`.
 - Beat k of a lane is the generator's payload for transfer k, cut into TDATA, TSTRB, TKEEP, TLAST, TID, TDEST and TUSER from bit 0 up. `model/axi4StreamLanes.h` builds it in C++. `rtl/axi4StreamLanes.sv` packs the same signals into one word and runs it through the rdy_vld lane modules of `rtl/rdyVldLanes.sv`, so every rdy_vld check, pattern and fault applies unchanged. A T1 model receiver passing every RTL beat proves the two packings agree.
-- The generator's first beats are all zeros, all ones and a walking one, then random. So TKEEP and TSTRB are null, full, and every other value, and TLAST is set on about half the beats. Every beat is checked in order with its TLAST, so every packet boundary is checked.
+- The generator's first beats are all zeros, all ones and a walking one, then random. So TKEEP and TSTRB are null, full, a walking one and random values, and TLAST is set on about half the random beats. Every beat is checked in order with its TLAST, so every packet boundary is checked.
 - The RTL lanes print the packed word, `{TUSER, TDEST, TID, TLAST, TKEEP, TSTRB, TDATA}`, in `XFER` and `BENCH_ERROR` lines, under the lane path `.uLane`.
 
 ## Topologies
@@ -62,11 +62,15 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Every r
 
 rdy_vld pairs lanes B and C. axi4_stream has no lane C, so `+sc_pair` pairs lanes B and A, and `+bad_comb` interlocks lane B's TREADY with lane A's TVALID.
 
+## BFM defects
+
+- AS5, multicycle. `axi4_stream_if.yaml` lists `multicycle_types` for the channel, but the multicycle constructor in `axi4_stream_channel.h` drops `multiCycleType_`, `pingpong_size_` and `trackerName_`. `make db` and `make gen` accept an axi4_stream interface with `multiCycleMode: fixed_size` and `maxTransferSize: 9`, and the generated model passes both values to that constructor. With lane B declared that way the bench builds, and its T0 and T1 runs pass as plain single-beat channels. A design that declares a multicycle axi4_stream gets no bursts and no error. The bench adds an AS5 multicycle row once the channel is fixed.
+
 ## Departures from the proposal
 
-- AS1 and AS2 use random beats instead of fixed packets of 1, 2 and 17 beats and named strobe patterns. TLAST, TKEEP and TSTRB take every value, so every packet length and strobe pattern the named cases list occurs within 256 beats, and each beat is checked whole.
+- AS1 and AS2 use generated beats instead of fixed packets of 1, 2 and 17 beats and named strobe patterns. The BFMs treat TLAST as one bit of each beat and build no packets, so a packet is only a run of beats that ends with TLAST high. The walking-one prefix gives one long packet at every seed: 51 beats on lane A and 81 on lanes B and N. The random beats set TLAST on about half of them, so the other packets are mostly short, and no row is sure to carry a 17-beat packet. Each beat is checked whole, TLAST included.
 - AS4 runs one bench with a bound and an unbound lane instead of two bench instances. It covers both cases in every topology, T0 to T5, where the proposal asked for T1 and T2.
-- AS5 multicycle is n/a. `axi4_stream_channel`'s multicycle constructor ignores its multicycle arguments, and the channel has no clocked send or receive, so there is no burst to test.
+- AS5 multicycle has no row. See BFM defects.
 - G12 (a second clock) is not built for axi4_stream. `rdy_vld_clk2` covers the shared clock handling, and the axi4_stream BFMs use the same clock helpers.
 - S4 (`+bad_r1`, `+bad_r2`, `+bad_r3`) is not built for axi4_stream. The rows would exercise the shared rdy_vld lane checks again with no new BFM behaviour.
 

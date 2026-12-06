@@ -34,6 +34,6 @@ import bfmBenchTypes_package::*;
     assign n_cyc = cyc + 32'd1;
 
     rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.in(inA), .out(outA), .cyc, .interlock(1'b0), .clk, .rst_n);
-    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_B)) uLaneB (.in(inB), .out(outB), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .out(outB), .cyc, .interlock(1'b0), .clk, .rst_n);
 
 endmodule: rdyVldClk2Relay

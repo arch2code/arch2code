@@ -38,12 +38,12 @@ public:
 private:
     // One thread per lane, so each lane moves a request per clock against RTL.
     // +sc_pair runs lanes B and C from one thread instead (G18, R13).
-    void laneA(void) { bfmBench::ackRelayLane<pay1St>(log_, m_cfg, inA, outA, bfmBench_pushAck_ns::PA_LANE_A, false, label("A")); }
-    void laneB(void) { bfmBench::ackRelayLane<pay37St>(log_, m_cfg, inB, outB, bfmBench_pushAck_ns::PA_LANE_B, true, label("B")); }
-    void laneC(void) { bfmBench::ackRelayLane<pay130St>(log_, m_cfg, inC, outC, bfmBench_pushAck_ns::PA_LANE_C, false, label("C")); }
+    void laneA(void) { bfmBench::ackRelayLane<pay1St>(log_, m_cfg, inA, outA, bfmBench_pushAck_ns::PA_LANE_A, true, false, label("A")); }
+    void laneB(void) { bfmBench::ackRelayLane<pay37St>(log_, m_cfg, inB, outB, bfmBench_pushAck_ns::PA_LANE_B, false, true, label("B")); }
+    void laneC(void) { bfmBench::ackRelayLane<pay130St>(log_, m_cfg, inC, outC, bfmBench_pushAck_ns::PA_LANE_C, false, false, label("C")); }
     void pairBC(void)
     {
-        bfmBench::ackRelayPair<pay37St, pay130St>(m_cfg, inB, outB, bfmBench_pushAck_ns::PA_LANE_B, inC, outC, bfmBench_pushAck_ns::PA_LANE_C);
+        bfmBench::ackRelayPair<pay37St, pay130St>(m_cfg, inB, outB, inC, outC);
     }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("push_ack");

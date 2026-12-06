@@ -42,9 +42,9 @@ endfunction
 // +rdy_mode other than data; lane N always) every transfer must land on the
 // clock its own gap pattern gives, from BENCH_FIRST_CLOCK: G2, G4, G16.
 //
-// Faults on lane A: +bad_reset_vld raises vld in reset, with this lane's own
-// R8 check off, so the next hop's check must catch it (G15). On lane B, at
-// transfer n/2: +bad_drop skips a payload and sends n-1, +bad_extra sends
+// Faults on a RESET_FAULT lane: +bad_reset_vld raises vld in reset, with this
+// lane's own R8 check off, so the next hop's check must catch it (G15). On a
+// FAULTS lane, at transfer n/2: +bad_drop skips a payload and sends n-1, +bad_extra sends
 // n+1, +bad_dup repeats one, +bad_corrupt flips bit 0, +bad_reorder swaps
 // two, +bad_idle adds an idle clock its pattern does not have (G17);
 // +bad_r1 flips data bit 0 on the falling edge for one clock, +bad_r3
@@ -56,7 +56,9 @@ module rdyVldSndLane
 #(
     parameter string BENCH = "",
     parameter int unsigned STREAM = 0,
-    parameter bit NO_BACKPRESSURE = 1'b0
+    parameter bit NO_BACKPRESSURE = 1'b0,
+    parameter bit FAULTS = 1'b0,
+    parameter bit RESET_FAULT = 1'b0
 ) (
     rdy_vld_if.src out,
     input benchCountT cyc,
@@ -67,7 +69,6 @@ module rdyVldSndLane
     `include "bfmBenchShared.svh"
 
     localparam int unsigned W = $bits(out.data);
-    localparam bit LANE_B = STREAM == RV_LANE_B;
 
     benchCfgT cfg;
     bit clockExact;
@@ -79,16 +80,16 @@ module rdyVldSndLane
         cfg = benchConfig(BENCH);
         clockExact = cfg.rateOn && (NO_BACKPRESSURE || (cfg.relayStall == BENCH_MODE_NONE && cfg.stall == BENCH_MODE_NONE
                                                         && rvRdyModeOf(cfg.rdyMode) != RV_RDY_DATA));
-        badResetVld = cfg.selected && STREAM == RV_LANE_A && $test$plusargs("bad_reset_vld");
-        badDrop     = cfg.selected && LANE_B && $test$plusargs("bad_drop");
-        badExtra    = cfg.selected && LANE_B && $test$plusargs("bad_extra");
-        badDup      = cfg.selected && LANE_B && $test$plusargs("bad_dup");
-        badCorrupt  = cfg.selected && LANE_B && $test$plusargs("bad_corrupt");
-        badReorder  = cfg.selected && LANE_B && $test$plusargs("bad_reorder");
-        badIdle     = cfg.selected && LANE_B && $test$plusargs("bad_idle");
-        badR1       = cfg.selected && LANE_B && $test$plusargs("bad_r1");
-        badR2       = cfg.selected && LANE_B && $test$plusargs("bad_r2");
-        badR3       = cfg.selected && LANE_B && $test$plusargs("bad_r3");
+        badResetVld = cfg.selected && RESET_FAULT && $test$plusargs("bad_reset_vld");
+        badDrop     = cfg.selected && FAULTS && $test$plusargs("bad_drop");
+        badExtra    = cfg.selected && FAULTS && $test$plusargs("bad_extra");
+        badDup      = cfg.selected && FAULTS && $test$plusargs("bad_dup");
+        badCorrupt  = cfg.selected && FAULTS && $test$plusargs("bad_corrupt");
+        badReorder  = cfg.selected && FAULTS && $test$plusargs("bad_reorder");
+        badIdle     = cfg.selected && FAULTS && $test$plusargs("bad_idle");
+        badR1       = cfg.selected && FAULTS && $test$plusargs("bad_r1");
+        badR2       = cfg.selected && FAULTS && $test$plusargs("bad_r2");
+        badR3       = cfg.selected && FAULTS && $test$plusargs("bad_r3");
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0) - (badDrop ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
@@ -236,11 +237,11 @@ endmodule: rdyVldSndLane
 // beat has transferred, so the first beat is due BEATS-1 clocks later; with a
 // gap pattern as well the clocks of a burst lane are not followed.
 //
-// Faults: +bad_lower drops lane B's ready after the sample point once, at
-// transfer n/2, from a falling-edge flop (RV7; it also breaks R1). +bad_stall
-// stalls lane N for RV_STALL_CLOCKS clocks at transfer n/2 (RV8).
-// +bad_comb lowers lane B's ready while interlock (lane C's vld) is high, an
-// interlock between ports (R13). +bad_nodone is in the block.
+// Faults: +bad_lower drops a FAULTS lane's ready after the sample point once,
+// at transfer n/2, from a falling-edge flop (RV7; it also breaks R1).
+// +bad_stall stalls lane N for RV_STALL_CLOCKS clocks at transfer n/2 (RV8).
+// +bad_comb lowers a FAULTS lane's ready while interlock (lane C's vld) is
+// high, an interlock between ports (R13). +bad_nodone is in the block.
 module rdyVldRcvLane
     import bfmBenchTypes_package::*;
     import rdyVld_package::*;
@@ -248,7 +249,8 @@ module rdyVldRcvLane
     parameter string BENCH = "",
     parameter int unsigned STREAM = 0,
     parameter bit NO_BACKPRESSURE = 1'b0,
-    parameter int unsigned BEATS = 1
+    parameter int unsigned BEATS = 1,
+    parameter bit FAULTS = 1'b0
 ) (
     rdy_vld_if.dst in,
     input benchCountT cyc,
@@ -260,7 +262,6 @@ module rdyVldRcvLane
     `include "bfmBenchShared.svh"
 
     localparam int unsigned W = $bits(in.data);
-    localparam bit LANE_B = STREAM == RV_LANE_B;
 
     benchCfgT cfg;
     int unsigned rdyMode;
@@ -276,9 +277,9 @@ module rdyVldRcvLane
                      && (cfg.gap == BENCH_MODE_NONE || cfg.stall == BENCH_MODE_NONE || NO_BACKPRESSURE)
                      && !(storeWait != '0 && cfg.gap != BENCH_MODE_NONE);
         checkR2  = cfg.stall != BENCH_MODE_NONE && rdyMode == RV_RDY_REG && !NO_BACKPRESSURE;
-        badLower = cfg.selected && LANE_B && $test$plusargs("bad_lower");
+        badLower = cfg.selected && FAULTS && $test$plusargs("bad_lower");
         badStall = cfg.selected && NO_BACKPRESSURE && $test$plusargs("bad_stall");
-        badComb  = cfg.selected && LANE_B && $test$plusargs("bad_comb");
+        badComb  = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         label = $sformatf("%m");
     end
 
@@ -427,15 +428,16 @@ endmodule: rdyVldRcvLane
 // pattern vld must be seen high with ready low at least once (R2, RV6, G13).
 // Either port passing its n-th transfer is an error.
 //
-// Fault: +bad_comb lowers lane B's input ready while interlock (lane C's
-// input vld) is high, an interlock between ports (R13).
+// Fault: +bad_comb lowers a FAULTS lane's input ready while interlock (lane
+// C's input vld) is high, an interlock between ports (R13).
 module rdyVldRelayLane
     import bfmBenchTypes_package::*;
     import rdyVld_package::*;
 #(
     parameter string BENCH = "",
     parameter int unsigned STREAM = 0,
-    parameter bit NO_BACKPRESSURE = 1'b0
+    parameter bit NO_BACKPRESSURE = 1'b0,
+    parameter bit FAULTS = 1'b0
 ) (
     rdy_vld_if.dst in,
     rdy_vld_if.src out,
@@ -446,7 +448,6 @@ module rdyVldRelayLane
     `include "bfmBenchShared.svh"
 
     localparam int unsigned W = $bits(in.data);
-    localparam bit LANE_B = STREAM == RV_LANE_B;
 
     benchCfgT cfg;
     int unsigned rdyMode;
@@ -459,7 +460,7 @@ module rdyVldRelayLane
         clockExact = cfg.rateOn && cfg.stall == BENCH_MODE_NONE && rvRdyModeOf(cfg.rdyMode) != RV_RDY_DATA
                      && (cfg.gap == BENCH_MODE_NONE || cfg.relayStall == BENCH_MODE_NONE || NO_BACKPRESSURE);
         checkR2 = cfg.relayStall != BENCH_MODE_NONE && rdyMode == RV_RDY_REG && !NO_BACKPRESSURE;
-        badComb = cfg.selected && LANE_B && $test$plusargs("bad_comb");
+        badComb = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         label = $sformatf("%m");
     end
 

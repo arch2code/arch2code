@@ -35,7 +35,7 @@ import bfmBenchTypes_package::*;
     logic [RV_LANES-1:0] finished, pass;
 
     rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.in(inA), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_A]), .pass(pass[RV_LANE_A]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_B)) uLaneB (.in(inB), .cyc, .interlock(inC.vld), .finished(finished[RV_LANE_B]), .pass(pass[RV_LANE_B]), .clk, .rst_n);
+    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .cyc, .interlock(inC.vld), .finished(finished[RV_LANE_B]), .pass(pass[RV_LANE_B]), .clk, .rst_n);
     rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_C)) uLaneC (.in(inC), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_C]), .pass(pass[RV_LANE_C]), .clk, .rst_n);
     rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_N), .NO_BACKPRESSURE(1'b1)) uLaneN (.in(inN), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_N]), .pass(pass[RV_LANE_N]), .clk, .rst_n);
     rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_M1)) uLaneM1 (.in(inM1), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_M1]), .pass(pass[RV_LANE_M1]), .clk, .rst_n);

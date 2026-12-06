@@ -35,7 +35,7 @@ import bfmBenchTypes_package::*;
     logic [RV_CLK2_LANES-1:0] finished, pass;
 
     rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.in(inA), .cyc, .interlock(1'b0), .finished(finished[0]), .pass(pass[0]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_B)) uLaneB (.in(inB), .cyc, .interlock(1'b0), .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
+    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .cyc, .interlock(1'b0), .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
 
     // Oracle control G17: +bad_nodone withholds the done report.
     bit noDone;
