@@ -15,6 +15,10 @@
 //   +stall=<mode>     RTL receiver ready pattern, one value per clock
 //                     mode: none (default), alt, long or rand
 //   +rdy_mode=<m>     how an RTL relay or receiver drives ready; per type
+//   +ack_mode=<m>     ack types: registered (default) or same-clock ack
+//                     from an RTL relay or receiver; +out_same tells an RTL
+//                     relay its output's peer acks in the request's clock.
+//                     See rtl/ackLanes.sv
 //   +rcv_first=<n>    the clock of an RTL receiver's first transfer with
 //                     ideal peers, default BENCH_FIRST_CLOCK; set per
 //                     topology, since each hop adds a clock

@@ -7,6 +7,9 @@ include:
     - bfmBenchTypes.yaml
     - rdyVld.yaml
     - rdyVldClk2.yaml
+    - axi4Stream.yaml
+    - pushAck.yaml
+    - notifyAck.yaml
 
 blocks:
     bfmBench:
@@ -22,6 +25,9 @@ blocks:
 instances:
     uRdyVld:     { container: bfmBench, instanceType: rdyVldBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uRdyVldClk2: { container: bfmBench, instanceType: rdyVldClk2Bench, clocks: { clk2: clk2 }, resets: { rst2_n: rst2_n } }
+    uAxi4Stream: { container: bfmBench, instanceType: axi4StreamBench, clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uPushAck:    { container: bfmBench, instanceType: pushAckBench,    clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uNotifyAck:  { container: bfmBench, instanceType: notifyAckBench,  clocks: { clk: clk },   resets: { rst_n: rst_n } }
 
 connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldSndDone,     instancePort: sndDone }
@@ -30,3 +36,15 @@ connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldEndsRcvDone, instancePort: endsRcvDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVldClk2, port: rdyVldClk2SndDone, instancePort: sndDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVldClk2, port: rdyVldClk2RcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxi4Stream, port: axi4StreamSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxi4Stream, port: axi4StreamRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxi4Stream, port: axi4StreamEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxi4Stream, port: axi4StreamEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPushAck, port: pushAckSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPushAck, port: pushAckRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPushAck, port: pushAckEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uPushAck, port: pushAckEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uNotifyAck, port: notifyAckSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uNotifyAck, port: notifyAckRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uNotifyAck, port: notifyAckEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uNotifyAck, port: notifyAckEndsRcvDone, instancePort: endsRcvDone }

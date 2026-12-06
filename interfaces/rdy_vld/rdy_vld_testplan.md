@@ -28,7 +28,7 @@ The bench has a shared part and one part per interface type.
 
 - Shared: the seeded generator, the run options and the done report. The generator keys each payload by (stream, ID, transfer index), so request and response streams and per-ID AXI order fit the same key. C++ is `model/bfmBenchShared.h`, SystemVerilog is `rtl/bfmBenchShared.svh` and `rtl/bfmBenchShared.sv`. Global constants live in `yaml/bfmBenchTypes.yaml`; the SV package and the C++ module both read them from there.
 - Per type: `yaml/rdyVld.yaml` (lanes, constants), `rtl/rdyVldLanes.sv` and `model/rdyVldLanes.h`.
-- `+bench=<name>` selects one bench per run: `rdy_vld` or `rdy_vld_clk2`. Every other bench sends nothing and reports done at once with `ran 0`, and only the selected bench reads the other plusargs. A new type adds a YAML include, an instance under `bfmBench`, its done connections to `uVoter` and a bench name.
+- `+bench=<name>` selects one bench per run: `rdy_vld`, `rdy_vld_clk2`, `axi4_stream`, `push_ack` or `notify_ack`. Every other bench sends nothing and reports done at once with `ran 0`, and only the selected bench reads the other plusargs. A new type adds a YAML include, an instance under `bfmBench`, its done connections to `uVoter` and a bench name.
 - The voter `uVoter` logs `DONE <port> pass <p> ran <r>` per endpoint. It fails the run when a selected endpoint fails, when no endpoint ran, when an endpoint reports twice, and when `+delayed` and `--delay` do not come together. It ends the run `BENCH_DRAIN_NS` (500 ns) after the last report.
 - Every receiver, model or RTL, keeps reading after the n-th beat and fails on any further one. The RTL relay fails when either port passes its n-th transfer.
 - An RTL endpoint prints `XFER <port> <clock> <data>` per transfer and `RATE` at its last. The clock counts edges after reset release, so the first edge that can transfer is clock 1.
@@ -105,7 +105,7 @@ Test names are regression paths under `/hdl_tests/<bench>/<topology>/`, `/model_
 
 - `regr_bfmBench.json` runs function rows on seeds 1, 2 and 3. A random sweep: `regrLauncher.py -j8 regr_bfmBench.json --attr run.seed=random --count 20 --labels function`. The launcher's random seeds are hex, and both generators read `+seed=0x...`.
 - Each row gets one `--scTimeLimit`: n x 80 ns + 5 us, 25 us for 256 beats and 805 us for 10,000. A lost beat or a missing report ends the run as premature.
-- Clean bench build (`make clean`, then `make -j16 all VL_DUT=1`): about 25 s wall. Full regression, 228 runs at `-j16`: about 2 s wall.
+- Clean bench build with all five benches (`make clean`, then the regression's `make -j8 all VL_DUT=1`): about 65 s wall. Full regression, 799 runs at `-j16`: about 5 s wall.
 
 ## Rows not built
 

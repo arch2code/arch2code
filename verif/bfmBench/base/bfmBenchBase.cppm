@@ -30,6 +30,30 @@ public:
     push_ack_out< doneSt > rdyVldClk2SndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > rdyVldClk2RcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axi4StreamSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axi4StreamRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axi4StreamEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axi4StreamEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > pushAckSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > pushAckRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > pushAckEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > pushAckEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > notifyAckSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > notifyAckRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > notifyAckEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > notifyAckEndsRcvDone;
 
 
     bfmBenchBase(std::string name, const char * variant) :
@@ -39,6 +63,18 @@ public:
         ,rdyVldEndsRcvDone("rdyVldEndsRcvDone")
         ,rdyVldClk2SndDone("rdyVldClk2SndDone")
         ,rdyVldClk2RcvDone("rdyVldClk2RcvDone")
+        ,axi4StreamSndDone("axi4StreamSndDone")
+        ,axi4StreamRcvDone("axi4StreamRcvDone")
+        ,axi4StreamEndsSndDone("axi4StreamEndsSndDone")
+        ,axi4StreamEndsRcvDone("axi4StreamEndsRcvDone")
+        ,pushAckSndDone("pushAckSndDone")
+        ,pushAckRcvDone("pushAckRcvDone")
+        ,pushAckEndsSndDone("pushAckEndsSndDone")
+        ,pushAckEndsRcvDone("pushAckEndsRcvDone")
+        ,notifyAckSndDone("notifyAckSndDone")
+        ,notifyAckRcvDone("notifyAckRcvDone")
+        ,notifyAckEndsSndDone("notifyAckEndsSndDone")
+        ,notifyAckEndsRcvDone("notifyAckEndsRcvDone")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -48,6 +84,18 @@ public:
         rdyVldEndsRcvDone->setTimed(nsec, mode);
         rdyVldClk2SndDone->setTimed(nsec, mode);
         rdyVldClk2RcvDone->setTimed(nsec, mode);
+        axi4StreamSndDone->setTimed(nsec, mode);
+        axi4StreamRcvDone->setTimed(nsec, mode);
+        axi4StreamEndsSndDone->setTimed(nsec, mode);
+        axi4StreamEndsRcvDone->setTimed(nsec, mode);
+        pushAckSndDone->setTimed(nsec, mode);
+        pushAckRcvDone->setTimed(nsec, mode);
+        pushAckEndsSndDone->setTimed(nsec, mode);
+        pushAckEndsRcvDone->setTimed(nsec, mode);
+        notifyAckSndDone->setTimed(nsec, mode);
+        notifyAckRcvDone->setTimed(nsec, mode);
+        notifyAckEndsSndDone->setTimed(nsec, mode);
+        notifyAckEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -58,6 +106,18 @@ public:
         rdyVldEndsRcvDone->setLogging(verbosity);
         rdyVldClk2SndDone->setLogging(verbosity);
         rdyVldClk2RcvDone->setLogging(verbosity);
+        axi4StreamSndDone->setLogging(verbosity);
+        axi4StreamRcvDone->setLogging(verbosity);
+        axi4StreamEndsSndDone->setLogging(verbosity);
+        axi4StreamEndsRcvDone->setLogging(verbosity);
+        pushAckSndDone->setLogging(verbosity);
+        pushAckRcvDone->setLogging(verbosity);
+        pushAckEndsSndDone->setLogging(verbosity);
+        pushAckEndsRcvDone->setLogging(verbosity);
+        notifyAckSndDone->setLogging(verbosity);
+        notifyAckRcvDone->setLogging(verbosity);
+        notifyAckEndsSndDone->setLogging(verbosity);
+        notifyAckEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchInverted : public virtual blockPortBase
@@ -76,6 +136,30 @@ public:
     push_ack_in< doneSt > rdyVldClk2SndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > rdyVldClk2RcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axi4StreamSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axi4StreamRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axi4StreamEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axi4StreamEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > pushAckSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > pushAckRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > pushAckEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > pushAckEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > notifyAckSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > notifyAckRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > notifyAckEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > notifyAckEndsRcvDone;
 
 
     bfmBenchInverted(std::string name) :
@@ -85,6 +169,18 @@ public:
         ,rdyVldEndsRcvDone(("rdyVldEndsRcvDone"+name).c_str())
         ,rdyVldClk2SndDone(("rdyVldClk2SndDone"+name).c_str())
         ,rdyVldClk2RcvDone(("rdyVldClk2RcvDone"+name).c_str())
+        ,axi4StreamSndDone(("axi4StreamSndDone"+name).c_str())
+        ,axi4StreamRcvDone(("axi4StreamRcvDone"+name).c_str())
+        ,axi4StreamEndsSndDone(("axi4StreamEndsSndDone"+name).c_str())
+        ,axi4StreamEndsRcvDone(("axi4StreamEndsRcvDone"+name).c_str())
+        ,pushAckSndDone(("pushAckSndDone"+name).c_str())
+        ,pushAckRcvDone(("pushAckRcvDone"+name).c_str())
+        ,pushAckEndsSndDone(("pushAckEndsSndDone"+name).c_str())
+        ,pushAckEndsRcvDone(("pushAckEndsRcvDone"+name).c_str())
+        ,notifyAckSndDone(("notifyAckSndDone"+name).c_str())
+        ,notifyAckRcvDone(("notifyAckRcvDone"+name).c_str())
+        ,notifyAckEndsSndDone(("notifyAckEndsSndDone"+name).c_str())
+        ,notifyAckEndsRcvDone(("notifyAckEndsRcvDone"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -94,6 +190,18 @@ public:
         rdyVldEndsRcvDone->setTimed(nsec, mode);
         rdyVldClk2SndDone->setTimed(nsec, mode);
         rdyVldClk2RcvDone->setTimed(nsec, mode);
+        axi4StreamSndDone->setTimed(nsec, mode);
+        axi4StreamRcvDone->setTimed(nsec, mode);
+        axi4StreamEndsSndDone->setTimed(nsec, mode);
+        axi4StreamEndsRcvDone->setTimed(nsec, mode);
+        pushAckSndDone->setTimed(nsec, mode);
+        pushAckRcvDone->setTimed(nsec, mode);
+        pushAckEndsSndDone->setTimed(nsec, mode);
+        pushAckEndsRcvDone->setTimed(nsec, mode);
+        notifyAckSndDone->setTimed(nsec, mode);
+        notifyAckRcvDone->setTimed(nsec, mode);
+        notifyAckEndsSndDone->setTimed(nsec, mode);
+        notifyAckEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -104,6 +212,18 @@ public:
         rdyVldEndsRcvDone->setLogging(verbosity);
         rdyVldClk2SndDone->setLogging(verbosity);
         rdyVldClk2RcvDone->setLogging(verbosity);
+        axi4StreamSndDone->setLogging(verbosity);
+        axi4StreamRcvDone->setLogging(verbosity);
+        axi4StreamEndsSndDone->setLogging(verbosity);
+        axi4StreamEndsRcvDone->setLogging(verbosity);
+        pushAckSndDone->setLogging(verbosity);
+        pushAckRcvDone->setLogging(verbosity);
+        pushAckEndsSndDone->setLogging(verbosity);
+        pushAckEndsRcvDone->setLogging(verbosity);
+        notifyAckSndDone->setLogging(verbosity);
+        notifyAckRcvDone->setLogging(verbosity);
+        notifyAckEndsSndDone->setLogging(verbosity);
+        notifyAckEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchChannels
@@ -122,6 +242,30 @@ public:
     push_ack_channel< doneSt > rdyVldClk2SndDone;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > rdyVldClk2RcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axi4StreamSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axi4StreamRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axi4StreamEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axi4StreamEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > pushAckSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > pushAckRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > pushAckEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > pushAckEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > notifyAckSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > notifyAckRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > notifyAckEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > notifyAckEndsRcvDone;
 
 
     bfmBenchChannels(std::string name, std::string srcName) :
@@ -131,6 +275,18 @@ public:
     ,rdyVldEndsRcvDone(("rdyVldEndsRcvDone"+name).c_str(), srcName)
     ,rdyVldClk2SndDone(("rdyVldClk2SndDone"+name).c_str(), srcName)
     ,rdyVldClk2RcvDone(("rdyVldClk2RcvDone"+name).c_str(), srcName)
+    ,axi4StreamSndDone(("axi4StreamSndDone"+name).c_str(), srcName)
+    ,axi4StreamRcvDone(("axi4StreamRcvDone"+name).c_str(), srcName)
+    ,axi4StreamEndsSndDone(("axi4StreamEndsSndDone"+name).c_str(), srcName)
+    ,axi4StreamEndsRcvDone(("axi4StreamEndsRcvDone"+name).c_str(), srcName)
+    ,pushAckSndDone(("pushAckSndDone"+name).c_str(), srcName)
+    ,pushAckRcvDone(("pushAckRcvDone"+name).c_str(), srcName)
+    ,pushAckEndsSndDone(("pushAckEndsSndDone"+name).c_str(), srcName)
+    ,pushAckEndsRcvDone(("pushAckEndsRcvDone"+name).c_str(), srcName)
+    ,notifyAckSndDone(("notifyAckSndDone"+name).c_str(), srcName)
+    ,notifyAckRcvDone(("notifyAckRcvDone"+name).c_str(), srcName)
+    ,notifyAckEndsSndDone(("notifyAckEndsSndDone"+name).c_str(), srcName)
+    ,notifyAckEndsRcvDone(("notifyAckEndsRcvDone"+name).c_str(), srcName)
     {};
     void bind( bfmBenchBase *a, bfmBenchInverted *b)
     {
@@ -146,6 +302,30 @@ public:
         b->rdyVldClk2SndDone( rdyVldClk2SndDone );
         a->rdyVldClk2RcvDone( rdyVldClk2RcvDone );
         b->rdyVldClk2RcvDone( rdyVldClk2RcvDone );
+        a->axi4StreamSndDone( axi4StreamSndDone );
+        b->axi4StreamSndDone( axi4StreamSndDone );
+        a->axi4StreamRcvDone( axi4StreamRcvDone );
+        b->axi4StreamRcvDone( axi4StreamRcvDone );
+        a->axi4StreamEndsSndDone( axi4StreamEndsSndDone );
+        b->axi4StreamEndsSndDone( axi4StreamEndsSndDone );
+        a->axi4StreamEndsRcvDone( axi4StreamEndsRcvDone );
+        b->axi4StreamEndsRcvDone( axi4StreamEndsRcvDone );
+        a->pushAckSndDone( pushAckSndDone );
+        b->pushAckSndDone( pushAckSndDone );
+        a->pushAckRcvDone( pushAckRcvDone );
+        b->pushAckRcvDone( pushAckRcvDone );
+        a->pushAckEndsSndDone( pushAckEndsSndDone );
+        b->pushAckEndsSndDone( pushAckEndsSndDone );
+        a->pushAckEndsRcvDone( pushAckEndsRcvDone );
+        b->pushAckEndsRcvDone( pushAckEndsRcvDone );
+        a->notifyAckSndDone( notifyAckSndDone );
+        b->notifyAckSndDone( notifyAckSndDone );
+        a->notifyAckRcvDone( notifyAckRcvDone );
+        b->notifyAckRcvDone( notifyAckRcvDone );
+        a->notifyAckEndsSndDone( notifyAckEndsSndDone );
+        b->notifyAckEndsSndDone( notifyAckEndsSndDone );
+        a->notifyAckEndsRcvDone( notifyAckEndsRcvDone );
+        b->notifyAckEndsRcvDone( notifyAckEndsRcvDone );
     };
 };
 

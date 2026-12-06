@@ -12,7 +12,8 @@ sweep of the function rows:
 
 Each row gets one --scTimeLimit sized from its transfer count, so a lost beat
 or a missing done report ends the run with "Premature end of test detected"
-instead of the launcher's timeout. Plan: interfaces/rdy_vld/rdy_vld_testplan.md.
+instead of the launcher's timeout. Plans: interfaces/<type>/<type>_testplan.md
+for rdy_vld, axi4_stream, push_ack and notify_ack.
 """
 
 import json
@@ -266,6 +267,385 @@ CLK2_T3 = {"g1": row(), "g13_relay_stall_alt": row("+relay_stall=alt"), "delay7"
 CLK2_T4 = {"g1": row(), "g3_stall_rand": row("+stall=rand"), "g4_gap_rand": row("+gap=rand"),
            "g13_relay_stall_rand": row("+relay_stall=rand")}
 
+# The T4 arguments of an ack type per ack mode. With a registered ack the
+# first request reaches the RTL receiver a clock later.
+CLK = {"same": "+ack_mode=same +rcv_first=2", "registered": "+rcv_first=3"}
+
+
+def bfm_line(path, text, count):
+    return line(q(f"{path}:{text}"), count)
+
+
+def model_rcv(bench, rcv, text, count):
+    return line(q(f"BENCH_ERROR tb.{bench}.{rcv}.inB {text}"), count)
+
+
+def voter_failed(prefix, kind, count):
+    return line(q(f"BENCH_ERROR {VOTER}.{prefix}") + "(Ends)?" + q(f"{kind}Done reported a failed check"), count)
+
+
+def lowered_once(path, total):
+    """The +bad_lower or R13 contract check on a dst BFM of an ack type: the
+    run then ends on a failed check or a hang, so the first line prints once."""
+    return [bfm_line(path, f"{LOWERED} at ", 1), bfm_line(path, f"{LOWERED}, {total} clock edges in total", 1)]
+
+
+def dropped(path, fault):
+    """PA6 and its notify_ack twin: the RTL sender drops (+bad_drop) or
+    changes (+bad_change) lane B's request n/2 in the clock after the src BFM
+    took it. The check only logs, so the run passes."""
+    return oracle(f"+{fault} +sc_ack_wait +no_rate", [
+        bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed at ", 1),
+        bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed, "
+                 "1 clock edges in total", 1)], exit_nonzero=False, kind="misuse")
+
+
+# axi4_stream. Beat k of lane B at seed 1 printed by the model; the RTL lanes
+# print the packed word {tuser, tdest, tid, tlast, tkeep, tstrb, tdata}.
+AS = "bfmBench.uAxi4Stream"
+AS_HDL = {
+    "T3": f"tb.{AS}.uRelay.dut_hdl.axi4StreamRelay_hdl_sv_wrapper.dut",
+    "T4": f"tb.{AS}.dut_hdl.axi4StreamBench_hdl_sv_wrapper.dut",
+}
+AS_B128 = ("tdata:d:0x0e2a4b4889338698 tstrb:00010011 tkeep:01111100 tid:id:0xe tlast:false tdest:dest:0x5 "
+           "tuser:user:0xc1")
+AS_B129 = ("tdata:d:0xac16981d677263dc tstrb:10001001 tkeep:10011010 tid:id:0x0 tlast:false tdest:dest:0x2 "
+           "tuser:user:0x67")
+AS_B256 = ("tdata:d:0x9c5e0d7b68526812 tstrb:01011010 tkeep:10010011 tid:id:0xf tlast:true tdest:dest:0x5 "
+           "tuser:user:0x8c")
+AS_W128 = "182bc7c130e2a4b4889338698"
+
+
+def as_extra(first_rcv, last_rcv):
+    text = f"transfer 256 beyond the 256 expected: {AS_B256}"
+    return [model_rcv(AS, first_rcv, text, 1), model_rcv(AS, last_rcv, text, 3), EXIT1]
+
+
+def as_drop():
+    return [model_rcv(AS, r, f"transfer 128 is {AS_B129}, expected {AS_B128}", 1)
+            for r in ("uRcv", "uEnds.uEndRcv")] + [PREMATURE, EXIT1]
+
+
+def as_t4(path):
+    return q(f"{AS_HDL['T4']}.{path}")
+
+
+def as_t4_mismatch(got):
+    return [line(as_t4(f"uRcv.uLaneB.uLane transfer 128 is {got}, expected {AS_W128}"), 1),
+            line(as_t4(f"uEnds.uEndRcv.uLaneB.uLane transfer 128 is {got}, expected {AS_W128}"), 1),
+            voter_failed("axi4Stream", "Rcv", 4), EXIT1]
+
+
+def as_r13(port, ports):
+    """R13 on the axi4_stream relay: lane B's TREADY follows lane A's TVALID."""
+    return oracle("+bad_comb +sc_pair +no_rate", [
+        line(q(f"tb.{AS}.{port}.inB_bfm_inst:{LOWERED} at ") + ".*"
+             + q(f"BFM ports that drove a pin from then to the edge: {ports}"), 3),
+        bfm_line(f"tb.{AS}.{port}.inB_bfm_inst", f"{LOWERED}, 256 clock edges in total", 1),
+        EXIT1], kind="misuse")
+
+
+def as_g14(bfm):
+    return oracle("+sc_paced +no_rate", [
+        line(q(f"{AS}.{bfm}_bfm_inst:") + ".*" + q("the model came back exactly one clock after each of 32 transfers"), 1)],
+        exit_nonzero=False, kind="misuse")
+
+
+AS_T0 = {
+    "g1": row(),
+    "g5_long": row(n=N_LONG),
+    "g17_extra": oracle("+bad_extra", as_extra("uRcv", "uEnds.uEndRcv")),
+    "g17_drop": oracle("+bad_drop", as_drop()),
+}
+
+AS_T1 = {
+    "g1": row(),
+    **patterns("gap", "g4_gap"),
+    "g5_long": G5,
+    "g11_poll": row("+sc_poll"),
+    **delays(),
+    "rv9_pause": oracle("+sc_pause", [
+        bfm_line(f"tb.{AS}.uSnd.outN_bfm_inst", "SystemC stalled a backpressure: false producer at ", 1),
+        bfm_line(f"tb.{AS}.uSnd.outN_bfm_inst", "SystemC stalled a backpressure: false producer, 3 clock edges in total", 1),
+        line(q(
+            f"BENCH_ERROR tb.{AS}.uRcv.inN transfer 8 is tdata:d:0x0000000000000200 tstrb:00000000 tkeep:00000000 "
+            "tid:id:0x0 tlast:false tdest:dest:0x0, expected tdata:d:0x0000000000000040 tstrb:00000000 "
+            "tkeep:00000000 tid:id:0x0 tlast:false tdest:dest:0x0"), 1),
+        PREMATURE, EXIT1], kind="misuse"),
+    "g17_corrupt_model": oracle("+bad_corrupt", [
+        model_rcv(AS, "uRcv", f"transfer 128 is {AS_B128.replace('8698', '8699')}, expected {AS_B128}", 1),
+        line(q(f"BENCH_ERROR {VOTER}.axi4StreamRcvDone reported a failed check"), 3),
+        EXIT1]),
+    "g17_extra": oracle("+bad_extra", as_extra("uEnds.uEndRcv", "uRcv")),
+    "g17_drop": oracle("+bad_drop", as_drop()),
+}
+
+AS_T2 = {
+    "g1": row(),
+    **patterns("stall", "g3_stall"),
+    "g5_long": G5,
+    "rv1_comb": row("+rdy_mode=comb"),
+    **delays(),
+    "rv7_lower": oracle("+bad_lower", [
+        bfm_line(f"tb.{AS}.uRcv.inB_bfm_inst", f"{LOWERED} at ", 3),
+        bfm_line(f"tb.{AS}.uRcv.inB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
+        EXIT1], kind="misuse"),
+    "rv8_stall": oracle("+bad_stall", [
+        bfm_line(f"tb.{AS}.uRcv.inN_bfm_inst", "HDL stalled a backpressure: false interface at ", 1),
+        bfm_line(f"tb.{AS}.uRcv.inN_bfm_inst", "HDL stalled a backpressure: false interface, 3 clock edges in total", 1)],
+        exit_nonzero=False, kind="misuse"),
+}
+
+AS_T3 = {
+    "g1": row(),
+    **patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": G5,
+    "g11_poll": row("+sc_poll"),
+    "g18_pair": row("+sc_pair +rdy_mode=data"),
+    **delays(),
+    "r13_comb": as_r13("uRelay", f"tb.{AS}.uRelay.inA_bfm_inst on tb.{AS}.axi4StreamRelay_sndRelayA"),
+    "g14_paced": as_g14("uRelay.outA"),
+    "g17_extra": oracle("+bad_extra", [
+        line(q(f"BENCH_ERROR {AS_HDL['T3']}.uLaneB.uLane in: transfer 256 beyond the 256 expected, at clock 257: "
+               "118bf935a9c5e0d7b68526812"), 1),
+        *as_extra("uEnds.uEndRcv", "uRcv")]),
+    "g17_drop": oracle("+bad_drop", [
+        line(q(f"BENCH_ERROR {AS_HDL['T3']}.uLaneB.uLane in: ready at clock 256 with no beat offered, "
+               "transfer 255 due at clock 256"), 1),
+        *as_drop()]),
+}
+
+AS_T4 = {
+    "g1": row(),
+    **patterns("stall", "g3_stall"),
+    **patterns("gap", "g4_gap"),
+    **patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": G5,
+    "rv1_comb": row("+rdy_mode=comb"),
+    "g17_drop": oracle("+bad_drop", [
+        line(as_t4(f"uRcv.uLaneB.uLane transfer 128 is 0ce409a89ac16981d677263dc, expected {AS_W128}"), 1),
+        line(as_t4(f"uEnds.uEndRcv.uLaneB.uLane transfer 128 is 0ce409a89ac16981d677263dc, expected {AS_W128}"), 1),
+        line(as_t4("uRelay") + "2?" + q(".uLaneB.uLane in: ready at clock 256 with no beat offered, "
+                                        "transfer 255 due at clock 256"), 2),
+        PREMATURE, EXIT1]),
+    "g17_extra": oracle("+bad_extra", [
+        line(as_t4("uRelay") + "2?" + q(".uLaneB.uLane in: transfer 256 beyond the 256 expected, at clock 257: "
+                                        "118bf935a9c5e0d7b68526812"), 2),
+        line(as_t4("u") + "(Ends\\.uEnd)?" + q("Rcv.uLaneB.uLane transfer 256 beyond the 256 expected, at clock 258: "
+                                               "118bf935a9c5e0d7b68526812"), 2),
+        voter_failed("axi4Stream", "Rcv", 4),
+        EXIT1]),
+    "g17_dup": oracle("+bad_dup", as_t4_mismatch("0932d09a6319f1d4c613270e3")),
+    "g17_corrupt": oracle("+bad_corrupt", as_t4_mismatch("182bc7c130e2a4b4889338699")),
+    "g17_reorder": oracle("+bad_reorder", as_t4_mismatch("0ce409a89ac16981d677263dc")),
+    "g17_idle": oracle("+bad_idle", [
+        line(as_t4("uRelay") + "2?" + q(".uLaneB.uLane in: ready at clock 129 with no beat offered, "
+                                        "transfer 128 due at clock 129"), 2),
+        line(as_t4("u") + "(Ends\\.uEnd)?" + q("Snd.uLaneB.uLane transfer 128 at clock 130, expected clock 129"), 2),
+        line(as_t4("u") + "(Ends\\.uEnd)?" + q("Rcv.uLaneB.uLane ready at clock 130 with no beat offered, "
+                                               "transfer 128 due at clock 130"), 2),
+        voter_failed("axi4Stream", "Snd", 2),
+        voter_failed("axi4Stream", "Rcv", 4),
+        EXIT1]),
+    "g17_nodone": oracle("+bad_nodone", [
+        done_line("axi4StreamSndDone", 1, 1, 1),
+        done_line("axi4StreamEndsSndDone", 1, 1, 1),
+        line(q(f"DONE {VOTER}.axi4StreamRcvDone "), 0),
+        line(q(f"DONE {VOTER}.axi4StreamEndsRcvDone "), 0),
+        PREMATURE, EXIT1]),
+    "r8_reset_vld": oracle("+bad_reset_vld", [
+        line(q("Assertion failed in ") + as_t4("uRelay") + "2?" + q(".uLaneA.uLane: BENCH_ERROR ") + ".*"
+             + q("R8: vld high in reset"), 1),
+        line("%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+}
+
+AS_T5 = {
+    "g1": row(),
+    **patterns("stall", "g3_stall"),
+    **patterns("gap", "g4_gap"),
+    "g5_long": G5,
+    "g18_pair": row("+sc_pair +rdy_mode=data"),
+    **delays(),
+    "r13_comb": as_r13("uEnds", f"tb.{AS}.uEnds.outB_bfm_inst on tb.{AS}.axi4StreamRelay_endsRelayB, "
+                                f"tb.{AS}.uEnds.outN_bfm_inst on tb.{AS}.axi4StreamRelay_endsRelayN, "
+                                f"tb.{AS}.uEnds.inA_bfm_inst on tb.{AS}.axi4StreamEnds_relayEndsA"),
+    "g14_paced": as_g14("uEnds.inA"),
+}
+
+
+# push_ack and notify_ack share the bench shape, lanes A, B and C, and the
+# lane modules of ackLanes.sv. A notify_ack lane carries no data: its model
+# prints "event" and its RTL lanes print 0. Rows marked same run the RTL
+# relay and receiver with a same-clock ack (G2, PA3, PA8, NA5); the rest use
+# the registered ack, the reference (PA9).
+def ack_tables(prefix, bench, hdl, data):
+    """The T0 to T5 rows of push_ack (data true) or notify_ack (data false)."""
+    t4hdl = f"tb.{bench}.dut_hdl.{hdl}Bench_hdl_sv_wrapper.dut"
+    t3hdl = f"tb.{bench}.uRelay.dut_hdl.{hdl}Relay_hdl_sv_wrapper.dut"
+    b128 = "d:0x0889338698" if data else "event"
+    b129 = "d:0x1d677263dc" if data else "event"
+    b256 = "d:0x1b68526812" if data else "event"
+    w256 = "1b68526812" if data else "0"
+
+    def t4(path):
+        return q(f"{t4hdl}.{path}")
+
+    def extra(first_rcv, last_rcv):
+        text = f"transfer 256 beyond the 256 expected: {b256}"
+        return [model_rcv(bench, first_rcv, text, 1), model_rcv(bench, last_rcv, text, 3), EXIT1]
+
+    def skip():
+        # A notify_ack receiver cannot tell events apart: it waits for event
+        # 256 until the time limit.
+        rcv = [model_rcv(bench, r, f"transfer 128 is {b129}, expected {b128}", 1)
+               for r in ("uRcv", "uEnds.uEndRcv")] if data else []
+        return rcv + [PREMATURE, EXIT1]
+
+    def mismatch(got):
+        return [line(t4(f"uRcv.uLaneB transfer 128 is {got}, expected 0889338698"), 1),
+                line(t4(f"uEnds.uEndRcv.uLaneB transfer 128 is {got}, expected 0889338698"), 1),
+                voter_failed(prefix, "Rcv", 4), EXIT1]
+
+    def r13(port, ports):
+        return oracle("+bad_comb +sc_pair +no_rate", [
+            line(q(f"tb.{bench}.{port}.inB_bfm_inst:{LOWERED} at ") + ".*"
+                 + q(f"BFM ports that drove a pin from then to the edge: {ports}"), 3),
+            bfm_line(f"tb.{bench}.{port}.inB_bfm_inst", f"{LOWERED}, 256 clock edges in total", 1),
+            EXIT1], kind="misuse")
+
+    def lower(args, clock):
+        return oracle(args, [
+            *lowered_once(f"tb.{bench}.uRcv.inB_bfm_inst", 1),
+            line(q(f"BENCH_ERROR tb.{bench}.uRcv.dut_hdl.{hdl}Rcv_hdl_sv_wrapper.dut.uLaneB no transfer at clock "
+                   f"{clock}, transfer 128 due at clock {clock}"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.{prefix}RcvDone reported a failed check"), 3),
+            EXIT1], kind="misuse")
+
+    def both(name, args=""):
+        return {name: row(args), f"{name}_same": row(f"+ack_mode=same {args}".strip())}
+
+    t0 = {
+        "g1": row(),
+        "g5_long": row(n=N_LONG),
+        "g17_extra": oracle("+bad_extra", extra("uRcv", "uEnds.uEndRcv")),
+        "g17_skip": oracle("+bad_skip", skip()),
+    }
+    t1 = {
+        "g1": row(),
+        **patterns("gap", "g4_gap"),
+        "g5_long": G5,
+        "g11_poll": row("+sc_poll"),
+        **delays(),
+        "r3_drop": dropped(f"tb.{bench}.uSnd.outB_bfm_inst", "bad_drop"),
+        "g17_extra": oracle("+bad_extra", extra("uEnds.uEndRcv", "uRcv")),
+        "g17_skip": oracle("+bad_skip", skip()),
+    }
+    t2 = {
+        **both("g1"),
+        **patterns("stall", "g3_stall"),
+        **{f"g3_stall_same_{m}": row(f"+ack_mode=same +stall={m}") for m in ("alt", "rand")},
+        "g5_long": G5,
+        **delays(),
+        "r4_lower": lower("+bad_lower", 258),
+        "r4_lower_same": lower("+ack_mode=same +bad_lower", 129),
+    }
+    t3 = {
+        **both("g1"),
+        **patterns("relay_stall", "g13_relay_stall"),
+        "g5_long": G5,
+        "g11_poll": row("+sc_poll"),
+        **delays(),
+        "r13_comb": r13("uRelay", f"tb.{bench}.uRelay.inC_bfm_inst on tb.{bench}.{hdl}Relay_sndRelayC"),
+        "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR {t3hdl}.uLaneB in: transfer 256 beyond the 256 expected, at clock 514: {w256}"), 1),
+            *extra("uEnds.uEndRcv", "uRcv")]),
+        "g17_skip": oracle("+bad_skip", [
+            line(q(f"BENCH_ERROR {t3hdl}.uLaneB in: no transfer at clock 512, transfer 255 due at clock 512"), 1),
+            *skip()]),
+    }
+    reg = CLK["registered"]
+    t4_ = {
+        "g1": row(reg),
+        "g1_same": row(CLK["same"]),
+        **{f"{pre}_{m}": row(f"{reg} +{arg}={m}")
+           for arg, pre in (("stall", "g3_stall"), ("gap", "g4_gap"), ("relay_stall", "g13_relay_stall"))
+           for m in ("alt", "long", "rand")},
+        "g3_stall_same_rand": row(f"{CLK['same']} +stall=rand"),
+        "g4_gap_same_rand": row(f"{CLK['same']} +gap=rand"),
+        "g5_long": row(f"{reg} +gap=rand +stall=rand +no_rate", n=N_LONG),
+        # The extra request reaches each receiver two clocks after its done
+        # report, so the voter passes it; the log rule bench_error fails a
+        # function row on these lines.
+        "g17_extra": oracle(f"{reg} +bad_extra", [
+            line(t4("uRelay") + "2?" + q(f".uLaneB in: transfer 256 beyond the 256 expected, at clock 514: {w256}"), 2),
+            line(t4("u") + "(Ends\\.uEnd)?" + q(f"Rcv.uLaneB transfer 256 beyond the 256 expected, at clock 516: {w256}"), 2),
+            line(q(f"BENCH_ERROR {VOTER}.{prefix}"), 0)], exit_nonzero=False),
+        "g17_idle": oracle(f"{reg} +bad_idle", [
+            line(t4("uRelay") + "2?" + q(".uLaneB in: no transfer at clock 258, transfer 128 due at clock 258"), 2),
+            line(t4("u") + "(Ends\\.uEnd)?" + q("Snd.uLaneB transfer 128 at clock 259, expected clock 258"), 2),
+            line(t4("u") + "(Ends\\.uEnd)?" + q("Rcv.uLaneB no transfer at clock 260, transfer 128 due at clock 260"), 2),
+            voter_failed(prefix, "Snd", 2),
+            voter_failed(prefix, "Rcv", 4),
+            EXIT1]),
+        "g17_nodone": oracle(f"{reg} +bad_nodone", [
+            done_line(f"{prefix}SndDone", 1, 1, 1),
+            done_line(f"{prefix}EndsSndDone", 1, 1, 1),
+            line(q(f"DONE {VOTER}.{prefix}RcvDone "), 0),
+            line(q(f"DONE {VOTER}.{prefix}EndsRcvDone "), 0),
+            PREMATURE, EXIT1]),
+        "r8_reset_vld": oracle(f"{reg} +bad_reset_vld", [
+            line(q("Assertion failed in ") + t4("uRelay") + "2?" + q(".uLaneA: BENCH_ERROR ") + ".*"
+                 + q("R8: request high in reset"), 1),
+            line("%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+    }
+    if data:
+        t4_["g17_skip"] = oracle(f"{reg} +bad_skip", [
+            line(t4("u") + "(Ends\\.uEnd)?" + q("Rcv.uLaneB transfer 128 is 1d677263dc, expected 0889338698"), 2),
+            line(t4("uRelay") + "2?" + q(".uLaneB in: no transfer at clock 512, transfer 255 due at clock 512"), 2),
+            PREMATURE, EXIT1])
+        t4_["g17_dup"] = oracle(f"{reg} +bad_dup", mismatch("0c613270e3"))
+        t4_["g17_corrupt"] = oracle(f"{reg} +bad_corrupt", mismatch("0889338699"))
+        t4_["g17_reorder"] = oracle(f"{reg} +bad_reorder", mismatch("1d677263dc"))
+    else:
+        t4_["g17_skip"] = oracle(f"{reg} +bad_skip", [
+            line(t4("u") + "(Ends\\.uEnd)?" + q("Rcv.uLaneB no transfer at clock 514, transfer 255 due at clock 514"), 2),
+            line(t4("uRelay") + "2?" + q(".uLaneB in: no transfer at clock 512, transfer 255 due at clock 512"), 2),
+            PREMATURE, EXIT1])
+    t5 = {
+        **both("g1"),
+        **patterns("stall", "g3_stall"),
+        **patterns("gap", "g4_gap"),
+        "g5_long": G5,
+        **delays(),
+        "r13_comb": r13("uEnds", f"tb.{bench}.uEnds.outA_bfm_inst on tb.{bench}.{hdl}Relay_endsRelayA, "
+                                 f"tb.{bench}.uEnds.outB_bfm_inst on tb.{bench}.{hdl}Relay_endsRelayB, "
+                                 f"tb.{bench}.uEnds.inC_bfm_inst on tb.{bench}.{hdl}Ends_relayEndsC"),
+    }
+    if not data:
+        # BFM defect: notify_ack_channel::setExternalEvent() stores the event
+        # in m_channel_notify_event_ptr, but notify() notifies only its own
+        # m_channel_notify_event, so a reader that waits on the shared event
+        # for isActive() never wakes. Pinned on the hang until it is fixed.
+        t1["g11_poll"] = oracle("+sc_poll", [PREMATURE, EXIT1], kind="defect")
+        t3["g11_poll"] = oracle("+sc_poll", [
+            line(q(f"BENCH_ERROR {t3hdl}.uLaneA out: refused at clock 3 by a receiver that should not refuse"), 1),
+            PREMATURE, EXIT1], kind="defect")
+    if data:
+        t1["r3_change"] = dropped(f"tb.{bench}.uSnd.outB_bfm_inst", "bad_change")
+        t1["g17_corrupt_model"] = oracle("+bad_corrupt", [
+            model_rcv(bench, "uRcv", "transfer 128 is d:0x0889338699, expected d:0x0889338698", 1),
+            line(q(f"BENCH_ERROR {VOTER}.{prefix}RcvDone reported a failed check"), 3),
+            EXIT1])
+        t3["g18_pair"] = row("+sc_pair +ack_mode=same +rdy_mode=data")
+        t5["g18_pair"] = row("+sc_pair +ack_mode=same +rdy_mode=data")
+    return t0, t1, t2, t3, t4_, t5
+
+
+PA = "bfmBench.uPushAck"
+NA = "bfmBench.uNotifyAck"
+PA_T0, PA_T1, PA_T2, PA_T3, PA_T4, PA_T5 = ack_tables("pushAck", PA, "pushAck", True)
+NA_T0, NA_T1, NA_T2, NA_T3, NA_T4, NA_T5 = ack_tables("notifyAck", NA, "notifyAck", False)
+
 SELECTOR = {
     "no_bench": oracle("", [
         line(q("BENCH_ERROR no endpoint ran: +bench= names no bench"), 3), EXIT1]),
@@ -299,6 +679,9 @@ regr = {
             "labels+": ["mdl"],
             "rdy_vld": bench("rdy_vld", {"T0": ("", T0)}),
             "rdy_vld_clk2": bench("rdy_vld_clk2", {"T0": ("", {"g1": row()})}),
+            "axi4_stream": bench("axi4_stream", {"T0": ("", AS_T0)}),
+            "push_ack": bench("push_ack", {"T0": ("", PA_T0)}),
+            "notify_ack": bench("notify_ack", {"T0": ("", NA_T0)}),
         },
         "hdl_tests": {
             "labels+": ["hdl"],
@@ -314,6 +697,30 @@ regr = {
                 "T2": (f"--vlInst {CLK2}.uRcv", CLK2_T2),
                 "T3": (f"--vlInst {CLK2}.uRelay", CLK2_T3),
                 "T4": (f"--vlInst {CLK2} +rcv_first=2", CLK2_T4),
+            }),
+            "axi4_stream": bench("axi4_stream", {
+                "T1": (f"--vlInst {AS}.uSnd", AS_T1),
+                "T2": (f"--vlInst {AS}.uRcv", AS_T2),
+                "T3": (f"--vlInst {AS}.uRelay", AS_T3),
+                "T4": (f"--vlInst {AS} +rcv_first=2", AS_T4),
+                "T5": (f"--vlInst {AS}.uEnds +rcv_first=2", AS_T5),
+            }),
+            # T1 runs the model relay's ack same-clock, as T4's same rows run
+            # the RTL relay's, so the RTL sender's clocks match (pass
+            # criterion 2). T3's RTL relay sees a same-clock ack from the BFM.
+            "push_ack": bench("push_ack", {
+                "T1": (f"--vlInst {PA}.uSnd +ack_mode=same", PA_T1),
+                "T2": (f"--vlInst {PA}.uRcv", PA_T2),
+                "T3": (f"--vlInst {PA}.uRelay +out_same", PA_T3),
+                "T4": (f"--vlInst {PA}", PA_T4),
+                "T5": (f"--vlInst {PA}.uEnds", PA_T5),
+            }),
+            "notify_ack": bench("notify_ack", {
+                "T1": (f"--vlInst {NA}.uSnd +ack_mode=same", NA_T1),
+                "T2": (f"--vlInst {NA}.uRcv", NA_T2),
+                "T3": (f"--vlInst {NA}.uRelay +out_same", NA_T3),
+                "T4": (f"--vlInst {NA}", NA_T4),
+                "T5": (f"--vlInst {NA}.uEnds", NA_T5),
             }),
         },
     },

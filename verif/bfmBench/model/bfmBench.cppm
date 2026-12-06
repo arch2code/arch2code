@@ -15,6 +15,9 @@ export module bfmBench.block;
 import bfmBench.base;
 import bfmBench_rdyVldBench.base;
 import bfmBench_rdyVldClk2Bench.base;
+import bfmBench_axi4StreamBench.base;
+import bfmBench_pushAckBench.base;
+import bfmBench_notifyAckBench.base;
 import bfmBench_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
@@ -30,6 +33,9 @@ public:
     //instances contained in block
     std::shared_ptr<rdyVldBenchBase> uRdyVld;
     std::shared_ptr<rdyVldClk2BenchBase> uRdyVldClk2;
+    std::shared_ptr<axi4StreamBenchBase> uAxi4Stream;
+    std::shared_ptr<pushAckBenchBase> uPushAck;
+    std::shared_ptr<notifyAckBenchBase> uNotifyAck;
 
     bfmBench(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
     ~bfmBench() override = default;
@@ -58,6 +64,9 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
         ,bfmBenchBase(name(), variant)
         ,uRdyVld(std::dynamic_pointer_cast<rdyVldBenchBase>(instanceFactory::createInstance(name(), "uRdyVld", "rdyVldBench", "", "bfmBench")))
         ,uRdyVldClk2(std::dynamic_pointer_cast<rdyVldClk2BenchBase>(instanceFactory::createInstance(name(), "uRdyVldClk2", "rdyVldClk2Bench", "", "bfmBench")))
+        ,uAxi4Stream(std::dynamic_pointer_cast<axi4StreamBenchBase>(instanceFactory::createInstance(name(), "uAxi4Stream", "axi4StreamBench", "", "bfmBench")))
+        ,uPushAck(std::dynamic_pointer_cast<pushAckBenchBase>(instanceFactory::createInstance(name(), "uPushAck", "pushAckBench", "", "bfmBench")))
+        ,uNotifyAck(std::dynamic_pointer_cast<notifyAckBenchBase>(instanceFactory::createInstance(name(), "uNotifyAck", "notifyAckBench", "", "bfmBench")))
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
@@ -68,6 +77,18 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
     uRdyVld->endsRcvDone(rdyVldEndsRcvDone);
     uRdyVldClk2->sndDone(rdyVldClk2SndDone);
     uRdyVldClk2->rcvDone(rdyVldClk2RcvDone);
+    uAxi4Stream->sndDone(axi4StreamSndDone);
+    uAxi4Stream->rcvDone(axi4StreamRcvDone);
+    uAxi4Stream->endsSndDone(axi4StreamEndsSndDone);
+    uAxi4Stream->endsRcvDone(axi4StreamEndsRcvDone);
+    uPushAck->sndDone(pushAckSndDone);
+    uPushAck->rcvDone(pushAckRcvDone);
+    uPushAck->endsSndDone(pushAckEndsSndDone);
+    uPushAck->endsRcvDone(pushAckEndsRcvDone);
+    uNotifyAck->sndDone(notifyAckSndDone);
+    uNotifyAck->rcvDone(notifyAckRcvDone);
+    uNotifyAck->endsSndDone(notifyAckEndsSndDone);
+    uNotifyAck->endsRcvDone(notifyAckEndsRcvDone);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

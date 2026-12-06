@@ -1,0 +1,235 @@
+#ifndef AXI4STREAMSND_HDL_SC_WRAPPER_H_
+#define AXI4STREAMSND_HDL_SC_WRAPPER_H_
+
+// GENERATED_CODE_PARAM --block=axi4StreamSnd
+// GENERATED_CODE_BEGIN --template=module_hdl_sc_wrapper --section=preamble
+#include "systemc.h"
+#include "blockBase.h"
+import bfmBench_axi4StreamSnd.base;
+
+// A non-templated wrapper names its RTL top concretely, so it includes the
+// simulator's DUT header directly.
+#if defined(VCS_DUT)
+#include "axi4StreamSnd_hdl_sv_wrapper.h"
+#elif defined(XCELIUM_DUT)
+#include "axi4StreamSnd_hdl_sv_wrapper_xcelium.h"
+#else
+#include "Vaxi4StreamSnd_hdl_sv_wrapper.h"
+#endif
+// GENERATED_CODE_END
+
+// GENERATED_CODE_BEGIN --template=module_hdl_sc_wrapper --section=hdl_sc_wrapper_class
+
+#ifdef VERILATOR
+#include "verilated_vcd_c.h"
+#endif
+import bfmBench_axi4Stream;
+using namespace bfmBench_axi4Stream_ns;
+import bfmBench_bfmBenchTypes;
+using namespace bfmBench_bfmBenchTypes_ns;
+#include "axi4_stream_bfm.h"
+#include "push_ack_bfm.h"
+
+#include "socketSync.h"
+// Time-0 levels of the generated clocks and resets. The 4-state simulators
+// start the clocks low with the resets asserted, so no flop sees a clock edge
+// at time 0 while its reset is X; Verilator keeps a rising clock edge and a
+// reset negedge at time 0, which its 2-state flops need to be reset then.
+#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#define A2C_HDL_CLOCK_START false
+#define A2C_HDL_RESET_BORN false
+#else
+#define A2C_HDL_CLOCK_START true
+#define A2C_HDL_RESET_BORN true
+#endif
+class axi4StreamSnd_hdl_sc_wrapper: public sc_module, public blockBase, public axi4StreamSndBase {
+
+public:
+
+#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+    axi4StreamSnd_hdl_sv_wrapper *dut_hdl;
+#else
+    Vaxi4StreamSnd_hdl_sv_wrapper *dut_hdl;
+#endif
+
+    sc_signal<bool> clk;
+
+    axi4_stream_src_bfm<asData40St, asIdSt, asDestSt, sc_bv<40>, sc_bv<4>, sc_bv<4>, sc_bv<5>, sc_bv<5>, bool> outA_bfm_inst;
+    axi4_stream_src_bfm<pay64St, asIdSt, asDestSt, sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>, sc_bv<8>, asUserSt> outB_bfm_inst;
+    axi4_stream_src_bfm<pay64St, asIdSt, asDestSt, sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>, bool> outN_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> done_bfm_inst;
+
+    SC_HAS_PROCESS (axi4StreamSnd_hdl_sc_wrapper);
+
+    axi4StreamSnd_hdl_sc_wrapper(sc_module_name modulename, const char *variant, blockBaseMode bbMode) :
+        sc_module(modulename),
+        blockBase("axi4StreamSnd_hdl_sc_wrapper", name(), bbMode),
+        axi4StreamSndBase(name(), variant),
+        clk("clk"),
+        outA_bfm_inst("outA_bfm_inst"),
+        outB_bfm_inst("outB_bfm_inst"),
+        outN_bfm_inst("outN_bfm_inst"),
+        done_bfm_inst("done_bfm_inst"),
+        rst_n("rst_n", A2C_HDL_RESET_BORN),
+        clk_half_(sc_time(10, SC_NS) / 2)
+    {
+#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+        dut_hdl = new axi4StreamSnd_hdl_sv_wrapper("dut_hdl");
+#else
+        dut_hdl = new Vaxi4StreamSnd_hdl_sv_wrapper("dut_hdl");
+#endif
+
+        dut_hdl->outA_tvalid(outA_hdl_inst.tvalid);
+        dut_hdl->outA_tready(outA_hdl_inst.tready);
+        dut_hdl->outA_tdata(outA_hdl_inst.tdata);
+        dut_hdl->outA_tstrb(outA_hdl_inst.tstrb);
+        dut_hdl->outA_tkeep(outA_hdl_inst.tkeep);
+        dut_hdl->outA_tlast(outA_hdl_inst.tlast);
+        dut_hdl->outA_tid(outA_hdl_inst.tid);
+        dut_hdl->outA_tdest(outA_hdl_inst.tdest);
+        dut_hdl->outA_tuser(outA_hdl_inst.tuser);
+        dut_hdl->outB_tvalid(outB_hdl_inst.tvalid);
+        dut_hdl->outB_tready(outB_hdl_inst.tready);
+        dut_hdl->outB_tdata(outB_hdl_inst.tdata);
+        dut_hdl->outB_tstrb(outB_hdl_inst.tstrb);
+        dut_hdl->outB_tkeep(outB_hdl_inst.tkeep);
+        dut_hdl->outB_tlast(outB_hdl_inst.tlast);
+        dut_hdl->outB_tid(outB_hdl_inst.tid);
+        dut_hdl->outB_tdest(outB_hdl_inst.tdest);
+        dut_hdl->outB_tuser(outB_hdl_inst.tuser);
+        dut_hdl->outN_tvalid(outN_hdl_inst.tvalid);
+        dut_hdl->outN_tready(outN_hdl_inst.tready);
+        dut_hdl->outN_tdata(outN_hdl_inst.tdata);
+        dut_hdl->outN_tstrb(outN_hdl_inst.tstrb);
+        dut_hdl->outN_tkeep(outN_hdl_inst.tkeep);
+        dut_hdl->outN_tlast(outN_hdl_inst.tlast);
+        dut_hdl->outN_tid(outN_hdl_inst.tid);
+        dut_hdl->outN_tdest(outN_hdl_inst.tdest);
+        dut_hdl->outN_tuser(outN_hdl_inst.tuser);
+        dut_hdl->done_push(done_hdl_inst.push);
+        dut_hdl->done_data(done_hdl_inst.data);
+        dut_hdl->done_ack(done_hdl_inst.ack);
+        dut_hdl->clk(clk);
+        dut_hdl->rst_n(rst_n);
+
+        outA_bfm_inst.if_p(this->outA);
+        outA_bfm_inst.hdl_if_p(outA_hdl_inst);
+        outA_bfm_inst.clk(clk);
+        outA_bfm_inst.rst_n(rst_n);
+
+        outB_bfm_inst.if_p(this->outB);
+        outB_bfm_inst.hdl_if_p(outB_hdl_inst);
+        outB_bfm_inst.clk(clk);
+        outB_bfm_inst.rst_n(rst_n);
+
+        outN_bfm_inst.if_p(this->outN);
+        outN_bfm_inst.hdl_if_p(outN_hdl_inst);
+        outN_bfm_inst.clk(clk);
+        outN_bfm_inst.rst_n(rst_n);
+
+        done_bfm_inst.if_p(this->done);
+        done_bfm_inst.hdl_if_p(done_hdl_inst);
+        done_bfm_inst.clk(clk);
+        done_bfm_inst.rst_n(rst_n);
+
+        clk.write(A2C_HDL_CLOCK_START);
+        SC_THREAD(clock_gen_clk);
+        SC_THREAD(reset_driver_rst_n);
+
+        end_ctor_init();
+
+    }
+
+public:
+
+#ifdef VERILATOR
+    void vl_trace(VerilatedVcdC* tfp, int levels, int options = 0) override {
+        dut_hdl->trace(tfp, levels, options);
+    }
+#endif
+
+private:
+
+    axi4_stream_hdl_if<sc_bv<40>, sc_bv<4>, sc_bv<4>, sc_bv<5>, sc_bv<5>> outA_hdl_inst;
+    axi4_stream_hdl_if<sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>, sc_bv<8>> outB_hdl_inst;
+    axi4_stream_hdl_if<sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>> outN_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> done_hdl_inst;
+
+    sc_signal<bool> rst_n;
+    sc_time clk_half_;
+
+    // Free-run: toggle every half period until gated lockstep begins. Gated
+    // lockstep: the quantum thread broadcasts one edge request per
+    // socketSyncClockHalfPeriod() of advanced time, and a clock toggles once
+    // its own half period has accumulated, so a slower clock keeps its period
+    // at quantum resolution and no clock can free-run during wait(ack). A half
+    // period that is not a whole number of lockstep steps would be silently
+    // moved onto the step grid, so it is fatal on entry to gated mode. Losing
+    // the sync link ends gating for good and wakes the gated wait without an
+    // edge, so the clock returns to free-running.
+    void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
+        while (!socketSyncTimeGated()) {
+            wait(half);
+            sig.write(!sig.read());
+        }
+        const sc_time step = socketSyncClockHalfPeriod();
+        Q_ASSERT(half.value() % step.value() == 0,
+                 std::string("clock ") + sig.name() + " half period "
+                 + half.to_string() + " is not a whole multiple of the lockstep step "
+                 + step.to_string() + "; lockstep co-simulation cannot represent it. "
+                 "Declare a period that is a whole multiple of " + (step + step).to_string()
+                 + ", or set PYSOCKET_LOCKSTEP=0 to run free-running.");
+        sc_time gated = SC_ZERO_TIME;
+        while (true) {
+            socketSyncWaitClockEdge();
+            if (!socketSyncTimeGated()) {
+                break;
+            }
+            gated += step;
+            if (gated >= half) {
+                gated -= half;
+                sig.write(!sig.read());
+            }
+        }
+        while (true) {
+            wait(half);
+            sig.write(!sig.read());
+        }
+    }
+
+    // Lockstep with a connected partner: follow socketSyncRstN (boot release
+    // and mid-sim MSG_RESET) and never wait on a clock, since gated time does
+    // not advance before the first quantum. Otherwise assert, hold for the
+    // declared releaseCycles edges of the reset's own clock, then release.
+    // The clock parameter is named reset_driver_clk, not clk: a block whose
+    // own default clock is literally named clk declares a same-named member,
+    // which a parameter named clk would otherwise shadow (-Wshadow).
+    void reset_driver(sc_signal<bool> &rst, sc_signal<bool> &reset_driver_clk, int cycles) {
+        if (socketSyncLockstepActive()) {
+            rst.write(socketSyncRstN());
+            while (true) {
+                wait(socketSyncRstNEvent());
+                rst.write(socketSyncRstN());
+            }
+        } else {
+            rst.write(false);
+            for (int cycle = 0; cycle < cycles; cycle++) {
+                wait(reset_driver_clk.posedge_event());
+            }
+            rst.write(true);
+        }
+    }
+
+    void clock_gen_clk() { clock_gen(clk, clk_half_); }
+    void reset_driver_rst_n() { reset_driver(rst_n, clk, 3); }
+
+// GENERATED_CODE_END
+
+    // Callback executed at the end of module constructor
+    void end_ctor_init() {
+        // Register synchLock,...
+    }
+
+};
+
+#endif // AXI4STREAMSND_HDL_SC_WRAPPER_H_

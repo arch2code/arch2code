@@ -716,6 +716,24 @@ python3 test_rdy_vld_reset_probe.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: axi4_stream BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_axi4_stream_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: push_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_push_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: notify_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_notify_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: registeredFifo frees a read slot on the clock after the read, as rdyVldFifo does"
 echo "------------------------------------------------------------------------"
 python3 test_registered_fifo.py || FAILED=1

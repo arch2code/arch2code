@@ -1,0 +1,88 @@
+//copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
+
+// GENERATED_CODE_PARAM --block=pushAckSnd --mode=module
+// GENERATED_CODE_BEGIN --template=moduleScaffold --section=blockModuleHeader
+module;
+#include "systemc.h"
+#include "logging.h"
+#include "instanceFactory.h"
+#include "push_ack_channel.h"
+// GENERATED_CODE_END
+// user #includes here (global module fragment - attaches to the global module)
+// Plain non-modular headers, including any whose definitions live in a .cpp.
+#include "bfmBenchSys.h"
+// GENERATED_CODE_BEGIN --template=moduleExport
+export module bfmBench_pushAckSnd.block;
+import bfmBench_pushAckSnd.base;
+import bfmBench_bfmBenchTypes;
+// GENERATED_CODE_END
+// user imports here (module preamble - imports FIRST, then purview #includes)
+import bfmBench_pushAck;
+// A #include here closes the preamble and attaches to THIS module; use it only for
+// headers that name module or Config types.
+#include "bfmBenchShared.h"
+#include "ackLanes.h"
+// GENERATED_CODE_BEGIN --template=classDecl
+using namespace bfmBench_bfmBenchTypes_ns;
+export SC_MODULE(pushAckSnd), public blockBase, public pushAckSndBase
+{
+private:
+
+public:
+
+    pushAckSnd(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
+    ~pushAckSnd() override = default;
+
+    // GENERATED_CODE_END
+    // block implementation members
+private:
+    // One thread per lane, so each lane moves a request per clock against RTL.
+    // +sc_pair runs lanes B and C from one thread instead (G18, R13).
+    void laneA(void) { m_done.finish(1, bfmBench::ackSendLane<pay1St>(log_, m_cfg, outA, bfmBench_pushAck_ns::PA_LANE_A, false, label("A"))); }
+    void laneB(void) { m_done.finish(1, bfmBench::ackSendLane<pay37St>(log_, m_cfg, outB, bfmBench_pushAck_ns::PA_LANE_B, true, label("B"))); }
+    void laneC(void) { m_done.finish(1, bfmBench::ackSendLane<pay130St>(log_, m_cfg, outC, bfmBench_pushAck_ns::PA_LANE_C, false, label("C"))); }
+    void pairBC(void)
+    {
+        bfmBench::ackSendPair<pay37St, pay130St>(m_cfg, outB, bfmBench_pushAck_ns::PA_LANE_B, outC, bfmBench_pushAck_ns::PA_LANE_C);
+        m_done.finish(2, true);
+    }
+    void report(void) { m_done.send(done, m_cfg.selected, bfmBench_pushAck_ns::PA_LANES); }
+    std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
+    const bfmBench::config m_cfg = bfmBench::configOf("push_ack");
+    bfmBench::doneReport m_done;
+
+};
+
+// GENERATED_CODE_BEGIN --template=constructor --section=init
+SC_HAS_PROCESS(pushAckSnd);
+
+// === Block factory registration (pushAckSnd) ===
+void register_pushAckSnd_variants() {
+    instanceFactory::registerBlock("pushAckSnd_model", [](const char * blockName, const char * variant, blockBaseMode bbMode) -> std::shared_ptr<blockBase> { return static_cast<std::shared_ptr<blockBase>>(std::make_shared<pushAckSnd>(blockName, variant, bbMode)); }, "", "bfmBench");
+}
+
+namespace {
+[[maybe_unused]] A2C_REGISTRATION_RETAIN int _pushAckSnd_registered = (register_pushAckSnd_variants(), 0);
+} // namespace
+// === End block factory registration ===
+
+pushAckSnd::pushAckSnd(sc_module_name blockName, const char * variant, blockBaseMode bbMode)
+       : sc_module(blockName)
+        ,blockBase("pushAckSnd", name(), bbMode)
+        ,pushAckSndBase(name(), variant)
+// GENERATED_CODE_END
+// GENERATED_CODE_BEGIN --template=constructor --section=body
+{
+    log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
+    // GENERATED_CODE_END
+    if (m_cfg.selected) {
+        SC_THREAD(laneA);
+        if (bfmBench::plusargSet("sc_pair")) {
+            SC_THREAD(pairBC);
+        } else {
+            SC_THREAD(laneB);
+            SC_THREAD(laneC);
+        }
+    }
+    SC_THREAD(report);
+};
