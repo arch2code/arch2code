@@ -399,7 +399,10 @@ int sc_main(int argc, char* argv[])
 #ifdef QUESTA
     // vopt runs sc_main to elaborate the topology and its sc_start returns at
     // once; the elaboration ends here, as xmelab's does with its exception.
+    // cout and cerr leave logOut first, as at exit_goto.
     if (mti_IsVoptMode()) {
+        std::cout.rdbuf(cout_buff);
+        std::cerr.rdbuf(cerr_buff);
         return 0;
     }
 #endif

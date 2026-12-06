@@ -77,8 +77,9 @@ void q_assert_body(bool dump, const char * file, int line, std::string ctx, std:
     // The same from Questa's sc_main thread after a time-limited sc_start (an
     // assert in final(), for instance): the status stays SC_PAUSED there, as
     // the sc_stop() above takes effect only once the kernel runs again
-    // (questa_sc_main.cpp).
-    if (inScMain()) {
+    // (questa_sc_main.cpp). Questa elaborates in that thread too, so an
+    // elaboration assert, still SC_ELABORATION, goes on to abort.
+    if (inScMain() && sc_get_status() == SC_PAUSED) {
         return;
     }
 #endif
