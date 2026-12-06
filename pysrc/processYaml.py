@@ -12600,6 +12600,11 @@ class projectCreate:
                 f"entry instead.")
 
     TANDEM_STATUS_POLICIES = ('fatal', 'warn', 'final', 'off')
+    # A push_ack whose sender sends only its newest value, when it differs from
+    # the value last sent and no message is out, may merge changes. The two
+    # sides of a Tandem run can then send different numbers of messages, so the
+    # tee compares the latest value of each side, as a level, not each message.
+    TANDEM_MESSAGE_POLICIES = ('latest',)
 
     def _tandemPolicy(self, value, label):
         # A policy word, a level window in ns as a float, or None when unset.
@@ -12609,16 +12614,38 @@ class projectCreate:
             if value > 0 and math.isfinite(value):
                 return float(value)
             self.logError(f"{label} sets tandem: {value}. A level window must be a positive number of ns.")
-        if isinstance(value, str) and value in self.TANDEM_STATUS_POLICIES:
+        if isinstance(value, str) and value in self.TANDEM_STATUS_POLICIES + self.TANDEM_MESSAGE_POLICIES:
             return str(value)
         self.logError(f"{label} sets tandem: {value}, which is not a tandem status-compare policy. "
-                      f"Use one of {', '.join(self.TANDEM_STATUS_POLICIES)}, or a positive level window in ns.")
+                      f"Use one of {', '.join(self.TANDEM_STATUS_POLICIES)}, or a positive level window in ns; "
+                      f"on a push_ack, {', '.join(self.TANDEM_MESSAGE_POLICIES)}.")
+
+    def _tandemKindError(self, label, policy, interface, interfaceType):
+        # The diagnostic for a tandem: value the interface type does not take, or
+        # None when it takes it.
+        if policy in self.TANDEM_MESSAGE_POLICIES:
+            if interfaceType == 'push_ack':
+                return None
+            return (f"{label} sets tandem: {policy}, but interface {interface} is of type {interfaceType}. "
+                    f"tandem: {policy} marks a push_ack whose sender sends only its newest value, so a Tandem "
+                    f"run compares the latest value of each side instead of pairing messages one for one.")
+        if interfaceType == 'status':
+            return None
+        return (f"{label} sets tandem:, but interface {interface} is of type "
+                f"{interfaceType}. tandem: sets "
+                f"how a Tandem run compares a status output. On an external_reg port, "
+                f"the value the owner publishes compares under the run-wide default "
+                f"(--tandemStatusFatal, --tandemLevelWindow), and only a registers or "
+                f"registerConnections row of an ext register can set it. On a push_ack, "
+                f"tandem: latest compares the latest values. Other interfaces "
+                f"always compare.")
 
     def calcTandemStatusPolicy(self):
         """A Tandem run compares each status output of a leaf block, and the
         value the leaf publishes on the external_reg port of an ext register
         it owns, by the policy the tandem: key of the row defining that port
-        names. The Tandem wrapper is generated once per block, so every row
+        names. tandem: latest on a push_ack a leaf sends makes its tee compare
+        the latest value of each side instead of pairing messages. The Tandem wrapper is generated once per block, so every row
         that defines one port of a block, across instances and fan-out, must
         agree, set or unset. Persists {blockKey: {portName: policy}} for the
         ports that set one.
@@ -12644,6 +12671,9 @@ class projectCreate:
         def isStatus(interfaceKey):
             return flat['interfaces'][interfaceKey]['interfaceType'] == 'status'
 
+        def isPushAck(interfaceKey):
+            return flat['interfaces'][interfaceKey]['interfaceType'] == 'push_ack'
+
         def where(row):
             return self.diagnosticLocation(row['_context'], row.get('lc'))
 
@@ -12659,21 +12689,17 @@ class projectCreate:
             src = next(end for end in conn['ends'].values() if end['direction'] == 'src')
             why = notTandem(src['instanceTypeKey'])
             if policy is not None:
-                if not isStatus(conn['interfaceKey']):
-                    self.logError(f"{label} sets tandem:, but interface {conn['interface']} is of type "
-                                  f"{flat['interfaces'][conn['interfaceKey']]['interfaceType']}. tandem: sets "
-                                  f"how a Tandem run compares a status output. On an external_reg port, "
-                                  f"the value the owner publishes compares under the run-wide default "
-                                  f"(--tandemStatusFatal, --tandemLevelWindow), and only a registers or "
-                                  f"registerConnections row of an ext register can set it. Other interfaces "
-                                  f"always compare.")
+                kindError = self._tandemKindError(label, policy, conn['interface'],
+                                                  flat['interfaces'][conn['interfaceKey']]['interfaceType'])
+                if kindError:
+                    self.logError(kindError)
                 if why:
                     self.logError(f"{label} sets tandem:, but its src '{conn['src']}' is an instance of block "
                                   f"'{src['instanceType']}', and {why}. tandem: sets how a Tandem run compares "
                                   f"a leaf block's status output, and the dst end is a status input, which is not "
                                   f"compared. For an output a container forwards from a child, set it on the "
                                   f"connectionMaps row that names the child.")
-            if isStatus(conn['interfaceKey']) and not why:
+            if (isStatus(conn['interfaceKey']) or isPushAck(conn['interfaceKey'])) and not why:
                 ports.setdefault((src['instanceTypeKey'], src['portName']), []).append((policy, label))
 
         for connMap in flat['connectionMaps'].values():
@@ -12683,21 +12709,18 @@ class projectCreate:
             child = flat['instances'][connMap['instanceKey']]
             why = notTandem(child['instanceTypeKey'])
             if policy is not None:
-                if not isStatus(connMap['interfaceKey']):
-                    self.logError(f"{label} sets tandem:, but interface {connMap['interface']} is of type "
-                                  f"{flat['interfaces'][connMap['interfaceKey']]['interfaceType']}. tandem: sets "
-                                  f"how a Tandem run compares a status output. On an external_reg port, "
-                                  f"the value the owner publishes compares under the run-wide default "
-                                  f"(--tandemStatusFatal, --tandemLevelWindow), and only a registers or "
-                                  f"registerConnections row of an ext register can set it. Other interfaces "
-                                  f"always compare.")
+                kindError = self._tandemKindError(label, policy, connMap['interface'],
+                                                  flat['interfaces'][connMap['interfaceKey']]['interfaceType'])
+                if kindError:
+                    self.logError(kindError)
                 if connMap['direction'] != 'src':
                     self.logError(f"{label} sets tandem:, but the entry has direction: dst, so the port of "
-                                  f"'{connMap['instance']}' is a status input, which a Tandem run does not compare.")
+                                  f"'{connMap['instance']}' is an input, which a Tandem run does not compare.")
                 if why:
                     self.logError(f"{label} sets tandem:, but '{connMap['instance']}' is an instance of block "
                                   f"'{child['instanceType']}', and {why}.")
-            if isStatus(connMap['interfaceKey']) and connMap['direction'] == 'src' and not why:
+            if ((isStatus(connMap['interfaceKey']) or isPushAck(connMap['interfaceKey']))
+                    and connMap['direction'] == 'src' and not why):
                 ports.setdefault((child['instanceTypeKey'], connMap['instancePortName']), []).append((policy, label))
 
         registerLabels = dict()
@@ -12706,6 +12729,10 @@ class projectCreate:
             label = f"In {where(reg)}, register '{reg['register']}' of block '{reg['block']}'"
             registerLabels[regKey] = label
             registerPolicies[regKey] = self._tandemPolicy(reg['tandem'], label)
+            if registerPolicies[regKey] in self.TANDEM_MESSAGE_POLICIES:
+                self.logError(f"{label} sets tandem: {registerPolicies[regKey]}, which marks a push_ack "
+                              f"connection. A register's value compares as a level.")
+                registerPolicies[regKey] = None
             if registerPolicies[regKey] is not None and reg['regType'] not in ('ro', 'ext'):
                 self.logError(f"{label} sets tandem:, but it is regType: {reg['regType']}. Only an ro or ext "
                               f"register takes the key. Firmware writes an rw register, so both sides read back "
@@ -12733,6 +12760,10 @@ class projectCreate:
             label = (f"In {where(rc)}, registerConnections entry for register '{rc['register']}' of block "
                      f"'{rc['block']}' to instance '{rc['instance']}'")
             policy = self._tandemPolicy(rc['tandem'], label)
+            if policy in self.TANDEM_MESSAGE_POLICIES:
+                self.logError(f"{label} sets tandem: {policy}, which marks a push_ack connection. A register's "
+                              f"value compares as a level.")
+                policy = None
             reg = flat['registers'][rc['registerBlockKey']]
             regPolicy = registerPolicies[rc['registerBlockKey']]
             if policy is not None and regPolicy is not None and policy != regPolicy:

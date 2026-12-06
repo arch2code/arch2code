@@ -36,7 +36,8 @@ from pysrc.processYaml import projectOpen
 def _arch(conn_extra='', fan_extra=None, second_extra='', map_extra='', rv_extra='', in_extra='',
           ro_reg_extra='', rw_reg_extra='', ro_rc_extra='', rw_rc_extra='', own_reg_extra='',
           wrap_out_extra='', leaf_ro_extra='', leaf_ext_extra='', leaf_rw_extra='', leaf_mem_extra='',
-          ext_reg_extra='', ext_rc_extra='', wide_ext_extra=None, ext_tb_extra=None, leaf_arr_extra=None):
+          ext_reg_extra='', ext_rc_extra='', wide_ext_extra=None, ext_tb_extra=None, leaf_arr_extra=None,
+          push_extra='', push_second_extra=''):
     """Each *_extra is appended inside one row's inline dict, e.g. ', tandem: warn'.
     A fan_extra adds a second row from uSrcA's statIf, which getBlockData rejects as a
     duplicate port, so only a case make db rejects uses it. A wide_ext_extra adds a
@@ -70,6 +71,11 @@ def _arch(conn_extra='', fan_extra=None, second_extra='', map_extra='', rv_extra
         interfaceType: rdy_vld
         structures:
             - { structure: cfgRegSt, structureType: data_t }
+    pushIf:
+        desc: "push_ack"
+        interfaceType: push_ack
+        structures:
+            - { structure: cfgRegSt, structureType: data_t }
 """
     return (preamble + """
 blocks:
@@ -99,6 +105,8 @@ connections:
     - { interface: statIf, src: uSrcA, dst: uSinkA""" + conn_extra + """ }
 """ + fan + """    - { interface: statIf, src: uSrcB, dst: uSinkB, dstport: statB""" + second_extra + """ }
     - { interface: rvIf, src: uSrcA, dst: uSinkA""" + rv_extra + """ }
+    - { interface: pushIf, src: uSrcA, dst: uSinkA""" + push_extra + """ }
+    - { interface: pushIf, src: uSrcB, dst: uSinkB""" + push_second_extra + """ }
     - { interface: statIf, src: uTbSrc, dst: uSinkA, dstport: tbIn""" + in_extra + """ }
     - { interface: statIf, src: uWrap, dst: uSinkB, dstport: wrapIn""" + wrap_out_extra + """ }
 
@@ -246,6 +254,8 @@ def run_all_tests():
     accept_reads("tandem: on an ro and an ext register of one leaf", {'leafRo': 'off', 'leafExt': 'warn'},
                  leaf_ro_extra=', tandem: off', leaf_ext_extra=', tandem: warn')
     accept_array_reads("tandem: warn on an ro array register covers each of its four elements")
+    accept("tandem: latest on every row defining srcLeaf's push_ack pushIf",
+           policy(srcLeaf={'pushIf': 'latest'}), push_extra=', tandem: latest', push_second_extra=', tandem: latest')
 
     all_src = {k: v.format(v='fatal') for k, v in both.items()}
     reject("an unknown word", ["tandem: loud", "not a tandem status-compare policy"],
@@ -259,6 +269,16 @@ def run_all_tests():
            **dict(all_src, conn_extra=', tandem: true'))
     reject("a rdy_vld connection", ["connection rvIf from 'uSrcA' to 'uSinkA'", "of type rdy_vld"],
            rv_extra=', tandem: fatal')
+    reject("tandem: latest on a status connection",
+           ["connection statIf from 'uSrcA' to 'uSinkA'", "tandem: latest", "of type status", "push_ack"],
+           **dict(all_src, conn_extra=', tandem: latest'))
+    reject("a status policy on a push_ack connection", ["connection pushIf from 'uSrcA' to 'uSinkA'",
+                                                         "of type push_ack", "tandem: latest compares"],
+           push_extra=', tandem: warn', push_second_extra=', tandem: warn')
+    reject("tandem: latest on a registers row", ["register 'leafRo' of block 'regLeaf'", "tandem: latest",
+                                                 "compares as a level"], leaf_ro_extra=', tandem: latest')
+    reject("two instances of a push_ack block that disagree", ["Port 'pushIf' of block 'srcLeaf'", "tandem: unset"],
+           push_extra=', tandem: latest')
     reject("a status input: the src block has hasRtl: false",
            ["connection statIf from 'uTbSrc' to 'uSinkA'", "block 'tbSrc'", "both hasMdl and hasRtl",
             "status input"], in_extra=', tandem: fatal')

@@ -627,7 +627,8 @@ connections: # custom handler
     # in projectCreate (clockTree.build()), not by a schema foreign key.
     clock: optional()
     # Tandem status-compare policy for the leaf status output this row defines:
-    # fatal, warn, final, off or a level window in ns. Validated in projectCreate
+    # fatal, warn, final, off or a level window in ns; on a push_ack whose
+    # sender sends only its newest value, latest. Validated in projectCreate
     # (calcTandemStatusPolicy), since it mixes words and numbers.
     tandem: optional()
     connection:  # at the end to ensure calculated fieldfs populated
