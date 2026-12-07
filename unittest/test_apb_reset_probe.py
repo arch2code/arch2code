@@ -21,6 +21,11 @@ asserted, so the BFM keeps afterAbandon through the reset clocks. srcMidReset
 is srcAway on a reset of its own that asserts at 81 ns, inside a high phase,
 with the completer back at 83 ns: no edge in reset has passed when the call
 returns, so only the BFM's read of rst_n abandons the transfer.
+srcEdgeReset has a zero-time completer and a reset that a thread woken by the
+80 ns rising edge asserts, to 95 ns. The BFM reads rst_n high at that edge,
+which samples the setup phase of the read of address 2, so it takes the read,
+and the call returns in the edge's timestep with no edge in reset passed.
+Again only the BFM's read of rst_n abandons the transfer.
 
 Each expects the model to receive the abandoned read and then every read
 the HDL makes after the reset, the HDL to get the answer to each of its own
@@ -152,16 +157,32 @@ SC_MODULE( probe )
     sc_clock clk;
     sc_signal<bool> rst;
     sc_signal<bool> rstMid;
-    srcReset srcAway, srcNone, srcOther, srcEarly, srcMidReset;
+    sc_signal<bool> rstEdge;
+    srcReset srcAway, srcNone, srcOther, srcEarly, srcMidReset, srcEdgeReset;
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ), srcAway( "srcAway", SAME ), srcNone( "srcNone", NONE ),
-        srcOther( "srcOther", OTHER ), srcEarly( "srcEarly", SAME, 85 ), srcMidReset( "srcMidReset", SAME, 83 )
+        srcOther( "srcOther", OTHER ), srcEarly( "srcEarly", SAME, 85 ), srcMidReset( "srcMidReset", SAME, 83 ),
+        srcEdgeReset( "srcEdgeReset", SAME, 0 )
     {
         for (srcReset *s : { &srcAway, &srcNone, &srcOther, &srcEarly }) { s->clk( clk ); s->rst_n( rst ); }
         srcMidReset.clk( clk ); srcMidReset.rst_n( rstMid );
-        SC_THREAD( run ); SC_THREAD( runMid );
+        srcEdgeReset.clk( clk ); srcEdgeReset.rst_n( rstEdge );
+        SC_THREAD( run ); SC_THREAD( runMid ); SC_THREAD( runEdge );
+    }
+
+    // srcEdgeReset's reset: the boot reset to 25 ns, then a second one that
+    // the 80 ns rising edge's thread asserts, to 95 ns.
+    void runEdge()
+    {
+        rstEdge = 0;
+        wait( 25, SC_NS );
+        rstEdge = 1;
+        do { wait( clk.posedge_event() ); } while (nowNs() < 80);
+        rstEdge = 0;
+        wait( 15, SC_NS );
+        rstEdge = 1;
     }
 
     // srcMidReset's reset: the boot reset to 25 ns, then a second one from
@@ -189,7 +210,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        srcAway.print(); srcNone.print(); srcOther.print(); srcEarly.print(); srcMidReset.print();
+        srcAway.print(); srcNone.print(); srcOther.print(); srcEarly.print(); srcMidReset.print(); srcEdgeReset.print();
         sc_stop();
     }
 };
@@ -205,12 +226,14 @@ int sc_main( int, char *[] )
 """
 
 BEATS = 8
-ABANDONED = 1
 RESET_EDGES = (80, 90)
+# The read each scenario's reset abandons.
+ABANDONED = {'srcAway': 1, 'srcNone': 1, 'srcOther': 1, 'srcEarly': 1, 'srcMidReset': 1, 'srcEdgeReset': 2}
 EXPECT = {
-    'srcAway': list(range(ABANDONED + 1)) + list(range(ABANDONED, BEATS)),
-    'srcNone': list(range(ABANDONED + 1)),
-    'srcOther': list(range(ABANDONED + 1)) + [100 + i for i in range(BEATS - ABANDONED)],
+    'srcAway': list(range(2)) + list(range(1, BEATS)),
+    'srcNone': list(range(2)),
+    'srcOther': list(range(2)) + [100 + i for i in range(BEATS - 1)],
+    'srcEdgeReset': list(range(3)) + list(range(2, BEATS)),
 }
 EXPECT['srcEarly'] = EXPECT['srcAway']
 EXPECT['srcMidReset'] = EXPECT['srcAway']
@@ -239,7 +262,7 @@ def main():
                 for scenario, want in EXPECT.items():
                     rec = records.get(scenario, {})
                     check(rec.get('recv') == want, f"{scenario}: the model receives reads of {want} (got {rec.get('recv')})")
-                    wantData = [v + 1000 for i, v in enumerate(want) if i != ABANDONED]
+                    wantData = [v + 1000 for i, v in enumerate(want) if i != ABANDONED[scenario]]
                     check(rec.get('rdata') == wantData, f"{scenario}: the HDL gets rdata {wantData} (got {rec.get('rdata')})")
                     times = rec.get('times', [])
                     check(len(times) == len(wantData) and not any(t in RESET_EDGES for t in times),

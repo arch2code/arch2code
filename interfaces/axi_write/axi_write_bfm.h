@@ -310,6 +310,8 @@ public:
     void bfm_driver_aw_thread() {
         axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
         wait(SC_ZERO_TIME);
+        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_clock.rose();
         while (true) {
             // The beat just taken leaves the pins one step after its edge.
             m_clock.leaveRise(clk);
@@ -347,6 +349,8 @@ public:
     void bfm_driver_w_thread() {
         axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
         wait(SC_ZERO_TIME);
+        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_clock.rose();
         while (true) {
             // The beat just taken leaves the pins one step after its edge.
             m_clock.leaveRise(clk);

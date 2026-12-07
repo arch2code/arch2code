@@ -20,7 +20,10 @@ import axi4Stream_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "axi4_stream";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
@@ -29,19 +32,23 @@ import axi4Stream_package::*;
 
     logic [AS_LANES-1:0] finished, pass;
 
-    axi4StreamRcvLane #(.BENCH(BENCH), .STREAM(AS_LANE_A), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b0)) uLaneA (
+    axi4StreamRcvLane #(`BENCH_NAME(BENCH) .STREAM(AS_LANE_A), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b0)) uLaneA (
         .in(inA), .cyc, .interlock(1'b0), .finished(finished[AS_LANE_A]), .pass(pass[AS_LANE_A]), .clk, .rst_n);
-    axi4StreamRcvLane #(.BENCH(BENCH), .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1), .FAULTS(1'b1)) uLaneB (
+    axi4StreamRcvLane #(`BENCH_NAME(BENCH) .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1), .FAULTS(1'b1)) uLaneB (
         .in(inB), .cyc, .interlock(inA.tvalid), .finished(finished[AS_LANE_B]), .pass(pass[AS_LANE_B]), .clk, .rst_n);
-    axi4StreamRcvLane #(.BENCH(BENCH), .STREAM(AS_LANE_N), .NO_BACKPRESSURE(1'b1), .HAS_USER(1'b0)) uLaneN (
+    axi4StreamRcvLane #(`BENCH_NAME(BENCH) .STREAM(AS_LANE_N), .NO_BACKPRESSURE(1'b1), .HAS_USER(1'b0)) uLaneN (
         .in(inN), .cyc, .interlock(1'b0), .finished(finished[AS_LANE_N]), .pass(pass[AS_LANE_N]), .clk, .rst_n);
 
     // Oracle control G17: +bad_nodone withholds the done report.
+`ifndef SYNTHESIS
     bit noDone;
     initial begin
         noDone = $test$plusargs("bad_nodone");
     end
+`else
+    localparam bit noDone = 1'b0;
+`endif
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
 
 endmodule: axi4StreamRcv

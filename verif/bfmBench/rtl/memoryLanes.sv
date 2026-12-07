@@ -28,7 +28,9 @@
 module memSndLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter int unsigned AW = 1,
@@ -49,6 +51,7 @@ module memSndLane
     `include "bfmBenchShared.svh"
     `include "memoryLanes.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     bit badResetVld, badExtra, badCorrupt, badIdle, badEarly, badR1;
     benchCountT nSend;
@@ -65,6 +68,12 @@ module memSndLane
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam bit badResetVld = 1'b0, badExtra = 1'b0, badCorrupt = 1'b0, badIdle = 1'b0, badEarly = 1'b0,
+                   badR1 = 1'b0;
+    localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
+`endif
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)
@@ -213,7 +222,9 @@ endmodule: memSndLane
 module memRcvLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter int unsigned AW = 1,
@@ -233,6 +244,7 @@ module memRcvLane
     `include "bfmBenchShared.svh"
     `include "memoryLanes.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     bit clockExact, badLatency, badHold, badRdata;
     string label;
@@ -245,6 +257,11 @@ module memRcvLane
         badRdata   = cfg.selected && FAULTS && $test$plusargs("bad_rdata");
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam bit clockExact = 1'b1;
+    localparam bit badLatency = 1'b0, badHold = 1'b0, badRdata = 1'b0;
+`endif
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)
@@ -346,8 +363,8 @@ module memRcvLane
             $display("BENCH_ERROR %s access %0d beyond the %0d expected, at clock %0d", label, idx, cfg.n, cyc);
         end
         if (errAccess && !bad) begin
-            $display("BENCH_ERROR %s access %0d is %s %0d %h, expected %s %0d %h", label, idx, wrEn ? "W" : "R", addr,
-                     wrEn ? wdata : '0, expWrite ? "W" : "R", expAddr, expWrite ? expData : '0);
+            $display("BENCH_ERROR %s access %0d is %s %0d %h, expected %s %0d %h", label, idx, benchStr(wrEn, "W", "R"), addr,
+                     wrEn ? wdata : '0, benchStr(expWrite, "W", "R"), expAddr, expWrite ? expData : '0);
         end
         if (errEarly && !bad) begin
             $display("BENCH_ERROR %s access %0d at clock %0d, before its due clock %0d", label, idx, cyc, due);
@@ -356,7 +373,7 @@ module memRcvLane
             $display("BENCH_ERROR %s no access at clock %0d, access %0d due at clock %0d", label, cyc, idx, due);
         end
         if (acc) begin
-            $display("XFER %s %0d %s %0d %h", label, cyc, wrEn ? "W" : "R", addr, wrEn ? wdata : '0);
+            $display("XFER %s %0d %s %0d %h", label, cyc, benchStr(wrEn, "W", "R"), addr, wrEn ? wdata : '0);
             if (idx + 32'd1 == cfg.n) begin
                 $display("RATE %s transfers %0d first %0d last %0d", label, cfg.n, idx == '0 ? cyc : first, cyc);
             end

@@ -3,9 +3,9 @@
 
 This is test_push_ack_reset_probe.py with REQ defined: the stand-ins drive
 req, data, ack and rdata, and the completer answers each request with its
-data plus 1000. It runs dstStalled, srcAway, srcEarly, srcPoll, srcNone and srcOther,
-and checks that each requester gets the answer to its own request, never
-the answer to one a reset abandoned.
+data plus 1000. It runs dstStalled, srcAway, srcEarly, srcMidReset, srcPoll,
+srcNone and srcOther, and checks that each requester gets the answer to its
+own request, never the answer to one a reset abandoned.
 """
 
 from test_push_ack_reset_probe import PROBE_SRC, main

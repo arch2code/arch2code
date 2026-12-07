@@ -21,6 +21,7 @@ localparam int unsigned RV_RDY_REG  = 0;
 localparam int unsigned RV_RDY_COMB = 1;
 localparam int unsigned RV_RDY_DATA = 2;
 
+`ifndef SYNTHESIS
 function automatic int unsigned rvRdyModeOf(input string s);
     if (s == "" || s == "reg") begin
         return RV_RDY_REG;
@@ -34,6 +35,7 @@ function automatic int unsigned rvRdyModeOf(input string s);
     $fatal(1, "bench: unknown rdy_mode '%s'", s);
     return RV_RDY_REG;
 endfunction
+`endif
 
 // Sends the lane's n payloads. Transfer k waits benchGap(k) idle clocks, then
 // holds vld and data until the transfer. Lane N ignores rdy.
@@ -54,7 +56,9 @@ module rdyVldSndLane
     import bfmBenchTypes_package::*;
     import rdyVld_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter bit NO_BACKPRESSURE = 1'b0,
     parameter bit FAULTS = 1'b0,
@@ -70,6 +74,7 @@ module rdyVldSndLane
 
     localparam int unsigned W = $bits(out.data);
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     bit clockExact;
     bit badResetVld, badDrop, badExtra, badDup, badCorrupt, badReorder, badIdle, badR1, badR2, badR3;
@@ -93,6 +98,13 @@ module rdyVldSndLane
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0) - (badDrop ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam bit clockExact = 1'b1;
+    localparam bit badResetVld = 1'b0, badDrop = 1'b0, badExtra = 1'b0, badDup = 1'b0, badCorrupt = 1'b0,
+                   badReorder = 1'b0, badIdle = 1'b0, badR1 = 1'b0, badR2 = 1'b0, badR3 = 1'b0;
+    localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
+`endif
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)
@@ -246,7 +258,9 @@ module rdyVldRcvLane
     import bfmBenchTypes_package::*;
     import rdyVld_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter bit NO_BACKPRESSURE = 1'b0,
     parameter int unsigned BEATS = 1,
@@ -263,6 +277,7 @@ module rdyVldRcvLane
 
     localparam int unsigned W = $bits(in.data);
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     int unsigned rdyMode;
     bit clockExact, checkR2, badLower, badStall, badComb;
@@ -282,6 +297,14 @@ module rdyVldRcvLane
         badComb  = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam int unsigned rdyMode = RV_RDY_REG;
+    localparam bit clockExact = 1'b1;
+    localparam bit checkR2 = 1'b0;
+    localparam bit badLower = 1'b0, badStall = 1'b0, badComb = 1'b0;
+    localparam benchCountT storeWait = '0;
+`endif
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)
@@ -434,7 +457,9 @@ module rdyVldRelayLane
     import bfmBenchTypes_package::*;
     import rdyVld_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter bit NO_BACKPRESSURE = 1'b0,
     parameter bit FAULTS = 1'b0
@@ -449,6 +474,7 @@ module rdyVldRelayLane
 
     localparam int unsigned W = $bits(in.data);
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     int unsigned rdyMode;
     bit clockExact, checkR2, badComb;
@@ -463,6 +489,13 @@ module rdyVldRelayLane
         badComb = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam int unsigned rdyMode = RV_RDY_REG;
+    localparam bit clockExact = 1'b1;
+    localparam bit checkR2 = 1'b0;
+    localparam bit badComb = 1'b0;
+`endif
 
     `DFFNR_INST(logic [1:0][W-1:0], entries)
     `DFF_INST(logic, wrPtr)

@@ -1,0 +1,79 @@
+//copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
+
+// GENERATED_CODE_PARAM --block=axiReadRcv --mode=module
+// GENERATED_CODE_BEGIN --template=moduleScaffold --section=blockModuleHeader
+module;
+#include "systemc.h"
+#include "logging.h"
+#include "instanceFactory.h"
+#include "axi_read_channel.h"
+#include "push_ack_channel.h"
+// GENERATED_CODE_END
+// user #includes here (global module fragment - attaches to the global module)
+// Plain non-modular headers, including any whose definitions live in a .cpp.
+#include "bfmBenchSys.h"
+// GENERATED_CODE_BEGIN --template=moduleExport
+export module bfmBench_axiReadRcv.block;
+import bfmBench_axiReadRcv.base;
+import bfmBench_axiTypes;
+import bfmBench_bfmBenchTypes;
+// GENERATED_CODE_END
+// user imports here (module preamble - imports FIRST, then purview #includes)
+// A #include here closes the preamble and attaches to THIS module; use it only for
+// headers that name module or Config types.
+#include "bfmBenchShared.h"
+#include "axiLanes.h"
+// GENERATED_CODE_BEGIN --template=classDecl
+using namespace bfmBench_axiTypes_ns;
+using namespace bfmBench_bfmBenchTypes_ns;
+export SC_MODULE(axiReadRcv), public blockBase, public axiReadRcvBase
+{
+private:
+
+public:
+
+    axiReadRcv(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
+    ~axiReadRcv() override = default;
+
+    // GENERATED_CODE_END
+    // block implementation members
+private:
+    // One thread per lane.
+    void laneA(void) { bfmBench::axiRdRcvLane(log_, m_cfg, inA, AX_LANE_A, label("A"), finisher()); }
+    void laneB(void) { bfmBench::axiRdRcvLane(log_, m_cfg, inB, AX_LANE_B, label("B"), finisher()); }
+    std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
+    void report(void) { m_done.send(done, m_cfg.selected, AX_LANES); }
+    std::string label(const char *lane) const { return std::format("{}.in{}", name(), lane); }
+    const bfmBench::config m_cfg = bfmBench::configOf("axi_read");
+    bfmBench::doneReport m_done;
+
+};
+
+// GENERATED_CODE_BEGIN --template=constructor --section=init
+SC_HAS_PROCESS(axiReadRcv);
+
+// === Block factory registration (axiReadRcv) ===
+void register_axiReadRcv_variants() {
+    instanceFactory::registerBlock("axiReadRcv_model", [](const char * blockName, const char * variant, blockBaseMode bbMode) -> std::shared_ptr<blockBase> { return static_cast<std::shared_ptr<blockBase>>(std::make_shared<axiReadRcv>(blockName, variant, bbMode)); }, "", "bfmBench");
+}
+
+namespace {
+[[maybe_unused]] A2C_REGISTRATION_RETAIN int _axiReadRcv_registered = (register_axiReadRcv_variants(), 0);
+} // namespace
+// === End block factory registration ===
+
+axiReadRcv::axiReadRcv(sc_module_name blockName, const char * variant, blockBaseMode bbMode)
+       : sc_module(blockName)
+        ,blockBase("axiReadRcv", name(), bbMode)
+        ,axiReadRcvBase(name(), variant)
+// GENERATED_CODE_END
+// GENERATED_CODE_BEGIN --template=constructor --section=body
+{
+    log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
+    // GENERATED_CODE_END
+    if (m_cfg.selected) {
+        SC_THREAD(laneA);
+        SC_THREAD(laneB);
+    }
+    SC_THREAD(report);
+};

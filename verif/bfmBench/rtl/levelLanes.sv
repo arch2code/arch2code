@@ -25,7 +25,9 @@
 module levelSndLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit FAULTS = 1'b0,
@@ -39,6 +41,7 @@ module levelSndLane
 );
     `include "bfmBenchShared.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     benchCountT longHold;
     bit badResetVld, badSkip, badCorrupt, badIdle, badEarly, badExtra;
@@ -60,6 +63,13 @@ module levelSndLane
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam benchCountT longHold = '0;
+    localparam bit badResetVld = 1'b0, badSkip = 1'b0, badCorrupt = 1'b0, badIdle = 1'b0, badEarly = 1'b0,
+                   badExtra = 1'b0;
+    localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
+`endif
 
     // Idle clocks before value k.
     function automatic benchCountT levelGap(input benchCountT k);
@@ -142,7 +152,9 @@ endmodule: levelSndLane
 module levelRcvLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1
 ) (
@@ -154,6 +166,7 @@ module levelRcvLane
 );
     `include "bfmBenchShared.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     benchCountT longHold;
     string label;
@@ -166,6 +179,10 @@ module levelRcvLane
         end
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam benchCountT longHold = '0;
+`endif
 
     function automatic benchCountT levelGap(input benchCountT k);
         return benchGap(cfg.gap, cfg.seed, STREAM, k, cfg.n) + (k == cfg.faultAt ? longHold : '0);

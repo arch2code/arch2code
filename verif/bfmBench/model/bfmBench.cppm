@@ -24,6 +24,9 @@ import bfmBench_memoryBench.base;
 import bfmBench_externalRegBench.base;
 import bfmBench_statusBench.base;
 import bfmBench_rawBench.base;
+import bfmBench_apbBench.base;
+import bfmBench_axiReadBench.base;
+import bfmBench_axiWriteBench.base;
 import bfmBench_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
@@ -48,6 +51,9 @@ public:
     std::shared_ptr<externalRegBenchBase> uExternalReg;
     std::shared_ptr<statusBenchBase> uStatus;
     std::shared_ptr<rawBenchBase> uRaw;
+    std::shared_ptr<apbBenchBase> uApb;
+    std::shared_ptr<axiReadBenchBase> uAxiRead;
+    std::shared_ptr<axiWriteBenchBase> uAxiWrite;
 
     bfmBench(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
     ~bfmBench() override = default;
@@ -85,6 +91,9 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
         ,uExternalReg(std::dynamic_pointer_cast<externalRegBenchBase>(instanceFactory::createInstance(name(), "uExternalReg", "externalRegBench", "", "bfmBench")))
         ,uStatus(std::dynamic_pointer_cast<statusBenchBase>(instanceFactory::createInstance(name(), "uStatus", "statusBench", "", "bfmBench")))
         ,uRaw(std::dynamic_pointer_cast<rawBenchBase>(instanceFactory::createInstance(name(), "uRaw", "rawBench", "", "bfmBench")))
+        ,uApb(std::dynamic_pointer_cast<apbBenchBase>(instanceFactory::createInstance(name(), "uApb", "apbBench", "", "bfmBench")))
+        ,uAxiRead(std::dynamic_pointer_cast<axiReadBenchBase>(instanceFactory::createInstance(name(), "uAxiRead", "axiReadBench", "", "bfmBench")))
+        ,uAxiWrite(std::dynamic_pointer_cast<axiWriteBenchBase>(instanceFactory::createInstance(name(), "uAxiWrite", "axiWriteBench", "", "bfmBench")))
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
@@ -123,6 +132,18 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
     uStatus->rcvDone(statusRcvDone);
     uRaw->sndDone(rawSndDone);
     uRaw->rcvDone(rawRcvDone);
+    uApb->sndDone(apbSndDone);
+    uApb->rcvDone(apbRcvDone);
+    uApb->endsSndDone(apbEndsSndDone);
+    uApb->endsRcvDone(apbEndsRcvDone);
+    uAxiRead->sndDone(axiReadSndDone);
+    uAxiRead->rcvDone(axiReadRcvDone);
+    uAxiRead->endsSndDone(axiReadEndsSndDone);
+    uAxiRead->endsRcvDone(axiReadEndsRcvDone);
+    uAxiWrite->sndDone(axiWriteSndDone);
+    uAxiWrite->rcvDone(axiWriteRcvDone);
+    uAxiWrite->endsSndDone(axiWriteEndsSndDone);
+    uAxiWrite->endsRcvDone(axiWriteEndsRcvDone);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

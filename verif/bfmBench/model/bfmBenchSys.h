@@ -8,8 +8,10 @@
 // they read YAML constants, so they belong to the module, and every header
 // they need must already be in the global fragment.
 
+#include <bit>
 #include <cstdint>
 #include <cstdlib>
+#include <deque>
 #include <format>
 #include <functional>
 #include <memory>
@@ -20,6 +22,8 @@
 #include "systemc.h"
 #include "logging.h"
 #include "axi4_stream_channel.h"
+#include "axi_read_channel.h"
+#include "axi_write_channel.h"
 #include "notify_ack_channel.h"
 #include "pop_ack_channel.h"
 #include "push_ack_channel.h"

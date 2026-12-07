@@ -235,6 +235,8 @@ public:
     void bfm_driver_ar_thread() {
         axiReadAddressSt<ADDR_T, ARU, ID, IDW> ar_data;
         wait(SC_ZERO_TIME);
+        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_clock.rose();
         while (true) {
             // The beat just taken leaves the pins one step after its edge.
             m_clock.leaveRise(clk);

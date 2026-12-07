@@ -3,6 +3,8 @@
 // GENERATED_CODE_BEGIN --template=rtlDotF
 +incdir+.
 bfmBenchTypes_package.sv
+axiTypes_package.sv
+apb_package.sv
 raw_package.sv
 status_package.sv
 externalReg_package.sv
@@ -22,3 +24,5 @@ ackLanes.sv
 memoryLanes.sv
 externalRegLanes.sv
 levelLanes.sv
+apbLanes.sv
+axiLanes.sv

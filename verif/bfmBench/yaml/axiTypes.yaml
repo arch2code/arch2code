@@ -1,0 +1,41 @@
+# Payloads the axi_read and axi_write benches share. Lane A binds only the
+# required parameters, so its ID and USER signals take the interface's
+# defaults: a 4-bit ID and a one-bit placeholder USER. Lane B binds a 2-bit
+# ID and every USER sideband.
+
+include:
+    - bfmBenchTypes.yaml
+
+constants:
+    AX_LANE_A: { value: 0, desc: "Lane A, 32-bit address and data; ID and USER unbound" }
+    AX_LANE_B: { value: 1, desc: "Lane B, 40-bit address and 128-bit data, 2-bit ID and USER bound; carries the oracle and misuse faults" }
+    AX_LANES:  { value: 2, desc: "Lanes in each AXI chain" }
+
+types:
+    axiAddr32T: { width: 32, desc: "Lane A byte address" }
+    axiAddr40T: { width: 40, desc: "Lane B byte address" }
+    axiWord32T: { width: 32, desc: "Lane A data" }
+    axiStrb4T:  { width: 4,  desc: "Lane A write strobes" }
+    axiStrb16T: { width: 16, desc: "Lane B write strobes" }
+    axiIdB2T:   { width: 2,  desc: "Lane B transaction ID" }
+    axiUser3T:  { width: 3,  desc: "A 3-bit USER sideband" }
+    axiUser5T:  { width: 5,  desc: "A 5-bit USER sideband" }
+
+structures:
+    axiAddrASt:
+        addr: { varType: axiAddr32T, desc: "Byte address" }
+    axiAddrBSt:
+        addr: { varType: axiAddr40T, desc: "Byte address" }
+    axiDataASt:
+        d: { varType: axiWord32T, desc: "Data" }
+    axiDataBSt:
+        hi: { varType: benchBit64T, desc: "Bits 127:64" }
+        lo: { varType: benchBit64T, desc: "Bits 63:0" }
+    axiStrbASt:
+        s: { varType: axiStrb4T, desc: "Strobes" }
+    axiStrbBSt:
+        s: { varType: axiStrb16T, desc: "Strobes" }
+    axiUser3St:
+        u: { varType: axiUser3T, desc: "USER" }
+    axiUser5St:
+        u: { varType: axiUser5T, desc: "USER" }

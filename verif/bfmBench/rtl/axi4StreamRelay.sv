@@ -22,18 +22,21 @@ import axi4Stream_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "axi4_stream";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
     `DFF_INST(benchCountT, cyc)
     assign n_cyc = cyc + 32'd1;
 
-    axi4StreamRelayLane #(.BENCH(BENCH), .STREAM(AS_LANE_A), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b0)) uLaneA (
+    axi4StreamRelayLane #(`BENCH_NAME(BENCH) .STREAM(AS_LANE_A), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b0)) uLaneA (
         .in(inA), .out(outA), .cyc, .interlock(1'b0), .clk, .rst_n);
-    axi4StreamRelayLane #(.BENCH(BENCH), .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1), .FAULTS(1'b1)) uLaneB (
+    axi4StreamRelayLane #(`BENCH_NAME(BENCH) .STREAM(AS_LANE_B), .NO_BACKPRESSURE(1'b0), .HAS_USER(1'b1), .FAULTS(1'b1)) uLaneB (
         .in(inB), .out(outB), .cyc, .interlock(inA.tvalid), .clk, .rst_n);
-    axi4StreamRelayLane #(.BENCH(BENCH), .STREAM(AS_LANE_N), .NO_BACKPRESSURE(1'b1), .HAS_USER(1'b0)) uLaneN (
+    axi4StreamRelayLane #(`BENCH_NAME(BENCH) .STREAM(AS_LANE_N), .NO_BACKPRESSURE(1'b1), .HAS_USER(1'b0)) uLaneN (
         .in(inN), .out(outN), .cyc, .interlock(1'b0), .clk, .rst_n);
 
 endmodule: axi4StreamRelay

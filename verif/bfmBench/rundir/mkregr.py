@@ -69,11 +69,11 @@ def row(args="", n=N_DEFAULT, limit=None, **kw):
     return d
 
 
-def oracle(args, lines, exit_nonzero=True, kind="oracle"):
+def oracle(args, lines, exit_nonzero=True, kind="oracle", limit=None):
     kw = {"kind": kind, "expect_lines": lines}
     if exit_nonzero:
         kw["expect_exit"] = "nonzero"
-    return row(args, **kw)
+    return row(args, limit=limit, **kw)
 
 
 def delays():
@@ -1126,8 +1126,8 @@ def level_tables(bench, hdl):
           "g17_corrupt": oracle("+bad_corrupt", [
               fixed_err(model_rcv, "value 128 is d:0x1c5344e8ba, expected d:0x1c5344e8bb"),
               voter_failed(hdl, "Rcv", 3), EXIT1])}
-    # RW3 and ST2 from the model side: gaps of 0, 1, 0 to 3 and 5 clocks.
-    t2 = {"g1": row(), "g4_gap_alt": row("+gap=alt"), "g4_gap_rand": row("+gap=rand"),
+    # RW3 and ST2 from the model side: gaps of 0, 1, 0 to 3, 5 and 16 clocks.
+    t2 = {"g1": row(), "g4_gap_alt": row("+gap=alt"), "g4_gap_rand": row("+gap=rand"), "g4_gap_long": row("+gap=long"),
           "g4_hold5": row("+long_hold=5"), "g5_long": row(n=N_LONG),
           "g17_extra": oracle("+bad_extra", [
               fixed_err(rcv2, "value changed to 09da178cc3 at clock 258, after the last of 256 values"),
@@ -1182,6 +1182,457 @@ RW_T1["rw4_sleep"] = oracle("+gap=alt +sc_raw_sleep", [
     bfm_line(RW_SRC, f"{LOST} at 120 ns", 1),
     bfm_line(RW_SRC, f"{LOST}, 47 clock edges in total", 1)], exit_nonzero=False, kind="misuse")
 
+# apb, axi_read and axi_write: lanes A and B; lane B carries the faults, and
+# on AXI it binds ID and USER. The apb bridge relays add a wait state to each
+# transfer, so T4 and T5 tell the RTL endpoints so. An AXI burst averages 28
+# beats, so the AXI rows size their limits from beats. At seed 1 apb pair 64
+# of lane B, transfers 128 and 129, carries c498a37c1, and the first beat of
+# AXI burst 128 on lane B is e9404d38af7a0a4b351bf36307e2f4d9.
+AP = "bfmBench.uApb"
+AR = "bfmBench.uAxiRead"
+AW = "bfmBench.uAxiWrite"
+AP_H1 = f"tb.{AP}.uSnd.dut_hdl.apbSnd_hdl_sv_wrapper.dut"
+AP_H2 = f"tb.{AP}.uRcv.dut_hdl.apbRcv_hdl_sv_wrapper.dut"
+AP_H4 = f"tb.{AP}.dut_hdl.apbBench_hdl_sv_wrapper.dut"
+AR_H2 = f"tb.{AR}.uRcv.dut_hdl.axiReadRcv_hdl_sv_wrapper.dut"
+AR_H4 = f"tb.{AR}.dut_hdl.axiReadBench_hdl_sv_wrapper.dut"
+AW_H2 = f"tb.{AW}.uRcv.dut_hdl.axiWriteRcv_hdl_sv_wrapper.dut"
+AW_H4 = f"tb.{AW}.dut_hdl.axiWriteBench_hdl_sv_wrapper.dut"
+CHANGED = "HDL changed read data or PSLVERR after the sample point where the model received it"
+
+
+def axi_time_limit(n):
+    """Microseconds for n bursts per lane: 28 beats a burst and three clocks a
+    beat, which covers the slowest pattern, and 5 us for reset and the drain."""
+    return n * 28 * 3 * 10 // 1000 + 5
+
+
+def axi_row(args="", n=N_DEFAULT, **kw):
+    return row(args, n=n, limit=axi_time_limit(n), **kw)
+
+
+def axi_patterns(arg, prefix, modes=("alt", "long", "rand")):
+    return {f"{prefix}_{m}": axi_row(f"+{arg}={m}") for m in modes}
+
+
+def axi_delays():
+    return {
+        "delay10": axi_row("--delay 10 +delayed", labels=["delay"]),
+        "delay7": axi_row("--delay 7 +delayed", labels=["delay"]),
+        "delay_rand": axi_row("--delay 10 --delayMode randFull +delayed +gap=rand +stall=rand", n=1000,
+                              labels=["delay"]),
+    }
+
+
+AP_T0 = {
+    "g1": row(),
+    "g5_long": row(n=N_LONG),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AP}.uRcv.inB transfer 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR tb.{AP}.uEnds.uEndRcv.inB transfer 256 beyond the 256 expected"), 3),
+            EXIT1]),
+    "g17_answer": oracle("+bad_answer", [
+            line(q(f"BENCH_ERROR tb.{AP}.uSnd.outB transfer 129 read c498a37c0, expected c498a37c1"), 1),
+            line(q(f"BENCH_ERROR tb.{AP}.uEnds.uEndSnd.outB transfer 129 read c498a37c0, expected c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 3),
+            EXIT1]),
+}
+AP_T1 = {
+    "g1": row(),
+    **patterns("gap", "g4_gap"),
+    "g5_long": G5,
+    **delays(),
+    # AP6: the model completer behind the src BFM waits 0, 1 and 3 clocks.
+    "ap6_slow": row("+sc_slow +no_rate"),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AP}.uEnds.uEndRcv.inB transfer 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR tb.{AP}.uRcv.inB transfer 256 beyond the 256 expected"), 3),
+            EXIT1]),
+    "g17_corrupt": oracle("+bad_corrupt", [
+            line(q(f"BENCH_ERROR tb.{AP}.uRcv.inB transfer 128 is w 4 c498a37c0, expected w 4 c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {AP_H1}.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "g17_answer": oracle("+bad_answer", [
+            line(q(f"BENCH_ERROR tb.{AP}.uEnds.uEndSnd.outB transfer 129 read c498a37c0, expected c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {AP_H1}.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "ap10_drop": dropped(f"tb.{AP}.uSnd.outB_bfm_inst", "bad_drop"),
+}
+AP_T2 = {
+    "g1": row(),
+    **patterns("stall", "g3_stall"),
+    "g5_long": G5,
+    **delays(),
+    # AP7: the model sender posts its writes.
+    "ap7_posted": row("+sc_posted"),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AP}.uEnds.uEndRcv.inB transfer 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR {AP_H2}.uLaneB transfer 256 beyond the 256 expected, at clock 514"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported done twice, the second time with pass 0"), 3),
+            EXIT1]),
+    "ap9_rdata": oracle("+bad_rdata", [
+            bfm_line(f"tb.{AP}.uRcv.inB_bfm_inst", f"{CHANGED} at ", 3),
+            bfm_line(f"tb.{AP}.uRcv.inB_bfm_inst", f"{CHANGED}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse"),
+    "r4_lower": oracle("+bad_lower", [
+            bfm_line(f"tb.{AP}.uRcv.inB_bfm_inst", f"{LOWERED} at ", 3),
+            bfm_line(f"tb.{AP}.uRcv.inB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse"),
+    "g17_nodone": oracle("+bad_nodone", [
+            PREMATURE,
+            EXIT1]),
+}
+AP_T3 = {
+    "g1": row(),
+    **patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": G5,
+    **delays(),
+}
+AP_T4 = {
+    "g1": row(),
+    **patterns("gap", "g4_gap"),
+    **patterns("stall", "g3_stall"),
+    **patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": G5,
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB out: transfer 256 beyond the 256 expected, at clock 770"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB out: transfer 256 beyond the 256 expected, at clock 770"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB transfer 256 beyond the 256 expected, at clock 770"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB transfer 256 beyond the 256 expected, at clock 770"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported done twice, the second time with pass 0"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported done twice, the second time with pass 0"), 3),
+            EXIT1]),
+    "g17_corrupt": oracle("+bad_corrupt", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB transfer 128 is w 004 0c498a37c0, expected w 004 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB transfer 128 is w 004 0c498a37c0, expected w 004 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "g17_idle": oracle("+bad_idle", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB no setup phase at clock 385, transfer 128 due at clock 385"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB no setup phase at clock 385, transfer 128 due at clock 385"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB transfer 128 at clock 388, expected clock 387"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB transfer 128 at clock 388, expected clock 387"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "g17_early": oracle("+gap=alt +bad_early", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB setup phase of transfer 128 at clock 512, before its due clock 513"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB setup phase of transfer 128 at clock 512, before its due clock 513"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB transfer 128 at clock 514, expected clock 515"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB transfer 128 at clock 514, expected clock 515"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "g17_nodone": oracle("+bad_nodone", [
+            PREMATURE,
+            EXIT1]),
+    "r8_reset_vld": oracle("+bad_reset_vld", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneA R8: PSEL high in reset"), 1),
+            line("%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+    "r3_drop": oracle("+bad_drop", [
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB R3: access phase ended or changed before PREADY"), 1),
+            line("%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+    "r4_lower": oracle("+bad_lower", [
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB out: R1: PREADY changed between the falling edge and clock 386"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB out: wait state at clock 386 from a completer that should not wait"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB out: R1: PREADY changed between the falling edge and clock 386"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB out: wait state at clock 386 from a completer that should not wait"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB transfer 128 at clock 388, expected clock 387"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB transfer 128 at clock 388, expected clock 387"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "r6_rdata": oracle("+bad_rdata", [
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB out: R6: PRDATA or PSLVERR changed between the falling edge and clock 389"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB out: R6: PRDATA or PSLVERR changed between the falling edge and clock 389"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "g13_relay_stall_unseen": oracle("+n=1 +relay_stall=long", limit=time_limit(1), lines=[
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB no transfer met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneA no transfer met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB no transfer met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneA no transfer met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported done twice, the second time with pass 0"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported done twice, the second time with pass 0"), 3),
+            EXIT1]),
+}
+AP_T5 = {
+    "g1": row(),
+    "g4_gap_rand": row("+gap=rand"),
+    "g3_stall_rand": row("+stall=rand"),
+    "g5_long": G5,
+    **delays(),
+}
+
+AR_T0 = {
+    "g1": axi_row(),
+    "g5_long": axi_row(n=N_LONG),
+    "ar2_reorder": axi_row("+reorder"),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AR}.uEnds.uEndRcv.inB AR 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR tb.{AR}.uRcv.inB AR 256 beyond the 256 expected"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+}
+AR_T1 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("gap", "g4_gap"),
+    **axi_patterns("r_stall", "ar5_r_stall"),
+    "g5_long": axi_row("+gap=rand +r_stall=rand +no_rate", n=N_LONG),
+    "ar2_reorder": axi_row("+reorder"),
+    **axi_delays(),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AR}.uEnds.uEndRcv.inB AR 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR tb.{AR}.uRcv.inB AR 256 beyond the 256 expected"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "ar9_r_lower": oracle("+bad_lower", [
+            bfm_line(f"tb.{AR}.uSnd.outB_bfm_inst", f"{LOWERED} at ", 3),
+            bfm_line(f"tb.{AR}.uSnd.outB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
+}
+AR_T2 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("stall", "g3_stall"),
+    "g5_long": axi_row("+stall=rand +no_rate", n=N_LONG),
+    "ar2_reorder": axi_row("+reorder"),
+    **axi_delays(),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AR}.uEnds.uEndRcv.inB AR 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR {AR_H2}.uLaneB AR 256 beyond the 256 expected, at clock 6933"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "ar9_ar_lower": oracle("+bad_lower", [
+            bfm_line(f"tb.{AR}.uRcv.inB_bfm_inst", f"{LOWERED} at ", 3),
+            bfm_line(f"tb.{AR}.uRcv.inB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
+    "g17_corrupt": oracle("+bad_corrupt", [
+            line(q(f"BENCH_ERROR tb.{AR}.uSnd.outB burst 128 beat 0 RDATA hi:0xe9404d38af7a0a4b lo:0x351bf36307e2f4d8, expected hi:0xe9404d38af7a0a4b lo:0x351bf36307e2f4d9"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadSndDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_last": oracle("+bad_last", [
+            line(q(f"[Q_ASSERT][tb.{AR}.axiReadRcv_relayRcvB] last set incorrectly"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_order": oracle("+bad_order", [
+            line(q(f"BENCH_ERROR tb.{AR}.uSnd.outB burst 2 beat 0 RDATA hi:0x0d6af1b547b4d2c4 lo:0x47cf2467c76eb864, expected hi:0xf71d71e44d894b60 lo:0x64ba7f70222b1f61"), 1),
+            line(q(f"[Q_ASSERT][tb.{AR}.axiReadRcv_relayRcvB] last set incorrectly"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_nodone": oracle("+bad_nodone", [
+            PREMATURE,
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+}
+AR_T3 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": axi_row("+relay_stall=rand +no_rate", n=N_LONG),
+    **axi_delays(),
+}
+AR_T4 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("gap", "g4_gap"),
+    **axi_patterns("stall", "g3_stall"),
+    **axi_patterns("r_stall", "ar5_r_stall"),
+    **axi_patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": axi_row("+gap=rand +stall=rand +r_stall=rand +relay_stall=rand +no_rate", n=N_LONG),
+    "ar2_reorder": axi_row("+reorder"),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB AR 256 beyond the 256 expected, at clock 6934"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRcv.uLaneB AR 256 beyond the 256 expected, at clock 6934"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadEndsRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_corrupt": oracle("+bad_corrupt", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB burst 128 beat 0 is e9404d38af7a0a4b351bf36307e2f4d8, expected e9404d38af7a0a4b351bf36307e2f4d9"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB burst 128 beat 0 is e9404d38af7a0a4b351bf36307e2f4d8, expected e9404d38af7a0a4b351bf36307e2f4d9"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadSndDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_last": oracle("+bad_last", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB burst 128 beat 0 RLAST 1, expected 0"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB burst 128 beat 0 RLAST 1, expected 0"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadSndDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_order": oracle("+bad_order", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB burst 2 beat 0 is 0d6af1b547b4d2c447cf2467c76eb864, expected f71d71e44d894b6064ba7f70222b1f61"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB burst 2 beat 0 RUSER 4, expected 2"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB burst 2 beat 0 is 0d6af1b547b4d2c447cf2467c76eb864, expected f71d71e44d894b6064ba7f70222b1f61"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB burst 2 beat 0 RUSER 4, expected 2"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadSndDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_nodone": oracle("+bad_nodone", [
+            PREMATURE,
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r8_reset_vld": oracle("+bad_reset_vld", [
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneA R8: ARVALID or RVALID high in reset"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "g13_relay_stall_unseen": oracle("+n=1 +relay_stall=long", [
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB no AR met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneA no AR met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay.uLaneB no AR met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay.uLaneA no AR met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiReadEndsRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(1)),
+}
+AR_T5 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    "g4_gap_rand": axi_row("+gap=rand"),
+    "g3_stall_rand": axi_row("+stall=rand"),
+    "ar5_r_stall_rand": axi_row("+r_stall=rand"),
+    "g5_long": axi_row("+gap=rand +stall=rand +r_stall=rand +no_rate", n=N_LONG),
+    **axi_delays(),
+}
+
+AW_T0 = {
+    "g1": axi_row(),
+    "g5_long": axi_row(n=N_LONG),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AW}.uEnds.uEndRcv.inB AW 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR tb.{AW}.uRcv.inB AW 256 beyond the 256 expected"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+}
+# AW2: +w_order=before and after in T1 to T4; the default, with, runs AW and W
+# apart.
+AW_ORDER = {f"aw2_w_{o}": axi_row(f"+w_order={o}") for o in ("before", "after")}
+AW_T1 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("gap", "g4_gap"),
+    **axi_patterns("b_stall", "aw5_b_stall"),
+    **AW_ORDER,
+    "g5_long": axi_row("+gap=rand +b_stall=rand +no_rate", n=N_LONG),
+    **axi_delays(),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AW}.uEnds.uEndRcv.inB AW 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR tb.{AW}.uRcv.inB AW 256 beyond the 256 expected"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_corrupt": oracle("+bad_corrupt", [
+            line(q(f"BENCH_ERROR tb.{AW}.uRcv.inB burst 128 beat 0 WDATA hi:0xe9404d38af7a0a4b lo:0x351bf36307e2f4d8, expected hi:0xe9404d38af7a0a4b lo:0x351bf36307e2f4d9"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "aw9_b_lower": oracle("+bad_lower", [
+            bfm_line(f"tb.{AW}.uSnd.outB_bfm_inst", f"{LOWERED} at ", 3),
+            bfm_line(f"tb.{AW}.uSnd.outB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
+}
+AW_T2 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("stall", "g3_stall"),
+    **axi_patterns("w_stall", "aw5_w_stall"),
+    **AW_ORDER,
+    "g5_long": axi_row("+stall=rand +w_stall=rand +no_rate", n=N_LONG),
+    **axi_delays(),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR tb.{AW}.uEnds.uEndRcv.inB AW 256 beyond the 256 expected"), 1),
+            line(q(f"BENCH_ERROR {AW_H2}.uLaneB burst 256 beyond the 256 expected, at clock 6603"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "aw9_aw_lower": oracle("+bad_lower", [
+            bfm_line(f"tb.{AW}.uRcv.inB_bfm_inst", f"{LOWERED} at ", 3),
+            bfm_line(f"tb.{AW}.uRcv.inB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
+    "aw9_w_lower": oracle("+bad_wlower", [
+            bfm_line(f"tb.{AW}.uRcv.inB_bfm_inst", f"{LOWERED} at ", 3),
+            bfm_line(f"tb.{AW}.uRcv.inB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
+    "g17_early_b": oracle("+bad_early_b", [
+            line(q(f"BENCH_ERROR tb.{AW}.uSnd.outB B of burst 128 before its AW or its last W"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteSndDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_nodone": oracle("+bad_nodone", [
+            PREMATURE,
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+}
+AW_T3 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("relay_stall", "g13_relay_stall"),
+    **AW_ORDER,
+    "g5_long": axi_row("+relay_stall=rand +no_rate", n=N_LONG),
+    **axi_delays(),
+}
+AW_T4 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    **axi_patterns("gap", "g4_gap"),
+    **axi_patterns("stall", "g3_stall"),
+    **axi_patterns("w_stall", "aw5_w_stall"),
+    **axi_patterns("b_stall", "aw5_b_stall"),
+    **axi_patterns("relay_stall", "g13_relay_stall"),
+    **AW_ORDER,
+    "g5_long": axi_row("+gap=rand +stall=rand +w_stall=rand +b_stall=rand +relay_stall=rand +no_rate", n=N_LONG),
+    "g17_extra": oracle("+bad_extra", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB burst 256 beyond the 256 expected, at clock 6606"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB burst 256 beyond the 256 expected, at clock 6606"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteEndsRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_corrupt": oracle("+bad_corrupt", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB burst 128 beat 0 is wid 0 e9404d38af7a0a4b351bf36307e2f4d8 strb daac last 0, expected wid 0 e9404d38af7a0a4b351bf36307e2f4d9 strb daac last 0"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB burst 128 beat 0 is wid 0 e9404d38af7a0a4b351bf36307e2f4d8 strb daac last 0, expected wid 0 e9404d38af7a0a4b351bf36307e2f4d9 strb daac last 0"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteEndsRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_early_b": oracle("+bad_early_b", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB B of burst 128 at clock 3350, before its AW or its last W"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB B of burst 128 at clock 3350, before its AW or its last W"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB no W beat at clock 3352, beat 3350 due"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB no W beat at clock 3352, beat 3350 due"), 1),
+            PREMATURE,
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_nodone": oracle("+bad_nodone", [
+            PREMATURE,
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r8_reset_vld": oracle("+bad_reset_vld", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneA R8: AWVALID, WVALID or BVALID high in reset"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "g13_relay_stall_unseen": oracle("+n=1 +relay_stall=long", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB no AW met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneA no AW met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay.uLaneB no AW met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay.uLaneA no AW met a clock the relay pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.axiWriteEndsRcvDone reported a failed check"), 3),
+            EXIT1], limit=axi_time_limit(1)),
+}
+AW_T5 = {
+    "g1": axi_row(),
+    "g2_single": axi_row("+axi_single"),
+    "g4_gap_rand": axi_row("+gap=rand"),
+    "g3_stall_rand": axi_row("+stall=rand"),
+    "aw5_w_stall_rand": axi_row("+w_stall=rand"),
+    "aw5_b_stall_rand": axi_row("+b_stall=rand"),
+    "g5_long": axi_row("+gap=rand +stall=rand +w_stall=rand +b_stall=rand +no_rate", n=N_LONG),
+    **axi_delays(),
+}
+
 SELECTOR = {
     "no_bench": oracle("", [
         line(q("BENCH_ERROR no endpoint ran: +bench= names no bench"), 3), EXIT1]),
@@ -1224,6 +1675,9 @@ regr = {
             "external_reg": bench("external_reg", {"T0": ("", ER_T0)}),
             "status": bench("status", {"T0": ("", ST_T0)}),
             "raw": bench("raw", {"T0": ("", RW_T0)}),
+            "apb": bench("apb", {"T0": ("", AP_T0)}),
+            "axi_read": bench("axi_read", {"T0": ("", AR_T0)}),
+            "axi_write": bench("axi_write", {"T0": ("", AW_T0)}),
         },
         "hdl_tests": {
             "labels+": ["hdl"],
@@ -1303,6 +1757,30 @@ regr = {
                 "T1": (f"--vlInst {RW}.uSnd", RW_T1),
                 "T2": (f"--vlInst {RW}.uRcv +rcv_first=2", RW_T2),
                 "T4": (f"--vlInst {RW} +rcv_first=2", RW_T4),
+            }),
+            # The bridge relays add a wait state, so the RTL endpoints of T4
+            # and T5 expect one per transfer and a dead clock between
+            # transfers.
+            "apb": bench("apb", {
+                "T1": (f"--vlInst {AP}.uSnd", AP_T1),
+                "T2": (f"--vlInst {AP}.uRcv", AP_T2),
+                "T3": (f"--vlInst {AP}.uRelay", AP_T3),
+                "T4": (f"--vlInst {AP} +snd_wait=1 +rcv_dead=1", AP_T4),
+                "T5": (f"--vlInst {AP}.uEnds +snd_wait=1 +rcv_dead=1 +rcv_first=2", AP_T5),
+            }),
+            "axi_read": bench("axi_read", {
+                "T1": (f"--vlInst {AR}.uSnd", AR_T1),
+                "T2": (f"--vlInst {AR}.uRcv", AR_T2),
+                "T3": (f"--vlInst {AR}.uRelay", AR_T3),
+                "T4": (f"--vlInst {AR}", AR_T4),
+                "T5": (f"--vlInst {AR}.uEnds", AR_T5),
+            }),
+            "axi_write": bench("axi_write", {
+                "T1": (f"--vlInst {AW}.uSnd", AW_T1),
+                "T2": (f"--vlInst {AW}.uRcv", AW_T2),
+                "T3": (f"--vlInst {AW}.uRelay", AW_T3),
+                "T4": (f"--vlInst {AW}", AW_T4),
+                "T5": (f"--vlInst {AW}.uEnds", AW_T5),
             }),
         },
     },

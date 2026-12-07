@@ -35,6 +35,7 @@ localparam int unsigned ACK_KIND_POP  = 2;
 localparam int unsigned ACK_REGISTERED = 0;
 localparam int unsigned ACK_SAME       = 1;
 
+`ifndef SYNTHESIS
 function automatic int unsigned ackModeOf(input string s);
     if (s == "" || s == "registered") begin
         return ACK_REGISTERED;
@@ -52,6 +53,7 @@ function automatic int unsigned ackModeArg();
     void'($value$plusargs("ack_mode=%s", s));
     return ackModeOf(s);
 endfunction
+`endif
 
 // Sends the lane's n requests. Request k waits benchGap(k) idle clocks, then
 // holds the request and data until ack.
@@ -80,7 +82,9 @@ endfunction
 module ackSndLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit HAS_DATA = 1'b1,
@@ -100,6 +104,7 @@ module ackSndLane
 );
     `include "bfmBenchShared.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     benchCountT regAck;
     bit clockExact;
@@ -126,6 +131,14 @@ module ackSndLane
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0) - (badSkip ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam benchCountT regAck = 32'd1;
+    localparam bit clockExact = 1'b1;
+    localparam bit badResetVld = 1'b0, badSkip = 1'b0, badExtra = 1'b0, badDup = 1'b0, badCorrupt = 1'b0,
+                   badReorder = 1'b0, badIdle = 1'b0, badEarly = 1'b0, badDrop = 1'b0, badChange = 1'b0, badR1 = 1'b0;
+    localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
+`endif
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)
@@ -318,7 +331,9 @@ endmodule: ackSndLane
 module ackRcvLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit HAS_DATA = 1'b1,
@@ -338,6 +353,7 @@ module ackRcvLane
 );
     `include "bfmBenchShared.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     int unsigned mode;
     benchCountT regAck;
@@ -365,6 +381,16 @@ module ackRcvLane
         badCorrupt = cfg.selected && FAULTS && KIND == ACK_KIND_POP && $test$plusargs("bad_corrupt");
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam int unsigned mode = ACK_REGISTERED;
+    localparam benchCountT regAck = 32'd1;
+    localparam bit dataMode = 1'b0;
+    localparam bit clockExact = 1'b1;
+    localparam bit checkStall = 1'b0;
+    localparam bit badLower = 1'b0, badComb = 1'b0, badR5 = 1'b0, badSame = 1'b0, badRdata = 1'b0, badAnswer = 1'b0,
+                   badSkip = 1'b0, badDup = 1'b0, badReorder = 1'b0, badCorrupt = 1'b0;
+`endif
 
     // The payload index a pop_ack receiver answers transfer i with, which a
     // fault changes.
@@ -582,7 +608,9 @@ endmodule: ackRcvLane
 module ackRelayLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit HAS_DATA = 1'b1,
@@ -604,12 +632,13 @@ module ackRelayLane
 );
     `include "bfmBenchShared.svh"
 
-    benchCfgT cfg;
-    int unsigned mode;
-    benchCountT regAck;
     // An entry holds a request's data, or on pop_ack an answer.
     localparam int unsigned EW = KIND == ACK_KIND_POP ? RW : W;
 
+`ifndef SYNTHESIS
+    benchCfgT cfg;
+    int unsigned mode;
+    benchCountT regAck;
     bit dataMode, outSame, clockExact, checkStall, badComb, badR5, badLower, badOutR1, badOutDrop, badRdata;
     string label;
 
@@ -630,6 +659,16 @@ module ackRelayLane
         badRdata   = cfg.selected && FAULTS && KIND != ACK_KIND_PUSH && $test$plusargs("bad_rdata");
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam int unsigned mode = ACK_REGISTERED;
+    localparam benchCountT regAck = 32'd1;
+    localparam bit dataMode = 1'b0;
+    localparam bit outSame = 1'b0;
+    localparam bit clockExact = 1'b1;
+    localparam bit checkStall = 1'b0;
+    localparam bit badComb = 1'b0, badR5 = 1'b0, badLower = 1'b0, badOutR1 = 1'b0, badOutDrop = 1'b0, badRdata = 1'b0;
+`endif
 
     `DFFNR_INST(logic [1:0][EW-1:0], entries)
     `DFF_INST(logic, wrPtr)

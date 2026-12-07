@@ -21,7 +21,10 @@ import status_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "status";
+`endif
 
     // Edges since reset release.
     `DFF_INST(benchCountT, cyc)
@@ -29,19 +32,23 @@ import status_package::*;
 
     logic [ST_LANES-1:0] finished, pass;
 
-    levelRcvLane #(.BENCH(BENCH), .STREAM(ST_LANE_A), .W($bits(pay37St))) uLaneA (
+    levelRcvLane #(`BENCH_NAME(BENCH) .STREAM(ST_LANE_A), .W($bits(pay37St))) uLaneA (
         .data(inA.data), .cyc, .finished(finished[ST_LANE_A]), .pass(pass[ST_LANE_A]), .clk, .rst_n);
-    levelRcvLane #(.BENCH(BENCH), .STREAM(ST_LANE_B), .W($bits(pay1St))) uLaneB (
+    levelRcvLane #(`BENCH_NAME(BENCH) .STREAM(ST_LANE_B), .W($bits(pay1St))) uLaneB (
         .data(inB.data), .cyc, .finished(finished[ST_LANE_B]), .pass(pass[ST_LANE_B]), .clk, .rst_n);
-    levelRcvLane #(.BENCH(BENCH), .STREAM(ST_LANE_C), .W($bits(pay130St))) uLaneC (
+    levelRcvLane #(`BENCH_NAME(BENCH) .STREAM(ST_LANE_C), .W($bits(pay130St))) uLaneC (
         .data(inC.data), .cyc, .finished(finished[ST_LANE_C]), .pass(pass[ST_LANE_C]), .clk, .rst_n);
 
     // Oracle control G17: +bad_nodone withholds the done report.
+`ifndef SYNTHESIS
     bit noDone;
     initial begin
         noDone = $test$plusargs("bad_nodone");
     end
+`else
+    localparam bit noDone = 1'b0;
+`endif
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
 
 endmodule: statusRcv

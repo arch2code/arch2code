@@ -41,6 +41,18 @@ import bfmBenchTypes_package::*;
     push_ack_if.src statusRcvDone,
     push_ack_if.src rawSndDone,
     push_ack_if.src rawRcvDone,
+    push_ack_if.src apbSndDone,
+    push_ack_if.src apbRcvDone,
+    push_ack_if.src apbEndsSndDone,
+    push_ack_if.src apbEndsRcvDone,
+    push_ack_if.src axiReadSndDone,
+    push_ack_if.src axiReadRcvDone,
+    push_ack_if.src axiReadEndsSndDone,
+    push_ack_if.src axiReadEndsRcvDone,
+    push_ack_if.src axiWriteSndDone,
+    push_ack_if.src axiWriteRcvDone,
+    push_ack_if.src axiWriteEndsSndDone,
+    push_ack_if.src axiWriteEndsRcvDone,
     input clk, clk2, rst_n, rst2_n
 );
 
@@ -132,6 +144,33 @@ statusBench uStatus (
 rawBench uRaw (
     .sndDone (rawSndDone),
     .rcvDone (rawRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+apbBench uApb (
+    .sndDone (apbSndDone),
+    .rcvDone (apbRcvDone),
+    .endsSndDone (apbEndsSndDone),
+    .endsRcvDone (apbEndsRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+axiReadBench uAxiRead (
+    .sndDone (axiReadSndDone),
+    .rcvDone (axiReadRcvDone),
+    .endsSndDone (axiReadEndsSndDone),
+    .endsRcvDone (axiReadEndsRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+axiWriteBench uAxiWrite (
+    .sndDone (axiWriteSndDone),
+    .rcvDone (axiWriteRcvDone),
+    .endsSndDone (axiWriteEndsSndDone),
+    .endsRcvDone (axiWriteEndsRcvDone),
     .clk (clk),
     .rst_n (rst_n)
 );

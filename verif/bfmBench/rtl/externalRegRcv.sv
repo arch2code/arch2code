@@ -20,7 +20,10 @@ import externalReg_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "external_reg";
+`endif
 
     // Edges since reset release; the first edge that can write is clock
     // BENCH_FIRST_CLOCK.
@@ -29,10 +32,10 @@ import externalReg_package::*;
 
     logic [ER_LANES-1:0] finished, pass;
 
-    erRcvLane #(.BENCH(BENCH), .STREAM(ER_LANE_A), .W($bits(pay37St)), .FAULTS(1'b1)) uLaneA (
+    erRcvLane #(`BENCH_NAME(BENCH) .STREAM(ER_LANE_A), .W($bits(pay37St)), .FAULTS(1'b1)) uLaneA (
         .write(inA.write), .wdata(inA.wdata), .rdata(inA.rdata),
         .cyc, .finished(finished[ER_LANE_A]), .pass(pass[ER_LANE_A]), .clk, .rst_n);
-    erRcvLane #(.BENCH(BENCH), .STREAM(ER_LANE_B), .W($bits(pay130St)), .FAULTS(1'b0)) uLaneB (
+    erRcvLane #(`BENCH_NAME(BENCH) .STREAM(ER_LANE_B), .W($bits(pay130St)), .FAULTS(1'b0)) uLaneB (
         .write(inB.write), .wdata(inB.wdata), .rdata(inB.rdata),
         .cyc, .finished(finished[ER_LANE_B]), .pass(pass[ER_LANE_B]), .clk, .rst_n);
 
@@ -41,11 +44,15 @@ import externalReg_package::*;
     assign inB.pslverr = 1'b0;
 
     // Oracle control G17: +bad_nodone withholds the done report.
+`ifndef SYNTHESIS
     bit noDone;
     initial begin
         noDone = $test$plusargs("bad_nodone");
     end
+`else
+    localparam bit noDone = 1'b0;
+`endif
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
 
 endmodule: externalRegRcv

@@ -27,10 +27,16 @@
 //                     that has popped nothing yet cannot answer
 //   +no_rate          turns off every clock check
 //   +delayed          for a --delay run, which the voter checks: turns off
-//                     the exact-clock checks, and lets a rdy a src BFM drives
-//                     rise in the low phase (systemc-interfaces, "Ports that
-//                     face HDL"). A rdy may still not fall there.
+//                     the exact-clock checks, and lets a ready a BFM drives
+//                     for a model's read rise in the low phase: rdy_vld rdy,
+//                     and the AXI readies, RREADY and BREADY included
+//                     (systemc-interfaces, "Ports that face HDL"). A ready may
+//                     still not fall there.
 // Faults: see each type's lane modules.
+//
+// The plusargs and the string bench name are simulation-only. Under
+// SYNTHESIS a lane takes BENCH_CFG_SYNTH, the options a selected bench gets
+// with no plusargs, and every fault is off.
 
 localparam int unsigned BENCH_MODE_NONE = 0;
 localparam int unsigned BENCH_MODE_ALT  = 1;
@@ -47,7 +53,9 @@ typedef struct {
     int unsigned gap;
     int unsigned relayStall;
     int unsigned stall;
+`ifndef SYNTHESIS
     string rdyMode;
+`endif
     bit rateOn;
     bit delayed;
 } benchCfgT;
@@ -112,6 +120,16 @@ function automatic logic benchReady(input int unsigned mode, input benchBit64T s
     endcase
 endfunction
 
+`ifndef SYNTHESIS
+// a for c, b otherwise. A ?: between two string literals is a packed vector
+// on VCS, so the checks' messages pick their words here.
+function automatic string benchStr(input bit c, input string a, input string b);
+    if (c) begin
+        return a;
+    end
+    return b;
+endfunction
+
 function automatic int unsigned benchModeOf(input string s);
     if (s == "" || s == "none") begin
         return BENCH_MODE_NONE;
@@ -165,6 +183,10 @@ function automatic benchCfgT benchConfig(input string bench);
         void'($value$plusargs("n=%d", c.n));
         void'($value$plusargs("rcv_first=%d", c.rcvFirst));
         void'($value$plusargs("snd_first=%d", c.sndFirst));
+        if (c.sndFirst < benchCountT'(BENCH_FIRST_CLOCK)) begin
+            $fatal(1, "BENCH_ERROR %s: +snd_first=%0d is below the first clock out of reset, %0d", bench, c.sndFirst,
+                   BENCH_FIRST_CLOCK);
+        end
         s = "";
         void'($value$plusargs("gap=%s", s));
         c.gap = benchModeOf(s);
@@ -183,3 +205,9 @@ function automatic benchCfgT benchConfig(input string bench);
     c.faultAt = c.n / 2;
     return c;
 endfunction
+`else
+localparam benchCfgT BENCH_CFG_SYNTH = '{
+    selected: 1'b1, seed: 64'd1, n: benchCountT'(BENCH_N_DEFAULT), faultAt: benchCountT'(BENCH_N_DEFAULT / 2),
+    rcvFirst: benchCountT'(BENCH_FIRST_CLOCK), sndFirst: benchCountT'(BENCH_FIRST_CLOCK), gap: BENCH_MODE_NONE,
+    relayStall: BENCH_MODE_NONE, stall: BENCH_MODE_NONE, rateOn: 1'b1, delayed: 1'b0};
+`endif

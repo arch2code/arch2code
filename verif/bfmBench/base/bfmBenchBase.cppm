@@ -86,6 +86,30 @@ public:
     push_ack_out< doneSt > rawSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > rawRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > apbSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > apbRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > apbEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > apbEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiReadSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiReadRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiReadEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiReadEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiWriteSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiWriteRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiWriteEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > axiWriteEndsRcvDone;
 
 
     bfmBenchBase(std::string name, const char * variant) :
@@ -123,6 +147,18 @@ public:
         ,statusRcvDone("statusRcvDone")
         ,rawSndDone("rawSndDone")
         ,rawRcvDone("rawRcvDone")
+        ,apbSndDone("apbSndDone")
+        ,apbRcvDone("apbRcvDone")
+        ,apbEndsSndDone("apbEndsSndDone")
+        ,apbEndsRcvDone("apbEndsRcvDone")
+        ,axiReadSndDone("axiReadSndDone")
+        ,axiReadRcvDone("axiReadRcvDone")
+        ,axiReadEndsSndDone("axiReadEndsSndDone")
+        ,axiReadEndsRcvDone("axiReadEndsRcvDone")
+        ,axiWriteSndDone("axiWriteSndDone")
+        ,axiWriteRcvDone("axiWriteRcvDone")
+        ,axiWriteEndsSndDone("axiWriteEndsSndDone")
+        ,axiWriteEndsRcvDone("axiWriteEndsRcvDone")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -160,6 +196,18 @@ public:
         statusRcvDone->setTimed(nsec, mode);
         rawSndDone->setTimed(nsec, mode);
         rawRcvDone->setTimed(nsec, mode);
+        apbSndDone->setTimed(nsec, mode);
+        apbRcvDone->setTimed(nsec, mode);
+        apbEndsSndDone->setTimed(nsec, mode);
+        apbEndsRcvDone->setTimed(nsec, mode);
+        axiReadSndDone->setTimed(nsec, mode);
+        axiReadRcvDone->setTimed(nsec, mode);
+        axiReadEndsSndDone->setTimed(nsec, mode);
+        axiReadEndsRcvDone->setTimed(nsec, mode);
+        axiWriteSndDone->setTimed(nsec, mode);
+        axiWriteRcvDone->setTimed(nsec, mode);
+        axiWriteEndsSndDone->setTimed(nsec, mode);
+        axiWriteEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -198,6 +246,18 @@ public:
         statusRcvDone->setLogging(verbosity);
         rawSndDone->setLogging(verbosity);
         rawRcvDone->setLogging(verbosity);
+        apbSndDone->setLogging(verbosity);
+        apbRcvDone->setLogging(verbosity);
+        apbEndsSndDone->setLogging(verbosity);
+        apbEndsRcvDone->setLogging(verbosity);
+        axiReadSndDone->setLogging(verbosity);
+        axiReadRcvDone->setLogging(verbosity);
+        axiReadEndsSndDone->setLogging(verbosity);
+        axiReadEndsRcvDone->setLogging(verbosity);
+        axiWriteSndDone->setLogging(verbosity);
+        axiWriteRcvDone->setLogging(verbosity);
+        axiWriteEndsSndDone->setLogging(verbosity);
+        axiWriteEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchInverted : public virtual blockPortBase
@@ -272,6 +332,30 @@ public:
     push_ack_in< doneSt > rawSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > rawRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > apbSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > apbRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > apbEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > apbEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiReadSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiReadRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiReadEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiReadEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiWriteSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiWriteRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiWriteEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > axiWriteEndsRcvDone;
 
 
     bfmBenchInverted(std::string name) :
@@ -309,6 +393,18 @@ public:
         ,statusRcvDone(("statusRcvDone"+name).c_str())
         ,rawSndDone(("rawSndDone"+name).c_str())
         ,rawRcvDone(("rawRcvDone"+name).c_str())
+        ,apbSndDone(("apbSndDone"+name).c_str())
+        ,apbRcvDone(("apbRcvDone"+name).c_str())
+        ,apbEndsSndDone(("apbEndsSndDone"+name).c_str())
+        ,apbEndsRcvDone(("apbEndsRcvDone"+name).c_str())
+        ,axiReadSndDone(("axiReadSndDone"+name).c_str())
+        ,axiReadRcvDone(("axiReadRcvDone"+name).c_str())
+        ,axiReadEndsSndDone(("axiReadEndsSndDone"+name).c_str())
+        ,axiReadEndsRcvDone(("axiReadEndsRcvDone"+name).c_str())
+        ,axiWriteSndDone(("axiWriteSndDone"+name).c_str())
+        ,axiWriteRcvDone(("axiWriteRcvDone"+name).c_str())
+        ,axiWriteEndsSndDone(("axiWriteEndsSndDone"+name).c_str())
+        ,axiWriteEndsRcvDone(("axiWriteEndsRcvDone"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -346,6 +442,18 @@ public:
         statusRcvDone->setTimed(nsec, mode);
         rawSndDone->setTimed(nsec, mode);
         rawRcvDone->setTimed(nsec, mode);
+        apbSndDone->setTimed(nsec, mode);
+        apbRcvDone->setTimed(nsec, mode);
+        apbEndsSndDone->setTimed(nsec, mode);
+        apbEndsRcvDone->setTimed(nsec, mode);
+        axiReadSndDone->setTimed(nsec, mode);
+        axiReadRcvDone->setTimed(nsec, mode);
+        axiReadEndsSndDone->setTimed(nsec, mode);
+        axiReadEndsRcvDone->setTimed(nsec, mode);
+        axiWriteSndDone->setTimed(nsec, mode);
+        axiWriteRcvDone->setTimed(nsec, mode);
+        axiWriteEndsSndDone->setTimed(nsec, mode);
+        axiWriteEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -384,6 +492,18 @@ public:
         statusRcvDone->setLogging(verbosity);
         rawSndDone->setLogging(verbosity);
         rawRcvDone->setLogging(verbosity);
+        apbSndDone->setLogging(verbosity);
+        apbRcvDone->setLogging(verbosity);
+        apbEndsSndDone->setLogging(verbosity);
+        apbEndsRcvDone->setLogging(verbosity);
+        axiReadSndDone->setLogging(verbosity);
+        axiReadRcvDone->setLogging(verbosity);
+        axiReadEndsSndDone->setLogging(verbosity);
+        axiReadEndsRcvDone->setLogging(verbosity);
+        axiWriteSndDone->setLogging(verbosity);
+        axiWriteRcvDone->setLogging(verbosity);
+        axiWriteEndsSndDone->setLogging(verbosity);
+        axiWriteEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchChannels
@@ -458,6 +578,30 @@ public:
     push_ack_channel< doneSt > rawSndDone;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > rawRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > apbSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > apbRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > apbEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > apbEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiReadSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiReadRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiReadEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiReadEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiWriteSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiWriteRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiWriteEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > axiWriteEndsRcvDone;
 
 
     bfmBenchChannels(std::string name, std::string srcName) :
@@ -495,6 +639,18 @@ public:
     ,statusRcvDone(("statusRcvDone"+name).c_str(), srcName)
     ,rawSndDone(("rawSndDone"+name).c_str(), srcName)
     ,rawRcvDone(("rawRcvDone"+name).c_str(), srcName)
+    ,apbSndDone(("apbSndDone"+name).c_str(), srcName)
+    ,apbRcvDone(("apbRcvDone"+name).c_str(), srcName)
+    ,apbEndsSndDone(("apbEndsSndDone"+name).c_str(), srcName)
+    ,apbEndsRcvDone(("apbEndsRcvDone"+name).c_str(), srcName)
+    ,axiReadSndDone(("axiReadSndDone"+name).c_str(), srcName)
+    ,axiReadRcvDone(("axiReadRcvDone"+name).c_str(), srcName)
+    ,axiReadEndsSndDone(("axiReadEndsSndDone"+name).c_str(), srcName)
+    ,axiReadEndsRcvDone(("axiReadEndsRcvDone"+name).c_str(), srcName)
+    ,axiWriteSndDone(("axiWriteSndDone"+name).c_str(), srcName)
+    ,axiWriteRcvDone(("axiWriteRcvDone"+name).c_str(), srcName)
+    ,axiWriteEndsSndDone(("axiWriteEndsSndDone"+name).c_str(), srcName)
+    ,axiWriteEndsRcvDone(("axiWriteEndsRcvDone"+name).c_str(), srcName)
     {};
     void bind( bfmBenchBase *a, bfmBenchInverted *b)
     {
@@ -566,6 +722,30 @@ public:
         b->rawSndDone( rawSndDone );
         a->rawRcvDone( rawRcvDone );
         b->rawRcvDone( rawRcvDone );
+        a->apbSndDone( apbSndDone );
+        b->apbSndDone( apbSndDone );
+        a->apbRcvDone( apbRcvDone );
+        b->apbRcvDone( apbRcvDone );
+        a->apbEndsSndDone( apbEndsSndDone );
+        b->apbEndsSndDone( apbEndsSndDone );
+        a->apbEndsRcvDone( apbEndsRcvDone );
+        b->apbEndsRcvDone( apbEndsRcvDone );
+        a->axiReadSndDone( axiReadSndDone );
+        b->axiReadSndDone( axiReadSndDone );
+        a->axiReadRcvDone( axiReadRcvDone );
+        b->axiReadRcvDone( axiReadRcvDone );
+        a->axiReadEndsSndDone( axiReadEndsSndDone );
+        b->axiReadEndsSndDone( axiReadEndsSndDone );
+        a->axiReadEndsRcvDone( axiReadEndsRcvDone );
+        b->axiReadEndsRcvDone( axiReadEndsRcvDone );
+        a->axiWriteSndDone( axiWriteSndDone );
+        b->axiWriteSndDone( axiWriteSndDone );
+        a->axiWriteRcvDone( axiWriteRcvDone );
+        b->axiWriteRcvDone( axiWriteRcvDone );
+        a->axiWriteEndsSndDone( axiWriteEndsSndDone );
+        b->axiWriteEndsSndDone( axiWriteEndsSndDone );
+        a->axiWriteEndsRcvDone( axiWriteEndsRcvDone );
+        b->axiWriteEndsRcvDone( axiWriteEndsRcvDone );
     };
 };
 

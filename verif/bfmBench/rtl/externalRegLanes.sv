@@ -31,7 +31,9 @@
 module erSndLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit FAULTS = 1'b0,
@@ -47,6 +49,7 @@ module erSndLane
 );
     `include "bfmBenchShared.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     bit badResetVld, badExtra, badCorrupt, badIdle, badEarly, badR1;
     benchCountT nSend;
@@ -63,6 +66,12 @@ module erSndLane
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam bit badResetVld = 1'b0, badExtra = 1'b0, badCorrupt = 1'b0, badIdle = 1'b0, badEarly = 1'b0,
+                   badR1 = 1'b0;
+    localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
+`endif
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)
@@ -188,7 +197,9 @@ endmodule: erSndLane
 module erRcvLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned W = 1,
     parameter bit FAULTS = 1'b0
@@ -203,6 +214,7 @@ module erRcvLane
 );
     `include "bfmBenchShared.svh"
 
+`ifndef SYNTHESIS
     benchCfgT cfg;
     bit clockExact, badLevel, badRdlate, badMarker;
     string label;
@@ -215,6 +227,11 @@ module erRcvLane
         badMarker  = cfg.selected && FAULTS && $test$plusargs("bad_marker");
         label = $sformatf("%m");
     end
+`else
+    localparam benchCfgT cfg = BENCH_CFG_SYNTH;
+    localparam bit clockExact = 1'b1;
+    localparam bit badLevel = 1'b0, badRdlate = 1'b0, badMarker = 1'b0;
+`endif
 
     `DFF_INST(logic, started)
     `DFF_INST(benchCountT, idx)

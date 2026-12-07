@@ -21,7 +21,10 @@ import popAck_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "pop_ack";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
@@ -30,16 +33,16 @@ import popAck_package::*;
 
     logic [PO_LANES-1:0] finished, pass;
 
-    ackSndLane #(.BENCH(BENCH), .STREAM(PO_LANE_A), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay1St)), .FAULTS(1'b0), .RESET_FAULT(1'b1)) uLaneA (
+    ackSndLane #(`BENCH_NAME(BENCH) .STREAM(PO_LANE_A), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay1St)), .FAULTS(1'b0), .RESET_FAULT(1'b1)) uLaneA (
         .req(outA.pop), .data(), .ack(outA.ack), .rdata(outA.rdata), .cyc,
         .finished(finished[PO_LANE_A]), .pass(pass[PO_LANE_A]), .clk, .rst_n);
-    ackSndLane #(.BENCH(BENCH), .STREAM(PO_LANE_B), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay37St)), .FAULTS(1'b1), .RESET_FAULT(1'b0)) uLaneB (
+    ackSndLane #(`BENCH_NAME(BENCH) .STREAM(PO_LANE_B), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay37St)), .FAULTS(1'b1), .RESET_FAULT(1'b0)) uLaneB (
         .req(outB.pop), .data(), .ack(outB.ack), .rdata(outB.rdata), .cyc,
         .finished(finished[PO_LANE_B]), .pass(pass[PO_LANE_B]), .clk, .rst_n);
-    ackSndLane #(.BENCH(BENCH), .STREAM(PO_LANE_C), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay130St)), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneC (
+    ackSndLane #(`BENCH_NAME(BENCH) .STREAM(PO_LANE_C), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay130St)), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneC (
         .req(outC.pop), .data(), .ack(outC.ack), .rdata(outC.rdata), .cyc,
         .finished(finished[PO_LANE_C]), .pass(pass[PO_LANE_C]), .clk, .rst_n);
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
 
 endmodule: popAckSnd

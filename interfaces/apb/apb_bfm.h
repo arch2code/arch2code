@@ -83,8 +83,10 @@ public:
             m_held.take(pins());
             m_held.inCall_ = true;
             const bool slverr = if_p->requestWithResponse(is_write, addr, data);
-            m_held.inCall_ = false;
+            // The transfer must stay up on an edge that passes while the BFM
+            // waits for its drive point, so the check runs until then.
             waitDrivePoint();
+            m_held.inCall_ = false;
             // A reset during the call abandoned the transfer, so the HDL gets
             // no PREADY for it.
             if (m_held.abandoned_ || !rst_n) {
@@ -133,17 +135,19 @@ private:
             m_held.check(selected(), pins());
         }
     }
-    // Returns at the first drive point, one time resolution step after an
-    // edge, after the model's complete() has answered the transfer. A model
-    // that answers later than the drive point, between edges, is answered at
-    // the next edge's.
+    // An answer the model gives while the clock is high goes on the pins at
+    // once, so the transfer completes at the next edge, as with a slave whose
+    // PREADY follows its own answer in the clock. One that comes in the
+    // timestep of a rising edge, after the clock rose, goes on them one step
+    // later. One given while the clock is low goes on them one step after the
+    // next rising edge, so the pins never change between a falling edge and
+    // the rising edge after it.
     void waitDrivePoint() {
-        while (sc_time_stamp() > m_edge + sc_get_time_resolution()) {
-            waitEdge();
-        }
-        const sc_time point = m_edge + sc_get_time_resolution();
-        if (sc_time_stamp() < point) {
-            wait(point - sc_time_stamp());
+        if (!clk.read()) {
+            wait(clk.posedge_event());
+            wait(sc_get_time_resolution());
+        } else {
+            bfmLeaveRise(clk, m_edge);
         }
     }
 

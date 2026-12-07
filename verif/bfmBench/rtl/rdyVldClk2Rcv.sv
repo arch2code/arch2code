@@ -25,7 +25,10 @@ import bfmBenchTypes_package::*;
     import rdyVld_package::*;
     import rdyVldClk2_package::*;
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "rdy_vld_clk2";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
@@ -34,15 +37,19 @@ import bfmBenchTypes_package::*;
 
     logic [RV_CLK2_LANES-1:0] finished, pass;
 
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.in(inA), .cyc, .interlock(1'b0), .finished(finished[0]), .pass(pass[0]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .cyc, .interlock(1'b0), .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_A)) uLaneA (.in(inA), .cyc, .interlock(1'b0), .finished(finished[0]), .pass(pass[0]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .cyc, .interlock(1'b0), .finished(finished[1]), .pass(pass[1]), .clk, .rst_n);
 
     // Oracle control G17: +bad_nodone withholds the done report.
+`ifndef SYNTHESIS
     bit noDone;
     initial begin
         noDone = $test$plusargs("bad_nodone");
     end
+`else
+    localparam bit noDone = 1'b0;
+`endif
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
 
 endmodule: rdyVldClk2Rcv

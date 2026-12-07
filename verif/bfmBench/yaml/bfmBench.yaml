@@ -16,6 +16,9 @@ include:
     - externalReg.yaml
     - status.yaml
     - raw.yaml
+    - apb.yaml
+    - axiRead.yaml
+    - axiWrite.yaml
 
 blocks:
     bfmBench:
@@ -40,6 +43,9 @@ instances:
     uExternalReg: { container: bfmBench, instanceType: externalRegBench, clocks: { clk: clk }, resets: { rst_n: rst_n } }
     uStatus:     { container: bfmBench, instanceType: statusBench,     clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uRaw:        { container: bfmBench, instanceType: rawBench,        clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uApb:        { container: bfmBench, instanceType: apbBench,        clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uAxiRead:    { container: bfmBench, instanceType: axiReadBench,    clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uAxiWrite:   { container: bfmBench, instanceType: axiWriteBench,   clocks: { clk: clk },   resets: { rst_n: rst_n } }
 
 connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldSndDone,     instancePort: sndDone }
@@ -76,3 +82,15 @@ connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uStatus, port: statusRcvDone, instancePort: rcvDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRaw, port: rawSndDone, instancePort: sndDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRaw, port: rawRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uApb, port: apbSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uApb, port: apbRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uApb, port: apbEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uApb, port: apbEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiRead, port: axiReadSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiRead, port: axiReadRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiRead, port: axiReadEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiRead, port: axiReadEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiWrite, port: axiWriteSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiWrite, port: axiWriteRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiWrite, port: axiWriteEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiWrite, port: axiWriteEndsRcvDone, instancePort: endsRcvDone }

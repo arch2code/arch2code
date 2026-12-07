@@ -21,7 +21,10 @@ import pushAck_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "push_ack";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
@@ -30,16 +33,16 @@ import pushAck_package::*;
 
     logic [PA_LANES-1:0] finished, pass;
 
-    ackSndLane #(.BENCH(BENCH), .STREAM(PA_LANE_A), .W($bits(pay1St)), .HAS_DATA(1'b1), .FAULTS(1'b0), .RESET_FAULT(1'b1)) uLaneA (
+    ackSndLane #(`BENCH_NAME(BENCH) .STREAM(PA_LANE_A), .W($bits(pay1St)), .HAS_DATA(1'b1), .FAULTS(1'b0), .RESET_FAULT(1'b1)) uLaneA (
         .req(outA.push), .data(outA.data), .ack(outA.ack), .rdata(1'b0), .cyc,
         .finished(finished[PA_LANE_A]), .pass(pass[PA_LANE_A]), .clk, .rst_n);
-    ackSndLane #(.BENCH(BENCH), .STREAM(PA_LANE_B), .W($bits(pay37St)), .HAS_DATA(1'b1), .FAULTS(1'b1), .RESET_FAULT(1'b0)) uLaneB (
+    ackSndLane #(`BENCH_NAME(BENCH) .STREAM(PA_LANE_B), .W($bits(pay37St)), .HAS_DATA(1'b1), .FAULTS(1'b1), .RESET_FAULT(1'b0)) uLaneB (
         .req(outB.push), .data(outB.data), .ack(outB.ack), .rdata(1'b0), .cyc,
         .finished(finished[PA_LANE_B]), .pass(pass[PA_LANE_B]), .clk, .rst_n);
-    ackSndLane #(.BENCH(BENCH), .STREAM(PA_LANE_C), .W($bits(pay130St)), .HAS_DATA(1'b1), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneC (
+    ackSndLane #(`BENCH_NAME(BENCH) .STREAM(PA_LANE_C), .W($bits(pay130St)), .HAS_DATA(1'b1), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneC (
         .req(outC.push), .data(outC.data), .ack(outC.ack), .rdata(1'b0), .cyc,
         .finished(finished[PA_LANE_C]), .pass(pass[PA_LANE_C]), .clk, .rst_n);
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
 
 endmodule: pushAckSnd

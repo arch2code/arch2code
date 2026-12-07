@@ -21,7 +21,10 @@ import raw_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "raw";
+`endif
 
     // Edges since reset release; the first edge that can load a value is clock
     // BENCH_FIRST_CLOCK.
@@ -30,13 +33,13 @@ import raw_package::*;
 
     logic [RW_LANES-1:0] finished, pass;
 
-    levelSndLane #(.BENCH(BENCH), .STREAM(RW_LANE_A), .W($bits(pay37St)), .FAULTS(1'b1), .RESET_FAULT(1'b1)) uLaneA (
+    levelSndLane #(`BENCH_NAME(BENCH) .STREAM(RW_LANE_A), .W($bits(pay37St)), .FAULTS(1'b1), .RESET_FAULT(1'b1)) uLaneA (
         .data(outA.data), .cyc, .finished(finished[RW_LANE_A]), .pass(pass[RW_LANE_A]), .clk, .rst_n);
-    levelSndLane #(.BENCH(BENCH), .STREAM(RW_LANE_B), .W($bits(pay1St)), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneB (
+    levelSndLane #(`BENCH_NAME(BENCH) .STREAM(RW_LANE_B), .W($bits(pay1St)), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneB (
         .data(outB.data), .cyc, .finished(finished[RW_LANE_B]), .pass(pass[RW_LANE_B]), .clk, .rst_n);
-    levelSndLane #(.BENCH(BENCH), .STREAM(RW_LANE_C), .W($bits(pay130St)), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneC (
+    levelSndLane #(`BENCH_NAME(BENCH) .STREAM(RW_LANE_C), .W($bits(pay130St)), .FAULTS(1'b0), .RESET_FAULT(1'b0)) uLaneC (
         .data(outC.data), .cyc, .finished(finished[RW_LANE_C]), .pass(pass[RW_LANE_C]), .clk, .rst_n);
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(1'b0), .clk, .rst_n);
 
 endmodule: rawSnd

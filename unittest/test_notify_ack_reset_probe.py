@@ -3,7 +3,7 @@
 
 This is test_push_ack_reset_probe.py with NOTIFY defined: the stand-ins drive
 notify and ack, and the k-th event stands for request k. It runs dstStalled,
-srcAway, srcPoll and srcNone. An event carries no data, so srcOther would
+srcAway, srcEarly, srcMidReset, srcPoll and srcNone. An event carries no data, so srcOther would
 repeat srcAway.
 """
 

@@ -25,7 +25,10 @@ import bfmBenchTypes_package::*;
 
     import rdyVld_package::*;
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "rdy_vld";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
@@ -34,20 +37,24 @@ import bfmBenchTypes_package::*;
 
     logic [RV_LANES-1:0] finished, pass;
 
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.in(inA), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_A]), .pass(pass[RV_LANE_A]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .cyc, .interlock(inC.vld), .finished(finished[RV_LANE_B]), .pass(pass[RV_LANE_B]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_C)) uLaneC (.in(inC), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_C]), .pass(pass[RV_LANE_C]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_N), .NO_BACKPRESSURE(1'b1)) uLaneN (.in(inN), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_N]), .pass(pass[RV_LANE_N]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_M1)) uLaneM1 (.in(inM1), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_M1]), .pass(pass[RV_LANE_M1]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_M2), .BEATS(2)) uLaneM2 (.in(inM2), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_M2]), .pass(pass[RV_LANE_M2]), .clk, .rst_n);
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(RV_LANE_M4), .BEATS(4)) uLaneM4 (.in(inM4), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_M4]), .pass(pass[RV_LANE_M4]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_A)) uLaneA (.in(inA), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_A]), .pass(pass[RV_LANE_A]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .cyc, .interlock(inC.vld), .finished(finished[RV_LANE_B]), .pass(pass[RV_LANE_B]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_C)) uLaneC (.in(inC), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_C]), .pass(pass[RV_LANE_C]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_N), .NO_BACKPRESSURE(1'b1)) uLaneN (.in(inN), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_N]), .pass(pass[RV_LANE_N]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_M1)) uLaneM1 (.in(inM1), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_M1]), .pass(pass[RV_LANE_M1]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_M2), .BEATS(2)) uLaneM2 (.in(inM2), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_M2]), .pass(pass[RV_LANE_M2]), .clk, .rst_n);
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_M4), .BEATS(4)) uLaneM4 (.in(inM4), .cyc, .interlock(1'b0), .finished(finished[RV_LANE_M4]), .pass(pass[RV_LANE_M4]), .clk, .rst_n);
 
     // Oracle control G17: +bad_nodone withholds the done report.
+`ifndef SYNTHESIS
     bit noDone;
     initial begin
         noDone = $test$plusargs("bad_nodone");
     end
+`else
+    localparam bit noDone = 1'b0;
+`endif
 
-    benchDoneReport #(.BENCH(BENCH)) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
+    benchDoneReport `BENCH_NAME_ONLY(BENCH) uDone (.done, .finished(&finished), .pass(&pass), .hold(noDone), .clk, .rst_n);
 
 endmodule: rdyVldRcv

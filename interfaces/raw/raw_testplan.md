@@ -37,7 +37,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | --- | --- | --- | --- | --- | --- |
 | RW1 | Function | W1, W2 | The RTL sends a new word every clock, and the model reader keeps up: no lost-edge warning | T1 | `rw1_keeps_up`; the check also holds in `g1` |
 | RW2 | Function | W3 | The reader waits 20 clocks before its first read (`+sc_late`) and the first value comes at clock 30 (`+snd_first=30`): no lost-edge warning | T1 | `rw2_late` |
-| RW3 | Function | W4 | A model write reaches the RTL receiver on its clock and holds there, with gaps of 0, 1, 0 to 3, 5 and 16 clocks | T2 | `g1`, `g4_gap_alt`, `g4_gap_rand`, `g4_hold5`, `g5_long` |
+| RW3 | Function | W4 | A model write reaches the RTL receiver on its clock and holds there, with gaps of 0, 1, 0 to 3, 5 and 16 clocks | T2 | `g1`, `g4_gap_alt`, `g4_gap_rand`, `g4_gap_long`, `g4_hold5`, `g5_long` |
 | RW4 | Misuse | W2 | The reader sleeps across one edge after every tenth read (`+sc_raw_sleep`, with `+gap=alt` so each value is held two clocks): the src BFM logs its first lost edge and 47 in total at seed 1, and the run passes | T1 | `rw4_sleep` |
 | G6 | n/a | W5 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
 | G15 | Oracle | W1 | The lane A sender drives all ones in reset; the receiver's R8 assertion stops the run | T4 | `r8_reset_vld` |
@@ -50,7 +50,7 @@ RW1 and RW2 pin a count of 0 for the warning. Their negative controls:
 
 ## Reset probe
 
-None applies. Neither BFM holds a transfer across an edge on the RTL side. The src BFM samples every edge, in reset too, and the dst BFM drives each word as SystemC writes it. A reset in the middle of a run leaves nothing for the BFM to drop or repeat. A word that SystemC has not taken when reset asserts is a lost edge, which W2 already allows.
+None applies. Neither BFM holds a transfer across an edge on the RTL side. The src BFM samples every edge, in reset too, and the dst BFM drives each word as SystemC writes it. A reset in the middle of a run leaves nothing for the BFM to drop or repeat. A word SystemC has not taken when reset asserts is still delivered after the reset. The words lost are those of the edges that pass in the meantime, which W2 already allows.
 
 ## Throughput
 

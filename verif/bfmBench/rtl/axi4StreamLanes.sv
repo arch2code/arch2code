@@ -9,10 +9,14 @@
 // unchanged. An unbound TUSER is driven 0. The checks of the rdy_vld lanes
 // print the beat word; the lane's path ends in .uLane.
 
+`include "bfmBenchName.svh"
+
 module axi4StreamSndLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter bit NO_BACKPRESSURE = 1'b0,
     parameter bit HAS_USER = 1'b0,
@@ -30,7 +34,7 @@ module axi4StreamSndLane
 
     rdy_vld_if #(.data_t(logic [W-1:0])) beat();
 
-    rdyVldSndLane #(.BENCH(BENCH), .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS), .RESET_FAULT(RESET_FAULT)) uLane (
+    rdyVldSndLane #(`BENCH_NAME(BENCH) .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS), .RESET_FAULT(RESET_FAULT)) uLane (
         .out(beat), .cyc, .finished, .pass, .clk, .rst_n);
 
     assign out.tvalid = beat.vld;
@@ -48,7 +52,9 @@ endmodule: axi4StreamSndLane
 module axi4StreamRcvLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter bit NO_BACKPRESSURE = 1'b0,
     parameter bit HAS_USER = 1'b0,
@@ -66,7 +72,7 @@ module axi4StreamRcvLane
 
     rdy_vld_if #(.data_t(logic [W-1:0])) beat();
 
-    rdyVldRcvLane #(.BENCH(BENCH), .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS)) uLane (
+    rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS)) uLane (
         .in(beat), .cyc, .interlock, .finished, .pass, .clk, .rst_n);
 
     assign beat.vld  = in.tvalid;
@@ -83,7 +89,9 @@ endmodule: axi4StreamRcvLane
 module axi4StreamRelayLane
     import bfmBenchTypes_package::*;
 #(
+`ifndef SYNTHESIS
     parameter string BENCH = "",
+`endif
     parameter int unsigned STREAM = 0,
     parameter bit NO_BACKPRESSURE = 1'b0,
     parameter bit HAS_USER = 1'b0,
@@ -101,7 +109,7 @@ module axi4StreamRelayLane
     rdy_vld_if #(.data_t(logic [W-1:0])) inBeat();
     rdy_vld_if #(.data_t(logic [W-1:0])) outBeat();
 
-    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS)) uLane (
+    rdyVldRelayLane #(`BENCH_NAME(BENCH) .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS)) uLane (
         .in(inBeat), .out(outBeat), .cyc, .interlock, .clk, .rst_n);
 
     assign inBeat.vld  = in.tvalid;

@@ -23,22 +23,25 @@ import popAck_package::*;
 // Instances
 // GENERATED_CODE_END
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "pop_ack";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
     `DFF_INST(benchCountT, cyc)
     assign n_cyc = cyc + 32'd1;
 
-    ackRelayLane #(.BENCH(BENCH), .STREAM(PO_LANE_A), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay1St)), .FAULTS(1'b0)) uLaneA (
+    ackRelayLane #(`BENCH_NAME(BENCH) .STREAM(PO_LANE_A), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay1St)), .FAULTS(1'b0)) uLaneA (
         .inReq(inA.pop), .inData('0), .inAck(inA.ack), .inRdata(inA.rdata),
         .outReq(outA.pop), .outData(), .outAck(outA.ack), .outRdata(outA.rdata),
         .cyc, .interlock(1'b0), .clk, .rst_n);
-    ackRelayLane #(.BENCH(BENCH), .STREAM(PO_LANE_B), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay37St)), .FAULTS(1'b1)) uLaneB (
+    ackRelayLane #(`BENCH_NAME(BENCH) .STREAM(PO_LANE_B), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay37St)), .FAULTS(1'b1)) uLaneB (
         .inReq(inB.pop), .inData('0), .inAck(inB.ack), .inRdata(inB.rdata),
         .outReq(outB.pop), .outData(), .outAck(outB.ack), .outRdata(outB.rdata),
         .cyc, .interlock(inC.pop), .clk, .rst_n);
-    ackRelayLane #(.BENCH(BENCH), .STREAM(PO_LANE_C), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay130St)), .FAULTS(1'b0)) uLaneC (
+    ackRelayLane #(`BENCH_NAME(BENCH) .STREAM(PO_LANE_C), .W(1), .HAS_DATA(1'b0), .KIND(ACK_KIND_POP), .RW($bits(pay130St)), .FAULTS(1'b0)) uLaneC (
         .inReq(inC.pop), .inData('0), .inAck(inC.ack), .inRdata(inC.rdata),
         .outReq(outC.pop), .outData(), .outAck(outC.ack), .outRdata(outC.rdata),
         .cyc, .interlock(1'b0), .clk, .rst_n);

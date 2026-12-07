@@ -26,14 +26,17 @@ import bfmBenchTypes_package::*;
     import rdyVld_package::*;
     import rdyVldClk2_package::*;
 
+    `include "bfmBenchName.svh"
+`ifndef SYNTHESIS
     localparam string BENCH = "rdy_vld_clk2";
+`endif
 
     // Edges since reset release; the first edge that can transfer is clock
     // BENCH_FIRST_CLOCK.
     `DFF_INST(benchCountT, cyc)
     assign n_cyc = cyc + 32'd1;
 
-    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_A)) uLaneA (.in(inA), .out(outA), .cyc, .interlock(1'b0), .clk, .rst_n);
-    rdyVldRelayLane #(.BENCH(BENCH), .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .out(outB), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_A)) uLaneA (.in(inA), .out(outA), .cyc, .interlock(1'b0), .clk, .rst_n);
+    rdyVldRelayLane #(`BENCH_NAME(BENCH) .STREAM(RV_LANE_B), .FAULTS(1'b1)) uLaneB (.in(inB), .out(outB), .cyc, .interlock(1'b0), .clk, .rst_n);
 
 endmodule: rdyVldClk2Relay

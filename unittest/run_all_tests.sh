@@ -752,6 +752,24 @@ python3 test_apb_reset_probe.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: apb src BFM drives PREADY in the clock the model answers"
+echo "------------------------------------------------------------------------"
+python3 test_apb_src_bfm_answer_point.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_read BFMs recover from a reset with R in flight"
+echo "------------------------------------------------------------------------"
+python3 test_axi_read_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_write BFMs recover from a reset with B in flight"
+echo "------------------------------------------------------------------------"
+python3 test_axi_write_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: memory BFMs keep every access across a reset (G9)"
 echo "------------------------------------------------------------------------"
 python3 test_memory_reset_probe.py || FAILED=1
@@ -809,6 +827,12 @@ echo ""
 echo "Test Suite ${idx}: axi_write src BFM delivers W beats an HDL master sends before AW"
 echo "------------------------------------------------------------------------"
 python3 test_axi_write_src_bfm_w_first.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_read and axi_write dst BFMs drive no valid in reset"
+echo "------------------------------------------------------------------------"
+python3 test_axi_dst_bfm_reset_hold.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
