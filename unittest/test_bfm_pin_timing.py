@@ -50,7 +50,10 @@ standing in for the RTL, outside UVM, and expects:
   `HDL changed read data or PSLVERR after the sample point`; on memory,
   which reads at the offer point, `HDL changed read data after the offer
   point`), naming its own BFM and channel, the time it read and P as the
-  BFM port that drove a pin from then to the edge.
+  BFM port that drove a pin from then to the edge;
+- a rdy_vld dst BFM whose rdy falls when an apb src BFM drives `pready`
+  for a model answer given after its sample point fails the run once and
+  names the apb src BFM's port.
 """
 
 import os
@@ -541,6 +544,57 @@ SC_MODULE( axiLanes )
     }
 };
 
+// A rdy_vld dst BFM whose rdy falls while an apb src BFM's pready is high.
+// The HDL requester's setup phase is sampled at 500 ns. The victim's model
+// writes at 502 ns, so its BFM reads rdy high at the offer point, 502500 ps,
+// and the model completer answers at 503 ns, when pready goes on the pins.
+SC_MODULE( apbAnswer )
+{
+    sc_in<bool> clk, rst_n;
+    apb_channel<wordSt, wordSt> chA;
+    rdy_vld_channel<wordSt> chV;
+    apb_in<wordSt, wordSt> pA;
+    rdy_vld_out<wordSt> pV;
+    apb_hdl_if<bv, bv> hA;
+    rdy_vld_hdl_if<bv> hV;
+    apb_src_bfm<wordSt, wordSt, bv, bv> bA;
+    rdy_vld_dst_bfm<wordSt, bv> bV;
+    SC_HAS_PROCESS( apbAnswer );
+    apbAnswer( sc_module_name n ) : sc_module( n ), chA( "chA", "blk" ), chV( "chV", "blk", BACKPRESSURE_ALLOWED ),
+        pA( "pA" ), pV( "pV" ), bA( "bA" ), bV( "bV" )
+    {
+        pA( chA ); bA.if_p( chA ); bA.hdl_if_p( hA ); bA.clk( clk ); bA.rst_n( rst_n );
+        pV( chV ); bV.if_p( chV ); bV.hdl_if_p( hV ); bV.clk( clk ); bV.rst_n( rst_n );
+        SC_METHOD( comb ); sensitive << hA.pready << rst_n;
+        SC_THREAD( requester ); SC_THREAD( completer ); SC_THREAD( writer );
+    }
+    void comb() { hV.rdy = rst_n.read() && !hA.pready.read(); }
+    void requester()
+    {
+        wait( 491, SC_NS );
+        hA.psel = 1;
+        wait( 10, SC_NS );
+        hA.penable = 1;
+        wait( 10, SC_NS );
+        hA.psel = 0;
+        hA.penable = 0;
+    }
+    void completer()
+    {
+        bool isWrite;
+        wordSt a, d;
+        pA->reqReceive( isWrite, a, d );
+        wait( sc_time( 503, SC_NS ) - sc_time_stamp() );
+        pA->complete( d, false );
+    }
+    void writer()
+    {
+        wait( 502, SC_NS );
+        wordSt v;
+        pV->write( v );
+    }
+};
+
 SC_MODULE( probe )
 {
     sc_clock clk;
@@ -553,13 +607,15 @@ SC_MODULE( probe )
     culprit cuA, cuB;
     rdataFollows rdf;
     axiLanes axl;
+    apbAnswer apa;
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ), arb( "arb" ), bur( "bur" ), fol( "fol" ), mem( "mem" ),
-        rd( "rd" ), cuA( "cuA", true, sc_time( 400, SC_NS ) ), cuB( "cuB", false, sc_time( 440, SC_NS ) ), rdf( "rdf" ), axl( "axl" )
+        rd( "rd" ), cuA( "cuA", true, sc_time( 400, SC_NS ) ), cuB( "cuB", false, sc_time( 440, SC_NS ) ), rdf( "rdf" ), axl( "axl" ),
+        apa( "apa" )
     {
         arb.clk( clk ); arb.rst_n( rst_n ); bur.clk( clk ); bur.rst_n( rst_n ); fol.clk( clk ); fol.rst_n( rst_n );
         mem.clk( clk ); mem.rst_n( rst_n ); cuA.clk( clk ); cuA.rst_n( rst_n ); cuB.clk( clk ); cuB.rst_n( rst_n );
-        rdf.clk( clk ); rdf.rst_n( rst_n ); rd.clk( clk ); axl.clk( clk ); axl.rst_n( rst_n );
+        rdf.clk( clk ); rdf.rst_n( rst_n ); rd.clk( clk ); axl.clk( clk ); axl.rst_n( rst_n ); apa.clk( clk ); apa.rst_n( rst_n );
         SC_THREAD( run );
     }
     void run()
@@ -723,6 +779,13 @@ def test_bfm_pin_timing():
                   f"port, the time it read and P, and its total at the end (got {changed})")
         check(not any(line.startswith('p.rdf.') and LOWERED in line for line in output.splitlines()),
               "rdataFollows: an ack or ready that follows its request breaks nothing")
+        apa = [line for line in output.splitlines() if line.startswith('p.apa.bV:') and LOWERED in line]
+        first = apa[0] if apa else ''
+        check(len(apa) == 2 and 'at 510 ns' in first
+              and '(p.apa.bV on p.apa.chV, ready sampled high at 502500 ps)' in first
+              and first.endswith("BFM ports that drove a pin from then to the edge: p.apa.bA on p.apa.chA"),
+              f"apbAnswer: rdy lowered by the apb src BFM's pready logs the break at the 510 ns edge and names the "
+              f"apb src BFM, which drove pready at 503 ns (got {apa})")
         if len(FAILURES) > before:
             print(output[-6000:])
     finally:

@@ -37,9 +37,11 @@ public:
     // GENERATED_CODE_END
     // block implementation members
 private:
-    // One thread per lane.
-    void laneA(void) { bfmBench::axiRdRelayLane(inA, outA); }
-    void laneB(void) { bfmBench::axiRdRelayLane(inB, outB); }
+    // One thread per lane; lane A is the one +sc_poll reads. +sc_pair
+    // forwards lanes B and A from one thread instead (G18).
+    void laneA(void) { bfmBench::axiRdRelayLane(inA, outA, true); }
+    void laneB(void) { bfmBench::axiRdRelayLane(inB, outB, false); }
+    void pairBA(void) { bfmBench::axiRdRelayPair(inB, outB, inA, outA); }
     const bfmBench::config m_cfg = bfmBench::configOf("axi_read");
 
 };
@@ -67,7 +69,11 @@ axiReadRelay::axiReadRelay(sc_module_name blockName, const char * variant, block
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
     if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
+        if (bfmBench::plusargSet("sc_pair")) {
+            SC_THREAD(pairBA);
+        } else {
+            SC_THREAD(laneA);
+            SC_THREAD(laneB);
+        }
     }
 };

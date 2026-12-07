@@ -51,7 +51,7 @@ import axiTypes_package::*;
     localparam int unsigned AWB_W = $bits(inB.awuser) + 2 + 3 + 8 + $bits(inB.awaddr) + $bits(inB.awid);
     localparam int unsigned WB_W = $bits(inB.wuser) + 1 + $bits(inB.wstrb) + $bits(inB.wdata) + $bits(inB.wid);
     localparam int unsigned BB_W = $bits(inB.buser) + 2 + $bits(inB.bid);
-    axiWrRelayLane #(`BENCH_NAME(BENCH) .STREAM(AX_LANE_B), .AWW(AWB_W), .WW(WB_W), .BW(BB_W)) uLaneB (
+    axiWrRelayLane #(`BENCH_NAME(BENCH) .STREAM(AX_LANE_B), .AWW(AWB_W), .WW(WB_W), .BW(BB_W), .FAULTS(1'b1)) uLaneB (
         .inAwvalid(inB.awvalid), .inAwready(inB.awready),
         .inAw({inB.awuser, inB.awburst, inB.awsize, inB.awlen, inB.awaddr, inB.awid}),
         .inWvalid(inB.wvalid), .inWready(inB.wready), .inW({inB.wuser, inB.wlast, inB.wstrb, inB.wdata, inB.wid}),

@@ -38,9 +38,9 @@ public:
     // GENERATED_CODE_END
     // block implementation members
 private:
-    // One thread per lane.
-    void laneA(void) { bfmBench::axiWrRcvLane(log_, m_cfg, inA, AX_LANE_A, label("A"), finisher()); }
-    void laneB(void) { bfmBench::axiWrRcvLane(log_, m_cfg, inB, AX_LANE_B, label("B"), finisher()); }
+    // One thread per lane; lane A is the one +sc_poll reads.
+    void laneA(void) { bfmBench::axiWrRcvLane(log_, m_cfg, inA, AX_LANE_A, true, label("A"), finisher()); }
+    void laneB(void) { bfmBench::axiWrRcvLane(log_, m_cfg, inB, AX_LANE_B, false, label("B"), finisher()); }
     std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
     void report(void) { m_done.send(done, m_cfg.selected, AX_LANES); }
     std::string label(const char *lane) const { return std::format("{}.in{}", name(), lane); }

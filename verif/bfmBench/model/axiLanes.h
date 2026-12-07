@@ -16,6 +16,13 @@
 // completer queues four, as the RTL does. With +reorder the read completer
 // answers the newest queued burst whose ID has no older burst queued (AR2).
 // Fault on lane B: +bad_extra makes the model sender send n+1 bursts.
+// Where a BFM serves the port:
+//   +sc_poll   the relay and completer read lane A's address channel only
+//              while isActive() is true (G11)
+//   +sc_pair   the read sender sends lane B's and lane A's ARs from one
+//              thread, B first; the write sender sends each burst's AW and
+//              then its W beats from one thread; the relays forward the same
+//              way (G18, R13)
 // Include after bfmBenchShared.h.
 
 namespace bfmBench {
@@ -97,29 +104,81 @@ S axiStrbOf(uint64_t seed, unsigned stream, uint64_t k, unsigned j, const axiBur
     return axiField<S>(r);
 }
 
-// Sends the lane's read bursts, at most AXI_MAX_OUT outstanding, and checks
+// Sends one lane's read bursts, at most AXI_MAX_OUT outstanding, and checks
 // every R beat against the oldest outstanding burst of its RID. Only the first
-// bad return and the first bad beat are reported. Returns true when every
-// burst passed.
+// bad return and the first bad beat are reported. send() issues burst k's AR;
+// finish() waits for every burst and returns true when each passed.
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-bool axiRdSendLane(logBlock &log, const config &cfg, axi_read_out<A, D, ARU, RU, ID, IDW> &out, unsigned stream,
-                   bool faults, const std::string &label)
-{
-    constexpr unsigned aw = A::_bitWidth;
-    constexpr unsigned dw = D::_bitWidth;
-    out->setCycleTransaction(PORTTYPE_OUT);
-    // Every model sets its ports' mode at time 0 before any burst is sent.
-    wait(SC_ZERO_TIME);
-    const uint64_t sends = cfg.n + (faults && plusargSet("bad_extra") ? 1 : 0);
-    const bool single = plusargSet("axi_single");
-    const auto clock = benchClock::of(out.get_interface());
+struct axiRdSender {
+    static constexpr unsigned aw = A::_bitWidth;
+    static constexpr unsigned dw = D::_bitWidth;
     struct state {
         uint64_t done = 0;
         sc_event retired;
         bool pass = true;
     };
-    auto st = std::make_shared<state>();
-    sc_spawn([&log, &cfg, &out, st, stream, sends, single, label]() {
+    logBlock &log_;
+    const config &cfg_;
+    axi_read_out<A, D, ARU, RU, ID, IDW> &out_;
+    const std::string label_;
+    uint64_t sends_;
+    bool single_;
+    std::shared_ptr<benchClock> clock_;
+    std::shared_ptr<state> st_ = std::make_shared<state>();
+    bool returnsOk_ = true;
+
+    // Every model sets its ports' mode at time 0 before any burst is sent, so
+    // call start() before the first send().
+    axiRdSender(logBlock &log, const config &cfg, axi_read_out<A, D, ARU, RU, ID, IDW> &out, bool faults,
+                const std::string &label)
+        : log_(log), cfg_(cfg), out_(out), label_(label),
+          sends_(cfg.n + (faults && plusargSet("bad_extra") ? 1 : 0)), single_(plusargSet("axi_single"))
+    {
+    }
+
+    void start(unsigned stream)
+    {
+        out_->setCycleTransaction(PORTTYPE_OUT);
+        clock_ = benchClock::of(out_.get_interface());
+        receive(stream);
+    }
+
+    uint64_t sends() const { return sends_; }
+
+    void send(uint64_t k)
+    {
+        while (k - st_->done >= AXI_MAX_OUT) {
+            wait(st_->retired);
+        }
+        const axiBurst b = axiBurstOf(k, aw, dw, single_);
+        axiReadAddressSt<A, ARU, ID, IDW> a;
+        a.arid = ID(b.id);
+        a.araddr = axiField<A>(b.addr);
+        a.arlen = uint8_t(b.len);
+        a.arsize = _axiSizeT(b.size);
+        a.arburst = _axiBurstT(b.burst);
+        if constexpr (hasOptionalPayload<ARU>) {
+            a.user = axiField<ARU>(k);
+        }
+        const sc_time called = sc_time_stamp();
+        out_->sendAddr(a);
+        if (returnsOk_ && !cfg_.delayed) {
+            returnsOk_ = checkReturn(log_, cfg_, clock_.get(), called, label_ + " AR", {});
+        }
+    }
+
+    bool finish()
+    {
+        while (st_->done < sends_) {
+            wait(st_->retired);
+        }
+        return returnsOk_ && st_->pass;
+    }
+
+    void receive(unsigned stream)
+    {
+        auto st = st_;
+        sc_spawn([&log = log_, &cfg = cfg_, &out = out_, st, stream, sends = sends_, single = single_, label = label_]() {
         uint64_t nextK[2] = {0, 1};
         unsigned beat[2] = {0, 0};
         while (true) {
@@ -160,37 +219,51 @@ bool axiRdSendLane(logBlock &log, const config &cfg, axi_read_out<A, D, ARU, RU,
                 beat[id] = j + 1;
             }
         }
-    });
-    bool returnsOk = true;
-    for (uint64_t k = 0; k < sends; k++) {
-        while (k - st->done >= AXI_MAX_OUT) {
-            wait(st->retired);
-        }
-        const axiBurst b = axiBurstOf(k, aw, dw, single);
-        axiReadAddressSt<A, ARU, ID, IDW> a;
-        a.arid = ID(b.id);
-        a.araddr = axiField<A>(b.addr);
-        a.arlen = uint8_t(b.len);
-        a.arsize = _axiSizeT(b.size);
-        a.arburst = _axiBurstT(b.burst);
-        if constexpr (hasOptionalPayload<ARU>) {
-            a.user = axiField<ARU>(k);
-        }
-        const sc_time called = sc_time_stamp();
-        out->sendAddr(a);
-        if (returnsOk && !cfg.delayed) {
-            returnsOk = checkReturn(log, cfg, clock.get(), called, label + " AR", {});
-        }
+        });
     }
-    while (st->done < sends) {
-        wait(st->retired);
+};
+
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
+bool axiRdSendLane(logBlock &log, const config &cfg, axi_read_out<A, D, ARU, RU, ID, IDW> &out, unsigned stream,
+                   bool faults, const std::string &label)
+{
+    axiRdSender<A, D, ARU, RU, ID, IDW> s(log, cfg, out, faults, label);
+    s.start(stream);
+    wait(SC_ZERO_TIME);
+    for (uint64_t k = 0; k < s.sends(); k++) {
+        s.send(k);
     }
-    return returnsOk && st->pass;
+    return s.finish();
 }
 
-// Forwards the lane for ever, one thread per channel.
+// +sc_pair: lane B's and lane A's ARs from one thread, B first. Each lane
+// keeps its own R thread and checks.
+template <class AB, class DB, class ARUB, class RUB, class IDB, unsigned IDWB, class AA, class DA, class ARUA, class RUA,
+          class IDA, unsigned IDWA>
+bool axiRdSendPair(logBlock &log, const config &cfg, axi_read_out<AB, DB, ARUB, RUB, IDB, IDWB> &outB, unsigned streamB,
+                   const std::string &labelB, axi_read_out<AA, DA, ARUA, RUA, IDA, IDWA> &outA, unsigned streamA,
+                   const std::string &labelA)
+{
+    axiRdSender<AB, DB, ARUB, RUB, IDB, IDWB> b(log, cfg, outB, true, labelB);
+    axiRdSender<AA, DA, ARUA, RUA, IDA, IDWA> a(log, cfg, outA, false, labelA);
+    b.start(streamB);
+    a.start(streamA);
+    wait(SC_ZERO_TIME);
+    for (uint64_t k = 0; k < std::max(b.sends(), a.sends()); k++) {
+        if (k < b.sends()) {
+            b.send(k);
+        }
+        if (k < a.sends()) {
+            a.send(k);
+        }
+    }
+    const bool passB = b.finish();
+    return a.finish() && passB;
+}
+
+// Forwards a lane's R beats for ever, in a thread of its own.
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void axiRdRelayLane(axi_read_in<A, D, ARU, RU, ID, IDW> &in, axi_read_out<A, D, ARU, RU, ID, IDW> &out)
+void axiRdForwardR(axi_read_in<A, D, ARU, RU, ID, IDW> &in, axi_read_out<A, D, ARU, RU, ID, IDW> &out)
 {
     in->setCycleTransaction(PORTTYPE_IN);
     out->setCycleTransaction(PORTTYPE_OUT);
@@ -201,19 +274,49 @@ void axiRdRelayLane(axi_read_in<A, D, ARU, RU, ID, IDW> &in, axi_read_out<A, D, 
             in->sendDataCycle(r);
         }
     });
+}
+
+// Forwards the lane for ever, one thread per channel. pollLane marks the lane
+// +sc_poll reads.
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
+void axiRdRelayLane(axi_read_in<A, D, ARU, RU, ID, IDW> &in, axi_read_out<A, D, ARU, RU, ID, IDW> &out, bool pollLane)
+{
+    axiRdForwardR(in, out);
+    benchPoll poll(in, pollLane);
     while (true) {
         axiReadAddressSt<A, ARU, ID, IDW> a;
+        poll.wait();
         in->receiveAddr(a);
         out->sendAddr(a);
+    }
+}
+
+// +sc_pair: forwards lane B's and then lane A's next AR from one thread. Each
+// lane keeps its own R thread.
+template <class AB, class DB, class ARUB, class RUB, class IDB, unsigned IDWB, class AA, class DA, class ARUA, class RUA,
+          class IDA, unsigned IDWA>
+void axiRdRelayPair(axi_read_in<AB, DB, ARUB, RUB, IDB, IDWB> &inB, axi_read_out<AB, DB, ARUB, RUB, IDB, IDWB> &outB,
+                    axi_read_in<AA, DA, ARUA, RUA, IDA, IDWA> &inA, axi_read_out<AA, DA, ARUA, RUA, IDA, IDWA> &outA)
+{
+    axiRdForwardR(inB, outB);
+    axiRdForwardR(inA, outA);
+    while (true) {
+        axiReadAddressSt<AB, ARUB, IDB, IDWB> b;
+        inB->receiveAddr(b);
+        outB->sendAddr(b);
+        axiReadAddressSt<AA, ARUA, IDA, IDWA> a;
+        inA->receiveAddr(a);
+        outA->sendAddr(a);
     }
 }
 
 // Completes the lane's read bursts: checks each AR against axiBurstOf, n of
 // them and none after, queues up to four, and answers each with its beats.
 // Hands the result to finished once the n-th burst's last beat is sent.
+// pollLane marks the lane +sc_poll reads.
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 void axiRdRcvLane(logBlock &log, const config &cfg, axi_read_in<A, D, ARU, RU, ID, IDW> &in, unsigned stream,
-                  const std::string &label, const std::function<void(bool)> &finished)
+                  bool pollLane, const std::string &label, const std::function<void(bool)> &finished)
 {
     constexpr unsigned aw = A::_bitWidth;
     constexpr unsigned dw = D::_bitWidth;
@@ -265,11 +368,13 @@ void axiRdRcvLane(logBlock &log, const config &cfg, axi_read_in<A, D, ARU, RU, I
             }
         }
     });
+    benchPoll poll(in, pollLane);
     for (uint64_t k = 0;; k++) {
         while (st->q.size() >= 4) {
             wait(st->changed);
         }
         axiReadAddressSt<A, ARU, ID, IDW> a;
+        poll.wait();
         in->receiveAddr(a);
         const axiBurst b = axiBurstOf(k, aw, dw, single);
         bool ok = unsigned(a.arid) == b.id && uint64_t(a.araddr.addr) == b.addr && a.arlen == b.len
@@ -291,8 +396,9 @@ void axiRdRcvLane(logBlock &log, const config &cfg, axi_read_in<A, D, ARU, RU, I
     }
 }
 
-// Sends the lane's write bursts, AW and W each in their own thread and each
-// at most AXI_MAX_OUT bursts ahead of the B responses, and checks every B
+// Sends the lane's write bursts, AW and W each in their own thread, or under
+// +sc_pair each burst's AW and then its W beats from one thread, at most
+// AXI_MAX_OUT bursts ahead of the B responses, and checks every B
 // against the oldest outstanding burst of its BID, which must have had its AW
 // and last W calls return (AW3). Returns true when every burst passed.
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
@@ -315,26 +421,32 @@ bool axiWrSendLane(logBlock &log, const config &cfg, axi_write_out<A, D, S, AWU,
         bool pass = true;
     };
     auto st = std::make_shared<state>();
-    sc_spawn([&cfg, &out, st, stream, sends, single]() {
-        for (uint64_t k = 0; k < sends; k++) {
-            while (k - st->done >= AXI_MAX_OUT) {
-                wait(st->retired);
+    auto sendW = [&cfg, &out, st, stream, single](uint64_t k) {
+        const axiBurst b = axiBurstOf(k, aw, dw, single);
+        for (unsigned j = 0; j <= b.len; j++) {
+            axiWriteDataSt<D, S, WU, ID, IDW> w;
+            w.wid = ID(b.id);
+            w.wdata = payload<D>(cfg.seed, stream, 0, axiBeatIdx(k, j));
+            w.wstrb = axiStrbOf<S>(cfg.seed, stream, k, j, b, dw);
+            w.wlast = j == b.len;
+            if constexpr (hasOptionalPayload<WU>) {
+                w.user = axiField<WU>(k + j);
             }
-            const axiBurst b = axiBurstOf(k, aw, dw, single);
-            for (unsigned j = 0; j <= b.len; j++) {
-                axiWriteDataSt<D, S, WU, ID, IDW> w;
-                w.wid = ID(b.id);
-                w.wdata = payload<D>(cfg.seed, stream, 0, axiBeatIdx(k, j));
-                w.wstrb = axiStrbOf<S>(cfg.seed, stream, k, j, b, dw);
-                w.wlast = j == b.len;
-                if constexpr (hasOptionalPayload<WU>) {
-                    w.user = axiField<WU>(k + j);
-                }
-                out->sendDataCycle(w);
-            }
-            st->wSent = k + 1;
+            out->sendDataCycle(w);
         }
-    });
+        st->wSent = k + 1;
+    };
+    const bool pair = plusargSet("sc_pair");
+    if (!pair) {
+        sc_spawn([st, sends, sendW]() {
+            for (uint64_t k = 0; k < sends; k++) {
+                while (k - st->done >= AXI_MAX_OUT) {
+                    wait(st->retired);
+                }
+                sendW(k);
+            }
+        });
+    }
     sc_spawn([&log, &out, st, sends, single, label]() {
         uint64_t nextK[2] = {0, 1};
         while (true) {
@@ -387,6 +499,9 @@ bool axiWrSendLane(logBlock &log, const config &cfg, axi_write_out<A, D, S, AWU,
         if (returnsOk && !cfg.delayed) {
             returnsOk = checkReturn(log, cfg, clock.get(), called, label + " AW", {});
         }
+        if (pair) {
+            sendW(k);
+        }
     }
     while (st->done < sends) {
         wait(st->retired);
@@ -394,19 +509,29 @@ bool axiWrSendLane(logBlock &log, const config &cfg, axi_write_out<A, D, S, AWU,
     return returnsOk && st->pass;
 }
 
-// Forwards the lane for ever, one thread per channel.
+// Forwards the lane for ever: B in a thread of its own, and W in another, or
+// under +sc_pair each burst's AW and then its W beats from one thread.
+// pollLane marks the lane +sc_poll reads.
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axiWrRelayLane(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &out)
+void axiWrRelayLane(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &out,
+                    bool pollLane)
 {
     in->setCycleTransaction(PORTTYPE_IN);
     out->setCycleTransaction(PORTTYPE_OUT);
-    sc_spawn([&in, &out]() {
-        while (true) {
-            axiWriteDataSt<D, S, WU, ID, IDW> w;
-            in->receiveDataCycle(w);
-            out->sendDataCycle(w);
-        }
-    });
+    const bool pair = plusargSet("sc_pair");
+    auto forwardW = [&in, &out]() {
+        axiWriteDataSt<D, S, WU, ID, IDW> w;
+        in->receiveDataCycle(w);
+        out->sendDataCycle(w);
+        return w.wlast;
+    };
+    if (!pair) {
+        sc_spawn([forwardW]() {
+            while (true) {
+                forwardW();
+            }
+        });
+    }
     sc_spawn([&in, &out]() {
         while (true) {
             axiWriteRespSt<BU, ID, IDW> r;
@@ -414,20 +539,24 @@ void axiWrRelayLane(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, axi_write_o
             in->sendRespCycle(r);
         }
     });
+    benchPoll poll(in, pollLane);
     while (true) {
         axiWriteAddressSt<A, AWU, ID, IDW> a;
+        poll.wait();
         in->receiveAddr(a);
         out->sendAddr(a);
+        while (pair && !forwardW()) {
+        }
     }
 }
 
 // Completes the lane's write bursts: checks each AW against axiBurstOf, n of
 // them and none after, and each W beat's fields, strobes and WLAST, and sends
 // burst k's B once both its AW and its last W have come. Hands the result to
-// finished once the n-th B is sent.
+// finished once the n-th B is sent. pollLane marks the lane +sc_poll reads.
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
 void axiWrRcvLane(logBlock &log, const config &cfg, axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, unsigned stream,
-                  const std::string &label, const std::function<void(bool)> &finished)
+                  bool pollLane, const std::string &label, const std::function<void(bool)> &finished)
 {
     constexpr unsigned aw = A::_bitWidth;
     constexpr unsigned dw = D::_bitWidth;
@@ -440,9 +569,11 @@ void axiWrRcvLane(logBlock &log, const config &cfg, axi_write_in<A, D, S, AWU, W
         bool pass = true;
     };
     auto st = std::make_shared<state>();
-    sc_spawn([&log, &cfg, &in, st, single, label]() {
+    sc_spawn([&log, &cfg, &in, st, single, label, pollLane]() {
+        benchPoll poll(in, pollLane);
         for (uint64_t k = 0;; k++) {
             axiWriteAddressSt<A, AWU, ID, IDW> a;
+            poll.wait();
             in->receiveAddr(a);
             const axiBurst b = axiBurstOf(k, aw, dw, single);
             bool ok = unsigned(a.awid) == b.id && uint64_t(a.awaddr.addr) == b.addr && a.awlen == b.len

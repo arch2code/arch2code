@@ -10,7 +10,12 @@ axi_write_dst_bfm. A SystemC thread stands in for the RTL completer: it holds
 every ready high and records any edge in reset with ARVALID, AWVALID or
 WVALID high, and each transfer out of reset. Each expects no valid on an edge
 in reset. The BFM drives one step after the 30 ns edge, the first out of
-reset, so each channel's one transfer is on the 40 ns edge.
+reset, so each channel's first transfer is on the 40 ns edge.
+
+Reset asserts again from 75 to 95 ns, over the 80 and 90 ns edges. At 77 ns,
+in the clock's low phase inside that reset, each model sends a second AR, AW
+and W. The BFM holds the call until the 100 ns edge, the first out of the
+second reset, and drives it one step after, so it transfers on the 110 ns edge.
 """
 
 import os
@@ -83,6 +88,8 @@ SC_MODULE( rdDst )
         axiReadAddressSt<wordSt> a;
         a.arid = 1; a.araddr.w = 0x40; a.arlen = 0; a.arsize = 2; a.arburst = AXIBURST_INCR;
         out->sendAddr( a );
+        wait( sc_time( 77, SC_NS ) - sc_time_stamp() );
+        out->sendAddr( a );
     }
     void hdlThread()
     {
@@ -121,12 +128,16 @@ SC_MODULE( wrDst )
         axiWriteAddressSt<wordSt> a;
         a.awid = 1; a.awaddr.w = 0x40; a.awlen = 0; a.awsize = 2; a.awburst = AXIBURST_INCR;
         out->sendAddr( a );
+        wait( sc_time( 77, SC_NS ) - sc_time_stamp() );
+        out->sendAddr( a );
     }
     void data()
     {
         out->setCycleTransaction( PORTTYPE_OUT );
         axiWriteDataSt<wordSt, strbSt> d;
         d.wid = 1; d.wdata.w = 7; d.wstrb.w = 0xf; d.wlast = true;
+        out->sendDataCycle( d );
+        wait( sc_time( 77, SC_NS ) - sc_time_stamp() );
         out->sendDataCycle( d );
     }
     void hdlThread()
@@ -163,6 +174,10 @@ SC_MODULE( probe )
     {
         rst_n = 0;
         wait( 25, SC_NS );
+        rst_n = 1;
+        wait( 50, SC_NS );
+        rst_n = 0;
+        wait( 20, SC_NS );
         rst_n = 1;
         wait( 200, SC_NS );
         rd.print(); wr.print();
@@ -209,10 +224,10 @@ def main():
                 rec = parse(output)
                 rd, wr = rec.get('rd', {}), rec.get('wr', {})
                 check(rd.get('inReset') == [], f"rd: no ARVALID on an edge in reset (edges: {rd.get('inReset')})")
-                check(rd.get('ar') == [40], f"rd: the AR transfers once, on the edge after the first edge out of reset (got {rd.get('ar')})")
+                check(rd.get('ar') == [40, 110], f"rd: each AR transfers once, on the edge after the first edge out of its reset (got {rd.get('ar')})")
                 check(wr.get('inReset') == [], f"wr: no AWVALID or WVALID on an edge in reset (edges: {wr.get('inReset')})")
-                check(wr.get('aw') == [40], f"wr: the AW transfers once, on the edge after the first edge out of reset (got {wr.get('aw')})")
-                check(wr.get('w') == [40], f"wr: the W beat transfers once, on the edge after the first edge out of reset (got {wr.get('w')})")
+                check(wr.get('aw') == [40, 110], f"wr: each AW transfers once, on the edge after the first edge out of its reset (got {wr.get('aw')})")
+                check(wr.get('w') == [40, 110], f"wr: each W beat transfers once, on the edge after the first edge out of its reset (got {wr.get('w')})")
                 if not all(check.passed):
                     print(output)
     finally:

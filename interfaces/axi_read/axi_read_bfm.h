@@ -251,6 +251,7 @@ public:
                 wait(m_arOffer);
             }
             m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
             hdl_if_p->arvalid = 1;
             hdl_if_p->arid = ar_data.arid;
             hdl_if_p->araddr = ar_data.araddr.sc_pack();

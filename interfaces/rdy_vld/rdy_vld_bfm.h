@@ -182,6 +182,7 @@ public:
             if (m_chnl->isMultiCycle()) {
                 if_p->readClocked(data);
                 m_clock.waitDrivePoint(clk);
+                bfmDriveOutOfReset(m_clock, clk, rst_n);
                 hdl_if_p->vld = 1;
                 hdl_if_p->data = data.sc_pack();
                 do {
@@ -195,6 +196,7 @@ public:
                 wait(m_offer);
             }
             m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
             hdl_if_p->vld = 1;
             hdl_if_p->data = data.sc_pack();
             const sc_time writeTime = m_chnl->writeEnteredTime();

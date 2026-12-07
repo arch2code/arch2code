@@ -38,9 +38,15 @@ public:
     // GENERATED_CODE_END
     // block implementation members
 private:
-    // One thread per lane.
+    // One thread per lane. +sc_pair sends lanes B and A from one thread
+    // instead (G18, R13).
     void laneA(void) { m_done.finish(1, bfmBench::apbSendLane<apbAddr8St, apbData32St>(log_, m_cfg, outA, AP_LANE_A, false, label("A"))); }
     void laneB(void) { m_done.finish(1, bfmBench::apbSendLane<apbAddr12St, apbData37St>(log_, m_cfg, outB, AP_LANE_B, true, label("B"))); }
+    void pairBA(void)
+    {
+        m_done.finish(2, bfmBench::apbSendPair<apbAddr12St, apbData37St, apbAddr8St, apbData32St>(
+                             log_, m_cfg, outB, AP_LANE_B, label("B"), outA, AP_LANE_A, label("A")));
+    }
     void report(void) { m_done.send(done, m_cfg.selected, AP_LANES); }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("apb");
@@ -71,8 +77,12 @@ apbSnd::apbSnd(sc_module_name blockName, const char * variant, blockBaseMode bbM
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
     if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
+        if (bfmBench::plusargSet("sc_pair")) {
+            SC_THREAD(pairBA);
+        } else {
+            SC_THREAD(laneA);
+            SC_THREAD(laneB);
+        }
     }
     SC_THREAD(report);
 };

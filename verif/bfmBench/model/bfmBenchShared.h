@@ -321,6 +321,28 @@ private:
     }
 };
 
+// +sc_poll on the poll lane where a BFM serves the port: the reader waits
+// until isActive() is true before it reads, on AXI the address channel (G11).
+template <class IN>
+struct benchPoll {
+    IN &in_;
+    bool on_;
+    sc_event offered_;
+    benchPoll(IN &in, bool pollLane)
+        : in_(in), on_(pollLane && bfmClocks::of(in.get_interface()) != nullptr && plusargSet("sc_poll"))
+    {
+        if (on_) {
+            in_->setExternalEvent(&offered_);
+        }
+    }
+    void wait()
+    {
+        while (on_ && !in_->isActive()) {
+            sc_core::wait(offered_);
+        }
+    }
+};
+
 // G7 and S3: a send a dst BFM completes returns at one of the points the BFM
 // may return it (specs/SIMULATOR_INTEGRATION.md section 9.11), in a clock
 // the RTL peer accepts. The points: one time-resolution step after the BFM

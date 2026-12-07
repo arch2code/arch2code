@@ -153,7 +153,11 @@ endmodule: axiStage
 // Faults, on a RESET_FAULT lane: +bad_reset_vld raises ARVALID in reset, with
 // this lane's own R8 check off. On a FAULTS lane: +bad_extra sends n+1 bursts;
 // +bad_lower drops RREADY after the sample point of the first beat of burst
-// n/2, from the falling edge to the next falling edge (R4 control).
+// n/2, from the falling edge to the next falling edge (R4 control). From AR
+// n/2 on, once: +bad_r1 lowers ARVALID from the falling edge of a clock it
+// rose in to the next falling edge (R1 control); +bad_drop=ar lowers it for
+// one clock after it waited a clock (R3 control); +bad_addr flips ARADDR bit
+// 12 of AR n/2; +bad_idle=ar adds an idle clock before AR n/2.
 module axiRdSndLane
     import bfmBenchTypes_package::*;
 #(
@@ -195,7 +199,7 @@ module axiRdSndLane
 `ifndef SYNTHESIS
     benchCfgT cfg;
     int unsigned rStall;
-    bit single, clockExact, badResetVld, badExtra, badLower;
+    bit single, clockExact, badResetVld, badExtra, badLower, badR1, badDrop, badAddr, badIdle;
     benchCountT nSend, totalBeats;
     string label, s;
 
@@ -210,6 +214,14 @@ module axiRdSndLane
         badResetVld = cfg.selected && RESET_FAULT && $test$plusargs("bad_reset_vld");
         badExtra    = cfg.selected && FAULTS && $test$plusargs("bad_extra");
         badLower    = cfg.selected && FAULTS && $test$plusargs("bad_lower");
+        badR1       = cfg.selected && FAULTS && $test$plusargs("bad_r1");
+        badAddr     = cfg.selected && FAULTS && $test$plusargs("bad_addr");
+        s = "";
+        void'($value$plusargs("bad_drop=%s", s));
+        badDrop     = cfg.selected && FAULTS && s == "ar";
+        s = "";
+        void'($value$plusargs("bad_idle=%s", s));
+        badIdle     = cfg.selected && FAULTS && s == "ar";
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         totalBeats = axiBeatsOf(nSend, single);
         label = $sformatf("%m");
@@ -219,7 +231,7 @@ module axiRdSndLane
     localparam int unsigned rStall = BENCH_MODE_NONE;
     localparam bit single = 1'b0;
     localparam bit clockExact = 1'b1;
-    localparam bit badResetVld = 1'b0, badExtra = 1'b0, badLower = 1'b0;
+    localparam bit badResetVld = 1'b0, badExtra = 1'b0, badLower = 1'b0, badAddr = 1'b0, badIdle = 1'b0;
     localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
     localparam benchCountT totalBeats = axiBeatsOf(BENCH_CFG_SYNTH.n, 1'b0);
 `endif
@@ -235,15 +247,18 @@ module axiRdSndLane
     axiBenchBurstT arB, rB;
     logic arXfer, rXfer, idOk;
     benchCountT rK;
-    // Set by the +bad_lower fault in the checker region.
-    logic lowerNow;
+    // Set by the +bad_lower, +bad_r1 and +bad_drop faults in the checker region.
+    logic lowerNow, arOff;
 
     always_comb begin
         arB = axiBurstOf(arIdx, AW, DW, single);
-        arvalid = (started && gapLeft == '0 && arIdx < nSend && arIdx - rDone < benchCountT'(AXI_BENCH_MAX_OUT))
+        arvalid = (started && gapLeft == '0 && arIdx < nSend && arIdx - rDone < benchCountT'(AXI_BENCH_MAX_OUT) && !arOff)
                   || (badResetVld && !rst_n);
         arid    = IW'(arB.id);
         araddr  = AW'(arB.addr);
+        if (badAddr && arIdx == cfg.faultAt) begin
+            araddr[12] = !araddr[12];
+        end
         arlen   = arB.len;
         arsize  = arB.size;
         arburst = arB.burst;
@@ -271,7 +286,8 @@ module axiRdSndLane
             n_nextK = {32'd1, 32'd0};
             n_beat = '0;
         end else if (arXfer) begin
-            n_gapLeft = benchGap(cfg.gap, cfg.seed, STREAM, arIdx + 32'd1, cfg.n);
+            n_gapLeft = benchGap(cfg.gap, cfg.seed, STREAM, arIdx + 32'd1, cfg.n)
+                        + ((badIdle && arIdx + 32'd1 == cfg.faultAt) ? 32'd1 : 32'd0);
         end else if (gapLeft != '0 && !arvalid) begin
             n_gapLeft = gapLeft - 32'd1;
         end
@@ -301,6 +317,9 @@ module axiRdSndLane
     logic fellLive = 1'b0;
     logic lowered = 1'b0;
     initial lowerNow = 1'b0;
+    logic arWaited = 1'b0;
+    logic r1Low = 1'b0, r1Done = 1'b0, dropNow = 1'b0, dropDone = 1'b0;
+    assign arOff = r1Low || dropNow;
 
     always @(negedge clk) begin
         readyAtFall  <= arready;
@@ -313,6 +332,22 @@ module axiRdSndLane
                      && rvalid && rready) begin
             lowerNow <= 1'b1;
             lowered  <= 1'b1;
+        end
+        if (r1Low) begin
+            r1Low <= 1'b0;
+        end else if (badR1 && !r1Done && rst_n && arIdx >= cfg.faultAt && arvalid && !arWaited) begin
+            r1Low  <= 1'b1;
+            r1Done <= 1'b1;
+        end
+    end
+
+    always @(posedge clk) begin
+        arWaited <= rst_n && arvalid && !arready;
+        if (dropNow) begin
+            dropNow <= 1'b0;
+        end else if (badDrop && !dropDone && rst_n && arIdx >= cfg.faultAt && arvalid && !arready) begin
+            dropNow  <= 1'b1;
+            dropDone <= 1'b1;
         end
     end
 
@@ -378,6 +413,7 @@ module axiRdSndLane
     end
 `else
     assign lowerNow = 1'b0;
+    assign arOff = 1'b0;
     assign pass = 1'b1;
 `endif
 
@@ -391,14 +427,21 @@ endmodule: axiRdSndLane
 // different IDs come back out of order and bursts of one ID never do (AR2).
 // Checks: each AR against axiBurstOf, n of them and none after; R3 and R8 on
 // the AR pins; R1 on the AR pins and RREADY. Under a stall pattern an AR must
-// meet a clock the pattern refuses (G3). With +axi_single and no pattern, an
-// AR comes on every clock from the first to the n-th.
+// meet a clock the pattern refuses (G3). With +axi_single and no pattern, the
+// first AR comes on clock +rcv_first and one on every clock after it to the
+// n-th (G16).
 //
 // Faults on a FAULTS lane: +bad_lower drops ARREADY after the sample point of
 // AR n/2, from the falling edge to the next falling edge (R4 control).
 // +bad_corrupt flips RDATA bit 0 of burst n/2's first beat; +bad_last drops
 // RLAST from burst n/2's last beat and raises it on its first; +bad_order
-// answers the newest queued burst whatever its ID (G17).
+// answers the newest queued burst whatever its ID (G17). On the first beat of
+// burst n/2 - 1, +bad_xid=<b> flips RID bit b; with +axi_single +gap=long and
+// b = 0 that names burst n/2 before its AR. On burst n/2's first beat,
+// +bad_resp flips RRESP bit 0.
+// +bad_idle=r holds RVALID low for one clock before burst n/2's second beat.
+// +bad_drop=r lowers RVALID for one clock after it waited a clock, from burst
+// n/2 on, once (R3 control).
 module axiRdRcvLane
     import bfmBenchTypes_package::*;
 #(
@@ -438,8 +481,10 @@ module axiRdRcvLane
 
 `ifndef SYNTHESIS
     benchCfgT cfg;
-    bit single, reorder, clockExact, checkStall, badLower, badCorrupt, badLast, badOrder;
-    string label;
+    bit single, reorder, clockExact, checkStall, badLower, badCorrupt, badLast, badOrder, badResp, badIdle, badDrop;
+    logic [IW-1:0] xidFlip;
+    string label, s;
+    int unsigned xidBit;
 
     initial begin
         cfg = benchConfig(BENCH);
@@ -452,6 +497,17 @@ module axiRdRcvLane
         badCorrupt = cfg.selected && FAULTS && $test$plusargs("bad_corrupt");
         badLast    = cfg.selected && FAULTS && $test$plusargs("bad_last");
         badOrder   = cfg.selected && FAULTS && $test$plusargs("bad_order");
+        badResp    = cfg.selected && FAULTS && $test$plusargs("bad_resp");
+        xidFlip = '0;
+        if (cfg.selected && FAULTS && $value$plusargs("bad_xid=%d", xidBit)) begin
+            xidFlip = IW'(1) << xidBit;
+        end
+        s = "";
+        void'($value$plusargs("bad_idle=%s", s));
+        badIdle    = cfg.selected && FAULTS && s == "r";
+        s = "";
+        void'($value$plusargs("bad_drop=%s", s));
+        badDrop    = cfg.selected && FAULTS && s == "r";
         label = $sformatf("%m");
     end
 `else
@@ -460,7 +516,8 @@ module axiRdRcvLane
     localparam bit reorder = 1'b0;
     localparam bit clockExact = 1'b1;
     localparam bit checkStall = 1'b0;
-    localparam bit badLower = 1'b0, badCorrupt = 1'b0, badLast = 1'b0, badOrder = 1'b0;
+    localparam bit badLower = 1'b0, badCorrupt = 1'b0, badLast = 1'b0, badOrder = 1'b0, badResp = 1'b0;
+    localparam logic [IW-1:0] xidFlip = '0;
 `endif
 
     `DFF_INST(logic, started)
@@ -478,8 +535,9 @@ module axiRdRcvLane
     logic [1:0] sel;
     logic [2:0] count;
     logic [3:0][31:0] qq;
-    // Set by the +bad_lower fault in the checker region.
-    logic lowerNow;
+    // Set by the +bad_lower, +bad_idle and +bad_drop faults in the checker
+    // region.
+    logic lowerNow, rOff;
 
     // The queue entry the R channel answers next.
     function automatic logic [1:0] choose(input logic [3:0][31:0] e, input logic [2:0] c);
@@ -505,10 +563,16 @@ module axiRdRcvLane
     always_comb begin
         rB = axiBurstOf(rK, AW, DW, single);
         arready = arReadyQ && !lowerNow;
-        rvalid  = rActive;
+        rvalid  = rActive && !rOff;
         rid     = IW'(rB.id);
         rdata   = DW'(benchPayload(cfg.seed, STREAM, 0, DW, axiBeatIdx(rK, rBeat)));
         rresp   = rB.resp;
+        if (rK == cfg.faultAt - 32'd1 && rBeat == '0) begin
+            rid = rid ^ xidFlip;
+        end
+        if (rK == cfg.faultAt && rBeat == '0) begin
+            rresp[0] = rresp[0] ^ badResp;
+        end
         rlast   = rActive && rBeat == {1'b0, rB.len};
         ruser   = HAS_USER ? DUW'(rK + 32'(rBeat)) : '0;
         if (badCorrupt && rK == cfg.faultAt && rBeat == '0) begin
@@ -573,6 +637,23 @@ module axiRdRcvLane
     logic fellLive = 1'b0;
     logic lowered = 1'b0;
     initial lowerNow = 1'b0;
+    logic idleNow = 1'b0, idleDone = 1'b0, dropNow = 1'b0, dropDone = 1'b0;
+    assign rOff = idleNow || dropNow;
+
+    always @(posedge clk) begin
+        if (idleNow) begin
+            idleNow <= 1'b0;
+        end else if (badIdle && !idleDone && rst_n && n_rActive && n_rK == cfg.faultAt && n_rBeat == 9'd1) begin
+            idleNow  <= 1'b1;
+            idleDone <= 1'b1;
+        end
+        if (dropNow) begin
+            dropNow <= 1'b0;
+        end else if (badDrop && !dropDone && rst_n && rK >= cfg.faultAt && rvalid && !rready) begin
+            dropNow  <= 1'b1;
+            dropDone <= 1'b1;
+        end
+    end
 
     always @(negedge clk) begin
         validAtFall <= arvalid;
@@ -590,7 +671,7 @@ module axiRdRcvLane
     `DFF_INST(logic, stallSeen)
     `DFF_INST(logic, arSeen)
     axiBenchBurstT expB;
-    logic errR1, errExtra, errAr, errBubble, errStall;
+    logic errR1, errExtra, errAr, errFirst, errBubble, errStall;
 
     always_comb begin
         expB = axiBurstOf(arCnt, AW, DW, single);
@@ -599,13 +680,14 @@ module axiRdRcvLane
         errAr = arXfer && arCnt < cfg.n
                 && (arid != IW'(expB.id) || araddr != AW'(expB.addr) || arlen != expB.len || arsize != expB.size
                     || arburst != expB.burst || (HAS_USER && aruser != AUW'(arCnt)));
+        errFirst = clockExact && arXfer && arCnt == '0 && cyc != cfg.rcvFirst;
         errBubble = clockExact && arSeen && arready && !arvalid && arCnt < cfg.n;
         errStall = checkStall && arXfer && arCnt + 32'd1 == cfg.n && !stallSeen;
     end
 
     `DFF_INST(logic, bad)
     `DFF_INST(benchCountT, first)
-    assign n_bad = bad || errR1 || errExtra || errAr || errBubble || errStall;
+    assign n_bad = bad || errR1 || errExtra || errAr || errFirst || errBubble || errStall;
     assign n_stallSeen = stallSeen || (rst_n && arvalid && !arready);
     assign n_arSeen = arSeen || arXfer;
     assign n_first = (arXfer && arCnt == '0) ? cyc : first;
@@ -625,6 +707,9 @@ module axiRdRcvLane
         if (errBubble && !bad) begin
             $display("BENCH_ERROR %s no AR at clock %0d, AR %0d due", label, cyc, arCnt);
         end
+        if (errFirst && !bad) begin
+            $display("BENCH_ERROR %s first AR at clock %0d, expected clock %0d", label, cyc, cfg.rcvFirst);
+        end
         if (errStall && !bad) begin
             $display("BENCH_ERROR %s no AR met a clock the stall pattern refuses", label);
         end
@@ -640,6 +725,7 @@ module axiRdRcvLane
     end
 `else
     assign lowerNow = 1'b0;
+    assign rOff = 1'b0;
     assign pass = 1'b1;
 `endif
 
@@ -647,8 +733,19 @@ endmodule: axiRdRcvLane
 
 // A register slice: a two-entry stage on AR and one on R. The +relay_stall
 // pattern gates both stages' input readies. Checks R3 and R8 on the AR pins
-// it takes and the R pins it takes, and that a transfer meets a clock the
-// relay pattern refuses (G13).
+// it takes and the R pins it takes, R1 on the pins its two peers drive, and
+// that a transfer meets a clock the relay pattern refuses (G13).
+//
+// Faults on a FAULTS lane, from clock n/2 on, once each. <ch> is ar or r.
+// +bad_relay_lower=<ch> lowers ARREADY to the sender or RREADY to the
+// completer from the falling edge to the next falling edge (R1 control).
+// +bad_relay_r1=<ch> lowers ARVALID to the completer or RVALID to the sender
+// the same way, in a clock the beat did not wait in (R1 control).
+// +bad_relay_drop=<ch> lowers that valid for one clock after the beat waited
+// a clock (R3 control). +bad_relay_reset_vld=<ch> raises it in reset (R8
+// control). A lowered ready or valid holds the stage, so no beat is lost.
+// +bad_comb lowers ARREADY while interlock (lane A's ARVALID) is high, an
+// interlock between ports (R13).
 module axiRdRelayLane
     import bfmBenchTypes_package::*;
 #(
@@ -657,7 +754,8 @@ module axiRdRelayLane
 `endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned ARW = 1,
-    parameter int unsigned RW = 1
+    parameter int unsigned RW = 1,
+    parameter bit FAULTS = 1'b0
 ) (
     input logic inArvalid,
     output logic inArready,
@@ -671,6 +769,7 @@ module axiRdRelayLane
     input logic outRvalid,
     output logic outRready,
     input logic [RW-1:0] outR,
+    input logic interlock,
     input benchCountT cyc,
     input clk, rst_n
 );
@@ -678,27 +777,51 @@ module axiRdRelayLane
 
 `ifndef SYNTHESIS
     benchCfgT cfg;
-    bit checkStall;
-    string label;
+    bit checkStall, badComb;
+    string label, sLower, sR1, sDrop, sReset;
 
     initial begin
         cfg = benchConfig(BENCH);
         checkStall = cfg.relayStall != BENCH_MODE_NONE;
+        sLower = "";
+        sR1 = "";
+        sDrop = "";
+        sReset = "";
+        if (cfg.selected && FAULTS) begin
+            void'($value$plusargs("bad_relay_lower=%s", sLower));
+            void'($value$plusargs("bad_relay_r1=%s", sR1));
+            void'($value$plusargs("bad_relay_drop=%s", sDrop));
+            void'($value$plusargs("bad_relay_reset_vld=%s", sReset));
+        end
+        badComb = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         label = $sformatf("%m");
     end
 `else
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam bit checkStall = 1'b0;
+    localparam bit badComb = 1'b0;
 `endif
 
     logic arGate, rGate;
     assign arGate = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
     assign rGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 16, cyc);
 
-    axiStage #(.W(ARW)) uAr (.inValid(inArvalid), .inReady(inArready), .inData(inAr), .outValid(outArvalid),
-                             .outReady(outArready), .outData(outAr), .gate(arGate), .clk, .rst_n);
-    axiStage #(.W(RW)) uR (.inValid(outRvalid), .inReady(outRready), .inData(outR), .outValid(inRvalid),
-                           .outReady(inRready), .outData(inR), .gate(rGate), .clk, .rst_n);
+    // Set by the faults in the checker region.
+    logic inArLow, outRLow, outArOff, inROff, outArReset, inRReset;
+    logic arInReady, arOutValid, rInReady, rOutValid, inArBlock;
+
+    assign inArBlock  = inArLow || (badComb && interlock);
+    assign inArready  = arInReady && !inArBlock;
+    assign outArvalid = (arOutValid && !outArOff) || outArReset;
+    assign outRready  = rInReady && !outRLow;
+    assign inRvalid   = (rOutValid && !inROff) || inRReset;
+
+    axiStage #(.W(ARW)) uAr (.inValid(inArvalid && !inArBlock), .inReady(arInReady), .inData(inAr),
+                             .outValid(arOutValid), .outReady(outArready && !outArOff), .outData(outAr),
+                             .gate(arGate), .clk, .rst_n);
+    axiStage #(.W(RW)) uR (.inValid(outRvalid && !outRLow), .inReady(rInReady), .inData(outR),
+                           .outValid(rOutValid), .outReady(inRready && !inROff), .outData(inR),
+                           .gate(rGate), .clk, .rst_n);
 
 `ifndef SYNTHESIS
     assert property (@(posedge clk) disable iff (!rst_n) (inArvalid && !inArready) |=> (inArvalid && $stable(inAr)))
@@ -708,24 +831,118 @@ module axiRdRelayLane
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !(inArvalid || outRvalid))
         else $error("BENCH_ERROR %s R8: ARVALID or RVALID high in reset", label);
 
+    // The faults. A ready or valid lowered from a falling edge stays low to
+    // the next falling edge; a dropped valid stays low for one clock.
+    logic arWaited = 1'b0, rWaited = 1'b0;
+    logic lowDone = 1'b0, r1Done = 1'b0, dropDone = 1'b0;
+    logic outArR1 = 1'b0, inRR1 = 1'b0, outArDrop = 1'b0, inRDrop = 1'b0;
+    initial begin
+        inArLow = 1'b0;
+        outRLow = 1'b0;
+    end
+    assign outArOff   = outArR1 || outArDrop;
+    assign inROff     = inRR1 || inRDrop;
+    assign outArReset = sReset == "ar" && !rst_n;
+    assign inRReset   = sReset == "r" && !rst_n;
+
+    always @(negedge clk) begin
+        if (inArLow || outRLow) begin
+            inArLow <= 1'b0;
+            outRLow <= 1'b0;
+        end else if (!lowDone && rst_n && cyc >= cfg.faultAt) begin
+            if (sLower == "ar" && arInReady) begin
+                inArLow <= 1'b1;
+                lowDone <= 1'b1;
+            end else if (sLower == "r" && rInReady) begin
+                outRLow <= 1'b1;
+                lowDone <= 1'b1;
+            end
+        end
+        if (outArR1 || inRR1) begin
+            outArR1 <= 1'b0;
+            inRR1 <= 1'b0;
+        end else if (!r1Done && rst_n && cyc >= cfg.faultAt) begin
+            if (sR1 == "ar" && arOutValid && !arWaited) begin
+                outArR1 <= 1'b1;
+                r1Done <= 1'b1;
+            end else if (sR1 == "r" && rOutValid && !rWaited) begin
+                inRR1 <= 1'b1;
+                r1Done <= 1'b1;
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        arWaited <= rst_n && outArvalid && !outArready;
+        rWaited  <= rst_n && inRvalid && !inRready;
+        if (outArDrop || inRDrop) begin
+            outArDrop <= 1'b0;
+            inRDrop <= 1'b0;
+        end else if (!dropDone && rst_n && cyc >= cfg.faultAt) begin
+            if (sDrop == "ar" && outArvalid && !outArready) begin
+                outArDrop <= 1'b1;
+                dropDone <= 1'b1;
+            end else if (sDrop == "r" && inRvalid && !inRready) begin
+                inRDrop <= 1'b1;
+                dropDone <= 1'b1;
+            end
+        end
+    end
+
+    // R1 on the pins the sender drives (in:) and the pins the completer
+    // drives (out:). Under +delayed a ready may rise in the low phase.
+    logic inArvAtFall, inRrAtFall, outArrAtFall, outRvAtFall;
+    logic [ARW-1:0] inArAtFall;
+    logic [RW-1:0] outRAtFall;
+    logic fellLive = 1'b0;
+
+    always @(negedge clk) begin
+        inArvAtFall  <= inArvalid;
+        inArAtFall   <= inAr;
+        inRrAtFall   <= inRready;
+        outArrAtFall <= outArready;
+        outRvAtFall  <= outRvalid;
+        outRAtFall   <= outR;
+        fellLive     <= rst_n;
+    end
+
     `DFF_INST(logic, stallSeen)
     `DFF_INST(benchCountT, arCnt)
     `DFF_INST(logic, bad)
-    logic arXfer, errStall;
+    logic arXfer, errInR1, errOutR1, errStall;
     assign arXfer = rst_n && inArvalid && inArready;
     assign n_arCnt = arXfer ? arCnt + 32'd1 : arCnt;
     assign n_stallSeen = stallSeen || (rst_n && inArvalid && !arGate);
+    assign errInR1 = fellLive && (inArvalid != inArvAtFall || (inArvalid && inAr != inArAtFall)
+                                  || (cfg.delayed ? (inRrAtFall && !inRready) : (inRready != inRrAtFall)));
+    assign errOutR1 = fellLive && ((cfg.delayed ? (outArrAtFall && !outArready) : (outArready != outArrAtFall))
+                                   || outRvalid != outRvAtFall || (outRvalid && outR != outRAtFall));
     assign errStall = checkStall && arXfer && arCnt + 32'd1 == cfg.n && !stallSeen;
-    assign n_bad = bad || errStall;
+    assign n_bad = bad || errInR1 || errOutR1 || errStall;
 
     always @(posedge clk) begin
         if (bad) begin
             benchRelay_package::failed = 1'b1;
         end
+        if (errInR1 && !bad) begin
+            $display("BENCH_ERROR %s in: R1: ARVALID, an AR pin or RREADY changed between the falling edge and clock %0d",
+                     label, cyc);
+        end
+        if (errOutR1 && !bad) begin
+            $display("BENCH_ERROR %s out: R1: ARREADY, RVALID or an R pin changed between the falling edge and clock %0d",
+                     label, cyc);
+        end
         if (errStall && !bad) begin
             $display("BENCH_ERROR %s no AR met a clock the relay pattern refuses", label);
         end
     end
+`else
+    assign inArLow = 1'b0;
+    assign outRLow = 1'b0;
+    assign outArOff = 1'b0;
+    assign inROff = 1'b0;
+    assign outArReset = 1'b0;
+    assign inRReset = 1'b0;
 `endif
 
 endmodule: axiRdRelayLane
@@ -743,7 +960,11 @@ endmodule: axiRdRelayLane
 // this lane's own R8 check off. On a FAULTS lane: +bad_extra sends n+1
 // bursts; +bad_corrupt flips WDATA bit 0 of burst n/2's first beat; +bad_lower
 // drops BREADY after the sample point of burst n/2's B, from the falling edge
-// to the next falling edge (R4 control).
+// to the next falling edge (R4 control). From burst n/2 on, once: +bad_r1
+// lowers AWVALID from the falling edge of a clock it rose in to the next
+// falling edge (R1 control); +bad_drop=<aw|w> lowers AWVALID or WVALID for one
+// clock after it waited a clock (R3 control). +bad_addr flips AWADDR bit 12
+// of AW n/2; +bad_idle=aw adds an idle clock before AW n/2.
 module axiWrSndLane
     import bfmBenchTypes_package::*;
 #(
@@ -793,9 +1014,9 @@ module axiWrSndLane
 `ifndef SYNTHESIS
     benchCfgT cfg;
     int unsigned bStall, wOrder;
-    bit single, clockExact, badResetVld, badExtra, badCorrupt, badLower;
+    bit single, clockExact, badResetVld, badExtra, badCorrupt, badLower, badR1, badAddr, badIdle;
     benchCountT nSend;
-    string label, s;
+    string label, s, sDrop;
 
     initial begin
         cfg = benchConfig(BENCH);
@@ -812,6 +1033,15 @@ module axiWrSndLane
         badExtra    = cfg.selected && FAULTS && $test$plusargs("bad_extra");
         badCorrupt  = cfg.selected && FAULTS && $test$plusargs("bad_corrupt");
         badLower    = cfg.selected && FAULTS && $test$plusargs("bad_lower");
+        badR1       = cfg.selected && FAULTS && $test$plusargs("bad_r1");
+        badAddr     = cfg.selected && FAULTS && $test$plusargs("bad_addr");
+        s = "";
+        void'($value$plusargs("bad_idle=%s", s));
+        badIdle     = cfg.selected && FAULTS && s == "aw";
+        sDrop = "";
+        if (cfg.selected && FAULTS) begin
+            void'($value$plusargs("bad_drop=%s", sDrop));
+        end
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
@@ -821,7 +1051,8 @@ module axiWrSndLane
     localparam int unsigned wOrder = 0;
     localparam bit single = 1'b0;
     localparam bit clockExact = 1'b1;
-    localparam bit badResetVld = 1'b0, badExtra = 1'b0, badCorrupt = 1'b0, badLower = 1'b0;
+    localparam bit badResetVld = 1'b0, badExtra = 1'b0, badCorrupt = 1'b0, badLower = 1'b0, badAddr = 1'b0,
+                   badIdle = 1'b0;
     localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
 `endif
 
@@ -837,22 +1068,27 @@ module axiWrSndLane
     logic awXfer, wXfer, bXfer, idOk, awOrder, wOrderOk;
     benchCountT bK;
     logic [63:0] strbRand;
-    logic lowerNow;
+    // Set by the +bad_lower, +bad_r1 and +bad_drop faults in the checker region.
+    logic lowerNow, awOff, wOff;
 
     always_comb begin
         awB = axiBurstOf(awIdx, AW, DW, single);
         wB  = axiBurstOf(wIdx, AW, DW, single);
         awOrder  = wOrder != 1 || wIdx > awIdx;
         wOrderOk = wOrder != 2 || awIdx > wIdx;
-        awvalid = (started && gapLeft == '0 && awIdx < nSend && awIdx - bDone < benchCountT'(AXI_BENCH_MAX_OUT) && awOrder)
+        awvalid = (started && gapLeft == '0 && awIdx < nSend && awIdx - bDone < benchCountT'(AXI_BENCH_MAX_OUT) && awOrder
+                   && !awOff)
                   || (badResetVld && !rst_n);
         awid    = IW'(awB.id);
         awaddr  = AW'(awB.addr);
+        if (badAddr && awIdx == cfg.faultAt) begin
+            awaddr[12] = !awaddr[12];
+        end
         awlen   = awB.len;
         awsize  = awB.size;
         awburst = awB.burst;
         awuser  = HAS_USER ? AUW'(awIdx) : '0;
-        wvalid  = started && wIdx < nSend && wIdx - bDone < benchCountT'(AXI_BENCH_MAX_OUT) && wOrderOk;
+        wvalid  = started && wIdx < nSend && wIdx - bDone < benchCountT'(AXI_BENCH_MAX_OUT) && wOrderOk && !wOff;
         wid     = IW'(wB.id);
         wdata   = DW'(benchPayload(cfg.seed, STREAM, 0, DW, axiBeatIdx(wIdx, wBeat)));
         if (badCorrupt && wIdx == cfg.faultAt && wBeat == '0) begin
@@ -885,7 +1121,8 @@ module axiWrSndLane
             n_gapLeft = benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
             n_nextK = {32'd1, 32'd0};
         end else if (awXfer) begin
-            n_gapLeft = benchGap(cfg.gap, cfg.seed, STREAM, awIdx + 32'd1, cfg.n);
+            n_gapLeft = benchGap(cfg.gap, cfg.seed, STREAM, awIdx + 32'd1, cfg.n)
+                        + ((badIdle && awIdx + 32'd1 == cfg.faultAt) ? 32'd1 : 32'd0);
         end else if (gapLeft != '0 && !awvalid) begin
             n_gapLeft = gapLeft - 32'd1;
         end
@@ -915,6 +1152,10 @@ module axiWrSndLane
     logic fellLive = 1'b0;
     logic lowered = 1'b0;
     initial lowerNow = 1'b0;
+    logic awWaited = 1'b0;
+    logic r1Low = 1'b0, r1Done = 1'b0, awDrop = 1'b0, wDrop = 1'b0, dropDone = 1'b0;
+    assign awOff = r1Low || awDrop;
+    assign wOff = wDrop;
 
     always @(negedge clk) begin
         awReadyAtFall <= awready;
@@ -926,6 +1167,28 @@ module axiWrSndLane
         end else if (badLower && !lowered && rst_n && bK == cfg.faultAt && bvalid && bready) begin
             lowerNow <= 1'b1;
             lowered  <= 1'b1;
+        end
+        if (r1Low) begin
+            r1Low <= 1'b0;
+        end else if (badR1 && !r1Done && rst_n && awIdx >= cfg.faultAt && awvalid && !awWaited) begin
+            r1Low  <= 1'b1;
+            r1Done <= 1'b1;
+        end
+    end
+
+    always @(posedge clk) begin
+        awWaited <= rst_n && awvalid && !awready;
+        if (awDrop || wDrop) begin
+            awDrop <= 1'b0;
+            wDrop  <= 1'b0;
+        end else if (!dropDone && rst_n) begin
+            if (sDrop == "aw" && awIdx >= cfg.faultAt && awvalid && !awready) begin
+                awDrop   <= 1'b1;
+                dropDone <= 1'b1;
+            end else if (sDrop == "w" && wIdx >= cfg.faultAt && wvalid && !wready) begin
+                wDrop    <= 1'b1;
+                dropDone <= 1'b1;
+            end
         end
     end
 
@@ -982,6 +1245,8 @@ module axiWrSndLane
     end
 `else
     assign lowerNow = 1'b0;
+    assign awOff = 1'b0;
+    assign wOff = 1'b0;
     assign pass = 1'b1;
 `endif
 
@@ -995,14 +1260,18 @@ endmodule: axiWrSndLane
 // WLAST and WUSER, n bursts and none after; R3 and R8 on the AW and W pins;
 // R1 on the AW and W pins and BREADY. Under a stall pattern an AW must meet a
 // clock the pattern refuses (G3). With +w_order=with and no pattern, a W beat
-// comes on every clock from the first to the last, and with +axi_single an
-// AW on every clock from the first to the n-th.
+// comes on every clock from the first to the last, and with +axi_single the
+// first AW on clock +rcv_first and one on every clock after it to the n-th
+// (G16).
 //
 // Faults on a FAULTS lane: +bad_lower drops AWREADY after the sample point of
 // AW n/2, and +bad_wlower WREADY after the sample point of burst n/2's first
 // W beat, from the falling edge to the next falling edge (R4 controls).
 // +bad_early_b sends burst n/2's B as soon as its AW has transferred, before
-// its last W (G17).
+// its last W (G17). On burst n/2's B, +bad_xid=<b> flips BID bit b and
+// +bad_resp flips BRESP bit 0 and BUSER bit 0; +bad_idle=b holds it back one
+// clock. +bad_drop=b lowers BVALID for one clock after it waited a clock, from
+// burst n/2 on, once (R3 control).
 module axiWrRcvLane
     import bfmBenchTypes_package::*;
 #(
@@ -1051,7 +1320,9 @@ module axiWrRcvLane
 `ifndef SYNTHESIS
     benchCfgT cfg;
     int unsigned wStall, wOrder;
-    bit single, awExact, wExact, checkStall, badLower, badWlower, badEarlyB;
+    bit single, awExact, wExact, checkStall, badLower, badWlower, badEarlyB, badResp, badIdle, badDrop;
+    logic [IW-1:0] xidFlip;
+    int unsigned xidBit;
     string label, s;
 
     initial begin
@@ -1070,6 +1341,17 @@ module axiWrRcvLane
         badLower  = cfg.selected && FAULTS && $test$plusargs("bad_lower");
         badWlower = cfg.selected && FAULTS && $test$plusargs("bad_wlower");
         badEarlyB = cfg.selected && FAULTS && $test$plusargs("bad_early_b");
+        badResp   = cfg.selected && FAULTS && $test$plusargs("bad_resp");
+        xidFlip = '0;
+        if (cfg.selected && FAULTS && $value$plusargs("bad_xid=%d", xidBit)) begin
+            xidFlip = IW'(1) << xidBit;
+        end
+        s = "";
+        void'($value$plusargs("bad_idle=%s", s));
+        badIdle   = cfg.selected && FAULTS && s == "b";
+        s = "";
+        void'($value$plusargs("bad_drop=%s", s));
+        badDrop   = cfg.selected && FAULTS && s == "b";
         label = $sformatf("%m");
     end
 `else
@@ -1080,7 +1362,8 @@ module axiWrRcvLane
     localparam bit awExact = 1'b1;
     localparam bit wExact = 1'b1;
     localparam bit checkStall = 1'b0;
-    localparam bit badLower = 1'b0, badWlower = 1'b0, badEarlyB = 1'b0;
+    localparam bit badLower = 1'b0, badWlower = 1'b0, badEarlyB = 1'b0, badResp = 1'b0, badIdle = 1'b0;
+    localparam logic [IW-1:0] xidFlip = '0;
 `endif
 
     `DFF_INST(logic, started)
@@ -1091,19 +1374,27 @@ module axiWrRcvLane
     `DFF_INST(logic, bvalidQ)
     `DFF_INST(logic, awReadyQ)
     `DFF_INST(logic, wReadyQ)
+    `DFF_INST(logic, idled)
 
     axiBenchBurstT bB;
-    logic awXfer, wXfer, bXfer, bNext;
-    logic lowerNow, wLowerNow;
+    logic awXfer, wXfer, bXfer, bNext, idleB;
+    // Set by the +bad_lower, +bad_wlower and +bad_drop faults in the checker
+    // region.
+    logic lowerNow, wLowerNow, bDrop;
 
     always_comb begin
         bB = axiBurstOf(bK, AW, DW, single);
         awready = awReadyQ && !lowerNow;
         wready  = wReadyQ && !wLowerNow;
-        bvalid  = bvalidQ;
+        bvalid  = bvalidQ && !bDrop;
         bid     = IW'(bB.id);
         bresp   = bB.resp;
         buser   = HAS_USER ? BUW'(bK) : '0;
+        if (bK == cfg.faultAt) begin
+            bid = bid ^ xidFlip;
+            bresp[0] = bresp[0] ^ badResp;
+            buser[0] = buser[0] ^ badResp;
+        end
         finished = !cfg.selected || bK >= cfg.n;
     end
 
@@ -1127,7 +1418,9 @@ module axiWrRcvLane
         n_bK = bXfer ? bK + 32'd1 : bK;
         // The next B, once both its AW and its last W have transferred.
         bNext = n_awCnt > n_bK && (n_wK > n_bK || (badEarlyB && n_bK == cfg.faultAt));
-        n_bvalidQ = rst_n && (bvalidQ ? !bXfer || bNext : bNext);
+        idleB = badIdle && bNext && n_bK == cfg.faultAt && !idled && (!bvalidQ || bXfer);
+        n_idled = idled || idleB;
+        n_bvalidQ = rst_n && (bvalidQ ? !bXfer || bNext : bNext) && !idleB;
         n_awReadyQ = rst_n && benchReady(cfg.stall, cfg.seed, STREAM, cyc + 32'd1);
         n_wReadyQ  = rst_n && benchReady(wStall, cfg.seed, STREAM + 32, cyc + 32'd1);
     end
@@ -1151,6 +1444,17 @@ module axiWrRcvLane
     logic wLowered = 1'b0;
     initial lowerNow = 1'b0;
     initial wLowerNow = 1'b0;
+    logic dropDone = 1'b0;
+    initial bDrop = 1'b0;
+
+    always @(posedge clk) begin
+        if (bDrop) begin
+            bDrop <= 1'b0;
+        end else if (badDrop && !dropDone && rst_n && bK >= cfg.faultAt && bvalid && !bready) begin
+            bDrop    <= 1'b1;
+            dropDone <= 1'b1;
+        end
+    end
 
     always @(negedge clk) begin
         awvAtFall   <= awvalid;
@@ -1179,7 +1483,7 @@ module axiWrRcvLane
     logic [DW-1:0] expData;
     logic [SW-1:0] expStrb;
     logic [63:0] strbRand;
-    logic errR1, errExtra, errAw, errW, errAwBubble, errWBubble, errStall;
+    logic errR1, errExtra, errAw, errW, errAwFirst, errAwBubble, errWBubble, errStall;
     benchCountT totalBeats, wBeats;
 
     initial begin
@@ -1204,13 +1508,14 @@ module axiWrRcvLane
         errW = wXfer && wK < cfg.n
                && (wid != IW'(wExp.id) || wdata != expData || wstrb != expStrb || wlast != (wBeat == {1'b0, wExp.len})
                    || (HAS_USER && wuser != WUW'(wK + 32'(wBeat))));
+        errAwFirst = awExact && awXfer && awCnt == '0 && cyc != cfg.rcvFirst;
         errAwBubble = awExact && awSeen && awready && !awvalid && awCnt < cfg.n;
         errWBubble = wExact && wSeen && wready && !wvalid && wBeats < totalBeats;
         errStall = checkStall && awXfer && awCnt + 32'd1 == cfg.n && !stallSeen;
     end
 
     `DFF_INST(logic, bad)
-    assign n_bad = bad || errR1 || errExtra || errAw || errW || errAwBubble || errWBubble || errStall;
+    assign n_bad = bad || errR1 || errExtra || errAw || errW || errAwFirst || errAwBubble || errWBubble || errStall;
     assign n_stallSeen = stallSeen || (rst_n && awvalid && !awready);
     assign n_awSeen = awSeen || awXfer;
     assign n_wSeen = wSeen || wXfer;
@@ -1235,6 +1540,9 @@ module axiWrRcvLane
         if (errAwBubble && !bad) begin
             $display("BENCH_ERROR %s no AW at clock %0d, AW %0d due", label, cyc, awCnt);
         end
+        if (errAwFirst && !bad) begin
+            $display("BENCH_ERROR %s first AW at clock %0d, expected clock %0d", label, cyc, cfg.rcvFirst);
+        end
         if (errWBubble && !bad) begin
             $display("BENCH_ERROR %s no W beat at clock %0d, beat %0d due", label, cyc, wBeats);
         end
@@ -1254,6 +1562,7 @@ module axiWrRcvLane
 `else
     assign lowerNow = 1'b0;
     assign wLowerNow = 1'b0;
+    assign bDrop = 1'b0;
     assign pass = 1'b1;
 `endif
 
@@ -1261,8 +1570,19 @@ endmodule: axiWrRcvLane
 
 // A register slice: a two-entry stage on AW, W and B. The +relay_stall
 // pattern gates the three stages' input readies. Checks R3 and R8 on the AW,
-// W and B pins it takes, and that an AW meets a clock the relay pattern
-// refuses (G13).
+// W and B pins it takes, R1 on the pins its two peers drive, and that an AW
+// meets a clock the relay pattern refuses (G13).
+//
+// Faults on a FAULTS lane, from clock n/2 on, once each. <ch> is aw, w or b.
+// +bad_relay_lower=<ch> lowers AWREADY or WREADY to the sender, or BREADY to
+// the completer, from the falling edge to the next falling edge (R1 control).
+// +bad_relay_r1=<ch> lowers AWVALID or WVALID to the completer, or BVALID to
+// the sender, the same way, in a clock the beat did not wait in (R1
+// control). +bad_relay_drop=<ch> lowers that valid for one clock after the
+// beat waited a clock (R3 control). +bad_relay_reset_vld=<ch> raises it in
+// reset (R8 control). A lowered ready or valid holds the stage, so no beat is
+// lost. +bad_comb lowers AWREADY while WVALID is high, an interlock between
+// two channels of one port (R13).
 module axiWrRelayLane
     import bfmBenchTypes_package::*;
 #(
@@ -1272,7 +1592,8 @@ module axiWrRelayLane
     parameter int unsigned STREAM = 0,
     parameter int unsigned AWW = 1,
     parameter int unsigned WW = 1,
-    parameter int unsigned BW = 1
+    parameter int unsigned BW = 1,
+    parameter bit FAULTS = 1'b0
 ) (
     input logic inAwvalid,
     output logic inAwready,
@@ -1299,17 +1620,29 @@ module axiWrRelayLane
 
 `ifndef SYNTHESIS
     benchCfgT cfg;
-    bit checkStall;
-    string label;
+    bit checkStall, badComb;
+    string label, sLower, sR1, sDrop, sReset;
 
     initial begin
         cfg = benchConfig(BENCH);
         checkStall = cfg.relayStall != BENCH_MODE_NONE;
+        sLower = "";
+        sR1 = "";
+        sDrop = "";
+        sReset = "";
+        if (cfg.selected && FAULTS) begin
+            void'($value$plusargs("bad_relay_lower=%s", sLower));
+            void'($value$plusargs("bad_relay_r1=%s", sR1));
+            void'($value$plusargs("bad_relay_drop=%s", sDrop));
+            void'($value$plusargs("bad_relay_reset_vld=%s", sReset));
+        end
+        badComb = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         label = $sformatf("%m");
     end
 `else
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam bit checkStall = 1'b0;
+    localparam bit badComb = 1'b0;
 `endif
 
     logic awGate, wGate, bGate;
@@ -1317,12 +1650,27 @@ module axiWrRelayLane
     assign wGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 32, cyc);
     assign bGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 16, cyc);
 
-    axiStage #(.W(AWW)) uAw (.inValid(inAwvalid), .inReady(inAwready), .inData(inAw), .outValid(outAwvalid),
-                             .outReady(outAwready), .outData(outAw), .gate(awGate), .clk, .rst_n);
-    axiStage #(.W(WW)) uW (.inValid(inWvalid), .inReady(inWready), .inData(inW), .outValid(outWvalid),
-                           .outReady(outWready), .outData(outW), .gate(wGate), .clk, .rst_n);
-    axiStage #(.W(BW)) uB (.inValid(outBvalid), .inReady(outBready), .inData(outB), .outValid(inBvalid),
-                           .outReady(inBready), .outData(inB), .gate(bGate), .clk, .rst_n);
+    // Set by the faults in the checker region.
+    logic inAwLow, inWLow, outBLow, outAwOff, outWOff, inBOff, outAwReset, outWReset, inBReset;
+    logic awInReady, awOutValid, wInReady, wOutValid, bInReady, bOutValid, inAwBlock;
+
+    assign inAwBlock  = inAwLow || (badComb && inWvalid);
+    assign inAwready  = awInReady && !inAwBlock;
+    assign inWready   = wInReady && !inWLow;
+    assign outAwvalid = (awOutValid && !outAwOff) || outAwReset;
+    assign outWvalid  = (wOutValid && !outWOff) || outWReset;
+    assign outBready  = bInReady && !outBLow;
+    assign inBvalid   = (bOutValid && !inBOff) || inBReset;
+
+    axiStage #(.W(AWW)) uAw (.inValid(inAwvalid && !inAwBlock), .inReady(awInReady), .inData(inAw),
+                             .outValid(awOutValid), .outReady(outAwready && !outAwOff), .outData(outAw),
+                             .gate(awGate), .clk, .rst_n);
+    axiStage #(.W(WW)) uW (.inValid(inWvalid && !inWLow), .inReady(wInReady), .inData(inW),
+                           .outValid(wOutValid), .outReady(outWready && !outWOff), .outData(outW),
+                           .gate(wGate), .clk, .rst_n);
+    axiStage #(.W(BW)) uB (.inValid(outBvalid && !outBLow), .inReady(bInReady), .inData(outB),
+                           .outValid(bOutValid), .outReady(inBready && !inBOff), .outData(inB),
+                           .gate(bGate), .clk, .rst_n);
 
 `ifndef SYNTHESIS
     assert property (@(posedge clk) disable iff (!rst_n) (inAwvalid && !inAwready) |=> (inAwvalid && $stable(inAw)))
@@ -1334,24 +1682,143 @@ module axiWrRelayLane
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !(inAwvalid || inWvalid || outBvalid))
         else $error("BENCH_ERROR %s R8: AWVALID, WVALID or BVALID high in reset", label);
 
+    // The faults. A ready or valid lowered from a falling edge stays low to
+    // the next falling edge; a dropped valid stays low for one clock.
+    logic awWaited = 1'b0, wWaited = 1'b0, bWaited = 1'b0;
+    logic lowDone = 1'b0, r1Done = 1'b0, dropDone = 1'b0;
+    logic outAwR1 = 1'b0, outWR1 = 1'b0, inBR1 = 1'b0, outAwDrop = 1'b0, outWDrop = 1'b0, inBDrop = 1'b0;
+    initial begin
+        inAwLow = 1'b0;
+        inWLow = 1'b0;
+        outBLow = 1'b0;
+    end
+    assign outAwOff   = outAwR1 || outAwDrop;
+    assign outWOff    = outWR1 || outWDrop;
+    assign inBOff     = inBR1 || inBDrop;
+    assign outAwReset = sReset == "aw" && !rst_n;
+    assign outWReset  = sReset == "w" && !rst_n;
+    assign inBReset   = sReset == "b" && !rst_n;
+
+    always @(negedge clk) begin
+        if (inAwLow || inWLow || outBLow) begin
+            inAwLow <= 1'b0;
+            inWLow <= 1'b0;
+            outBLow <= 1'b0;
+        end else if (!lowDone && rst_n && cyc >= cfg.faultAt) begin
+            if (sLower == "aw" && awInReady) begin
+                inAwLow <= 1'b1;
+                lowDone <= 1'b1;
+            end else if (sLower == "w" && wInReady) begin
+                inWLow <= 1'b1;
+                lowDone <= 1'b1;
+            end else if (sLower == "b" && bInReady) begin
+                outBLow <= 1'b1;
+                lowDone <= 1'b1;
+            end
+        end
+        if (outAwR1 || outWR1 || inBR1) begin
+            outAwR1 <= 1'b0;
+            outWR1 <= 1'b0;
+            inBR1 <= 1'b0;
+        end else if (!r1Done && rst_n && cyc >= cfg.faultAt) begin
+            if (sR1 == "aw" && awOutValid && !awWaited) begin
+                outAwR1 <= 1'b1;
+                r1Done <= 1'b1;
+            end else if (sR1 == "w" && wOutValid && !wWaited) begin
+                outWR1 <= 1'b1;
+                r1Done <= 1'b1;
+            end else if (sR1 == "b" && bOutValid && !bWaited) begin
+                inBR1 <= 1'b1;
+                r1Done <= 1'b1;
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        awWaited <= rst_n && outAwvalid && !outAwready;
+        wWaited  <= rst_n && outWvalid && !outWready;
+        bWaited  <= rst_n && inBvalid && !inBready;
+        if (outAwDrop || outWDrop || inBDrop) begin
+            outAwDrop <= 1'b0;
+            outWDrop <= 1'b0;
+            inBDrop <= 1'b0;
+        end else if (!dropDone && rst_n && cyc >= cfg.faultAt) begin
+            if (sDrop == "aw" && outAwvalid && !outAwready) begin
+                outAwDrop <= 1'b1;
+                dropDone <= 1'b1;
+            end else if (sDrop == "w" && outWvalid && !outWready) begin
+                outWDrop <= 1'b1;
+                dropDone <= 1'b1;
+            end else if (sDrop == "b" && inBvalid && !inBready) begin
+                inBDrop <= 1'b1;
+                dropDone <= 1'b1;
+            end
+        end
+    end
+
+    // R1 on the pins the sender drives (in:) and the pins the completer
+    // drives (out:). Under +delayed a ready may rise in the low phase.
+    logic inAwvAtFall, inWvAtFall, inBrAtFall, outAwrAtFall, outWrAtFall, outBvAtFall;
+    logic [AWW-1:0] inAwAtFall;
+    logic [WW-1:0] inWAtFall;
+    logic [BW-1:0] outBAtFall;
+    logic fellLive = 1'b0;
+
+    always @(negedge clk) begin
+        inAwvAtFall  <= inAwvalid;
+        inAwAtFall   <= inAw;
+        inWvAtFall   <= inWvalid;
+        inWAtFall    <= inW;
+        inBrAtFall   <= inBready;
+        outAwrAtFall <= outAwready;
+        outWrAtFall  <= outWready;
+        outBvAtFall  <= outBvalid;
+        outBAtFall   <= outB;
+        fellLive     <= rst_n;
+    end
+
     `DFF_INST(logic, stallSeen)
     `DFF_INST(benchCountT, awCnt)
     `DFF_INST(logic, bad)
-    logic awXfer, errStall;
+    logic awXfer, errInR1, errOutR1, errStall;
     assign awXfer = rst_n && inAwvalid && inAwready;
     assign n_awCnt = awXfer ? awCnt + 32'd1 : awCnt;
     assign n_stallSeen = stallSeen || (rst_n && inAwvalid && !awGate);
+    assign errInR1 = fellLive && (inAwvalid != inAwvAtFall || (inAwvalid && inAw != inAwAtFall)
+                                  || inWvalid != inWvAtFall || (inWvalid && inW != inWAtFall)
+                                  || (cfg.delayed ? (inBrAtFall && !inBready) : (inBready != inBrAtFall)));
+    assign errOutR1 = fellLive && ((cfg.delayed ? (outAwrAtFall && !outAwready) : (outAwready != outAwrAtFall))
+                                   || (cfg.delayed ? (outWrAtFall && !outWready) : (outWready != outWrAtFall))
+                                   || outBvalid != outBvAtFall || (outBvalid && outB != outBAtFall));
     assign errStall = checkStall && awXfer && awCnt + 32'd1 == cfg.n && !stallSeen;
-    assign n_bad = bad || errStall;
+    assign n_bad = bad || errInR1 || errOutR1 || errStall;
 
     always @(posedge clk) begin
         if (bad) begin
             benchRelay_package::failed = 1'b1;
         end
+        if (errInR1 && !bad) begin
+            $display("BENCH_ERROR %s in: R1: an AW or W pin or BREADY changed between the falling edge and clock %0d",
+                     label, cyc);
+        end
+        if (errOutR1 && !bad) begin
+            $display("BENCH_ERROR %s out: R1: AWREADY, WREADY or a B pin changed between the falling edge and clock %0d",
+                     label, cyc);
+        end
         if (errStall && !bad) begin
             $display("BENCH_ERROR %s no AW met a clock the relay pattern refuses", label);
         end
     end
+`else
+    assign inAwLow = 1'b0;
+    assign inWLow = 1'b0;
+    assign outBLow = 1'b0;
+    assign outAwOff = 1'b0;
+    assign outWOff = 1'b0;
+    assign inBOff = 1'b0;
+    assign outAwReset = 1'b0;
+    assign outWReset = 1'b0;
+    assign inBReset = 1'b0;
 `endif
 
 endmodule: axiWrRelayLane

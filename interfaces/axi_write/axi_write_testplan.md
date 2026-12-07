@@ -12,7 +12,7 @@ This plan lists what the `axi_write` BFMs (`axi_write_src_bfm`, `axi_write_dst_b
 | W4 | `bresp` carries OKAY, SLVERR and DECERR. | AMBA AXI4, ARM IHI 0022 section A3.4.4 |
 | W5 | Each BFM moves a beat on every clock the RTL allows on each channel, and completes each model send at the sample point before the edge that takes it. A ready lowered after that sample point fails the run with `HDL lowered ready after the sample point`. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | W6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
-| W7 | In reset `awvalid`, `wvalid` and `bvalid` are low and nothing transfers. A model call made in reset reaches the pins only after the first edge out of reset. A transaction in flight at reset is dropped, and traffic starts again after it. | AMBA AXI4, ARM IHI 0022 section A3.1.2; BFM testbench proposal, rule R8 |
+| W7 | Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low from the second edge in reset; on the first, the src BFM's `bvalid` may still be high, as a synchronous-reset slave's is. A model call made before or during a reset, the boot reset or a later one, reaches the pins one step after the first edge out of it. A transaction in flight at reset is dropped, and traffic starts again after it. | AMBA AXI4, ARM IHI 0022 section A3.1.2; BFM testbench proposal, rule R8 |
 
 ## How the bench checks them
 
@@ -21,8 +21,8 @@ This plan lists what the `axi_write` BFMs (`axi_write_src_bfm`, `axi_write_dst_b
 - `+w_order` sets the order of a burst's W beats against its AW: `with` (default) runs them apart, `after` holds the first W beat until the AW handshake, and `before` holds the AW until the last W beat has transferred.
 - Every completer checks each AW against `axiBurstOf` and each W beat's WID, data, strobes, `wlast` and WUSER, and the count of bursts. It sends burst k's B once both its AW and its last W beat have come, in burst order.
 - Every sender checks each B against the oldest outstanding burst of its BID: `bresp`, BUSER, and that the burst's AW and last W have gone. The RTL sender counts the handshakes; the model sender counts the calls that have returned.
-- The RTL sender checks R3 and R8 on the B pins and R1 on `awready`, `wready` and the B pins. The RTL completer checks R3 and R8 on the AW and W pins and R1 on them and `bready`. The RTL relay is a register slice with a two-entry stage per channel.
-- With no pattern the receiving end of W takes a beat on every clock from its first to its last under `+w_order=with`. With `+axi_single` every burst is one beat, and AW, W and B each move one per clock.
+- The RTL sender checks R3 and R8 on the B pins and R1 on `awready`, `wready` and the B pins. The RTL completer checks R3 and R8 on the AW and W pins and R1 on them and `bready`. The RTL relay is a register slice with a two-entry stage per channel. It checks R3 and R8 on the pins it takes, and R1 on both sides: the AW and W pins and `bready` on its input, `awready`, `wready` and the B pins on its output.
+- With no pattern the receiving end of W takes a beat on every clock from its first to its last under `+w_order=with`. With `+axi_single` every burst is one beat, and AW, W and B each move one per clock. The RTL completer then also checks that the first AW comes on clock `+rcv_first`: 1 in T2, 2 in T4 and T5, one hop later.
 - Under `+delayed` the R1 checks let a ready rise in the low phase, but not fall there (`rtl/bfmBenchShared.svh`).
 
 ## Topologies
@@ -33,8 +33,8 @@ This plan lists what the `axi_write` BFMs (`axi_write_src_bfm`, `axi_write_dst_b
 | T1 | `bfmBench.uAxiWrite.uSnd` | none |
 | T2 | `bfmBench.uAxiWrite.uRcv` | none |
 | T3 | `bfmBench.uAxiWrite.uRelay` | none |
-| T4 | `bfmBench.uAxiWrite` | none |
-| T5 | `bfmBench.uAxiWrite.uEnds` | none |
+| T4 | `bfmBench.uAxiWrite` | `+rcv_first=2` |
+| T5 | `bfmBench.uAxiWrite.uEnds` | `+rcv_first=2` |
 
 ## Test list
 
@@ -62,7 +62,21 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | G13 | Oracle | W1 | One burst per lane meets no clock a 16-clock relay stall refuses; the relays' check folds into the receivers' done reports | T4 | `g13_relay_stall_unseen` |
 | G15 | Oracle | W7 | Lane A's RTL sender raises `awvalid` in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | W2 | Lane B: an extra burst, a corrupt first W beat, a withheld done report | extra in T0, T1, T2, T4; corrupt in T1, T4; done in T2, T4 | `g17_extra`, `g17_corrupt`, `g17_nodone` |
-| G8 | Function | W7 | A model AW and W sent in reset reach the pins only after the first edge out of reset | unit test | `unittest/test_axi_dst_bfm_reset_hold.py` |
+| G11 | Function | W5 | Lane A's model relay and completer read AW only while `isActive()` is true (`+sc_poll`), and the exact-clock checks still pass | T1, T3 | `g11_poll` |
+| G16 | Function | W5 | The first AW out of reset transfers on the clock T4 shows, one hop earlier in T2 | T2, T4, T5 | `g2_single` |
+| G16 | Oracle | W5 | The T2 completer is told to expect its first AW a clock later (`+rcv_first=2`) | T2 | `g16_first` |
+| G18 | Function | W1, W5 | One model thread sends each burst's AW and then its W beats (`+sc_pair`); the model relay forwards them from one thread the same way. In T5 one thread serving two channels moves fewer than one beat per clock, so the row runs with `+no_rate` and checks data | T3, T5 | `g18_pair` |
+| R13 | Misuse | W5 | The RTL relay lowers lane B's `awready` while its `wvalid` is high (`+bad_comb`, `+sc_pair`): the break names the dst BFMs that drove a pin in the window | T3 | `r13_comb` |
+| R1 | Oracle | W1 | The RTL relay lowers `awready` or `wready` to the sender, from the falling edge to the next, each also under `--delay 10 +delayed`; it lowers `bready` to the completer: the far end's R1 check fires | T4 | `r1_relay_lower_aw`, `r1_relay_lower_aw_delay`, `r1_relay_lower_w`, `r1_relay_lower_w_delay`, `r1_relay_lower_b` |
+| R1 | Oracle | W1 | The RTL relay lowers `awvalid` or `wvalid` to the completer, or `bvalid` to the sender, the same way, in a clock the beat did not wait in: the far end's R1 check fires | T4 | `r1_relay_valid_aw`, `r1_relay_valid_w`, `r1_relay_valid_b` |
+| R1 | Oracle | W1 | The RTL sender lowers `awvalid` the same way (`+bad_r1`); the RTL completer lowers `awready` (`+bad_lower`) or `wready` (`+bad_wlower`): the relays' `in:` and `out:` R1 checks fire | T4 | `r1_relay_in`, `r1_relay_out_aw`, `r1_relay_out_w` |
+| R3 | Oracle | W1 | The RTL sender lowers a waiting `awvalid` or `wvalid` for a clock, or the completer a waiting `bvalid` (`+bad_drop=aw`, `+bad_drop=w`, `+bad_drop=b`, under a relay stall pattern): the relay's R3 assertion stops the run | T4 | `r3_drop_aw`, `r3_drop_w`, `r3_drop_b` |
+| R3 | Oracle | W1 | The RTL relay does the same to its output's `awvalid`, `wvalid` or `bvalid` (`+bad_relay_drop=aw`, `+bad_relay_drop=w`, `+bad_relay_drop=b`): the completer's or sender's R3 assertion stops the run | T4 | `r3_relay_drop_aw`, `r3_relay_drop_w`, `r3_relay_drop_b` |
+| R8 | Oracle | W7 | The RTL relay raises its output's `awvalid`, `wvalid` or `bvalid` in reset (`+bad_relay_reset_vld=aw`, `+bad_relay_reset_vld=w`, `+bad_relay_reset_vld=b`): the completer's or sender's R8 assertion stops the run | T4 | `r8_relay_aw`, `r8_relay_w`, `r8_relay_b` |
+| G17 | Oracle | W2, W3, W4 | The RTL completer sends burst n/2's B with a BID no AW used (`+bad_xid=1`), flips its BRESP and BUSER bit 0 (`+bad_resp`), or holds it back a clock under `+axi_single` (`+bad_idle=b`); the RTL sender adds an idle clock before AW n/2 under `+axi_single` (`+bad_idle=aw`) or flips AWADDR bit 12 of AW n/2 (`+bad_addr`): the RTL senders' BID, BRESP, BUSER and bubble checks and the completers' AW checks fire. `g17_early_b` covers the B that comes before its AW or last W | T4 | `g17_xid`, `g17_resp`, `g17_idle_b`, `g17_idle_aw`, `g17_addr` |
+| G17 | Oracle | W2 | The RTL sender's `+bad_addr` against the model completer, whose AW check fires | T1 | `g17_addr` |
+| G3 | Oracle | W1 | One burst per lane meets no clock a 16-clock completer stall refuses: the RTL completer's stall check fires | T2 | `g3_stall_unseen` |
+| G8 | Function | W7 | A model AW and W sent in the boot reset, or during a later reset, reach the pins one step after the first edge out of it | unit test | `unittest/test_axi_dst_bfm_reset_hold.py` |
 | G9 | Function | W7 | Reset with B in flight, behind each BFM | unit test | `unittest/test_axi_write_reset_probe.py` |
 
 ## Reset probe
@@ -79,6 +93,7 @@ The target is one beat per clock on W within and across bursts, and one address 
 ## BFM defects
 
 - Fixed: `axi_write_dst_bfm`'s AW and W threads drove a model call made in reset onto the pins on the first edges, before reset was released (R8). Both now wait for the first edge out of reset, as `rdy_vld_dst_bfm` does (`axi_write_bfm.h`, `bfm_driver_aw_thread` and `bfm_driver_w_thread`). `unittest/test_axi_dst_bfm_reset_hold.py` failed before the fix and passes after it.
+- Fixed: the AW and W threads waited for reset only at start-up, so an AW or W beat the model sent during a later reset went on the pins at once, with its valid high in that reset. At its drive point each thread now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`). The second reset of `unittest/test_axi_dst_bfm_reset_hold.py` failed before the fix, with the AW and W driven at 90 ns, and passes after it.
 
 ## Departures from the proposal
 
@@ -89,4 +104,9 @@ The target is one beat per clock on W within and across bursts, and one address 
 - G6's `delay_rand` row runs 1,000 bursts, not 10,000 transfers.
 - The R1 checks of the AXI lanes let a ready rise in the low phase under `+delayed`. In T2 that ready is `bready` from the dst BFM's read side.
 - `+bad_reset_vld` runs in T4 only. R8 has no BFM check.
-- G11, G12, G14, G16, G18 and the R13 control have no axi_write rows. G12 runs on the second-clock rdy_vld bench only and G14 applies to rdy_vld and axi4_stream only. The rest are not built in this phase.
+- The RTL sender's own R8 assertion is off under `+bad_reset_vld`, so no row fires it. It was checked once by mutation: with its `disable iff (badResetVld)` removed, `+bad_reset_vld` in T1 stopped the run with `uSnd...uLaneA R8: AWVALID or WVALID high in reset` from the assertion now at `axiLanes.sv` line 1144. The file was then restored byte for byte.
+- `r3_drop_aw` and `r3_drop_b` run under `+relay_stall=rand`. Under `+relay_stall=alt` an AW and a B always reach the relay on a clock its pattern takes, so they never wait and the drop never fires.
+- W7 and the dst BFM: an AW or W beat already on the pins when a later reset asserts stays there until the HDL takes it, as on `rdy_vld_dst_bfm` (rdy_vld plan, Q13). Only a call that reaches the drive point in reset waits.
+- G16 covers the first AW out of reset only. The AXI exact-clock checks turn off under a gap pattern, so the AW after a 16-clock idle has no clock check.
+- R13 runs in T3 only. In T5 the model relay sits between two BFM pairs, and the RTL endpoints have no interlock to break.
+- G12 and G14 have no axi_write rows: G12 runs on the second-clock rdy_vld bench only, and G14 applies to rdy_vld and axi4_stream only.

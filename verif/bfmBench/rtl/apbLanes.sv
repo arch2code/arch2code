@@ -55,6 +55,10 @@ endfunction
 // +gap=alt has). R3 misuse control: +bad_drop lowers PSEL and PENABLE for one
 // clock once the access phase has waited a clock for PREADY, then raises both
 // again, back in the access phase, so the src BFM's held call can complete.
+// +bad_setup holds transfer n/2's setup phase for a second clock (R3
+// control). +bad_r1 flips PWDATA bit 0 of a read from the falling edge in its
+// setup phase to the rising edge that completes it, from transfer n/2 on,
+// once (R1 control).
 module apbSndLane
     import bfmBenchTypes_package::*;
     import apb_package::*;
@@ -87,7 +91,7 @@ module apbSndLane
     benchCfgT cfg;
     benchCountT sndWait;
     bit clockExact;
-    bit badResetVld, badExtra, badCorrupt, badIdle, badEarly, badDrop;
+    bit badResetVld, badExtra, badCorrupt, badIdle, badEarly, badDrop, badSetup, badR1;
     benchCountT nSend;
     string label;
 
@@ -102,6 +106,8 @@ module apbSndLane
         badIdle     = cfg.selected && FAULTS && $test$plusargs("bad_idle");
         badEarly    = cfg.selected && FAULTS && $test$plusargs("bad_early");
         badDrop     = cfg.selected && FAULTS && $test$plusargs("bad_drop");
+        badSetup    = cfg.selected && FAULTS && $test$plusargs("bad_setup");
+        badR1       = cfg.selected && FAULTS && $test$plusargs("bad_r1");
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
@@ -110,7 +116,7 @@ module apbSndLane
     localparam benchCountT sndWait = '0;
     localparam bit clockExact = 1'b1;
     localparam bit badResetVld = 1'b0, badExtra = 1'b0, badCorrupt = 1'b0, badIdle = 1'b0, badEarly = 1'b0,
-                   badDrop = 1'b0;
+                   badDrop = 1'b0, badSetup = 1'b0;
     localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
 `endif
 
@@ -121,8 +127,11 @@ module apbSndLane
     `DFF_INST(benchCountT, expClock)
     `DFF_INST(logic, waited)
     `DFF_INST(logic, dropDone)
+    `DFF_INST(logic, setupDone)
 
-    logic offered, xfer, dropNow;
+    logic offered, xfer, dropNow, setupHold;
+    // Set by the +bad_r1 fault in the checker region.
+    logic r1Flip;
     benchCountT pair, firstAt;
     logic [DW-1:0] wdata;
 
@@ -139,6 +148,8 @@ module apbSndLane
         pwrite  = offered && !idx[0];
         paddr   = offered ? AW'(apbAddrOf(STREAM, pair, AW)) : '0;
         pwdata  = (offered && !idx[0]) ? wdata : '0;
+        pwdata[0] = pwdata[0] ^ r1Flip;
+        setupHold = badSetup && !setupDone && offered && !inAccess && idx == cfg.faultAt;
         finished = !cfg.selected || (started && idx == nSend);
     end
 
@@ -149,9 +160,10 @@ module apbSndLane
         n_idx      = idx;
         n_gapLeft  = gapLeft;
         n_expClock = expClock;
-        n_inAccess = rst_n && offered && !xfer;
+        n_inAccess = rst_n && offered && !xfer && !setupHold;
         n_waited   = rst_n && penable && !xfer;
         n_dropDone = dropDone || dropNow;
+        n_setupDone = setupDone || setupHold;
         firstAt    = '0;
         if (!started) begin
             n_gapLeft  = benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
@@ -187,6 +199,22 @@ module apbSndLane
         rdataAtFall  <= prdata;
         slverrAtFall <= pslverr;
         fellLive     <= rst_n;
+    end
+
+    // +bad_r1: armed at the falling edge of a read's setup phase, so setup
+    // and access carry the same flipped PWDATA, cleared by the rising edge
+    // that completes the read.
+    logic r1Armed = 1'b0, r1Seen = 1'b0;
+    assign r1Flip = r1Armed && !r1Seen;
+    always @(negedge clk) begin
+        if (badR1 && !r1Armed && rst_n && idx >= cfg.faultAt && psel && !penable && !pwrite) begin
+            r1Armed <= 1'b1;
+        end
+    end
+    always @(posedge clk) begin
+        if (r1Armed && psel && penable && pready) begin
+            r1Seen <= 1'b1;
+        end
     end
 
     logic expErr;
@@ -233,6 +261,7 @@ module apbSndLane
         end
     end
 `else
+    assign r1Flip = 1'b0;
     assign pass = 1'b1;
 `endif
 
@@ -254,7 +283,7 @@ endmodule: apbSndLane
 // Faults on a FAULTS lane: +bad_lower drops PREADY after the sample point of
 // transfer n/2, from the falling edge to the next falling edge (R4 control).
 // +bad_rdata flips PRDATA bit 0 the same way on the read n/2+1 (R6 control).
-// +bad_nodone is in the block.
+// +bad_slverr flips PSLVERR on transfer n/2. +bad_nodone is in the block.
 module apbRcvLane
     import bfmBenchTypes_package::*;
     import apb_package::*;
@@ -285,7 +314,7 @@ module apbRcvLane
 `ifndef SYNTHESIS
     benchCfgT cfg;
     benchCountT rcvDead;
-    bit clockExact, checkStall, badLower, badRdata;
+    bit clockExact, checkStall, badLower, badRdata, badSlverr;
     string label;
 
     initial begin
@@ -296,6 +325,7 @@ module apbRcvLane
         checkStall = cfg.stall != BENCH_MODE_NONE;
         badLower = cfg.selected && FAULTS && $test$plusargs("bad_lower");
         badRdata = cfg.selected && FAULTS && $test$plusargs("bad_rdata");
+        badSlverr = cfg.selected && FAULTS && $test$plusargs("bad_slverr");
         label = $sformatf("%m");
     end
 `else
@@ -303,7 +333,7 @@ module apbRcvLane
     localparam benchCountT rcvDead = '0;
     localparam bit clockExact = 1'b1;
     localparam bit checkStall = 1'b0;
-    localparam bit badLower = 1'b0, badRdata = 1'b0;
+    localparam bit badLower = 1'b0, badRdata = 1'b0, badSlverr = 1'b0;
 `endif
 
     `DFFNR_INST(logic [AP_WORDS-1:0][DW-1:0], mem)
@@ -323,7 +353,7 @@ module apbRcvLane
         word = paddr[5:2];
         allowedNow = benchReady(cfg.stall, cfg.seed, STREAM, cyc);
         pready  = access && allowedNow && !lowerNow;
-        pslverr = access && isErr;
+        pslverr = access && (isErr ^ (badSlverr && idx == cfg.faultAt));
         prdata  = (access && !pwrite && !isErr) ? mem[word] ^ DW'(rdataFlip) : '0;
         finished = !cfg.selected || idx >= cfg.n;
     end
@@ -459,11 +489,21 @@ endmodule: apbRcvLane
 // +relay_stall pattern gates the input's PREADY. It prints XFER on both
 // ports.
 //
-// Checks: R3 and R8 on the input pins; R1 and R6 on the output's response
-// pins. While the completer does not refuse on a pattern (+stall=none), the
-// output may not wait. Under a relay pattern a transfer must meet a clock the
-// pattern refuses at least once (G13). Either port passing its n-th transfer
-// is an error.
+// Checks: R3 and R8 on the input pins; R1 on the input's requester pins; R1
+// and R6 on the output's response pins. While the completer does not refuse
+// on a pattern (+stall=none), the output may not wait. Under a relay pattern
+// a transfer must meet a clock the pattern refuses at least once (G13).
+// Either port passing its n-th transfer is an error.
+//
+// Faults on a FAULTS lane, from transfer n/2 on, once each:
+// +bad_relay_lower lowers the input's PREADY from the falling edge to the
+// next falling edge (R1 control); +bad_relay_rdata flips the input's PRDATA
+// bit 0 the same way on a read (R6 control); +bad_relay_r1 flips the
+// output's PWDATA bit 0 on a read from the falling edge in its setup phase
+// to the rising edge that completes it (R1 control); +bad_relay_setup holds the output's PENABLE
+// low in the clock after a setup phase (R3 control). +bad_comb lowers the
+// input's PREADY while interlock (lane A's input PSEL) is high, an interlock
+// between ports (R13).
 module apbRelayLane
     import bfmBenchTypes_package::*;
     import apb_package::*;
@@ -473,7 +513,8 @@ module apbRelayLane
 `endif
     parameter int unsigned STREAM = 0,
     parameter int unsigned AW = 8,
-    parameter int unsigned DW = 32
+    parameter int unsigned DW = 32,
+    parameter bit FAULTS = 1'b0
 ) (
     input logic inSel,
     input logic inEn,
@@ -491,6 +532,7 @@ module apbRelayLane
     input logic outReady,
     input logic [DW-1:0] outRdata,
     input logic outSlverr,
+    input logic interlock,
     input benchCountT cyc,
     input clk, rst_n
 );
@@ -498,19 +540,25 @@ module apbRelayLane
 
 `ifndef SYNTHESIS
     benchCfgT cfg;
-    bit clockExact, checkStall;
+    bit clockExact, checkStall, badLower, badRdata, badR1, badSetup, badComb;
     string label;
 
     initial begin
         cfg = benchConfig(BENCH);
         clockExact = cfg.rateOn && cfg.stall == BENCH_MODE_NONE;
         checkStall = cfg.relayStall != BENCH_MODE_NONE;
+        badLower = cfg.selected && FAULTS && $test$plusargs("bad_relay_lower");
+        badRdata = cfg.selected && FAULTS && $test$plusargs("bad_relay_rdata");
+        badR1    = cfg.selected && FAULTS && $test$plusargs("bad_relay_r1");
+        badSetup = cfg.selected && FAULTS && $test$plusargs("bad_relay_setup");
+        badComb  = cfg.selected && FAULTS && $test$plusargs("bad_comb");
         label = $sformatf("%m");
     end
 `else
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam bit clockExact = 1'b1;
     localparam bit checkStall = 1'b0;
+    localparam bit badComb = 1'b0;
 `endif
 
     `DFF_INST(logic, done)
@@ -520,16 +568,20 @@ module apbRelayLane
     `DFF_INST(benchCountT, outIdx)
 
     logic allowedNow, inXfer, outXfer;
+    // Set by the faults in the checker region.
+    logic lowerNow, rdataFlip, r1Flip, enHold;
 
     always_comb begin
         allowedNow = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
         outSel   = inSel && !done;
-        outEn    = inEn && !done;
+        outEn    = inEn && !done && !enHold;
         outWrite = outSel && inWrite;
         outAddr  = outSel ? inAddr : '0;
         outWdata = outSel ? inWdata : '0;
-        inReady  = done && allowedNow;
+        outWdata[0] = outWdata[0] ^ r1Flip;
+        inReady  = done && allowedNow && !lowerNow && !(badComb && interlock);
         inRdata  = done ? rdataQ : '0;
+        inRdata[0] = inRdata[0] ^ rdataFlip;
         inSlverr = done && slverrQ;
     end
 
@@ -554,21 +606,70 @@ module apbRelayLane
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !inSel)
         else $error("BENCH_ERROR %s R8: PSEL high in reset", label);
 
-    logic readyAtFall, slverrAtFall;
-    logic [DW-1:0] rdataAtFall;
+    // The faults. A ready or read data changed from a falling edge stays so
+    // to the next falling edge; +bad_relay_r1 is armed at the falling edge of
+    // a read's setup phase and cleared by the rising edge that completes it.
+    logic lowered = 1'b0, flipped = 1'b0, r1Armed = 1'b0, r1Seen = 1'b0, held = 1'b0;
+    initial begin
+        lowerNow = 1'b0;
+        rdataFlip = 1'b0;
+        enHold = 1'b0;
+    end
+    assign r1Flip = r1Armed && !r1Seen;
+
+    always @(negedge clk) begin
+        if (lowerNow) begin
+            lowerNow <= 1'b0;
+        end else if (badLower && !lowered && rst_n && inIdx >= cfg.faultAt && inReady) begin
+            lowerNow <= 1'b1;
+            lowered  <= 1'b1;
+        end
+        if (rdataFlip) begin
+            rdataFlip <= 1'b0;
+        end else if (badRdata && !flipped && rst_n && inIdx >= cfg.faultAt && inReady && !inWrite) begin
+            rdataFlip <= 1'b1;
+            flipped   <= 1'b1;
+        end
+        if (badR1 && !r1Armed && rst_n && outIdx >= cfg.faultAt && outSel && !outEn && !outWrite) begin
+            r1Armed <= 1'b1;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (r1Armed && outSel && outEn && outReady) begin
+            r1Seen <= 1'b1;
+        end
+        if (enHold) begin
+            enHold <= 1'b0;
+        end else if (badSetup && !held && rst_n && outIdx >= cfg.faultAt && outSel && !outEn) begin
+            enHold <= 1'b1;
+            held   <= 1'b1;
+        end
+    end
+
+    logic readyAtFall, slverrAtFall, selAtFall, enAtFall, writeAtFall;
+    logic [DW-1:0] rdataAtFall, wdataAtFall;
+    logic [AW-1:0] addrAtFall;
     logic fellLive = 1'b0;
 
     always @(negedge clk) begin
         readyAtFall  <= outReady;
         rdataAtFall  <= outRdata;
         slverrAtFall <= outSlverr;
+        selAtFall    <= inSel;
+        enAtFall     <= inEn;
+        writeAtFall  <= inWrite;
+        addrAtFall   <= inAddr;
+        wdataAtFall  <= inWdata;
         fellLive     <= rst_n;
     end
 
     `DFF_INST(logic, stallSeen)
-    logic errR1, errR6, errWaited, errInExtra, errOutExtra, errStall;
+    logic errInR1, errR1, errR6, errWaited, errInExtra, errOutExtra, errStall;
 
     always_comb begin
+        errInR1     = fellLive && (inSel != selAtFall || inEn != enAtFall
+                                   || (inSel && (inWrite != writeAtFall || inAddr != addrAtFall || inWdata != wdataAtFall)));
         errR1       = fellLive && outReady != readyAtFall;
         errR6       = fellLive && outReady && (outRdata != rdataAtFall || outSlverr != slverrAtFall);
         errWaited   = clockExact && rst_n && outSel && outEn && !outReady;
@@ -578,12 +679,15 @@ module apbRelayLane
     end
 
     `DFF_INST(logic, bad)
-    assign n_bad = bad || errR1 || errR6 || errWaited || errInExtra || errOutExtra || errStall;
+    assign n_bad = bad || errInR1 || errR1 || errR6 || errWaited || errInExtra || errOutExtra || errStall;
     assign n_stallSeen = stallSeen || (rst_n && done && !allowedNow);
 
     always @(posedge clk) begin
         if (bad) begin
             benchRelay_package::failed = 1'b1;
+        end
+        if (errInR1 && !bad) begin
+            $display("BENCH_ERROR %s in: R1: a requester pin changed between the falling edge and clock %0d", label, cyc);
         end
         if (errR1 && !bad) begin
             $display("BENCH_ERROR %s out: R1: PREADY changed between the falling edge and clock %0d", label, cyc);
@@ -610,6 +714,11 @@ module apbRelayLane
             $display("XFER %s.out %0d %s %h %h", label, cyc, benchStr(outWrite, "w", "r"), outAddr, outWrite ? outWdata : outRdata);
         end
     end
+`else
+    assign lowerNow = 1'b0;
+    assign rdataFlip = 1'b0;
+    assign r1Flip = 1'b0;
+    assign enHold = 1'b0;
 `endif
 
 endmodule: apbRelayLane

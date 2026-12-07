@@ -37,9 +37,9 @@ public:
     // GENERATED_CODE_END
     // block implementation members
 private:
-    // One thread per lane.
-    void laneA(void) { bfmBench::axiWrRelayLane(inA, outA); }
-    void laneB(void) { bfmBench::axiWrRelayLane(inB, outB); }
+    // One thread per lane; lane A is the one +sc_poll reads.
+    void laneA(void) { bfmBench::axiWrRelayLane(inA, outA, true); }
+    void laneB(void) { bfmBench::axiWrRelayLane(inB, outB, false); }
     const bfmBench::config m_cfg = bfmBench::configOf("axi_write");
 
 };

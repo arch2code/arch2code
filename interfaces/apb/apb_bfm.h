@@ -39,7 +39,7 @@ public:
     SC_HAS_PROCESS (apb_src_bfm);
 
     apb_src_bfm(sc_module_name modulename) : m_held(name()) {
-        bfmClocks::add(if_p, clk);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         SC_METHOD(request_monitor);
         sensitive << clk.pos();
@@ -79,13 +79,13 @@ public:
             if( is_write ) {
                 data.sc_unpack(hdl_if_p->pwdata);
             }
-            m_edge = sc_time_stamp();
+            m_clock.rose();
             m_held.take(pins());
             m_held.inCall_ = true;
             const bool slverr = if_p->requestWithResponse(is_write, addr, data);
             // The transfer must stay up on an edge that passes while the BFM
             // waits for its drive point, so the check runs until then.
-            waitDrivePoint();
+            m_clock.waitDrivePoint(clk);
             m_held.inCall_ = false;
             // A reset during the call abandoned the transfer, so the HDL gets
             // no PREADY for it.
@@ -100,7 +100,7 @@ public:
                 hdl_if_p->prdata = VL_DATA_T(data.sc_pack());
             }
             waitEdge();
-            bfmLeaveRise(clk, m_edge);
+            m_clock.leaveRise(clk);
             hdl_if_p->pslverr = false;
             hdl_if_p->pready = false;
             hdl_if_p->prdata = VL_DATA_T(0);
@@ -109,7 +109,7 @@ public:
     }
 
     void request_monitor() {
-        m_edge = sc_time_stamp();
+        m_clock.rose();
         if (rst_n) {
             m_held.monitor(selected(), pins());
         } else {
@@ -130,31 +130,18 @@ private:
     bool selected() const { return hdl_if_p->psel; }
     void waitEdge() {
         wait(clk.posedge_event());
-        m_edge = sc_time_stamp();
+        m_clock.rose();
         if (rst_n) {
             m_held.check(selected(), pins());
         }
     }
-    // An answer the model gives while the clock is high goes on the pins at
-    // once, so the transfer completes at the next edge, as with a slave whose
-    // PREADY follows its own answer in the clock. One that comes in the
-    // timestep of a rising edge, after the clock rose, goes on them one step
-    // later. One given while the clock is low goes on them one step after the
-    // next rising edge, so the pins never change between a falling edge and
-    // the rising edge after it.
-    void waitDrivePoint() {
-        if (!clk.read()) {
-            wait(clk.posedge_event());
-            wait(sc_get_time_resolution());
-        } else {
-            bfmLeaveRise(clk, m_edge);
-        }
-    }
-
     bfmHeldRequest<pinsT> m_held;
-    // The last rising edge, seen by the driver or, while the driver is in
-    // the model's call, by request_monitor().
-    sc_time m_edge;
+    // Holds the last rising edge, seen by the driver or, while the driver is
+    // in the model's call, by request_monitor(), and when the BFM last drove
+    // PREADY, for bfmPreconditionBreak(). An answer the model gives while the
+    // clock is high goes on the pins at once, so the transfer completes at
+    // the next edge, as with a slave whose PREADY follows its own answer.
+    bfmSameClockAnswer m_clock;
 
 };
 

@@ -37,9 +37,15 @@ public:
     // GENERATED_CODE_END
     // block implementation members
 private:
-    // One thread per lane.
-    void laneA(void) { bfmBench::apbRelayLane<apbAddr8St, apbData32St>(log_, m_cfg, inA, outA, false, label("A")); }
-    void laneB(void) { bfmBench::apbRelayLane<apbAddr12St, apbData37St>(log_, m_cfg, inB, outB, true, label("B")); }
+    // One thread per lane; lane A is the one +sc_poll reads. +sc_pair
+    // forwards lanes B and A from one thread instead (G18).
+    void laneA(void) { bfmBench::apbRelayLane<apbAddr8St, apbData32St>(log_, m_cfg, inA, outA, false, true, label("A")); }
+    void laneB(void) { bfmBench::apbRelayLane<apbAddr12St, apbData37St>(log_, m_cfg, inB, outB, true, false, label("B")); }
+    void pairBA(void)
+    {
+        bfmBench::apbRelayPair<apbAddr12St, apbData37St, apbAddr8St, apbData32St>(log_, m_cfg, inB, outB, label("B"), inA,
+                                                                                outA, label("A"));
+    }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("apb");
 
@@ -68,7 +74,11 @@ apbRelay::apbRelay(sc_module_name blockName, const char * variant, blockBaseMode
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
     if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
+        if (bfmBench::plusargSet("sc_pair")) {
+            SC_THREAD(pairBA);
+        } else {
+            SC_THREAD(laneA);
+            SC_THREAD(laneB);
+        }
     }
 };

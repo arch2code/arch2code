@@ -40,18 +40,20 @@ import axiTypes_package::*;
         .outArvalid(outA.arvalid), .outArready(outA.arready),
         .outAr({outA.aruser, outA.arburst, outA.arsize, outA.arlen, outA.araddr, outA.arid}),
         .outRvalid(outA.rvalid), .outRready(outA.rready), .outR({outA.ruser, outA.rlast, outA.rresp, outA.rdata, outA.rid}),
-        .cyc, .clk, .rst_n);
+        .interlock(1'b0), .cyc, .clk, .rst_n);
 
+    // Lane B carries the faults; +bad_comb interlocks its ARREADY with lane A's
+    // ARVALID (R13).
     // Lane B: AR is {ARUSER, ARBURST, ARSIZE, ARLEN, ARADDR, ARID}, R is {RUSER, RLAST, RRESP, RDATA, RID}.
     localparam int unsigned ARB_W = $bits(inB.aruser) + 2 + 3 + 8 + $bits(inB.araddr) + $bits(inB.arid);
     localparam int unsigned RB_W = $bits(inB.ruser) + 1 + 2 + $bits(inB.rdata) + $bits(inB.rid);
-    axiRdRelayLane #(`BENCH_NAME(BENCH) .STREAM(AX_LANE_B), .ARW(ARB_W), .RW(RB_W)) uLaneB (
+    axiRdRelayLane #(`BENCH_NAME(BENCH) .STREAM(AX_LANE_B), .ARW(ARB_W), .RW(RB_W), .FAULTS(1'b1)) uLaneB (
         .inArvalid(inB.arvalid), .inArready(inB.arready),
         .inAr({inB.aruser, inB.arburst, inB.arsize, inB.arlen, inB.araddr, inB.arid}),
         .inRvalid(inB.rvalid), .inRready(inB.rready), .inR({inB.ruser, inB.rlast, inB.rresp, inB.rdata, inB.rid}),
         .outArvalid(outB.arvalid), .outArready(outB.arready),
         .outAr({outB.aruser, outB.arburst, outB.arsize, outB.arlen, outB.araddr, outB.arid}),
         .outRvalid(outB.rvalid), .outRready(outB.rready), .outR({outB.ruser, outB.rlast, outB.rresp, outB.rdata, outB.rid}),
-        .cyc, .clk, .rst_n);
+        .interlock(inA.arvalid), .cyc, .clk, .rst_n);
 
 endmodule: axiReadRelay

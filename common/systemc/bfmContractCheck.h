@@ -407,6 +407,21 @@ private:
     }
 };
 
+// Called by a dst BFM at its drive point. A model call that reaches the BFM
+// in reset goes on the pins one step after the first rising edge out of it,
+// so no valid is high in reset and the call is not lost.
+inline void bfmDriveOutOfReset(bfmSameClockAnswer &clock, const sc_in<bool> &clk, const sc_in<bool> &rst_n) {
+    if (rst_n.read()) {
+        return;
+    }
+    do {
+        wait(clk.posedge_event());
+        clock.rose();
+    } while (!rst_n.read());
+    clock.leaveRise(clk);
+    clock.driving();
+}
+
 // Lets an ack-style, APB or LMMI dst BFM complete the model's call at the
 // sample point while its own thread keeps the request pins up to the edge
 // that takes them. The completion can wait out the channel's timed delay

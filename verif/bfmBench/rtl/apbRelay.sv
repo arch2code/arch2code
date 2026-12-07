@@ -35,11 +35,15 @@ import apb_package::*;
         .inSel(inA.psel), .inEn(inA.penable), .inWrite(inA.pwrite), .inAddr(inA.paddr), .inWdata(inA.pwdata),
         .inReady(inA.pready), .inRdata(inA.prdata), .inSlverr(inA.pslverr),
         .outSel(outA.psel), .outEn(outA.penable), .outWrite(outA.pwrite), .outAddr(outA.paddr), .outWdata(outA.pwdata),
-        .outReady(outA.pready), .outRdata(outA.prdata), .outSlverr(outA.pslverr), .cyc, .clk, .rst_n);
-    apbRelayLane #(`BENCH_NAME(BENCH) .STREAM(AP_LANE_B), .AW($bits(apbAddr12St)), .DW($bits(apbData37St))) uLaneB (
+        .outReady(outA.pready), .outRdata(outA.prdata), .outSlverr(outA.pslverr), .interlock(1'b0),
+        .cyc, .clk, .rst_n);
+    // Lane B carries the faults; +bad_comb interlocks its PREADY with lane A's
+    // PSEL (R13).
+    apbRelayLane #(`BENCH_NAME(BENCH) .STREAM(AP_LANE_B), .AW($bits(apbAddr12St)), .DW($bits(apbData37St)), .FAULTS(1'b1)) uLaneB (
         .inSel(inB.psel), .inEn(inB.penable), .inWrite(inB.pwrite), .inAddr(inB.paddr), .inWdata(inB.pwdata),
         .inReady(inB.pready), .inRdata(inB.prdata), .inSlverr(inB.pslverr),
         .outSel(outB.psel), .outEn(outB.penable), .outWrite(outB.pwrite), .outAddr(outB.paddr), .outWdata(outB.pwdata),
-        .outReady(outB.pready), .outRdata(outB.prdata), .outSlverr(outB.pslverr), .cyc, .clk, .rst_n);
+        .outReady(outB.pready), .outRdata(outB.prdata), .outSlverr(outB.pslverr), .interlock(inA.psel),
+        .cyc, .clk, .rst_n);
 
 endmodule: apbRelay

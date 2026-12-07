@@ -9933,6 +9933,12 @@
                   "count": 1
                 }
               ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             }
           }
         },
@@ -10090,6 +10096,83 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "g3_stall_unseen": {
+              "args+": "+n=1 +stall=long --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.uRcv\\.dut_hdl\\.apbRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ no\\ transfer\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.uRcv\\.dut_hdl\\.apbRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ no\\ transfer\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_slverr": {
+              "args+": "+bad_slverr --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.uSnd\\.outB\\ transfer\\ 128\\ PSLVERR\\ is\\ true,\\ expected\\ false",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g16_first": {
+              "args+": "+rcv_first=2 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.uRcv\\.dut_hdl\\.apbRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ setup\\ phase\\ of\\ transfer\\ 0\\ at\\ clock\\ 1,\\ before\\ its\\ due\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.uRcv\\.dut_hdl\\.apbRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ setup\\ phase\\ of\\ transfer\\ 0\\ at\\ clock\\ 1,\\ before\\ its\\ due\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -10149,6 +10232,41 @@
                 "function",
                 "delay"
               ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uApb\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ tb\\.bfmBench\\.uApb\\.uRelay\\.inA_bfm_inst\\ on\\ tb\\.bfmBench\\.uApb\\.apbRelay_sndRelayA",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uApb\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -10564,7 +10682,7 @@
               "expect_exit": "nonzero"
             },
             "g13_relay_stall_unseen": {
-              "args+": "+n=1 +relay_stall=long --scTimeLimit 5",
+              "args+": "+n=1 +relay_stall=long --scTimeLimit 25",
               "labels+": [
                 "oracle"
               ],
@@ -10594,6 +10712,215 @@
                 {
                   "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apbEndsRcvDone\\ reported\\ done\\ twice,\\ the\\ second\\ time\\ with\\ pass\\ 0",
                   "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower": {
+              "args+": "+bad_relay_lower --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ PREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 387",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ PREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 387",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ no\\ setup\\ phase\\ at\\ clock\\ 388,\\ transfer\\ 129\\ due\\ at\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ no\\ setup\\ phase\\ at\\ clock\\ 388,\\ transfer\\ 129\\ due\\ at\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_delay": {
+              "args+": "+bad_relay_lower --delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ PREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 387",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ PREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 387",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r6_relay_rdata": {
+              "args+": "+bad_relay_rdata --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R6:\\ PRDATA\\ or\\ PSLVERR\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 390",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ transfer\\ 129\\ read\\ 0c498a37c0,\\ expected\\ 0c498a37c1",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R6:\\ PRDATA\\ or\\ PSLVERR\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 390",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ transfer\\ 129\\ read\\ 0c498a37c0,\\ expected\\ 0c498a37c1",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_slverr": {
+              "args+": "+bad_slverr --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ transfer\\ 128\\ PSLVERR\\ is\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ transfer\\ 128\\ PSLVERR\\ is\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_valid": {
+              "args+": "+bad_relay_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R1:\\ a\\ requester\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ R1:\\ a\\ requester\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_setup": {
+              "args+": "+bad_relay_setup --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ no\\ access\\ phase\\ with\\ the\\ setup\\ phase's\\ address,\\ direction\\ and\\ data",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_in": {
+              "args+": "+bad_r1 --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ in:\\ R1:\\ a\\ requester\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uRelay\\.uLaneB\\ in:\\ R1:\\ a\\ requester\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R1:\\ a\\ requester\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uApb\\.dut_hdl\\.apbBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ R1:\\ a\\ requester\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 388",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.apb(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
                 },
                 {
                   "regex": "^exit code : 1",
@@ -10653,6 +10980,12 @@
               "labels+": [
                 "function",
                 "delay"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +no_rate --scTimeLimit 25",
+              "labels+": [
+                "function"
               ]
             }
           }
@@ -10787,6 +11120,35 @@
                 {
                   "regex": "tb\\.bfmBench\\.uAxiRead\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_addr": {
+              "args+": "+bad_addr --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.uRcv\\.inB\\ AR\\ 128\\ is\\ id\\ 0\\ addr\\ 81010\\ len\\ 7\\ size\\ 4\\ burst\\ 2,\\ expected\\ id\\ 0\\ addr\\ 80010\\ len\\ 7\\ size\\ 4\\ burst\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
                 },
                 {
                   "regex": "^exit code : 1",
@@ -10999,6 +11361,60 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "g3_stall_unseen": {
+              "args+": "+n=1 +stall=long --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.uRcv\\.dut_hdl\\.axiReadRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ no\\ AR\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.uRcv\\.dut_hdl\\.axiReadRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ no\\ AR\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g16_first": {
+              "args+": "+axi_single +rcv_first=2 --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.uRcv\\.dut_hdl\\.axiReadRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ first\\ AR\\ at\\ clock\\ 1,\\ expected\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.uRcv\\.dut_hdl\\.axiReadRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ first\\ AR\\ at\\ clock\\ 1,\\ expected\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -11064,6 +11480,41 @@
                 "function",
                 "delay"
               ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 220",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiRead\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ tb\\.bfmBench\\.uAxiRead\\.uRelay\\.inA_bfm_inst\\ on\\ tb\\.bfmBench\\.uAxiRead\\.axiReadRelay_sndRelayA",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiRead\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -11071,7 +11522,7 @@
           "labels+": [
             "T4"
           ],
-          "args+": "+bench=axi_read --vlInst bfmBench.uAxiRead",
+          "args+": "+bench=axi_read --vlInst bfmBench.uAxiRead +rcv_first=2",
           "test_group": {
             "g1": {
               "args+": "--scTimeLimit 220",
@@ -11340,7 +11791,7 @@
               "expect_exit": "nonzero"
             },
             "g13_relay_stall_unseen": {
-              "args+": "+n=1 +relay_stall=long --scTimeLimit 5",
+              "args+": "+n=1 +relay_stall=long --scTimeLimit 220",
               "labels+": [
                 "oracle"
               ],
@@ -11377,6 +11828,519 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_ar": {
+              "args+": "+bad_relay_lower=ar --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ ARREADY\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ ARREADY\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_ar_delay": {
+              "args+": "+bad_relay_lower=ar --delay 10 +delayed --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ ARREADY\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ ARREADY\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_r": {
+              "args+": "+bad_relay_lower=r --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R1:\\ an\\ AR\\ pin\\ or\\ RREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ R1:\\ an\\ AR\\ pin\\ or\\ RREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 129,\\ beat\\ 124\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 129,\\ beat\\ 124\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_valid_ar": {
+              "args+": "+bad_relay_r1=ar --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R1:\\ an\\ AR\\ pin\\ or\\ RREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ R1:\\ an\\ AR\\ pin\\ or\\ RREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_valid_r": {
+              "args+": "+bad_relay_r1=r --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ ARREADY\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 128,\\ beat\\ 123\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ ARREADY\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 128,\\ beat\\ 123\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_in": {
+              "args+": "+bad_r1 --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ in:\\ R1:\\ ARVALID,\\ an\\ AR\\ pin\\ or\\ RREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 3307",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRelay\\.uLaneB\\ in:\\ R1:\\ ARVALID,\\ an\\ AR\\ pin\\ or\\ RREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 3307",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_out": {
+              "args+": "+bad_lower --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ out:\\ R1:\\ ARREADY,\\ RVALID\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 3324",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRelay\\.uLaneB\\ out:\\ R1:\\ ARREADY,\\ RVALID\\ or\\ an\\ R\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 3324",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_ar": {
+              "args+": "+relay_stall=alt +bad_drop=ar --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ AR\\ dropped\\ or\\ changed\\ before\\ ARREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_r": {
+              "args+": "+relay_stall=alt +bad_drop=r --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ R\\ beat\\ dropped\\ or\\ changed\\ before\\ RREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_drop_ar": {
+              "args+": "+stall=alt +bad_relay_drop=ar --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ AR\\ dropped\\ or\\ changed\\ before\\ ARREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_drop_r": {
+              "args+": "+r_stall=alt +bad_relay_drop=r --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R3:\\ R\\ beat\\ dropped\\ or\\ changed\\ before\\ RREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_relay_ar": {
+              "args+": "+bad_relay_reset_vld=ar --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R8:\\ ARVALID\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_relay_r": {
+              "args+": "+bad_relay_reset_vld=r --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R8:\\ RVALID\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_xid": {
+              "args+": "+bad_xid=1 --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R\\ beat\\ with\\ RID\\ 3,\\ which\\ no\\ AR\\ used",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R\\ beat\\ with\\ RID\\ 3,\\ which\\ no\\ AR\\ used",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_unissued": {
+              "args+": "+axi_single +gap=long +bad_xid=0 --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R\\ beat\\ of\\ burst\\ 128\\ at\\ clock\\ 132,\\ before\\ its\\ AR",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ burst\\ 128\\ beat\\ 0\\ is\\ 2d1d39bd0d3f0338f36f1145b4c1c036,\\ expected\\ e9404d38af7a0a4b351bf36307e2f4d9",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ burst\\ 128\\ beat\\ 0\\ RUSER\\ 7,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R\\ beat\\ of\\ burst\\ 128\\ at\\ clock\\ 132,\\ before\\ its\\ AR",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ burst\\ 128\\ beat\\ 0\\ is\\ 2d1d39bd0d3f0338f36f1145b4c1c036,\\ expected\\ e9404d38af7a0a4b351bf36307e2f4d9",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ burst\\ 128\\ beat\\ 0\\ RUSER\\ 7,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_resp": {
+              "args+": "+bad_resp --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ burst\\ 128\\ beat\\ 0\\ RRESP\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ burst\\ 128\\ beat\\ 0\\ RRESP\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_idle_r": {
+              "args+": "+bad_idle=r --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 3352,\\ beat\\ 3347\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 3352,\\ beat\\ 3347\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_idle_ar": {
+              "args+": "+axi_single +bad_idle=ar --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ no\\ AR\\ at\\ clock\\ 130,\\ AR\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ no\\ AR\\ at\\ clock\\ 130,\\ AR\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 133,\\ beat\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ no\\ R\\ beat\\ at\\ clock\\ 133,\\ beat\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_addr": {
+              "args+": "+bad_addr --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ AR\\ 128\\ is\\ id\\ 0\\ addr\\ 0000081010\\ len\\ 7\\ size\\ 4\\ burst\\ 2,\\ expected\\ id\\ 0\\ addr\\ 0000080010\\ len\\ 7\\ size\\ 4\\ burst\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.axiReadBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ AR\\ 128\\ is\\ id\\ 0\\ addr\\ 0000081010\\ len\\ 7\\ size\\ 4\\ burst\\ 2,\\ expected\\ id\\ 0\\ addr\\ 0000080010\\ len\\ 7\\ size\\ 4\\ burst\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -11384,7 +12348,7 @@
           "labels+": [
             "T5"
           ],
-          "args+": "+bench=axi_read --vlInst bfmBench.uAxiRead.uEnds",
+          "args+": "+bench=axi_read --vlInst bfmBench.uAxiRead.uEnds +rcv_first=2",
           "test_group": {
             "g1": {
               "args+": "--scTimeLimit 220",
@@ -11441,6 +12405,12 @@
               "labels+": [
                 "function",
                 "delay"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +no_rate --scTimeLimit 220",
+              "labels+": [
+                "function"
               ]
             }
           }
@@ -11604,6 +12574,35 @@
                 {
                   "regex": "tb\\.bfmBench\\.uAxiWrite\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g17_addr": {
+              "args+": "+bad_addr --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.uRcv\\.inB\\ AW\\ 128\\ is\\ id\\ 0\\ addr\\ 81010\\ len\\ 7\\ size\\ 4\\ burst\\ 2,\\ expected\\ id\\ 0\\ addr\\ 80010\\ len\\ 7\\ size\\ 4\\ burst\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
                 },
                 {
                   "regex": "^exit code : 1",
@@ -11821,6 +12820,60 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "g3_stall_unseen": {
+              "args+": "+n=1 +stall=long --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.uRcv\\.dut_hdl\\.axiWriteRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ no\\ AW\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.uRcv\\.dut_hdl\\.axiWriteRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ no\\ AW\\ met\\ a\\ clock\\ the\\ stall\\ pattern\\ refuses",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g16_first": {
+              "args+": "+axi_single +rcv_first=2 --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.uRcv\\.dut_hdl\\.axiWriteRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ first\\ AW\\ at\\ clock\\ 1,\\ expected\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.uRcv\\.dut_hdl\\.axiWriteRcv_hdl_sv_wrapper\\.dut\\.uLaneB\\ first\\ AW\\ at\\ clock\\ 1,\\ expected\\ clock\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -11898,6 +12951,41 @@
                 "function",
                 "delay"
               ]
+            },
+            "g11_poll": {
+              "args+": "+sc_poll --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "r13_comb": {
+              "args+": "+bad_comb +sc_pair +no_rate --scTimeLimit 220",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed\\ at\\ .*BFM\\ ports\\ that\\ drove\\ a\\ pin\\ from\\ then\\ to\\ the\\ edge:\\ tb\\.bfmBench\\.uAxiWrite\\.uRelay\\.inA_bfm_inst\\ on\\ tb\\.bfmBench\\.uAxiWrite\\.axiWriteRelay_sndRelayA,\\ tb\\.bfmBench\\.uAxiWrite\\.uRelay\\.inB_bfm_inst\\ on\\ tb\\.bfmBench\\.uAxiWrite\\.axiWriteRelay_sndRelayB",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uRelay\\.inB_bfm_inst:HDL\\ lowered\\ ready\\ after\\ the\\ sample\\ point\\ where\\ the\\ model's\\ call\\ completed,\\ 256\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -11905,7 +12993,7 @@
           "labels+": [
             "T4"
           ],
-          "args+": "+bench=axi_write --vlInst bfmBench.uAxiWrite",
+          "args+": "+bench=axi_write --vlInst bfmBench.uAxiWrite +rcv_first=2",
           "test_group": {
             "g1": {
               "args+": "--scTimeLimit 220",
@@ -12163,7 +13251,7 @@
               "expect_exit": "nonzero"
             },
             "g13_relay_stall_unseen": {
-              "args+": "+n=1 +relay_stall=long --scTimeLimit 5",
+              "args+": "+n=1 +relay_stall=long --scTimeLimit 220",
               "labels+": [
                 "oracle"
               ],
@@ -12200,6 +13288,649 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_aw": {
+              "args+": "+bad_relay_lower=aw --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_w": {
+              "args+": "+bad_relay_lower=w --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ no\\ W\\ beat\\ at\\ clock\\ 129,\\ beat\\ 127\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ no\\ W\\ beat\\ at\\ clock\\ 129,\\ beat\\ 127\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_b": {
+              "args+": "+bad_relay_lower=b --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_aw_delay": {
+              "args+": "+bad_relay_lower=aw --delay 10 +delayed --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_lower_w_delay": {
+              "args+": "+bad_relay_lower=w --delay 10 +delayed --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_valid_aw": {
+              "args+": "+bad_relay_r1=aw --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 335",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_valid_w": {
+              "args+": "+bad_relay_r1=w --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ no\\ W\\ beat\\ at\\ clock\\ 128,\\ beat\\ 126\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 128",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ no\\ W\\ beat\\ at\\ clock\\ 128,\\ beat\\ 126\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_valid_b": {
+              "args+": "+bad_relay_r1=b --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 333",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ R1:\\ AWREADY,\\ WREADY\\ or\\ BVALID\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 333",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_in": {
+              "args+": "+bad_r1 --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ in:\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 2998",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay\\.uLaneB\\ in:\\ R1:\\ an\\ AW\\ or\\ W\\ pin\\ or\\ BREADY\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 2998",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_out_aw": {
+              "args+": "+bad_lower --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ out:\\ R1:\\ AWREADY,\\ WREADY\\ or\\ a\\ B\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 2999",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay\\.uLaneB\\ out:\\ R1:\\ AWREADY,\\ WREADY\\ or\\ a\\ B\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 2999",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r1_relay_out_w": {
+              "args+": "+bad_wlower --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ out:\\ R1:\\ AWREADY,\\ WREADY\\ or\\ a\\ B\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 3348",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay\\.uLaneB\\ out:\\ R1:\\ AWREADY,\\ WREADY\\ or\\ a\\ B\\ pin\\ changed\\ between\\ the\\ falling\\ edge\\ and\\ clock\\ 3348",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_aw": {
+              "args+": "+relay_stall=rand +bad_drop=aw --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ AW\\ dropped\\ or\\ changed\\ before\\ AWREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_w": {
+              "args+": "+relay_stall=alt +bad_drop=w --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ W\\ beat\\ dropped\\ or\\ changed\\ before\\ WREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_b": {
+              "args+": "+relay_stall=rand +bad_drop=b --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ B\\ dropped\\ or\\ changed\\ before\\ BREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_drop_aw": {
+              "args+": "+stall=alt +bad_relay_drop=aw --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ AW\\ dropped\\ or\\ changed\\ before\\ AWREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_drop_w": {
+              "args+": "+w_stall=alt +bad_relay_drop=w --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ W\\ beat\\ dropped\\ or\\ changed\\ before\\ WREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_relay_drop_b": {
+              "args+": "+b_stall=alt +bad_relay_drop=b --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R3:\\ B\\ dropped\\ or\\ changed\\ before\\ BREADY",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_relay_aw": {
+              "args+": "+bad_relay_reset_vld=aw --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R8:\\ AWVALID\\ or\\ WVALID\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_relay_w": {
+              "args+": "+bad_relay_reset_vld=w --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R8:\\ AWVALID\\ or\\ WVALID\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_relay_b": {
+              "args+": "+bad_relay_reset_vld=b --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R8:\\ BVALID\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_xid": {
+              "args+": "+bad_xid=1 --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ B\\ with\\ BID\\ 2,\\ which\\ no\\ AW\\ used",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ B\\ with\\ BID\\ 2,\\ which\\ no\\ AW\\ used",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_resp": {
+              "args+": "+bad_resp --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ burst\\ 128\\ BRESP\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ burst\\ 128\\ BUSER\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ burst\\ 128\\ BRESP\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ burst\\ 128\\ BUSER\\ 1,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_idle_b": {
+              "args+": "+axi_single +bad_idle=b --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ no\\ B\\ at\\ clock\\ 132,\\ B\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ no\\ B\\ at\\ clock\\ 132,\\ B\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_idle_aw": {
+              "args+": "+axi_single +bad_idle=aw --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ no\\ AW\\ at\\ clock\\ 130,\\ AW\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ no\\ AW\\ at\\ clock\\ 130,\\ AW\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ no\\ B\\ at\\ clock\\ 132,\\ B\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uSnd\\.uLaneB\\ no\\ B\\ at\\ clock\\ 132,\\ B\\ 128\\ due",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 2
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?SndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "g17_addr": {
+              "args+": "+bad_addr --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ AW\\ 128\\ is\\ id\\ 0\\ addr\\ 0000081010\\ len\\ 7\\ size\\ 4\\ burst\\ 2,\\ expected\\ id\\ 0\\ addr\\ 0000080010\\ len\\ 7\\ size\\ 4\\ burst\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.axiWriteBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneB\\ AW\\ 128\\ is\\ id\\ 0\\ addr\\ 0000081010\\ len\\ 7\\ size\\ 4\\ burst\\ 2,\\ expected\\ id\\ 0\\ addr\\ 0000080010\\ len\\ 7\\ size\\ 4\\ burst\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -12207,7 +13938,7 @@
           "labels+": [
             "T5"
           ],
-          "args+": "+bench=axi_write --vlInst bfmBench.uAxiWrite.uEnds",
+          "args+": "+bench=axi_write --vlInst bfmBench.uAxiWrite.uEnds +rcv_first=2",
           "test_group": {
             "g1": {
               "args+": "--scTimeLimit 220",
@@ -12270,6 +14001,12 @@
               "labels+": [
                 "function",
                 "delay"
+              ]
+            },
+            "g18_pair": {
+              "args+": "+sc_pair +no_rate --scTimeLimit 220",
+              "labels+": [
+                "function"
               ]
             }
           }

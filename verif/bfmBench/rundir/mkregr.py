@@ -1262,6 +1262,7 @@ AP_T1 = {
             line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
             EXIT1]),
     "ap10_drop": dropped(f"tb.{AP}.uSnd.outB_bfm_inst", "bad_drop"),
+    "g11_poll": row("+sc_poll"),
 }
 AP_T2 = {
     "g1": row(),
@@ -1286,12 +1287,35 @@ AP_T2 = {
     "g17_nodone": oracle("+bad_nodone", [
             PREMATURE,
             EXIT1]),
+    "g3_stall_unseen": oracle("+n=1 +stall=long", [
+            line(q(f"BENCH_ERROR {AP_H2}.uLaneB no transfer met a clock the stall pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AP_H2}.uLaneA no transfer met a clock the stall pattern refuses"), 1),
+            voter_failed("apb", "Rcv", 3),
+            EXIT1]),
+    "g17_slverr": oracle("+bad_slverr", [
+            line(q(f"BENCH_ERROR tb.{AP}.uSnd.outB transfer 128 PSLVERR is true, expected false"), 1),
+            voter_failed("apb", "Snd", 3),
+            EXIT1]),
+    # Control of the first-transfer clock check (G16): the RTL completer is
+    # told its first setup phase comes a clock later than it does.
+    "g16_first": oracle("+rcv_first=2", [
+            line(q(f"BENCH_ERROR {AP_H2}.uLaneB setup phase of transfer 0 at clock 1, before its due clock 2"), 1),
+            line(q(f"BENCH_ERROR {AP_H2}.uLaneA setup phase of transfer 0 at clock 1, before its due clock 2"), 1),
+            voter_failed("apb", "Rcv", 3),
+            EXIT1]),
 }
 AP_T3 = {
     "g1": row(),
     **patterns("relay_stall", "g13_relay_stall"),
     "g5_long": G5,
     **delays(),
+    "g11_poll": row("+sc_poll"),
+    "g18_pair": row("+sc_pair"),
+    "r13_comb": oracle("+bad_comb +sc_pair +no_rate", [
+            line(q(f"tb.{AP}.uRelay.inB_bfm_inst:{LOWERED} at ") + ".*"
+                 + q(f"BFM ports that drove a pin from then to the edge: tb.{AP}.uRelay.inA_bfm_inst on tb.{AP}.apbRelay_sndRelayA"), 3),
+            bfm_line(f"tb.{AP}.uRelay.inB_bfm_inst", f"{LOWERED}, 256 clock edges in total", 1),
+            EXIT1], kind="misuse"),
 }
 AP_T4 = {
     "g1": row(),
@@ -1368,13 +1392,53 @@ AP_T4 = {
             line(q(f"BENCH_ERROR {VOTER}.apbEndsSndDone reported a failed check"), 1),
             line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
             EXIT1]),
-    "g13_relay_stall_unseen": oracle("+n=1 +relay_stall=long", limit=time_limit(1), lines=[
+    "g13_relay_stall_unseen": oracle("+n=1 +relay_stall=long", [
             line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB no transfer met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneA no transfer met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB no transfer met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneA no transfer met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {VOTER}.apbRcvDone reported done twice, the second time with pass 0"), 1),
             line(q(f"BENCH_ERROR {VOTER}.apbEndsRcvDone reported done twice, the second time with pass 0"), 3),
+            EXIT1]),
+    "r1_relay_lower": oracle("+bad_relay_lower", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB R1: PREADY changed between the falling edge and clock 387"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB R1: PREADY changed between the falling edge and clock 387"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB no setup phase at clock 388, transfer 129 due at clock 388"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB no setup phase at clock 388, transfer 129 due at clock 388"), 1),
+            voter_failed("apb", "Rcv", 2),
+            voter_failed("apb", "Snd", 4),
+            EXIT1]),
+    "r1_relay_lower_delay": oracle("+bad_relay_lower --delay 10 +delayed", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB R1: PREADY changed between the falling edge and clock 387"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB R1: PREADY changed between the falling edge and clock 387"), 1),
+            voter_failed("apb", "Snd", 4),
+            EXIT1]),
+    "r6_relay_rdata": oracle("+bad_relay_rdata", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB R6: PRDATA or PSLVERR changed between the falling edge and clock 390"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB R6: PRDATA or PSLVERR changed between the falling edge and clock 390"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB transfer 129 read 0c498a37c0, expected 0c498a37c1"), 1),
+            voter_failed("apb", "Snd", 4),
+            EXIT1]),
+    "g17_slverr": oracle("+bad_slverr", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndSnd.uLaneB transfer 128 PSLVERR is 1, expected 0"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uSnd.uLaneB transfer 128 PSLVERR is 1, expected 0"), 1),
+            voter_failed("apb", "Snd", 4),
+            EXIT1]),
+    "r1_relay_valid": oracle("+bad_relay_r1", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB R1: a requester pin changed between the falling edge and clock 388"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB R1: a requester pin changed between the falling edge and clock 388"), 1),
+            voter_failed("apb", "Rcv", 4),
+            EXIT1]),
+    "r3_relay_setup": oracle("+bad_relay_setup", [
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB R3: no access phase with the setup phase's address, direction and data"), 1),
+            line("%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+    "r1_relay_in": oracle("+bad_r1", [
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB in: R1: a requester pin changed between the falling edge and clock 388"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB in: R1: a requester pin changed between the falling edge and clock 388"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB R1: a requester pin changed between the falling edge and clock 388"), 1),
+            line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB R1: a requester pin changed between the falling edge and clock 388"), 1),
+            voter_failed("apb", "Rcv", 4),
             EXIT1]),
 }
 AP_T5 = {
@@ -1383,6 +1447,7 @@ AP_T5 = {
     "g3_stall_rand": row("+stall=rand"),
     "g5_long": G5,
     **delays(),
+    "g18_pair": row("+sc_pair +no_rate"),
 }
 
 AR_T0 = {
@@ -1410,6 +1475,11 @@ AR_T1 = {
             bfm_line(f"tb.{AR}.uSnd.outB_bfm_inst", f"{LOWERED} at ", 3),
             bfm_line(f"tb.{AR}.uSnd.outB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
             EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
+    "g11_poll": axi_row("+sc_poll"),
+    "g17_addr": oracle("+bad_addr", [
+            line(q(f"BENCH_ERROR tb.{AR}.uRcv.inB AR 128 is id 0 addr 81010 len 7 size 4 burst 2, expected id 0 addr 80010 len 7 size 4 burst 2"), 1),
+            voter_failed("axiRead", "Rcv", 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
 }
 AR_T2 = {
     "g1": axi_row(),
@@ -1441,6 +1511,18 @@ AR_T2 = {
     "g17_nodone": oracle("+bad_nodone", [
             PREMATURE,
             EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g3_stall_unseen": oracle("+n=1 +stall=long", [
+            line(q(f"BENCH_ERROR {AR_H2}.uLaneA no AR met a clock the stall pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AR_H2}.uLaneB no AR met a clock the stall pattern refuses"), 1),
+            voter_failed("axiRead", "Rcv", 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    # Control of the first-AR clock check (G16): the RTL completer is told
+    # its first AR comes a clock later than it does.
+    "g16_first": oracle("+axi_single +rcv_first=2", [
+            line(q(f"BENCH_ERROR {AR_H2}.uLaneA first AR at clock 1, expected clock 2"), 1),
+            line(q(f"BENCH_ERROR {AR_H2}.uLaneB first AR at clock 1, expected clock 2"), 1),
+            voter_failed("axiRead", "Rcv", 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
 }
 AR_T3 = {
     "g1": axi_row(),
@@ -1448,6 +1530,13 @@ AR_T3 = {
     **axi_patterns("relay_stall", "g13_relay_stall"),
     "g5_long": axi_row("+relay_stall=rand +no_rate", n=N_LONG),
     **axi_delays(),
+    "g11_poll": axi_row("+sc_poll"),
+    "g18_pair": axi_row("+sc_pair"),
+    "r13_comb": oracle("+bad_comb +sc_pair +no_rate", [
+            line(q(f"tb.{AR}.uRelay.inB_bfm_inst:{LOWERED} at ") + ".*"
+                 + q(f"BFM ports that drove a pin from then to the edge: tb.{AR}.uRelay.inA_bfm_inst on tb.{AR}.axiReadRelay_sndRelayA"), 3),
+            bfm_line(f"tb.{AR}.uRelay.inB_bfm_inst", f"{LOWERED}, 256 clock edges in total", 1),
+            EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
 }
 AR_T4 = {
     "g1": axi_row(),
@@ -1497,7 +1586,102 @@ AR_T4 = {
             line(q(f"BENCH_ERROR {AR_H4}.uRelay.uLaneA no AR met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {VOTER}.axiReadRcvDone reported a failed check"), 1),
             line(q(f"BENCH_ERROR {VOTER}.axiReadEndsRcvDone reported a failed check"), 3),
-            EXIT1], limit=axi_time_limit(1)),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_ar": oracle("+bad_relay_lower=ar", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R1: ARREADY or an R pin changed between the falling edge and clock 335"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB R1: ARREADY or an R pin changed between the falling edge and clock 335"), 1),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_ar_delay": oracle("+bad_relay_lower=ar --delay 10 +delayed", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R1: ARREADY or an R pin changed between the falling edge and clock 335"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB R1: ARREADY or an R pin changed between the falling edge and clock 335"), 1),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_r": oracle("+bad_relay_lower=r", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB R1: an AR pin or RREADY changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRcv.uLaneB R1: an AR pin or RREADY changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB no R beat at clock 129, beat 124 due"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB no R beat at clock 129, beat 124 due"), 1),
+            voter_failed("axiRead", "Rcv", 2),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_valid_ar": oracle("+bad_relay_r1=ar", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB R1: an AR pin or RREADY changed between the falling edge and clock 335"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRcv.uLaneB R1: an AR pin or RREADY changed between the falling edge and clock 335"), 1),
+            voter_failed("axiRead", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_valid_r": oracle("+bad_relay_r1=r", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R1: ARREADY or an R pin changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB no R beat at clock 128, beat 123 due"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB R1: ARREADY or an R pin changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB no R beat at clock 128, beat 123 due"), 1),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_in": oracle("+bad_r1", [
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB in: R1: ARVALID, an AR pin or RREADY changed between the falling edge and clock 3307"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay.uLaneB in: R1: ARVALID, an AR pin or RREADY changed between the falling edge and clock 3307"), 1),
+            voter_failed("axiRead", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_out": oracle("+bad_lower", [
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB out: R1: ARREADY, RVALID or an R pin changed between the falling edge and clock 3324"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay.uLaneB out: R1: ARREADY, RVALID or an R pin changed between the falling edge and clock 3324"), 1),
+            voter_failed("axiRead", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_ar": oracle("+relay_stall=alt +bad_drop=ar", [
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB R3: AR dropped or changed before ARREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_r": oracle("+relay_stall=alt +bad_drop=r", [
+            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB R3: R beat dropped or changed before RREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_ar": oracle("+stall=alt +bad_relay_drop=ar", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB R3: AR dropped or changed before ARREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_r": oracle("+r_stall=alt +bad_relay_drop=r", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R3: R beat dropped or changed before RREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_ar": oracle("+bad_relay_reset_vld=ar", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB R8: ARVALID high in reset"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_r": oracle("+bad_relay_reset_vld=r", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R8: RVALID high in reset"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "g17_xid": oracle("+bad_xid=1", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R beat with RID 3, which no AR used"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB R beat with RID 3, which no AR used"), 1),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_unissued": oracle("+axi_single +gap=long +bad_xid=0", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R beat of burst 128 at clock 132, before its AR"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB burst 128 beat 0 is 2d1d39bd0d3f0338f36f1145b4c1c036, expected e9404d38af7a0a4b351bf36307e2f4d9"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB burst 128 beat 0 RUSER 7, expected 0"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB R beat of burst 128 at clock 132, before its AR"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB burst 128 beat 0 is 2d1d39bd0d3f0338f36f1145b4c1c036, expected e9404d38af7a0a4b351bf36307e2f4d9"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB burst 128 beat 0 RUSER 7, expected 0"), 1),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_resp": oracle("+bad_resp", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB burst 128 beat 0 RRESP 1, expected 0"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB burst 128 beat 0 RRESP 1, expected 0"), 1),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_idle_r": oracle("+bad_idle=r", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB no R beat at clock 3352, beat 3347 due"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB no R beat at clock 3352, beat 3347 due"), 1),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_idle_ar": oracle("+axi_single +bad_idle=ar", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB no AR at clock 130, AR 128 due"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRcv.uLaneB no AR at clock 130, AR 128 due"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB no R beat at clock 133, beat 128 due"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB no R beat at clock 133, beat 128 due"), 1),
+            voter_failed("axiRead", "Rcv", 2),
+            voter_failed("axiRead", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_addr": oracle("+bad_addr", [
+            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB AR 128 is id 0 addr 0000081010 len 7 size 4 burst 2, expected id 0 addr 0000080010 len 7 size 4 burst 2"), 1),
+            line(q(f"BENCH_ERROR {AR_H4}.uRcv.uLaneB AR 128 is id 0 addr 0000081010 len 7 size 4 burst 2, expected id 0 addr 0000080010 len 7 size 4 burst 2"), 1),
+            voter_failed("axiRead", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
 }
 AR_T5 = {
     "g1": axi_row(),
@@ -1507,6 +1691,7 @@ AR_T5 = {
     "ar5_r_stall_rand": axi_row("+r_stall=rand"),
     "g5_long": axi_row("+gap=rand +stall=rand +r_stall=rand +no_rate", n=N_LONG),
     **axi_delays(),
+    "g18_pair": axi_row("+sc_pair +no_rate"),
 }
 
 AW_T0 = {
@@ -1540,6 +1725,11 @@ AW_T1 = {
             bfm_line(f"tb.{AW}.uSnd.outB_bfm_inst", f"{LOWERED} at ", 3),
             bfm_line(f"tb.{AW}.uSnd.outB_bfm_inst", f"{LOWERED}, 1 clock edges in total", 1),
             EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
+    "g11_poll": axi_row("+sc_poll"),
+    "g17_addr": oracle("+bad_addr", [
+            line(q(f"BENCH_ERROR tb.{AW}.uRcv.inB AW 128 is id 0 addr 81010 len 7 size 4 burst 2, expected id 0 addr 80010 len 7 size 4 burst 2"), 1),
+            voter_failed("axiWrite", "Rcv", 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
 }
 AW_T2 = {
     "g1": axi_row(),
@@ -1569,6 +1759,17 @@ AW_T2 = {
     "g17_nodone": oracle("+bad_nodone", [
             PREMATURE,
             EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g3_stall_unseen": oracle("+n=1 +stall=long", [
+            line(q(f"BENCH_ERROR {AW_H2}.uLaneA no AW met a clock the stall pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AW_H2}.uLaneB no AW met a clock the stall pattern refuses"), 1),
+            voter_failed("axiWrite", "Rcv", 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    # Control of the first-AW clock check (G16), as in axi_read.
+    "g16_first": oracle("+axi_single +rcv_first=2", [
+            line(q(f"BENCH_ERROR {AW_H2}.uLaneA first AW at clock 1, expected clock 2"), 1),
+            line(q(f"BENCH_ERROR {AW_H2}.uLaneB first AW at clock 1, expected clock 2"), 1),
+            voter_failed("axiWrite", "Rcv", 3),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
 }
 AW_T3 = {
     "g1": axi_row(),
@@ -1577,6 +1778,13 @@ AW_T3 = {
     **AW_ORDER,
     "g5_long": axi_row("+relay_stall=rand +no_rate", n=N_LONG),
     **axi_delays(),
+    "g11_poll": axi_row("+sc_poll"),
+    "g18_pair": axi_row("+sc_pair"),
+    "r13_comb": oracle("+bad_comb +sc_pair +no_rate", [
+            line(q(f"tb.{AW}.uRelay.inB_bfm_inst:{LOWERED} at ") + ".*"
+                 + q(f"BFM ports that drove a pin from then to the edge: tb.{AW}.uRelay.inA_bfm_inst on tb.{AW}.axiWriteRelay_sndRelayA, tb.{AW}.uRelay.inB_bfm_inst on tb.{AW}.axiWriteRelay_sndRelayB"), 3),
+            bfm_line(f"tb.{AW}.uRelay.inB_bfm_inst", f"{LOWERED}, 256 clock edges in total", 1),
+            EXIT1], kind="misuse", limit=axi_time_limit(N_DEFAULT)),
 }
 AW_T4 = {
     "g1": axi_row(),
@@ -1620,7 +1828,124 @@ AW_T4 = {
             line(q(f"BENCH_ERROR {AW_H4}.uRelay.uLaneA no AW met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {VOTER}.axiWriteRcvDone reported a failed check"), 1),
             line(q(f"BENCH_ERROR {VOTER}.axiWriteEndsRcvDone reported a failed check"), 3),
-            EXIT1], limit=axi_time_limit(1)),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_aw": oracle("+bad_relay_lower=aw", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_w": oracle("+bad_relay_lower=w", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB no W beat at clock 129, beat 127 due"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB no W beat at clock 129, beat 127 due"), 1),
+            voter_failed("axiWrite", "Rcv", 2),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_b": oracle("+bad_relay_lower=b", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R1: an AW or W pin or BREADY changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB R1: an AW or W pin or BREADY changed between the falling edge and clock 128"), 1),
+            voter_failed("axiWrite", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_aw_delay": oracle("+bad_relay_lower=aw --delay 10 +delayed", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_lower_w_delay": oracle("+bad_relay_lower=w --delay 10 +delayed", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 128"), 1),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_valid_aw": oracle("+bad_relay_r1=aw", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R1: an AW or W pin or BREADY changed between the falling edge and clock 335"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB R1: an AW or W pin or BREADY changed between the falling edge and clock 335"), 1),
+            voter_failed("axiWrite", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_valid_w": oracle("+bad_relay_r1=w", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R1: an AW or W pin or BREADY changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB no W beat at clock 128, beat 126 due"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB R1: an AW or W pin or BREADY changed between the falling edge and clock 128"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB no W beat at clock 128, beat 126 due"), 1),
+            voter_failed("axiWrite", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_valid_b": oracle("+bad_relay_r1=b", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 333"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB R1: AWREADY, WREADY or BVALID changed between the falling edge and clock 333"), 1),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_in": oracle("+bad_r1", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB in: R1: an AW or W pin or BREADY changed between the falling edge and clock 2998"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay.uLaneB in: R1: an AW or W pin or BREADY changed between the falling edge and clock 2998"), 1),
+            voter_failed("axiWrite", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_out_aw": oracle("+bad_lower", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB out: R1: AWREADY, WREADY or a B pin changed between the falling edge and clock 2999"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay.uLaneB out: R1: AWREADY, WREADY or a B pin changed between the falling edge and clock 2999"), 1),
+            voter_failed("axiWrite", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r1_relay_out_w": oracle("+bad_wlower", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB out: R1: AWREADY, WREADY or a B pin changed between the falling edge and clock 3348"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay.uLaneB out: R1: AWREADY, WREADY or a B pin changed between the falling edge and clock 3348"), 1),
+            voter_failed("axiWrite", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_aw": oracle("+relay_stall=rand +bad_drop=aw", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB R3: AW dropped or changed before AWREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_w": oracle("+relay_stall=alt +bad_drop=w", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB R3: W beat dropped or changed before WREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_b": oracle("+relay_stall=rand +bad_drop=b", [
+            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB R3: B dropped or changed before BREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_aw": oracle("+stall=alt +bad_relay_drop=aw", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R3: AW dropped or changed before AWREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_w": oracle("+w_stall=alt +bad_relay_drop=w", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R3: W beat dropped or changed before WREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_b": oracle("+b_stall=alt +bad_relay_drop=b", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R3: B dropped or changed before BREADY"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_aw": oracle("+bad_relay_reset_vld=aw", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R8: AWVALID or WVALID high in reset"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_w": oracle("+bad_relay_reset_vld=w", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R8: AWVALID or WVALID high in reset"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_b": oracle("+bad_relay_reset_vld=b", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R8: BVALID high in reset"), 1),
+            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "g17_xid": oracle("+bad_xid=1", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB B with BID 2, which no AW used"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB B with BID 2, which no AW used"), 1),
+            PREMATURE,
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_resp": oracle("+bad_resp", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB burst 128 BRESP 1, expected 0"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB burst 128 BUSER 1, expected 0"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB burst 128 BRESP 1, expected 0"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB burst 128 BUSER 1, expected 0"), 1),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_idle_b": oracle("+axi_single +bad_idle=b", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB no B at clock 132, B 128 due"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB no B at clock 132, B 128 due"), 1),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_idle_aw": oracle("+axi_single +bad_idle=aw", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB no AW at clock 130, AW 128 due"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB no AW at clock 130, AW 128 due"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB no B at clock 132, B 128 due"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB no B at clock 132, B 128 due"), 1),
+            voter_failed("axiWrite", "Rcv", 2),
+            voter_failed("axiWrite", "Snd", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
+    "g17_addr": oracle("+bad_addr", [
+            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB AW 128 is id 0 addr 0000081010 len 7 size 4 burst 2, expected id 0 addr 0000080010 len 7 size 4 burst 2"), 1),
+            line(q(f"BENCH_ERROR {AW_H4}.uRcv.uLaneB AW 128 is id 0 addr 0000081010 len 7 size 4 burst 2, expected id 0 addr 0000080010 len 7 size 4 burst 2"), 1),
+            voter_failed("axiWrite", "Rcv", 4),
+            EXIT1], limit=axi_time_limit(N_DEFAULT)),
 }
 AW_T5 = {
     "g1": axi_row(),
@@ -1631,6 +1956,7 @@ AW_T5 = {
     "aw5_b_stall_rand": axi_row("+b_stall=rand"),
     "g5_long": axi_row("+gap=rand +stall=rand +w_stall=rand +b_stall=rand +no_rate", n=N_LONG),
     **axi_delays(),
+    "g18_pair": axi_row("+sc_pair +no_rate"),
 }
 
 SELECTOR = {
@@ -1772,15 +2098,15 @@ regr = {
                 "T1": (f"--vlInst {AR}.uSnd", AR_T1),
                 "T2": (f"--vlInst {AR}.uRcv", AR_T2),
                 "T3": (f"--vlInst {AR}.uRelay", AR_T3),
-                "T4": (f"--vlInst {AR}", AR_T4),
-                "T5": (f"--vlInst {AR}.uEnds", AR_T5),
+                "T4": (f"--vlInst {AR} +rcv_first=2", AR_T4),
+                "T5": (f"--vlInst {AR}.uEnds +rcv_first=2", AR_T5),
             }),
             "axi_write": bench("axi_write", {
                 "T1": (f"--vlInst {AW}.uSnd", AW_T1),
                 "T2": (f"--vlInst {AW}.uRcv", AW_T2),
                 "T3": (f"--vlInst {AW}.uRelay", AW_T3),
-                "T4": (f"--vlInst {AW}", AW_T4),
-                "T5": (f"--vlInst {AW}.uEnds", AW_T5),
+                "T4": (f"--vlInst {AW} +rcv_first=2", AW_T4),
+                "T5": (f"--vlInst {AW}.uEnds +rcv_first=2", AW_T5),
             }),
         },
     },

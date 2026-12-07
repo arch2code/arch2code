@@ -20,11 +20,18 @@ A second reset asserts while a transfer is outstanding:
 - srcPoll: the same with a reader that polls isActive(). The BFM withdraws
   the offer while reset is asserted, so isActive() is false there;
 - srcBurst: an HDL sender on a multicycle channel that idles after two
-  beats of a burst, the reset landing in that idle.
+  beats of a burst, the reset landing in that idle;
+- dstCall: a model writer behind a dst BFM that writes its second beat
+  inside the reset, in the clock's low phase. The BFM holds the call and
+  drives vld only from one step after the first edge out of reset.
 
 Each expects every beat to reach the other side once and in order, no
-transfer on an edge in reset, and no BFM contract report. In the dst
-scenarios the BFM keeps vld high in reset, which the probe checks.
+transfer on an edge in reset, and no BFM contract report. In dstStalled and
+dstBurst the BFM keeps a stalled beat's vld high in reset, which the probe
+checks.
+
+dstCall stands alone: no beat is on the pins when the reset asserts, so the
+BFM drives no vld on an edge in reset.
 """
 
 import os
@@ -200,23 +207,71 @@ SC_MODULE( srcReset )
     void print() { std::printf( "rec %s times=%s recv=%s activeInReset=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( activeInReset ).c_str() ); }
 };
 
+// A model writer behind a dst BFM. It writes beat 0, then the rest from
+// 77 ns, inside the second reset. The HDL receiver is ready on every edge out
+// of reset and records vld on each edge in reset.
+SC_MODULE( dstCall )
+{
+    sc_in<bool> clk, rst_n;
+    std::unique_ptr<rdy_vld_channel<wordSt>> ch;
+    rdy_vld_out<wordSt> out;
+    rvHdl hdl;
+    rdy_vld_dst_bfm<wordSt, sc_bv<64>> bfm;
+    std::vector<std::uint64_t> times, vals, vldInReset;
+
+    SC_HAS_PROCESS( dstCall );
+    dstCall( sc_module_name n ) : sc_module( n ), ch( channel( false ) ), out( "out" ), bfm( "bfm" )
+    {
+        out( *ch ); bfm.if_p( *ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( hdlThread );
+    }
+    void model()
+    {
+        for (int i = 0; i < BEATS; i++) {
+            if (i == 1) { wait( sc_time( 77, SC_NS ) - sc_time_stamp() ); }
+            wordSt v; v.w = i;
+            out->write( v );
+        }
+    }
+    void hdlThread()
+    {
+        hdl.rdy = 0;
+        while (true) {
+            wait( clk.posedge_event() );
+            if (!rst_n) {
+                if (nowNs() > 0 && hdl.vld) { vldInReset.push_back( nowNs() ); }
+                hdl.rdy = 0;
+                continue;
+            }
+            if (hdl.vld && hdl.rdy) {
+                times.push_back( nowNs() );
+                vals.push_back( sc_bv<64>( hdl.data.read() ).to_uint64() );
+            }
+            hdl.rdy = 1;
+        }
+    }
+    void print() { std::printf( "rec %s times=%s recv=%s vldInReset=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( vldInReset ).c_str() ); }
+};
+
 SC_MODULE( probe )
 {
     sc_clock clk;
     sc_signal<bool> rstLate, rstEarly;
     dstReset dstStalled, dstBurst;
     srcReset srcAway, srcPoll, srcBurst;
+    dstCall dstCallMid;
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ),
         dstStalled( "dstStalled", false, 3 ), dstBurst( "dstBurst", true, 2 ),
         srcAway( "srcAway", false, false, 3, 120, -1 ), srcPoll( "srcPoll", false, true, 3, 120, -1 ),
-        srcBurst( "srcBurst", true, false, BEATS, 0, 2 )
+        srcBurst( "srcBurst", true, false, BEATS, 0, 2 ), dstCallMid( "dstCallMid" )
     {
         for (auto *m : { &dstStalled, &dstBurst }) { m->clk( clk ); m->rst_n( rstLate ); }
         for (auto *m : { &srcAway, &srcPoll }) { m->clk( clk ); m->rst_n( rstLate ); }
         srcBurst.clk( clk ); srcBurst.rst_n( rstEarly );
+        dstCallMid.clk( clk ); dstCallMid.rst_n( rstLate );
         SC_THREAD( run );
     }
 
@@ -241,7 +296,7 @@ SC_MODULE( probe )
         rstLate = 1;
         wait( 1, SC_US );
         dstStalled.print(); dstBurst.print();
-        srcAway.print(); srcPoll.print(); srcBurst.print();
+        srcAway.print(); srcPoll.print(); srcBurst.print(); dstCallMid.print();
         sc_stop();
     }
 };
@@ -337,6 +392,15 @@ def test_rdy_vld_reset_probe():
             check(rec.get('vldInReset') == [1, 1],
                   f"{scenario}: the dst BFM keeps vld high on both edges of a mid-run reset, as it has no mid-run "
                   f"reset (vld on the edges in reset: {rec.get('vldInReset')})")
+        rec = records.get('dstCallMid', {})
+        check(rec.get('recv') == IN_ORDER, f"dstCallMid delivers all {BEATS} beats once and in order ({rec})")
+        check(rec.get('vldInReset') == [],
+              f"dstCallMid: a write made in reset drives no vld on an edge in reset (edges: {rec.get('vldInReset')})")
+        check(rec.get('times', [])[:2] == [40, 110],
+              f"dstCallMid: the beat written in reset transfers on the edge after the first edge out of it "
+              f"(times={rec.get('times')})")
+        check(bfmLines(output, 'dstCallMid') == [],
+              f"dstCallMid logs no BFM contract report (got {bfmLines(output, 'dstCallMid')})")
         if FAILURES:
             print(output)
     finally:

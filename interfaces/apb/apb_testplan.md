@@ -18,7 +18,7 @@ This plan lists what the `apb` BFMs (`apb_src_bfm`, `apb_dst_bfm`) must do and t
 - `yaml/apb.yaml` declares two lanes. Lane A has an 8-bit address and 32-bit data. Lane B has a 12-bit address and 37-bit data, and carries the faults. Lane A carries the reset fault.
 - Transfer k of a lane is pair k/2. An even k writes the pair's payload to its address, and the odd k after it reads the address back. Every eighth pair, from pair 5, has the address's top bit set. That is the PSLVERR range: the completer answers both transfers with PSLVERR, stores nothing and returns 0.
 - Every sender checks PSLVERR on each completion and the read data on each read. Every completer checks each transfer's direction, address and write data against the generator, keeps the written words, and answers reads from them.
-- The RTL sender checks R1 and R6 on the completer's pins: `pready`, `prdata` and `pslverr` do not change between the falling edge and the rising edge. The RTL completer and the RTL relay's input check R3 and R8 on the requester's pins: an access phase follows each setup, and the address, direction and write data hold until `pready` (AP8).
+- The RTL sender checks R1 and R6 on the completer's pins: `pready`, `prdata` and `pslverr` do not change between the falling edge and the rising edge. The RTL completer and the RTL relay's input check R3 and R8 on the requester's pins: an access phase follows each setup, and the address, direction and write data hold until `pready` (AP8). The RTL completer and the relay's input also check R1 on those pins, and the relay's output checks R1 and R6 on its completer's pins, as the sender does.
 - The RTL relays are bridges: a completer port in and a requester port out. Each adds a wait state to every transfer. `+snd_wait=1` tells an RTL sender behind a bridge, and `+rcv_dead=1` tells an RTL completer behind one that a clock passes between a completion and the next setup.
 - With no pattern every RTL endpoint checks the clock of every completion, so the BFM moves a transfer on every clock the RTL allows.
 
@@ -61,6 +61,18 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | G13 | Oracle | P1 | One transfer per lane meets no clock a 16-clock relay stall refuses; the relays' check folds into the receivers' done reports | T4 | `g13_relay_stall_unseen` |
 | G15 | Oracle | P6 | Lane A's RTL sender raises `psel` in reset; an RTL completer's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | P1, P2 | Lane B: an extra transfer, a corrupt write, a wrong read answer from the model completer, one idle clock, one idle clock too few, a withheld done report | extra in T0, T1, T2, T4; answer in T0, T1; the rest in T1, T2 or T4 | `g17_extra`, `g17_answer`, `g17_corrupt`, `g17_idle`, `g17_early`, `g17_nodone` |
+| AP4 | Oracle | P2 | The RTL completer flips PSLVERR on transfer n/2 (`+bad_slverr`): the senders' PSLVERR checks fire, the model sender's in T2 and the RTL senders' in T4 | T2, T4 | `g17_slverr` |
+| R1 | Oracle | P1 | The RTL relay lowers `pready` to the sender from the falling edge to the next, with and without `--delay 10 +delayed` (`+bad_relay_lower`): the senders' R1 checks fire | T4 | `r1_relay_lower`, `r1_relay_lower_delay` |
+| R6 | Oracle | P2 | The RTL relay flips `prdata` bit 0 to the sender the same way on a read (`+bad_relay_rdata`): the senders' R6 and read checks fire | T4 | `r6_relay_rdata` |
+| R1 | Oracle | P1 | The RTL relay flips its output's `pwdata` bit 0 from the falling edge in a read's setup phase to the edge that completes it (`+bad_relay_r1`): the completers' R1 checks fire | T4 | `r1_relay_valid` |
+| R1 | Oracle | P1 | The RTL sender does the same on its own output (`+bad_r1`): the relays' `in:` R1 checks fire, and the completers' behind them | T4 | `r1_relay_in` |
+| R3 | Oracle | P1 | The RTL relay holds its output's `penable` low for a clock after a setup phase (`+bad_relay_setup`): the completer's R3 setup assertion stops the run | T4 | `r3_relay_setup` |
+| G3 | Oracle | P1 | One transfer per lane meets no clock a 16-clock completer stall refuses: the RTL completer's stall check fires | T2 | `g3_stall_unseen` |
+| G11 | Function | P3, P4 | Lane A's model relay and completer read only while `isActive()` is true (`+sc_poll`), and the exact-clock checks still pass | T1, T3 | `g11_poll` |
+| G16 | Function | P1 | The first transfer out of reset, and the first after a 16-clock idle, complete on the clocks T4 shows | `g1` in T1, T2, T4, T5; `g4_gap_long` in T1, T4 | `g1`, `g4_gap_long` |
+| G16 | Oracle | P1 | The T2 completer is told to expect its first setup phase a clock later (`+rcv_first=2`) | T2 | `g16_first` |
+| G18 | Function | P1, P4 | One model thread runs lane B's and then lane A's transfer k (`+sc_pair`): the sender in T3, the model relay in T5. In T5 one thread serving two lanes moves fewer than one transfer per 3 clocks, so the row runs with `+no_rate` and checks data | T3, T5 | `g18_pair` |
+| R13 | Misuse | P4 | The RTL relay lowers lane B's `pready` while lane A's `psel` is high (`+bad_comb`, `+sc_pair`): the break names lane A's dst BFM | T3 | `r13_comb` |
 | G9 | Function | P6 | Reset with a transfer outstanding in the src BFM, in a clock's low phase, inside a high phase, and from a thread woken by the rising edge | unit test | `unittest/test_apb_reset_probe.py` |
 | AP3 | Function | P3 | An answer given while the clock is high goes on `pready` at once, one given while it is low at the next rising edge | unit test | `unittest/test_apb_src_bfm_answer_point.py` |
 
@@ -74,7 +86,8 @@ The target is one transfer per 2 clocks: a setup clock and an access clock with 
 
 ## BFM defects
 
-- Fixed: the src BFM put an answer the model gave while the clock was high on `pready` one clock late, at the next rising edge. A zero-time model relay in T5 then cost a clock per transfer. The BFM now drives at once while the clock is high (`apb_bfm.h`, `waitDrivePoint`). `unittest/test_apb_src_bfm_answer_point.py` failed before the fix and passes after it. `specs/SIMULATOR_INTEGRATION.md` states the drive point.
+- Fixed: the src BFM put an answer the model gave while the clock was high on `pready` one clock late, at the next rising edge. A zero-time model relay in T5 then cost a clock per transfer. The BFM now drives at once while the clock is high (`bfmSameClockAnswer::waitDrivePoint` in `common/systemc/bfmContractCheck.h`). `unittest/test_apb_src_bfm_answer_point.py` failed before the fix and passes after it. `specs/SIMULATOR_INTEGRATION.md` states the drive point.
+- Fixed: the src BFM kept its own copy of the drive-point logic and never registered with `bfmClocks`, so when another BFM's HDL lowered a ready because of a pin this BFM drove, the break did not name it. It now uses `bfmSameClockAnswer` and registers through `bfmClocks::add`. The `apbAnswer` scenario of `unittest/test_bfm_pin_timing.py` failed before the fix, with no apb port in the break, and passes after it.
 
 ## Departures from the proposal
 
@@ -83,5 +96,11 @@ The target is one transfer per 2 clocks: a setup clock and an access clock with 
 - In T1 the model that faces the src BFM is the relay, so the relay, not the completer, runs `+sc_slow` and `+sc_ack_wait` there.
 - AP10's drop resumes in the access phase. A restart with a new setup phase hangs the run: the `pready` the BFM gives for the held call lands on the setup clock, where APB ignores it. Resuming in the access phase lets the held call complete, so the control logs one report and passes, as PA6 does.
 - `+bad_reset_vld` runs in T4 only. R8 has no BFM check, so only an RTL completer's assertion sees it.
+- Four checks have no row and were proved once by mutation, with `apbLanes.sv` restored byte for byte after each run. The RTL sender's own R8 is off under `+bad_reset_vld`. The relay passes `psel` and `penable` to its output in the same clock, so a requester that breaks the relay's input checks breaks the completer behind it at the same edge, and only the first failing assertion prints.
+  - The RTL sender's own R8: with its `disable iff (badResetVld)` removed, `+bad_reset_vld` in T1 stopped the run with `uSnd...uLaneA R8: PSEL high in reset` at `apbLanes.sv` line 191.
+  - The relay's R8, in T4: with the completers' R8 assertion made vacuous, `+bad_reset_vld` stopped the run with `uRelay2.uLaneA R8: PSEL high in reset` at line 607.
+  - The relay's R3 setup check, in T4: with the completers' R3 setup assertion made vacuous, `+bad_setup` stopped the run with `uRelay2.uLaneB R3: no access phase with the setup phase's address, direction and data` at line 602.
+  - The relay's `in:` count check, in T4: with its `out:` count check off, `+bad_extra` printed `in: transfer 256 beyond the 256 expected, at clock 771` for both relays.
+- `+bad_setup` has no row. In T4 the completer's R3 setup assertion fires first, at the same edge as the relay's.
+- R13 runs in T3 only. In T5 the model relay sits between two BFM pairs, and the RTL endpoints have no interlock to break.
 - G12 and G14 have no apb rows: G12 runs on the second-clock rdy_vld bench only, and G14 applies to rdy_vld and axi4_stream only.
-- G11, G16, G18 and the R13 control are not built for apb in this phase. rdy_vld and the ack types cover R13.
