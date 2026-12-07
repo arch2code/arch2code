@@ -653,6 +653,9 @@ EXAMPLE_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,\
 # PIPELINE_TARGETS; bfm-bench runs the benches, the projects with a regression.
 VERIF_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,$(wildcard verif/*/include/make/shared.mk))
 VERIF_BENCH_DIRS = $(patsubst %/rundir/,%,$(dir $(wildcard verif/*/rundir/regr_*.json)))
+# A parent never regenerates a child project, so the benches' shared project
+# is generated before them.
+BFM_BENCH_COMMON_DIR = verif/bfmBenchCommon
 
 # This should remove all generated files. The db removals and the arch/
 # systemVerilog recursions below cover the legacy-layout examples that own no
@@ -699,7 +702,7 @@ newmodule-all:
 	make -C $(UVM_REGS_DIR) -j newmodule && make -C $(UVM_REGS_DIR) -j gen
 	make -C $(UVM_REUSE_DIR)/leaf -j newmodule && make -C $(UVM_REUSE_DIR)/leaf -j gen
 	make -C $(UVM_REUSE_DIR) -j newmodule && make -C $(UVM_REUSE_DIR) -j gen
-	for d in $(VERIF_PROJECT_DIRS); do \
+	for d in $(BFM_BENCH_COMMON_DIR) $(filter-out $(BFM_BENCH_COMMON_DIR),$(VERIF_PROJECT_DIRS)); do \
 		(make -C $$d -j newmodule && make -C $$d -j gen) || exit $$?; \
 	done
 
@@ -708,6 +711,7 @@ newmodule-all:
 # rundir. Pass launcher options in REGR_USER_OPTS, for example
 # REGR_USER_OPTS="--labels function" to run the function rows only.
 bfm-bench:
+	$(MAKE) -C $(BFM_BENCH_COMMON_DIR) gen
 	for d in $(VERIF_BENCH_DIRS); do \
 		$(MAKE) -C $$d/rundir regr || exit $$?; \
 	done
