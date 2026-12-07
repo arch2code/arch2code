@@ -1,6 +1,6 @@
 ---
 name: systemc-patterns
-description: Reference for common SystemC implementation patterns including producer-consumer, register access, multi-interface handling, multi-cycle bursts and resource tracking
+description: Reference for common SystemC implementation patterns including producer-consumer, register access, multi-interface handling, multi-cycle bursts, resource tracking and hardware timeouts (a2cTimeout)
 ---
 # Skill: SystemC patterns
 
@@ -32,3 +32,66 @@ The `multiCycleMode` values are in `builder/base/config/schema.yaml`.
 
 ## 5. Resource tracking
 A tracker tags a transaction from entry to exit and logs its progress. Allocation, logging, deallocation and tandem (A2C Pro) reference counting are in **debug**.
+
+## 6. Timeouts
+A hardware timeout (**design-architecture**, design kernel 15) is an `a2cTimeout` member of the block beside the pins. **review-model**, "A timeout is an `a2cTimeout`", has the rules, and **verify-testbench**, "Timeouts", the tests. The `timeouts:` YAML key and its generator are not built yet, so declare the members by hand. `builder/pro/examples/timeoutDemo/model/toCtrl.cppm` (A2C Pro) is the full example.
+
+*   Declare the block's one `a2cTimeoutLocks` before its timeouts. C++ builds members in declaration order, and each `a2cTimeout` constructor copies the locks and reads whether they are paired.
+*   An `sc_vector` names its elements `<name>_<i>`, such as `rspTo_0`, and injection patterns use those names.
+
+```cpp
+// user #includes here
+#include "a2cTimeout.h"
+
+// block implementation members
+a2cTimeoutLocks m_toLocks{ *this, getAltName() };
+a2cTimeout rspTo{ "rspTo", m_toLocks };
+// or one per channel
+sc_vector<a2cTimeout> rspTo{ "rspTo", TO_CHANNELS, [this](const char *n, size_t) { return new a2cTimeout(n, m_toLocks); } };
+```
+
+The request side calls `rspTo.start(TO_SITE_RSP)` where the RTL starts its counter, then sends the request. The receiver fills a one-response slot and reads the device again only after `take()` empties it. A replayed check in Tandem can hold the response thread while the next response arrives, and without the backpressure the receiver would overwrite a response the thread has not taken yet. A receiver also drops a response that arrives with no request outstanding, or with another request's tag, so it never reaches `waitFor()`. The response thread makes the RTL's one decision with `waitFor()`, and a response in hand when the wait ends wins.
+
+```cpp
+void blk::rxThread(void)
+{
+    while (true) {
+        while (haveRsp) {
+            wait(takenEv);               // backpressure: one response at a time
+        }
+        rspSt a;
+        devRsp->read(a);
+        if (outstanding && a.tag == tag) {
+            rsp = a;
+            haveRsp = true;
+            rspEv.notify();
+        }                                // else stale: dropped, decides nothing
+    }
+}
+
+void blk::rspThread(void)
+{
+    while (true) {
+        while (!outstanding) {
+            wait(issueEv);
+        }
+        if (rspTo.waitFor(rspEv, [this] { return haveRsp; })) {
+            finish(STATUS_TMO_RSP, 0);
+            if (haveRsp) {
+                take();                  // came after the decision, so stale
+            }
+            continue;
+        }
+        while (!haveRsp) {               // a replaying copy can get here first
+            wait(rspEv);
+        }
+        rspSt r = take();                // clears haveRsp, notifies takenEv
+        if (r.busy) {
+            rspTo.start(TO_SITE_RSP);    // the RTL restarts its counter
+        } else {
+            rspTo.stop();
+            finish(STATUS_OK, r.data);
+        }
+    }
+}
+```
