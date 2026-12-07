@@ -40,7 +40,7 @@ These hold for every arch2code design. When a design choice is unclear, prefer t
     *   A timer counted in a sequencer. The pin block holds any timeout (kernel 13).
     *   A timeout that stands in for a completion message.
 
-    For each wait that firmware bounds, the specification names the abort or reset request firmware sends when its timer runs out. That request ends the outstanding request with its one reply, such as aborted (kernel 2). The specification states each hardware timeout, its limit, and which wins when the response and the run-out land in the same clock, normally the response (kernel 8). The model carries each one in an `a2cTimeout` object, which decides at numbered sites (**systemc-patterns**, "Timeouts"; **review-model**, "A timeout is an `a2cTimeout`"). The block's specification names each object and each of its sites. For each site it gives the magic number, a YAML constant shared with the RTL and unique in the block, the step at which the RTL starts or restarts its timer, the step at which it decides, and the same-clock winner. In A2C Pro it also gives the order in which the RTL publishes decisions that fall in one clock (**review-rtl**, "Timeouts").
+    For each wait that firmware bounds, the specification names the abort or reset request firmware sends when its timer runs out. That request ends the outstanding request with its one reply, such as aborted (kernel 2). The specification states each hardware timeout, its limit, and which wins when the response and the run-out land in the same clock, normally the response (kernel 8). The block's `timeouts:` declares each one, with its limit (section 1), and the model carries it in an `a2cTimeout` object, which decides at numbered sites (**systemc-patterns**, "Timeouts"; **review-model**, "A timeout is an `a2cTimeout`"). The block's specification names each object and each of its sites. For each site it gives the magic number, a YAML constant shared with the RTL and unique in the block, the step at which the RTL starts or restarts its timer, the step at which it decides, and the same-clock winner. In A2C Pro it also gives the order in which the RTL publishes decisions that fall in one clock (**review-rtl**, "Timeouts").
 
 ## File structure
 
@@ -63,7 +63,17 @@ These hold for every arch2code design. When a design choice is unclear, prefer t
 | `clocks`, `resets` | The block's clock and reset ports. See [Clocks and resets](#7-clocks-and-resets). | one input `clk`, and `rst_n` on it |
 | `addressBlock` | Makes the block a register-bus router. | |
 | `registerPorts` | The block's own register-bus port. | |
+| `timeouts` | The block's hardware timeouts (design kernel 15), keyed by name. The model gets one `a2cTimeout` member, or an `sc_vector` of them, per row (**systemc-patterns**, "Timeouts"). | none |
 
+*   A `timeouts:` row takes `desc`, `count`, `value`, `timeUnit` and `clock`. `count` is the number of timers, an unquoted integer of at least 1 or a constant that is not parameterizable, default 1. An enum value is not a count. A constant, or a count above 1, gives an `sc_vector` of timers. `value` is the limit, a positive integer: an unquoted literal, a constant or one of the block's `params:`. Give a fraction in a smaller `timeUnit`. An enum value is not a limit. Leave `value` out when the limit belongs to the implementation, such as a register firmware programs, and say in `desc` where it comes from. `timeUnit` is `ns`, `us` (the default), `ms`, `s` or `cycles`. `clock` names the block clock that counts a limit in `cycles`, and only such a row names one. `make db` checks these fields. The generator emits none of `value`, `timeUnit` and `clock`. They record the limit the RTL counts. Name each site of a timer with a YAML constant used in the model and the RTL (design kernel 15), not in `timeouts:`. A timeout's name may not repeat another name of the block (section 8) or `timeoutLocks`, the generated locks member.
+
+    ```yaml
+    blocks:
+      toCtrl:
+        desc: "Two channels, each waiting for its device's response"
+        timeouts:
+          rspTo: { count: TO_CHANNELS, value: TO_RSP_CYCLES, timeUnit: cycles, clock: clk, desc: "One per channel: the wait for the channel's device to answer a request" }
+    ```
 *   A router's RTL is generated from the `regBusDecodeModule` template. A router owns no registers or `regAccess` memories and declares no `registerPorts:`. `design-register-decode.md` lists the `addressBlock:` fields.
 *   `registerPorts:` has at most one row, for example `registerPorts: { regs: { interface: ipReg } }`. A block with no `ports:` may omit it. Its register port is then inferred from what feeds it, the serving router or an enclosing passthrough container. See "Inferring the register bus" in `design-register-decode.md`, which also says when a block with `ports:` needs it.
 *   A `hasRtl: true` block may contain only `hasRtl: true` blocks. A model-only child (`hasRtl: false`) needs a model-only parent.

@@ -522,6 +522,32 @@ blocks:
       _validate:
         section: blocksresets
         field: blockreset
+  # The block's hardware timeouts. Each row is one a2cTimeout member of the
+  # model, or an sc_vector of them when count is a constant or above 1.
+  # value, timeUnit and clock record the hardware's bound for the reader;
+  # projectCreate.validateBlockTimeouts checks them and no generator emits
+  # them.
+  timeouts:
+    _attribs: [optional, multiple]
+    timeout: key
+    desc: optional
+    # Left out, one timer.
+    count: optionalConst()
+    # A positive integer, a constant or one of the block's params:. Left out,
+    # the duration is the implementation's, such as a register firmware
+    # programs, and desc says where it comes from.
+    value: optional
+    timeUnit:
+      _type: optional(us)
+      _validate:
+        values:
+          - ns
+          - us
+          - ms
+          - s
+          - cycles
+    # One of the block's clocks, required when timeUnit is cycles.
+    clock: optional
 
 # Variants are authored as a nested mapping: the variant label is stated once
 # and its parameters are listed underneath it as `<param>: <value>`.

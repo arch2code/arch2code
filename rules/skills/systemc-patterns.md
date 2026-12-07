@@ -34,21 +34,28 @@ The `multiCycleMode` values are in `builder/base/config/schema.yaml`.
 A tracker tags a transaction from entry to exit and logs its progress. Allocation, logging, deallocation and tandem (A2C Pro) reference counting are in **debug**.
 
 ## 6. Timeouts
-A hardware timeout (**design-architecture**, design kernel 15) is an `a2cTimeout` member of the block beside the pins. **review-model**, "A timeout is an `a2cTimeout`", has the rules, and **verify-testbench**, "Timeouts", the tests. The `timeouts:` YAML key and its generator are not built yet, so declare the members by hand. `builder/pro/examples/timeoutDemo/model/toCtrl.cppm` (A2C Pro) is the full example.
+A hardware timeout (**design-architecture**, design kernel 15) is an `a2cTimeout` member of the block beside the pins. **review-model**, "A timeout is an `a2cTimeout`", has the rules, and **verify-testbench**, "Timeouts", the tests. `builder/pro/examples/timeoutDemo/model/toCtrl.cppm` (A2C Pro) is the full example.
 
-*   Declare the block's one `a2cTimeoutLocks` before its timeouts. C++ builds members in declaration order, and each `a2cTimeout` constructor copies the locks and reads whether they are paired.
-*   An `sc_vector` names its elements `<name>_<i>`, such as `rspTo_0`, and injection patterns use those names.
+Declare each timeout in the block's `timeouts:` (**design-architecture**, section 1), never in the model's code. Only a testbench probe or negative control of the library itself declares one by hand (**review-model**, "A timeout is an `a2cTimeout`"). `make gen` writes the members into the generated class region of `model/<block>.cppm`, with the `#include "a2cTimeout.h"`:
+
+*   One `a2cTimeoutLocks timeoutLocks`, before the timeouts. C++ builds members in declaration order, and each `a2cTimeout` constructor copies the locks and reads whether they are paired.
+*   An `a2cTimeout <name>` for a row without `count:`, or with a literal `count: 1`.
+*   An `sc_vector<a2cTimeout> <name>` for a row whose `count:` is a constant or above 1. The vector names its elements `<name>_<i>`, such as `rspTo_0`, and injection patterns use those names.
+
+```yaml
+blocks:
+    blk:
+        timeouts:
+            rspTo: { value: RSP_CYCLES, timeUnit: cycles, clock: clk, desc: "The device's answer to a request" }
+```
 
 ```cpp
-// user #includes here
-#include "a2cTimeout.h"
-
-// block implementation members
-a2cTimeoutLocks m_toLocks{ *this, getAltName() };
-a2cTimeout rspTo{ "rspTo", m_toLocks };
-// or one per channel
-sc_vector<a2cTimeout> rspTo{ "rspTo", TO_CHANNELS, [this](const char *n, size_t) { return new a2cTimeout(n, m_toLocks); } };
+// generated
+a2cTimeoutLocks timeoutLocks{ *this, getAltName() };
+a2cTimeout rspTo{ "rspTo", timeoutLocks }; // The device's answer to a request
 ```
+
+The demo declares `rspTo` with `count: TO_CHANNELS`, one timer per channel, and gets `sc_vector<a2cTimeout> rspTo{ "rspTo", TO_CHANNELS, ... }`.
 
 The request side calls `rspTo.start(TO_SITE_RSP)` where the RTL starts its counter, then sends the request. The receiver fills a one-response slot and reads the device again only after `take()` empties it. A replayed check in Tandem can hold the response thread while the next response arrives, and without the backpressure the receiver would overwrite a response the thread has not taken yet. A receiver also drops a response that arrives with no request outstanding, or with another request's tag, so it never reaches `waitFor()`. The response thread makes the RTL's one decision with `waitFor()`, and a response in hand when the wait ends wins.
 

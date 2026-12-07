@@ -271,6 +271,7 @@ def render_sc(args, prj, data):
             sc_wrapper_class=data['svWrapper']['scWrapperModule'],
             is_template=isTemplate,
             has_edge_track=has_edge_track,
+            has_timeouts=bool(data['timeouts']),
             concrete_sv_module=concrete['svModule'],
             concrete_dut_class=concrete['dutClass'],
             cfg='<Config>' if isTemplate else cfg,
@@ -374,6 +375,9 @@ sec_hdl_sc_wrapper_class_template = """\
 {{ sec_bfm_includes }}
 {% endif %}
 #include "socketSync.h"
+{%- if has_timeouts %}
+#include "a2cTimeout.h"
+{%- endif %}
 // Time-0 levels of the generated clocks and resets. The 4-state simulators
 // start the clocks low with the resets asserted, so no flop sees a clock edge
 // at time 0 while its reset is X; Verilator keeps a rising clock edge and a
@@ -441,6 +445,11 @@ public:
         {{ sec_reset_threads | indent(8) }}
 {%- if has_edge_track %}
         {{ sec_edge_track_registrations | indent(8) }}
+{%- endif %}
+{%- if has_timeouts %}
+
+        // The RTL publishes each a2cTimeout decision of the block.
+        a2cTimeoutLocks::registerRtl(getAltName());
 {%- endif %}
 
         end_ctor_init();

@@ -16,8 +16,8 @@ class a2cTimeout;
 using a2cTimeoutDecider = std::function<bool(const a2cTimeout &obj, int site, uint64_t waitAtSite)>;
 
 // The two locks every a2cTimeout of one block shares, and the block's site
-// table. The block builds one, once, with itself and its getAltName(), and
-// passes it to each of its timeouts. A second one in the same block, or one
+// table. The generated model class of a block with timeouts: builds one, once,
+// with the block and its getAltName(), and passes it to each of its timeouts. A second one in the same block, or one
 // that another object, a child module say, builds with the block's altName,
 // would pair with the first as if the two were Tandem copies, so either fails
 // the run.
@@ -28,8 +28,15 @@ using a2cTimeoutDecider = std::function<bool(const a2cTimeout &obj, int site, ui
 // over is a check one side made and the other did not, and fails the run.
 struct a2cTimeoutLocks
 {
+    // The lock names, which the RTL publishes on.
+    static constexpr const char *ORDER = "toOrder";
+    static constexpr const char *OUTCOME = "toOutcome";
     // owner is the block itself; altName_ its getAltName().
     a2cTimeoutLocks(sc_core::sc_object &owner, const std::string &altName_);
+    // Registers both locks for the block's RTL, before the model builds them,
+    // so in RTL/model Tandem the RTL decides and the model replays. The
+    // generated Verilator wrapper of a block with timeouts: calls it.
+    static void registerRtl(const std::string &altName);
     // The block's hierarchical name without the Tandem level.
     std::string altName;
     std::shared_ptr<synchLock<>> order;
@@ -61,9 +68,10 @@ struct a2cTimeoutLocks
 // - No polling: call it once per decision, never in a loop to see whether a
 //   timeout has arrived.
 // - Make no check the RTL does not make.
-// - One a2cTimeoutLocks per block; each site belongs to one timeout of the
-//   block; no two timeouts of a block share a name without the Tandem level.
-//   Each rule is asserted.
+// - Declare the block's timeouts in its timeouts: YAML. The generated model
+//   class holds the one a2cTimeoutLocks and the timeouts. Each site belongs to
+//   one timeout of the block, and no two timeouts of a block share a name
+//   without the Tandem level. Each rule is asserted.
 // - The order of checks is design behavior. Checks of one block, from any of
 //   its threads, are ordered on the block's toOrder lock, keyed by the site of
 //   the wait, so a replaying copy pairs each outcome with its own check
@@ -76,9 +84,9 @@ struct a2cTimeoutLocks
 //   makes both checks, or when the threads that make them share state (a
 //   count both update, say): the model then sees them in the published
 //   order, so it must be the order the RTL applies them in. For checks in
-//   independent threads any fixed order replays. The Verilator wrapper
-//   registers both locks in end_ctor_init(), so in RTL/model Tandem the RTL
-//   decides and the model replays.
+//   independent threads any fixed order replays. The generated Verilator
+//   wrapper registers both locks through registerRtl(), so in RTL/model
+//   Tandem the RTL decides and the model replays.
 //
 // In Tandem the copy that built the locks second replays: it does not ask the
 // decider, its own event() is never notified, and the testbench calls

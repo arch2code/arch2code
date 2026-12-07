@@ -23,7 +23,7 @@ std::string drainReport()
     std::string out;
     std::string first;
     for (const a2cTimeoutLocks &l : allLocks()) {
-        for (auto [lockName, lock] : { std::pair{ "toOrder", l.order }, std::pair{ "toOutcome", l.outcome } }) {
+        for (auto [lockName, lock] : { std::pair{ a2cTimeoutLocks::ORDER, l.order }, std::pair{ a2cTimeoutLocks::OUTCOME, l.outcome } }) {
             if (lock->isPaired() && !lock->isQueueEmpty()) {
                 std::string what = std::format("{} {}", l.altName, lockName);
                 out += std::format("a2cTimeout decision left unreplayed: {}\n", what);
@@ -61,14 +61,20 @@ const std::string &oneLocksPerBlock(sc_core::sc_object &owner, const std::string
 
 a2cTimeoutLocks::a2cTimeoutLocks(sc_core::sc_object &owner, const std::string &altName_)
     : altName(oneLocksPerBlock(owner, altName_))
-    , order(synchLockFactory<>::getInstance().newLock(altName_, "toOrder"))
-    , outcome(synchLockFactory<>::getInstance().newLock(altName_, "toOutcome"))
+    , order(synchLockFactory<>::getInstance().newLock(altName_, ORDER))
+    , outcome(synchLockFactory<>::getInstance().newLock(altName_, OUTCOME))
     , sites(std::make_shared<std::map<int, const a2cTimeout *>>())
 {
     if (allLocks().empty()) {
         logging::GetInstance().registerReport("a2cTimeoutLocks", drainReport);
     }
     allLocks().push_back(*this);
+}
+
+void a2cTimeoutLocks::registerRtl(const std::string &altName)
+{
+    synchLockFactory<>::getInstance().registerLock(altName, ORDER);
+    synchLockFactory<>::getInstance().registerLock(altName, OUTCOME);
 }
 
 a2cTimeout::a2cTimeout(const char *name, const a2cTimeoutLocks &locks)
