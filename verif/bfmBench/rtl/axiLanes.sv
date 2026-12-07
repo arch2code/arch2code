@@ -803,8 +803,10 @@ module axiRdRelayLane
 `endif
 
     logic arGate, rGate;
-    assign arGate = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
-    assign rGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 16, cyc);
+    // always_comb, not assign: VCS rejects a member of cfg, which holds a string,
+    // in a continuous assignment.
+    always_comb arGate = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
+    always_comb rGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 16, cyc);
 
     // Set by the faults in the checker region.
     logic inArLow, outRLow, outArOff, inROff, outArReset, inRReset;
@@ -913,11 +915,13 @@ module axiRdRelayLane
     assign arXfer = rst_n && inArvalid && inArready;
     assign n_arCnt = arXfer ? arCnt + 32'd1 : arCnt;
     assign n_stallSeen = stallSeen || (rst_n && inArvalid && !arGate);
-    assign errInR1 = fellLive && (inArvalid != inArvAtFall || (inArvalid && inAr != inArAtFall)
-                                  || (cfg.delayed ? (inRrAtFall && !inRready) : (inRready != inRrAtFall)));
-    assign errOutR1 = fellLive && ((cfg.delayed ? (outArrAtFall && !outArready) : (outArready != outArrAtFall))
-                                   || outRvalid != outRvAtFall || (outRvalid && outR != outRAtFall));
-    assign errStall = checkStall && arXfer && arCnt + 32'd1 == cfg.n && !stallSeen;
+    // always_comb, not assign: VCS rejects a member of cfg, which holds a string,
+    // in a continuous assignment.
+    always_comb errInR1 = fellLive && (inArvalid != inArvAtFall || (inArvalid && inAr != inArAtFall)
+                                       || (cfg.delayed ? (inRrAtFall && !inRready) : (inRready != inRrAtFall)));
+    always_comb errOutR1 = fellLive && ((cfg.delayed ? (outArrAtFall && !outArready) : (outArready != outArrAtFall))
+                                        || outRvalid != outRvAtFall || (outRvalid && outR != outRAtFall));
+    always_comb errStall = checkStall && arXfer && arCnt + 32'd1 == cfg.n && !stallSeen;
     assign n_bad = bad || errInR1 || errOutR1 || errStall;
 
     always @(posedge clk) begin
@@ -1646,9 +1650,11 @@ module axiWrRelayLane
 `endif
 
     logic awGate, wGate, bGate;
-    assign awGate = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
-    assign wGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 32, cyc);
-    assign bGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 16, cyc);
+    // always_comb, not assign: VCS rejects a member of cfg, which holds a string,
+    // in a continuous assignment.
+    always_comb awGate = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
+    always_comb wGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 32, cyc);
+    always_comb bGate  = benchReady(cfg.relayStall, cfg.seed, STREAM + 16, cyc);
 
     // Set by the faults in the checker region.
     logic inAwLow, inWLow, outBLow, outAwOff, outWOff, inBOff, outAwReset, outWReset, inBReset;
@@ -1784,13 +1790,15 @@ module axiWrRelayLane
     assign awXfer = rst_n && inAwvalid && inAwready;
     assign n_awCnt = awXfer ? awCnt + 32'd1 : awCnt;
     assign n_stallSeen = stallSeen || (rst_n && inAwvalid && !awGate);
-    assign errInR1 = fellLive && (inAwvalid != inAwvAtFall || (inAwvalid && inAw != inAwAtFall)
-                                  || inWvalid != inWvAtFall || (inWvalid && inW != inWAtFall)
-                                  || (cfg.delayed ? (inBrAtFall && !inBready) : (inBready != inBrAtFall)));
-    assign errOutR1 = fellLive && ((cfg.delayed ? (outAwrAtFall && !outAwready) : (outAwready != outAwrAtFall))
-                                   || (cfg.delayed ? (outWrAtFall && !outWready) : (outWready != outWrAtFall))
-                                   || outBvalid != outBvAtFall || (outBvalid && outB != outBAtFall));
-    assign errStall = checkStall && awXfer && awCnt + 32'd1 == cfg.n && !stallSeen;
+    // always_comb, not assign: VCS rejects a member of cfg, which holds a string,
+    // in a continuous assignment.
+    always_comb errInR1 = fellLive && (inAwvalid != inAwvAtFall || (inAwvalid && inAw != inAwAtFall)
+                                       || inWvalid != inWvAtFall || (inWvalid && inW != inWAtFall)
+                                       || (cfg.delayed ? (inBrAtFall && !inBready) : (inBready != inBrAtFall)));
+    always_comb errOutR1 = fellLive && ((cfg.delayed ? (outAwrAtFall && !outAwready) : (outAwready != outAwrAtFall))
+                                        || (cfg.delayed ? (outWrAtFall && !outWready) : (outWready != outWrAtFall))
+                                        || outBvalid != outBvAtFall || (outBvalid && outB != outBAtFall));
+    always_comb errStall = checkStall && awXfer && awCnt + 32'd1 == cfg.n && !stallSeen;
     assign n_bad = bad || errInR1 || errOutR1 || errStall;
 
     always @(posedge clk) begin

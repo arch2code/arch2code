@@ -652,7 +652,7 @@ EXAMPLE_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,\
 # The BFM test benches and the project they share. They stay out of
 # PIPELINE_TARGETS; bfm-bench runs the benches, the projects with a regression.
 VERIF_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,$(wildcard verif/*/include/make/shared.mk))
-VERIF_BENCH_DIRS = $(patsubst %/rundir/,%,$(dir $(wildcard verif/*/rundir/regr_*.json)))
+VERIF_BENCH_DIRS = $(sort $(patsubst %/rundir/,%,$(dir $(wildcard verif/*/rundir/regr_*.json))))
 # A parent never regenerates a child project, so the benches' shared project
 # is generated before them.
 BFM_BENCH_COMMON_DIR = verif/bfmBenchCommon

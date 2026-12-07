@@ -38,14 +38,62 @@ public:
 private:
     // One thread per lane, so each lane moves a beat per clock against RTL.
     // +sc_pair runs lanes B and C from one thread instead (G18, R13).
-    void laneA(void) { bfmBench::relayLane(log_, m_cfg, inA, outA, bfmBench::RV_LANE_A, label("A"), false); }
-    void laneB(void) { bfmBench::relayLane(log_, m_cfg, inB, outB, bfmBench::RV_LANE_B, label("B"), false); }
-    void laneC(void) { bfmBench::relayLane(log_, m_cfg, inC, outC, bfmBench::RV_LANE_C, label("C"), false); }
-    void laneN(void) { bfmBench::relayLane(log_, m_cfg, inN, outN, bfmBench::RV_LANE_N, label("N"), false); }
-    void laneM1(void) { bfmBench::relayLane(log_, m_cfg, inM1, outM1, bfmBench::RV_LANE_M1, label("M1"), true); }
-    void laneM2(void) { bfmBench::relayLane(log_, m_cfg, inM2, outM2, bfmBench::RV_LANE_M2, label("M2"), true); }
-    void laneM4(void) { bfmBench::relayLane(log_, m_cfg, inM4, outM4, bfmBench::RV_LANE_M4, label("M4"), true); }
-    void pairBC(void) { bfmBench::relayPair(inB, outB, bfmBench::RV_LANE_B, inC, outC, bfmBench::RV_LANE_C); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inA, outA, bfmBench::RV_LANE_A, label("A"), false);
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inB, outB, bfmBench::RV_LANE_B, label("B"), false);
+    }
+    void laneC(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inC, outC, bfmBench::RV_LANE_C, label("C"), false);
+    }
+    void laneN(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inN, outN, bfmBench::RV_LANE_N, label("N"), false);
+    }
+    void laneM1(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inM1, outM1, bfmBench::RV_LANE_M1, label("M1"), true);
+    }
+    void laneM2(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inM2, outM2, bfmBench::RV_LANE_M2, label("M2"), true);
+    }
+    void laneM4(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inM4, outM4, bfmBench::RV_LANE_M4, label("M4"), true);
+    }
+    void pairBC(void)
+    {
+        if (!m_cfg.selected || !bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::relayPair(inB, outB, bfmBench::RV_LANE_B, inC, outC, bfmBench::RV_LANE_C);
+    }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("rdy_vld");
 
@@ -73,17 +121,15 @@ rdyVldRelay::rdyVldRelay(sc_module_name blockName, const char * variant, blockBa
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        if (bfmBench::plusargSet("sc_pair")) {
-            SC_THREAD(pairBC);
-        } else {
-            SC_THREAD(laneB);
-            SC_THREAD(laneC);
-        }
-        SC_THREAD(laneN);
-        SC_THREAD(laneM1);
-        SC_THREAD(laneM2);
-        SC_THREAD(laneM4);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(pairBC);
+    SC_THREAD(laneB);
+    SC_THREAD(laneC);
+    SC_THREAD(laneN);
+    SC_THREAD(laneM1);
+    SC_THREAD(laneM2);
+    SC_THREAD(laneM4);
 }

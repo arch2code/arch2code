@@ -37,8 +37,20 @@ public:
     // block implementation members
 private:
     // One thread per lane, so each lane moves a beat per clock against RTL.
-    void laneA(void) { bfmBench::relayLane(log_, m_cfg, inA, outA, bfmBench::RV_LANE_A, label("A"), false); }
-    void laneB(void) { bfmBench::relayLane(log_, m_cfg, inB, outB, bfmBench::RV_LANE_B, label("B"), false); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inA, outA, bfmBench::RV_LANE_A, label("A"), false);
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::relayLane(log_, m_cfg, inB, outB, bfmBench::RV_LANE_B, label("B"), false);
+    }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("rdy_vld_clk2");
 
@@ -66,8 +78,9 @@ rdyVldClk2Relay::rdyVldClk2Relay(sc_module_name blockName, const char * variant,
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
 }

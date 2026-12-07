@@ -39,9 +39,27 @@ public:
 private:
     // One thread per lane; lane A is the one +sc_poll reads. +sc_pair
     // forwards lanes B and A from one thread instead (G18).
-    void laneA(void) { bfmBench::axiRdRelayLane(inA, outA, true); }
-    void laneB(void) { bfmBench::axiRdRelayLane(inB, outB, false); }
-    void pairBA(void) { bfmBench::axiRdRelayPair(inB, outB, inA, outA); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::axiRdRelayLane(inA, outA, true);
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::axiRdRelayLane(inB, outB, false);
+    }
+    void pairBA(void)
+    {
+        if (!m_cfg.selected || !bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::axiRdRelayPair(inB, outB, inA, outA);
+    }
     const bfmBench::config m_cfg = bfmBench::configOf("axi_read");
 
 };
@@ -68,12 +86,10 @@ axiReadRelay::axiReadRelay(sc_module_name blockName, const char * variant, block
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        if (bfmBench::plusargSet("sc_pair")) {
-            SC_THREAD(pairBA);
-        } else {
-            SC_THREAD(laneA);
-            SC_THREAD(laneB);
-        }
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(pairBA);
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
 };

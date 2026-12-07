@@ -38,8 +38,20 @@ public:
     // block implementation members
 private:
     // One thread per lane, as a register handler has per register.
-    void laneA(void) { m_done.finish(1, bfmBench::erSendLane<pay37St>(log_, m_cfg, outA, bfmBench_externalReg_ns::ER_LANE_A, true, label("A"), m_waiting[0])); }
-    void laneB(void) { m_done.finish(1, bfmBench::erSendLane<pay130St>(log_, m_cfg, outB, bfmBench_externalReg_ns::ER_LANE_B, false, label("B"), m_waiting[1])); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        m_done.finish(1, bfmBench::erSendLane<pay37St>(log_, m_cfg, outA, bfmBench_externalReg_ns::ER_LANE_A, true, label("A"), m_waiting[0]));
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        m_done.finish(1, bfmBench::erSendLane<pay130St>(log_, m_cfg, outB, bfmBench_externalReg_ns::ER_LANE_B, false, label("B"), m_waiting[1]));
+    }
     // A lane still waiting for its marker says so, so a run that ends on the
     // time limit names what it waited for.
     void end_of_simulation(void) override
@@ -80,9 +92,10 @@ externalRegSnd::externalRegSnd(sc_module_name blockName, const char * variant, b
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
     SC_THREAD(report);
 };

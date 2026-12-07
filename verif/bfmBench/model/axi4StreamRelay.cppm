@@ -40,10 +40,34 @@ public:
 private:
     // One thread per lane, so each lane moves a beat per clock against RTL.
     // +sc_pair runs lanes B and A from one thread instead (G18, R13).
-    void laneA(void) { bfmBench::asRelayLane(log_, m_cfg, inA, outA, bfmBench::AS_LANE_A, label("A")); }
-    void laneB(void) { bfmBench::asRelayLane(log_, m_cfg, inB, outB, bfmBench::AS_LANE_B, label("B")); }
-    void laneN(void) { bfmBench::asRelayLane(log_, m_cfg, inN, outN, bfmBench::AS_LANE_N, label("N")); }
-    void pairBA(void) { bfmBench::asRelayPair(inB, outB, bfmBench::AS_LANE_B, inA, outA, bfmBench::AS_LANE_A); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::asRelayLane(log_, m_cfg, inA, outA, bfmBench::AS_LANE_A, label("A"));
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::asRelayLane(log_, m_cfg, inB, outB, bfmBench::AS_LANE_B, label("B"));
+    }
+    void laneN(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::asRelayLane(log_, m_cfg, inN, outN, bfmBench::AS_LANE_N, label("N"));
+    }
+    void pairBA(void)
+    {
+        if (!m_cfg.selected || !bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::asRelayPair(inB, outB, bfmBench::AS_LANE_B, inA, outA, bfmBench::AS_LANE_A);
+    }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("axi4_stream");
 
@@ -71,13 +95,11 @@ axi4StreamRelay::axi4StreamRelay(sc_module_name blockName, const char * variant,
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneN);
-        if (bfmBench::plusargSet("sc_pair")) {
-            SC_THREAD(pairBA);
-        } else {
-            SC_THREAD(laneB);
-            SC_THREAD(laneA);
-        }
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneN);
+    SC_THREAD(pairBA);
+    SC_THREAD(laneB);
+    SC_THREAD(laneA);
 };

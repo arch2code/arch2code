@@ -38,13 +38,55 @@ public:
     // block implementation members
 private:
     // One thread per lane, so each lane moves a beat per clock against RTL.
-    void laneA(void) { bfmBench::rcvLane(log_, m_cfg, inA, bfmBench::RV_LANE_A, label("A"), false, finisher()); }
-    void laneB(void) { bfmBench::rcvLane(log_, m_cfg, inB, bfmBench::RV_LANE_B, label("B"), false, finisher()); }
-    void laneC(void) { bfmBench::rcvLane(log_, m_cfg, inC, bfmBench::RV_LANE_C, label("C"), false, finisher()); }
-    void laneN(void) { bfmBench::rcvLane(log_, m_cfg, inN, bfmBench::RV_LANE_N, label("N"), false, finisher()); }
-    void laneM1(void) { bfmBench::rcvLane(log_, m_cfg, inM1, bfmBench::RV_LANE_M1, label("M1"), true, finisher()); }
-    void laneM2(void) { bfmBench::rcvLane(log_, m_cfg, inM2, bfmBench::RV_LANE_M2, label("M2"), true, finisher()); }
-    void laneM4(void) { bfmBench::rcvLane(log_, m_cfg, inM4, bfmBench::RV_LANE_M4, label("M4"), true, finisher()); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::rcvLane(log_, m_cfg, inA, bfmBench::RV_LANE_A, label("A"), false, finisher());
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::rcvLane(log_, m_cfg, inB, bfmBench::RV_LANE_B, label("B"), false, finisher());
+    }
+    void laneC(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::rcvLane(log_, m_cfg, inC, bfmBench::RV_LANE_C, label("C"), false, finisher());
+    }
+    void laneN(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::rcvLane(log_, m_cfg, inN, bfmBench::RV_LANE_N, label("N"), false, finisher());
+    }
+    void laneM1(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::rcvLane(log_, m_cfg, inM1, bfmBench::RV_LANE_M1, label("M1"), true, finisher());
+    }
+    void laneM2(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::rcvLane(log_, m_cfg, inM2, bfmBench::RV_LANE_M2, label("M2"), true, finisher());
+    }
+    void laneM4(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::rcvLane(log_, m_cfg, inM4, bfmBench::RV_LANE_M4, label("M4"), true, finisher());
+    }
     std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
     void report(void) { m_done.send(done, m_cfg.selected, bfmBench::RV_LANES); }
     std::string label(const char *lane) const { return std::format("{}.in{}", name(), lane); }
@@ -75,14 +117,15 @@ rdyVldRcv::rdyVldRcv(sc_module_name blockName, const char * variant, blockBaseMo
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
-        SC_THREAD(laneC);
-        SC_THREAD(laneN);
-        SC_THREAD(laneM1);
-        SC_THREAD(laneM2);
-        SC_THREAD(laneM4);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
+    SC_THREAD(laneC);
+    SC_THREAD(laneN);
+    SC_THREAD(laneM1);
+    SC_THREAD(laneM2);
+    SC_THREAD(laneM4);
     SC_THREAD(report);
 }

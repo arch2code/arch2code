@@ -9,7 +9,7 @@ include $(A2C_ROOT)/include/make/a2c-systemc.mk
 
 REGR_JOBS ?= 8
 
-.PHONY : run regr regr-json
+.PHONY : run regr regr-json regr_xcelium regr_vcs
 
 run: $(BIN_DIR)/$(BIN)
 ifndef VL_DUT
@@ -21,6 +21,15 @@ endif
 regr:
 	$(A2C_ROOT)/regrLauncher.py --build -j$(REGR_JOBS) regr_bfmBench.json $(REGR_USER_OPTS)
 
-# regr_bfmBench.json is written by mkregr.py; edit the rows there.
+# Farm-only: the same rows on Xcelium and VCS (SIMULATOR_INTEGRATION.md
+# section 5.5). Each file sets its own build command and session jobs.
+regr_xcelium:
+	$(A2C_ROOT)/regrLauncher.py --build regr_bfmBench_xcelium.json $(REGR_USER_OPTS)
+
+regr_vcs:
+	$(A2C_ROOT)/regrLauncher.py --build regr_bfmBench_vcs.json $(REGR_USER_OPTS)
+
+# mkregr.py writes regr_bfmBench.json and the two simulator files; edit the
+# rows there.
 regr-json:
 	python3 mkregr.py regr_bfmBench.json
