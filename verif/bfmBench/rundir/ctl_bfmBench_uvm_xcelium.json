@@ -1,0 +1,731 @@
+{
+    "session": {
+        "name": "ctl_bfmBench_uvm_xcelium",
+        "jobs": 4,
+        "lrp": 0
+    },
+    "build": {
+        "command": "make -j8 USE_UVM=1 USE_XCELIUM=1 UVM_TOP=rdyVldRelay uvm_snapshots",
+        "command+": [
+            "UVM_TOPOLOGIES+=rdyVldRelay:model,rtl,both"
+        ],
+        "timeout": 3600
+    },
+    "run": {
+        "command": "/usr/bin/time -f CPU_TIME_USER=%U ../../../dutRun.py build_xrun/run",
+        "args": "--seed ${RL_SEED} --verbosity=low",
+        "timeout": 900,
+        "rules": [
+            "../../../config/regrRules/uvm.json",
+            "default.json",
+            "xcelium.json"
+        ],
+        "count": 1,
+        "seed": 1,
+        "labels": [
+            "uvm"
+        ],
+        "model_dut": {
+            "args+": "--uvmDut model +a2c_rt_on_model=1",
+            "labels+": [
+                "mdl"
+            ],
+            "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "smoke_corrupt_RVR_SB": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test +rvr_corrupt_at=5",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[RVR_SB\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "sb_fault_nofault_A2C_EXPECTED_ERROR": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_sb_fault_test +rvr_corrupt_at=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_EXPECTED_ERROR\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "smoke_lag1_A2C_RT_DEADLINE": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test +a2c_rt_lag_cycles=1",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_DEADLINE\\]",
+                                "count": 70
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT\\]",
+                                "count": 7
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 77
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+77\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "rt_fire_ruleoff_A2C_RT_FIRE": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test +a2c_rt_lag_cycles=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_FIRE\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "fail_nomissing_A2C_FAIL_TEST": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_fail_test +a2c_fail_missing_count=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_FAIL_TEST\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "random_alwaysready_RVR_RANDOM": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_random_test +uvm_set_type_override=a2c_ready_policy,a2c_always_ready_policy",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[RVR_RANDOM\\]",
+                                "count": 5
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 5
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+5\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "rt_delay10_A2C_RT_GAP_REFUSAL": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_test --delay 10",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_DEADLINE\\]",
+                                "count": 18
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_GAP\\]",
+                                "count": 18
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_REFUSAL\\]",
+                                "count": 24
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT\\]",
+                                "count": 6
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 66
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+66\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "rtl_dut": {
+            "args+": "--uvmDut rtl",
+            "labels+": [
+                "hdl"
+            ],
+            "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "smoke_corrupt_RVR_SB": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test +rvr_corrupt_at=5",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[RVR_SB\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "sb_fault_nofault_A2C_EXPECTED_ERROR": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_sb_fault_test +rvr_corrupt_at=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_EXPECTED_ERROR\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "smoke_lag1_A2C_RT_DEADLINE": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test +a2c_rt_lag_cycles=1",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_DEADLINE\\]",
+                                "count": 70
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT\\]",
+                                "count": 7
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 77
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+77\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "rt_fire_ruleoff_A2C_RT_FIRE": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test +a2c_rt_lag_cycles=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_FIRE\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "fail_nomissing_A2C_FAIL_TEST": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_fail_test +a2c_fail_missing_count=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_FAIL_TEST\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "random_alwaysready_RVR_RANDOM": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_random_test +uvm_set_type_override=a2c_ready_policy,a2c_always_ready_policy",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[RVR_RANDOM\\]",
+                                "count": 5
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 5
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+5\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "rt_relay_stall_A2C_RT_GAP_REFUSAL": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_test +relay_stall=alt +systemc_args++relay_stall=alt",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_GAP\\]",
+                                "count": 30
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_REFUSAL\\]",
+                                "count": 30
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT\\]",
+                                "count": 6
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 66
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+66\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "both_dut": {
+            "args+": "--uvmDut both",
+            "labels+": [
+                "both"
+            ],
+            "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "smoke_corrupt_RVR_SB": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test +rvr_corrupt_at=5",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[RVR_SB\\]",
+                                "count": 2
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 2
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+2\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "sb_fault_nofault_A2C_EXPECTED_ERROR": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_sb_fault_test +rvr_corrupt_at=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_EXPECTED_ERROR\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "smoke_lag1_A2C_RT_DEADLINE": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test +a2c_rt_lag_cycles=1",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_DEADLINE\\]",
+                                "count": 70
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT\\]",
+                                "count": 7
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 77
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+77\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "rt_fire_ruleoff_A2C_RT_FIRE": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test +a2c_rt_lag_cycles=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_FIRE\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "fail_nomissing_A2C_FAIL_TEST": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_fail_test +a2c_fail_missing_count=0",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_FAIL_TEST\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "mismatch_beyond_A2C_MISMATCH_TEST": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_model_mismatch_test +a2c_model_mismatch_at=100000",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_MISMATCH_TEST\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "rt_relay_stall_A2C_RT_GAP_REFUSAL": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_test +relay_stall=alt +systemc_args++relay_stall=alt",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_GAP\\]",
+                                "count": 30
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT_REFUSAL\\]",
+                                "count": 30
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_RT\\]",
+                                "count": 6
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 66
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+66\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "model_dut_unjudged": {
+            "args+": "--uvmDut model",
+            "labels+": [
+                "mdl"
+            ],
+            "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "rt_unjudged_RVR_RT": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_test",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[RVR_RT\\]",
+                                "count": 7
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 7
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+7\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "seed_repro": {
+            "command": "../../../seedRepro.py ../../../dutRun.py build_xrun/run rdyVldRelay_uvm",
+            "timeout": 1800,
+            "labels+": [
+                "seed"
+            ],
+            "rdyVldRelay": {
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "random_newseed_A2C_SEED_REPRO": {
+                        "args+": "--uvmDut rtl +UVM_TESTNAME=rdyVldRelay_random_test",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^A2C_SEED_REPRO FAIL: .*different digests",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_(ERROR|FATAL) (?!:)",
+                                "count": 0
+                            }
+                        ]
+                    }
+                }
+            },
+            "args": "--seed random --verbosity=low"
+        }
+    }
+}

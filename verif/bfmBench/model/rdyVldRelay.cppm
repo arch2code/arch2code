@@ -73,17 +73,20 @@ rdyVldRelay::rdyVldRelay(sc_module_name blockName, const char * variant, blockBa
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        if (bfmBench::plusargSet("sc_pair")) {
-            SC_THREAD(pairBC);
-        } else {
-            SC_THREAD(laneB);
-            SC_THREAD(laneC);
-        }
-        SC_THREAD(laneN);
-        SC_THREAD(laneM1);
-        SC_THREAD(laneM2);
-        SC_THREAD(laneM4);
+    // The lane threads exist in every run, and relayLane() returns at once
+    // when rdy_vld is not selected. Xcelium elaborates the UVM snapshot without
+    // the run's plusargs and stops a run whose SystemC processes differ from
+    // the snapshot's (xmsim *F,SCOBNF). +sc_pair still changes the set, so it
+    // runs only on Verilator.
+    SC_THREAD(laneA);
+    if (m_cfg.selected && bfmBench::plusargSet("sc_pair")) {
+        SC_THREAD(pairBC);
+    } else {
+        SC_THREAD(laneB);
+        SC_THREAD(laneC);
     }
+    SC_THREAD(laneN);
+    SC_THREAD(laneM1);
+    SC_THREAD(laneM2);
+    SC_THREAD(laneM4);
 }

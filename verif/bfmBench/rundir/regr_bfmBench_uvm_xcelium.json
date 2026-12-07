@@ -1,0 +1,155 @@
+{
+    "session": {
+        "name": "regr_bfmBench_uvm_xcelium",
+        "jobs": 4,
+        "lrp": 0
+    },
+    "build": {
+        "command": "make -j8 USE_UVM=1 USE_XCELIUM=1 UVM_TOP=rdyVldRelay uvm_snapshots",
+        "command+": [
+            "UVM_TOPOLOGIES+=rdyVldRelay:model,rtl,both"
+        ],
+        "timeout": 3600
+    },
+    "run": {
+        "command": "/usr/bin/time -f CPU_TIME_USER=%U ../../../dutRun.py build_xrun/run",
+        "args": "--seed ${RL_SEED} --verbosity=low",
+        "timeout": 900,
+        "rules": [
+            "../../../config/regrRules/uvm.json",
+            "default.json",
+            "xcelium.json"
+        ],
+        "count": 1,
+        "seed": 1,
+        "labels": [
+            "uvm"
+        ],
+        "model_dut": {
+            "args+": "--uvmDut model +a2c_rt_on_model=1",
+            "labels+": [
+                "mdl"
+            ],
+            "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "rdyVldRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test"
+                    },
+                    "rdyVldRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "rdyVldRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_test"
+                    },
+                    "rdyVldRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_fail_test"
+                    },
+                    "rdyVldRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_sb_fault_test"
+                    },
+                    "rdyVldRelay_rt_fire_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test"
+                    }
+                }
+            }
+        },
+        "rtl_dut": {
+            "args+": "--uvmDut rtl",
+            "labels+": [
+                "hdl"
+            ],
+            "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "rdyVldRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test"
+                    },
+                    "rdyVldRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "rdyVldRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_test"
+                    },
+                    "rdyVldRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_fail_test"
+                    },
+                    "rdyVldRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_sb_fault_test"
+                    },
+                    "rdyVldRelay_rt_fire_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test"
+                    }
+                }
+            }
+        },
+        "both_dut": {
+            "args+": "--uvmDut both",
+            "labels+": [
+                "both"
+            ],
+            "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "rdyVldRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_smoke_test"
+                    },
+                    "rdyVldRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_test"
+                    },
+                    "rdyVldRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_fail_test"
+                    },
+                    "rdyVldRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_sb_fault_test"
+                    },
+                    "rdyVldRelay_rt_fire_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test"
+                    },
+                    "rdyVldRelay_model_mismatch_test": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_model_mismatch_test"
+                    }
+                }
+            }
+        },
+        "seed_repro": {
+            "command": "../../../seedRepro.py ../../../dutRun.py build_xrun/run rdyVldRelay_uvm",
+            "timeout": 1800,
+            "labels+": [
+                "seed"
+            ],
+            "rdyVldRelay": {
+                "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate +systemc_args++bench=rdy_vld +systemc_args++no_rate",
+                "labels+": [
+                    "rdyVldRelay"
+                ],
+                "test_group": {
+                    "rdyVldRelay_random_test_model": {
+                        "args+": "--uvmDut model +UVM_TESTNAME=rdyVldRelay_random_test",
+                        "seed": "random"
+                    },
+                    "rdyVldRelay_random_test_rtl": {
+                        "args+": "--uvmDut rtl +UVM_TESTNAME=rdyVldRelay_random_test",
+                        "seed": "random"
+                    }
+                }
+            }
+        }
+    }
+}
