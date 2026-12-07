@@ -12,7 +12,7 @@ This plan lists what the `axi_write` BFMs (`axi_write_src_bfm`, `axi_write_dst_b
 | W4 | `bresp` carries OKAY, SLVERR and DECERR. | AMBA AXI4, ARM IHI 0022 section A3.4.4 |
 | W5 | Each BFM moves a beat on every clock the RTL allows on each channel, and completes each model send at the sample point before the edge that takes it. A ready lowered after that sample point fails the run with `HDL lowered ready after the sample point`. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | W6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
-| W7 | Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low from the second edge in reset; on the first, the src BFM's `bvalid` may still be high, as a synchronous-reset slave's is. A model call made before or during a reset, the boot reset or a later one, reaches the pins one step after the first edge out of it. A transaction in flight at reset is dropped, and traffic starts again after it. | AMBA AXI4, ARM IHI 0022 section A3.1.2; BFM testbench proposal, rule R8 |
+| W7 | Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low from the second edge in reset, except an AW or W beat already on the pins when a later reset asserts (Departures, W7); on the first, the src BFM's `bvalid` may still be high, as a synchronous-reset slave's is. A model call made before or during a reset, the boot reset or a later one, reaches the pins one step after the first edge out of it. A transaction in flight at reset is dropped, and traffic starts again after it. | AMBA AXI4, ARM IHI 0022 section A3.1.2; BFM testbench proposal, rule R8 |
 
 ## How the bench checks them
 
@@ -23,7 +23,7 @@ This plan lists what the `axi_write` BFMs (`axi_write_src_bfm`, `axi_write_dst_b
 - Every sender checks each B against the oldest outstanding burst of its BID: `bresp`, BUSER, and that the burst's AW and last W have gone. The RTL sender counts the handshakes; the model sender counts the calls that have returned.
 - The RTL sender checks R3 and R8 on the B pins and R1 on `awready`, `wready` and the B pins. The RTL completer checks R3 and R8 on the AW and W pins and R1 on them and `bready`. The RTL relay is a register slice with a two-entry stage per channel. It checks R3 and R8 on the pins it takes, and R1 on both sides: the AW and W pins and `bready` on its input, `awready`, `wready` and the B pins on its output.
 - With no pattern the receiving end of W takes a beat on every clock from its first to its last under `+w_order=with`. With `+axi_single` every burst is one beat, and AW, W and B each move one per clock. The RTL completer then also checks that the first AW comes on clock `+rcv_first`: 1 in T2, 2 in T4 and T5, one hop later.
-- Under `+delayed` the R1 checks let a ready rise in the low phase, but not fall there (`rtl/bfmBenchShared.svh`).
+- Under `+delayed` the R1 checks let a ready rise in the low phase, but not fall there (`verif/bfmBenchCommon/rtl/bfmBenchShared.svh`).
 
 ## Topologies
 

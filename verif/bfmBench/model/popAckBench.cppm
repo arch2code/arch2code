@@ -14,7 +14,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_popAckBench.block;
 import bfmBench_popAckBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_popAckSnd.base;
 import bfmBench_popAckRelay.base;
 import bfmBench_popAckRcv.base;
@@ -24,7 +24,7 @@ import bfmBench_popAckEnds.base;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(popAckBench), public blockBase, public popAckBenchBase
 {
 private:

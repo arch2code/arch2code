@@ -17,14 +17,14 @@ import bfmBench_axiWriteEnds.base;
 import bfmBench_axiWriteSnd.base;
 import bfmBench_axiWriteRcv.base;
 import bfmBench_axiTypes;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
 using namespace bfmBench_axiTypes_ns;
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(axiWriteEnds), public blockBase, public axiWriteEndsBase
 {
 private:

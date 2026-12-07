@@ -1340,6 +1340,12 @@ python3 test_vl_sc_wrap_name.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a composing build Verilates only the child-project blocks it places"
+echo "------------------------------------------------------------------------"
+python3 test_vl_tops_reach.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: generated clock_gen falls back to free-running after lockstep link loss"
 echo "------------------------------------------------------------------------"
 python3 test_clockgen_link_loss.py || FAILED=1

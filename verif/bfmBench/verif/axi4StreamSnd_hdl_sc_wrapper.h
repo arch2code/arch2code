@@ -25,8 +25,8 @@ import bfmBench_axi4StreamSnd.base;
 #endif
 import bfmBench_axi4Stream;
 using namespace bfmBench_axi4Stream_ns;
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 #include "axi4_stream_bfm.h"
 #include "push_ack_bfm.h"
 

@@ -15,7 +15,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_rdyVldClk2Snd.block;
 import bfmBench_rdyVldClk2Snd.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 import bfmBench_rdyVld;
@@ -24,7 +24,7 @@ import bfmBench_rdyVld;
 #include "bfmBenchShared.h"
 #include "rdyVldLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(rdyVldClk2Snd), public blockBase, public rdyVldClk2SndBase
 {
 private:

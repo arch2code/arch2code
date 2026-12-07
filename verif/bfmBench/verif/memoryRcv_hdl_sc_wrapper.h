@@ -23,8 +23,8 @@ import bfmBench_memoryRcv.base;
 #ifdef VERILATOR
 #include "verilated_vcd_c.h"
 #endif
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 import bfmBench_memory;
 using namespace bfmBench_memory_ns;
 #include "memory_bfm.h"

@@ -1,10 +1,10 @@
 // copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
 
-// Set by a failed check in an RTL relay lane (ackLanes.sv, apbLanes.sv,
-// axiLanes.sv). The relay has no done port, so the RTL receivers of those
-// types fold it into their done report. It reaches a done report only when
-// the receiver is RTL too, as in T4. Simulation only: under SYNTHESIS each
-// receiver ties its copy to 0.
+// Set by a failed check in a bench's RTL relay lane, such as the ack, apb and
+// axi lanes of verif/bfmBench. The relay has no done port, so the RTL
+// receivers of those types fold it into their done report. It reaches a done
+// report only when the receiver is RTL too, as in T4. Simulation only: under
+// SYNTHESIS each receiver ties its copy to 0.
 `ifndef SYNTHESIS
 package benchRelay_package;
     bit failed = 1'b0;

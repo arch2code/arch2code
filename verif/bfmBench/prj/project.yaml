@@ -8,6 +8,7 @@ projectName: bfmBench
 topInstance: bfmBench_tb
 
 projectFiles:
+    - ../../bfmBenchCommon/prj/project.yaml
     - ../yaml/bfmBench_tb.yaml
 
 dirs:

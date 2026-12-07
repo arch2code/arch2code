@@ -15,7 +15,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_statusSnd.block;
 import bfmBench_statusSnd.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 import bfmBench_status;
@@ -24,7 +24,7 @@ import bfmBench_status;
 #include "bfmBenchShared.h"
 #include "levelLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(statusSnd), public blockBase, public statusSndBase
 {
 private:

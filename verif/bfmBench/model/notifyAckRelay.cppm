@@ -16,7 +16,7 @@ export module bfmBench_notifyAckRelay.block;
 import bfmBench_notifyAckRelay.base;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_notifyAck;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.

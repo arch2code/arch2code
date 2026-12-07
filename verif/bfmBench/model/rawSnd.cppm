@@ -15,7 +15,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_rawSnd.block;
 import bfmBench_rawSnd.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 import bfmBench_raw;
@@ -24,7 +24,7 @@ import bfmBench_raw;
 #include "bfmBenchShared.h"
 #include "levelLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(rawSnd), public blockBase, public rawSndBase
 {
 private:

@@ -13,7 +13,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_pushAckBench.block;
 import bfmBench_pushAckBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_pushAckSnd.base;
 import bfmBench_pushAckRelay.base;
 import bfmBench_pushAckRcv.base;
@@ -23,7 +23,7 @@ import bfmBench_pushAckEnds.base;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(pushAckBench), public blockBase, public pushAckBenchBase
 {
 private:

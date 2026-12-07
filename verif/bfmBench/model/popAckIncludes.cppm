@@ -9,8 +9,8 @@ module;
 export module bfmBench_popAck;
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=headers
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=includes --section=constants

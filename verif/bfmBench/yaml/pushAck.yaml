@@ -5,7 +5,7 @@
 # +ack_mode says. Plan: interfaces/push_ack/push_ack_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     PA_LANE_A: { value: 0, desc: "Lane A, 1-bit payload" }

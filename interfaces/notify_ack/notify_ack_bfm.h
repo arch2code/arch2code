@@ -140,6 +140,7 @@ public:
             hdl_if_p->notify = false;
             if_p->waitNotify();
             m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
             hdl_if_p->notify = true;
             sc_time sampled;
             const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);

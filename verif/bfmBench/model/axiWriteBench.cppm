@@ -14,7 +14,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_axiWriteBench.block;
 import bfmBench_axiWriteBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_axiTypes;
 import bfmBench_axiWriteSnd.base;
 import bfmBench_axiWriteRelay.base;
@@ -25,7 +25,7 @@ import bfmBench_axiWriteEnds.base;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 using namespace bfmBench_axiTypes_ns;
 export SC_MODULE(axiWriteBench), public blockBase, public axiWriteBenchBase
 {

@@ -5,7 +5,7 @@
 # take every clock from the clk2 edges.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
     - rdyVld.yaml
 
 constants:

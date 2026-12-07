@@ -201,6 +201,7 @@ public:
                 wait(m_offer);
             }
             m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
             hdl_if_p->psel = true;
             hdl_if_p->paddr = m_addr.sc_pack();
             if ( m_isWrite ) {

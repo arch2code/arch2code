@@ -4,7 +4,7 @@
 # no T3 or T5. Plan: interfaces/external_reg/external_reg_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     ER_LANE_A: { value: 0, desc: "Lane A, 37-bit register; carries the oracle and misuse faults" }

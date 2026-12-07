@@ -4,7 +4,7 @@
 # that carries traffic; every other bench reports done at once.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
     - rdyVld.yaml
     - rdyVldClk2.yaml
     - axi4Stream.yaml

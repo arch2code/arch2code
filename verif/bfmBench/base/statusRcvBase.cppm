@@ -8,8 +8,8 @@ module;
 #include "status_channel.h"
 
 export module bfmBench_statusRcv.base;
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 // GENERATED_CODE_END
 
 // GENERATED_CODE_BEGIN --template=baseClassDecl

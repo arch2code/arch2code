@@ -8,9 +8,9 @@ module;
 #include "push_ack_channel.h"
 
 export module bfmBench_axiReadBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_axiTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 using namespace bfmBench_axiTypes_ns;
 // GENERATED_CODE_END
 

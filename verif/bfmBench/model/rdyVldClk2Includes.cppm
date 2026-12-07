@@ -9,9 +9,9 @@ module;
 export module bfmBench_rdyVldClk2;
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=headers
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_rdyVld;
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 using namespace bfmBench_rdyVld_ns;
 
 // GENERATED_CODE_END

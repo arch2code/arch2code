@@ -25,8 +25,8 @@ import bfmBench_axiWriteRelay.base;
 #endif
 import bfmBench_axiTypes;
 using namespace bfmBench_axiTypes_ns;
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 #include "axi_write_bfm.h"
 
 #include "socketSync.h"

@@ -23,8 +23,8 @@ import bfmBench_reqAckRcv.base;
 #ifdef VERILATOR
 #include "verilated_vcd_c.h"
 #endif
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 #include "push_ack_bfm.h"
 #include "req_ack_bfm.h"
 

@@ -7,7 +7,7 @@
 # interfaces/axi4_stream/axi4_stream_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     AS_LANE_A:   { value: 0, desc: "Lane A, 40-bit TDATA, no TUSER; its TVALID is the far end of the +bad_comb interlock" }

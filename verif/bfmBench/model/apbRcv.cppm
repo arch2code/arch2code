@@ -16,7 +16,7 @@ module;
 export module bfmBench_apbRcv.block;
 import bfmBench_apbRcv.base;
 import bfmBench_apb;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 // A #include here closes the preamble and attaches to THIS module; use it only for
@@ -25,7 +25,7 @@ import bfmBench_bfmBenchTypes;
 #include "apbLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
 using namespace bfmBench_apb_ns;
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(apbRcv), public blockBase, public apbRcvBase
 {
 private:

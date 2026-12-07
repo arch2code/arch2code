@@ -14,7 +14,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_axiReadBench.block;
 import bfmBench_axiReadBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_axiTypes;
 import bfmBench_axiReadSnd.base;
 import bfmBench_axiReadRelay.base;
@@ -25,7 +25,7 @@ import bfmBench_axiReadEnds.base;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 using namespace bfmBench_axiTypes_ns;
 export SC_MODULE(axiReadBench), public blockBase, public axiReadBenchBase
 {

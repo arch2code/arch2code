@@ -15,7 +15,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_memoryRcv.block;
 import bfmBench_memoryRcv.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_memory;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
@@ -24,7 +24,7 @@ import bfmBench_memory;
 #include "bfmBenchShared.h"
 #include "memoryLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 using namespace bfmBench_memory_ns;
 export SC_MODULE(memoryRcv), public blockBase, public memoryRcvBase
 {

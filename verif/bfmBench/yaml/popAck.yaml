@@ -6,7 +6,7 @@
 # later, as +ack_mode says. Plan: interfaces/pop_ack/pop_ack_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     PO_LANE_A: { value: 0, desc: "Lane A, 1-bit response" }

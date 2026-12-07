@@ -25,8 +25,8 @@ import bfmBench_apbEnds.base;
 #endif
 import bfmBench_apb;
 using namespace bfmBench_apb_ns;
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 #include "apb_bfm.h"
 #include "push_ack_bfm.h"
 

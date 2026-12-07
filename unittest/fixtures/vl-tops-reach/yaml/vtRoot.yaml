@@ -1,0 +1,19 @@
+include:
+    - ../child/yaml/vtChild.yaml
+
+blocks:
+    vtTb:
+        desc: "Testbench container"
+        hasMdl: false
+        hasRtl: false
+    vtSrc:
+        desc: "Stream source"
+        hasRtl: false
+
+instances:
+    vtTb:    { container: vtTb, instanceType: vtTb,     instGroup: top }
+    uSrc:    { container: vtTb, instanceType: vtSrc,    instGroup: top }
+    uPlaced: { container: vtTb, instanceType: vtPlaced, instGroup: top }
+
+connections:
+    - { interface: vtStream, src: uSrc, srcport: out, dst: uPlaced, dstport: in }

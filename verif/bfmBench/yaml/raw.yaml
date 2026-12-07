@@ -4,7 +4,7 @@
 # Plan: interfaces/raw/raw_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     RW_LANE_A: { value: 0, desc: "Lane A, 37-bit word; carries the oracle and misuse faults" }

@@ -265,8 +265,8 @@ XFail = namedtuple('XFail', 'families dir checks applies how reason')
 EXPECTED_FAILURES = [
     XFail(('rv',), 'dst', DST_RULE_1, inReset, None, f"rdy_vld_bfm.h:201 {RESET_DST}"),
     XFail(('rv',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"rdy_vld_bfm.h:201 {RESET_DST}"),
-    XFail(('axis',), 'dst', DST_RULE_1, inReset, None, f"axi4_stream_bfm.h:230 {RESET_DST}"),
-    XFail(('axis',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi4_stream_bfm.h:230 {RESET_DST}"),
+    XFail(('axis',), 'dst', DST_RULE_1, inReset, None, f"axi4_stream_bfm.h:231 {RESET_DST}"),
+    XFail(('axis',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi4_stream_bfm.h:231 {RESET_DST}"),
     XFail(('ar',), 'dst', DST_RULE_1, inReset, None, f"axi_read_bfm.h:255 {RESET_DST}"),
     XFail(('ar',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_read_bfm.h:255 {RESET_DST}"),
     XFail(('aw',), 'dst', DST_RULE_1, inReset, None, f"axi_write_bfm.h:330 {RESET_DST}"),
@@ -304,11 +304,11 @@ EXPECTED_FAILURES = [
 # The _ack BFMs: (family, dst lines, how a dst reset run loses order, src
 # line, how a src reset run loses order).
 ACK_BFMS = (
-    ('pushack', 'push_ack_bfm.h:147-154', 'hs missing, model ok', 'push_ack_bfm.h:58',
+    ('pushack', 'push_ack_bfm.h:147-155', 'hs missing, model ok', 'push_ack_bfm.h:58',
      'hs missing, model missing+duplicate'),
-    ('popack', 'pop_ack_bfm.h:142-157', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:57', 'hs missing, model ok'),
-    ('notifyack', 'notify_ack_bfm.h:139-146', 'hs missing, model ok', 'notify_ack_bfm.h:56', 'hs missing, model ok'),
-    ('reqack', 'req_ack_bfm.h:147-162', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:59',
+    ('popack', 'pop_ack_bfm.h:142-158', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:57', 'hs missing, model ok'),
+    ('notifyack', 'notify_ack_bfm.h:139-147', 'hs missing, model ok', 'notify_ack_bfm.h:56', 'hs missing, model ok'),
+    ('reqack', 'req_ack_bfm.h:147-163', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:59',
      'hs missing, model missing+duplicate'),
 )
 # The fixture asserts the mid-run reset at a falling edge, after the offer
@@ -327,8 +327,8 @@ for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'src', (ORDER,), resetDelayed, srcOrder, f"{srcLine} {ACK_SRC_ABANDONED}"),
         XFail((fam,), 'src', (ACK_RULE_1,), resetDelayed, 'count', f"{srcLine} {ACK_SRC_ABANDONED}"),
-        XFail((fam,), 'dst', DST_RULE_1, inReset, None, f"{dstLines} {RESET_DST}"),
-        XFail((fam,), 'dst', (ORDER,), inReset, dstOrder, f"{dstLines} {RESET_DST}"),
+        XFail((fam,), 'dst', DST_RULE_1, lambda c: inReset(c) and c.delay == 0, None, f"{dstLines} {RESET_DST}"),
+        XFail((fam,), 'dst', (ORDER,), lambda c: inReset(c) and c.delay == 0, dstOrder, f"{dstLines} {RESET_DST}"),
         XFail((fam,), 'src', (ORDER,), lambda c: inReset(c) and c.delay == 0, srcOrder, f"{srcLine} {ACK_SRC_RESET}"),
         XFail((fam,), 'src', (ACK_RULE_1, ACK_RETURN), lambda c: inReset(c) and c.delay == 0, 'count',
               f"{srcLine} {ACK_SRC_RESET}"),

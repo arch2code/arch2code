@@ -7,7 +7,7 @@
 # Plan: interfaces/apb/apb_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     AP_LANE_A: { value: 0, desc: "Lane A, 8-bit address and 32-bit data" }

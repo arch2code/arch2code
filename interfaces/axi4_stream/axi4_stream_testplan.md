@@ -9,7 +9,7 @@ This plan lists what the `axi4_stream` BFMs (`axi4_stream_src_bfm`, `axi4_stream
 | X1 | A beat transfers on each rising edge where TVALID and TREADY are high. The source raises TVALID without waiting for TREADY, and holds TVALID and every payload signal until the transfer. | ARM IHI 0051 section 2.2; `rtl-interfaces` skill, section 3 |
 | X2 | TDATA, TSTRB, TKEEP, TLAST, TID, TDEST and TUSER pass through unchanged, whatever their values, the reserved TKEEP low, TSTRB high combination included. TLAST marks packet boundaries, so it must arrive on the beat that carried it. | ARM IHI 0051 sections 2.4 to 2.7; `axi4_stream_if.yaml` |
 | X3 | TUSER is optional. A port that binds no `tuser_t` has no TUSER, and one that binds it carries it. | `axi4_stream_if.yaml` |
-| X4 | Q2 to Q11 and Q13 of the rdy_vld plan hold with TVALID as `vld` and TREADY as `rdy`. | `specs/SIMULATOR_INTEGRATION.md` sections 9.10 and 9.11 |
+| X4 | Q2 to Q11 and Q13 of the rdy_vld plan hold with TVALID as `vld` and TREADY as `rdy`. A beat already on the pins when a reset asserts stays high until the HDL takes it, as under Q13. | `specs/SIMULATOR_INTEGRATION.md` sections 9.10 and 9.11 |
 
 ## How the bench checks them
 
@@ -58,11 +58,13 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Functio
 | G14 | Misuse | X4 | Lane A reader waits on the clock after each read: one notice, run passes | T3, T5 | `g14_paced` |
 | G15 | Oracle | X4 | Lane A sender raises TVALID in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | X1, X2 | Lane B: a dropped beat, an extra beat, a duplicate, a corrupt beat, a reorder, one idle clock, a withheld done report | drop and extra in T0, T1, T3, T4; the rest in T4; `g17_corrupt_model` in T1 | `g17_drop`, `g17_extra`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_nodone`, `g17_corrupt_model` |
-| G9 | Function | X4 | Reset with a beat outstanding and stalled, with a reader away, and with a reader polling | unit test | `unittest/test_axi4_stream_reset_probe.py` |
+| G9 | Function | X4 | Reset with a beat outstanding and stalled, with a beat the model sends in reset, with a reader away, and with a reader polling | unit test | `unittest/test_axi4_stream_reset_probe.py` |
 
 rdy_vld pairs lanes B and C. axi4_stream has no lane C, so `+sc_pair` pairs lanes B and A, and `+bad_comb` interlocks lane B's TREADY with lane A's TVALID.
 
 ## BFM defects
+
+- Fixed: the dst BFM waited for reset only at start-up, so a beat the model sent during a later reset went on the pins at once, with `tvalid` high in that reset. At its drive point the BFM now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`, in `axi4_stream_bfm.h`). dstCall in `unittest/test_axi4_stream_reset_probe.py` failed before the fix, with `tvalid` high at 90 ns, and passes after it.
 
 - AS5, multicycle. `axi4_stream_if.yaml` lists `multicycle_types` for the channel, but the multicycle constructor in `axi4_stream_channel.h` drops `multiCycleType_`, `pingpong_size_` and `trackerName_`. `make db` and `make gen` accept an axi4_stream interface with `multiCycleMode: fixed_size` and `maxTransferSize: 9`, and the generated model passes both values to that constructor. With lane B declared that way the bench builds, and its T0 and T1 runs pass as plain single-beat channels. A design that declares a multicycle axi4_stream gets no bursts and no error. The bench adds an AS5 multicycle row once the channel is fixed.
 

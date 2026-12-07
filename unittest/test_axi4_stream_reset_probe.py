@@ -11,6 +11,9 @@ A second reset asserts while a transfer is outstanding:
 
 - dstStalled: a model writer behind a dst BFM, its beat on the pins and the
   HDL receiver stalled across the reset;
+- dstCall: a model writer behind a dst BFM that sends its second beat at
+  77 ns, inside the reset. The BFM holds the call and drives TVALID only
+  from one step after the first edge out of reset;
 - srcAway: an HDL sender behind a src BFM whose model reader is away across
   the reset, so the beat waits under TVALID;
 - srcPoll: the same with a reader that polls isActive(). The BFM withdraws
@@ -18,7 +21,9 @@ A second reset asserts while a transfer is outstanding:
 
 Each expects every beat to reach the other side once and in order, no
 transfer on an edge in reset, and no BFM contract report. In dstStalled the
-BFM keeps TVALID high in reset, which the probe checks. The axi4_stream
+BFM keeps TVALID high in reset, which the probe checks. In dstCall no beat
+is on the pins when the reset asserts, so TVALID stays low on every edge in
+reset. The axi4_stream
 channel has no multicycle mode, so there is no burst scenario.
 """
 
@@ -75,7 +80,8 @@ std::string join( const std::vector<std::uint64_t> &v )
 // A model writer behind a dst BFM. The HDL receiver takes `stallAfter`
 // beats, holds TREADY low from then until the first edge out of the second
 // reset, and is ready on every edge after. In reset TREADY is low and
-// nothing transfers.
+// nothing transfers. With `callNs` the model sends its second beat at that
+// time.
 SC_MODULE( dstReset )
 {
     sc_in<bool> clk, rst_n;
@@ -84,11 +90,13 @@ SC_MODULE( dstReset )
     axHdl hdl;
     axi4_stream_dst_bfm<wordSt, wordSt, wordSt, sc_bv<64>, sc_bv<64>, sc_bv<64>, sc_bv<8>, sc_bv<8>> bfm;
     int stallAfter;
+    std::uint64_t callNs;
     std::vector<std::uint64_t> times, vals, vldInReset;
 
     SC_HAS_PROCESS( dstReset );
-    dstReset( sc_module_name n, int stallAfter_ )
-      : sc_module( n ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), out( "out" ), bfm( "bfm" ), stallAfter( stallAfter_ )
+    dstReset( sc_module_name n, int stallAfter_, std::uint64_t callNs_ = 0 )
+      : sc_module( n ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), out( "out" ), bfm( "bfm" ), stallAfter( stallAfter_ ),
+        callNs( callNs_ )
     {
         out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
@@ -96,6 +104,7 @@ SC_MODULE( dstReset )
     void model()
     {
         for (int i = 0; i < BEATS; i++) {
+            if (i == 1 && callNs) { wait( sc_time( callNs, SC_NS ) - sc_time_stamp() ); }
             streamInfo s; s.tdata.w = i; out->sendInfo( s, std::nullopt );
         }
     }
@@ -186,15 +195,15 @@ SC_MODULE( probe )
 {
     sc_clock clk;
     sc_signal<bool> rst;
-    dstReset dstStalled;
+    dstReset dstStalled, dstCall;
     srcReset srcAway, srcPoll;
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ),
-        dstStalled( "dstStalled", 3 ), srcAway( "srcAway", false, 3, 120 ), srcPoll( "srcPoll", true, 3, 120 )
+        dstStalled( "dstStalled", 3 ), dstCall( "dstCall", BEATS, 77 ), srcAway( "srcAway", false, 3, 120 ), srcPoll( "srcPoll", true, 3, 120 )
     {
-        dstStalled.clk( clk ); dstStalled.rst_n( rst );
+        for (auto *m : { &dstStalled, &dstCall }) { m->clk( clk ); m->rst_n( rst ); }
         for (auto *m : { &srcAway, &srcPoll }) { m->clk( clk ); m->rst_n( rst ); }
         SC_THREAD( run );
     }
@@ -211,7 +220,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        dstStalled.print(); srcAway.print(); srcPoll.print();
+        dstStalled.print(); dstCall.print(); srcAway.print(); srcPoll.print();
         sc_stop();
     }
 };
@@ -268,7 +277,7 @@ def test_axi4_stream_reset_probe():
         check(run.returncode == 0 and 'probe done' in output, f"reset probe runs to completion (status {run.returncode})")
         records = parseRecords(output)
 
-        for scenario in ['dstStalled', 'srcAway', 'srcPoll']:
+        for scenario in ['dstStalled', 'dstCall', 'srcAway', 'srcPoll']:
             rec = records.get(scenario, {})
             check(rec.get('recv') == IN_ORDER, f"{scenario} delivers all {BEATS} beats once and in order ({rec})")
             times = rec.get('times', [])
@@ -289,6 +298,13 @@ def test_axi4_stream_reset_probe():
         check(rec.get('vldInReset') == [1, 1],
               f"dstStalled: the dst BFM keeps TVALID high on both edges of a mid-run reset "
               f"(TVALID on the edges in reset: {rec.get('vldInReset')})")
+        rec = records.get('dstCall', {})
+        check(rec.get('vldInReset') == [0, 0],
+              f"dstCall: a call made in reset drives no TVALID on an edge in reset "
+              f"(TVALID on the edges in reset: {rec.get('vldInReset')})")
+        check(rec.get('times', [])[1:2] == [110],
+              f"dstCall: the beat sent in reset transfers on the edge after the first edge out of it "
+              f"(times={rec.get('times')})")
         if FAILURES:
             print(output)
     finally:

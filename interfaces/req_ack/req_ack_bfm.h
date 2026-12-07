@@ -146,6 +146,7 @@ public:
             DATA_T data;
             if_p->reqReceive(data);
             m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
             hdl_if_p->req = true;
             hdl_if_p->data = data.sc_pack();
             sc_time sampled;

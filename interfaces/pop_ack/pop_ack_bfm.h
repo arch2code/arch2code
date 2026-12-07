@@ -142,6 +142,7 @@ public:
         while (true) {
             if_p->popReceive();
             m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
             hdl_if_p->pop = true;
             sc_time sampled;
             const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);

@@ -218,6 +218,7 @@ public:
                 wait(m_offer);
             }
             m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
             hdl_if_p->tvalid = 1;
             hdl_if_p->tdata = tinfo.tdata.sc_pack();
             hdl_if_p->tstrb = tinfo.tstrb.sc_pack();

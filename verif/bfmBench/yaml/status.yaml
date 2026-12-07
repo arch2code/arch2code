@@ -4,7 +4,7 @@
 # Plan: interfaces/status/status_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     ST_LANE_A: { value: 0, desc: "Lane A, 37-bit value; carries the oracle and misuse faults" }

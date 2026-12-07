@@ -5,7 +5,7 @@
 # later, as +ack_mode says. Plan: interfaces/notify_ack/notify_ack_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     NA_LANE_A: { value: 0, desc: "Lane A" }

@@ -23,8 +23,8 @@ import bfmBench_axi4StreamBench.base;
 #ifdef VERILATOR
 #include "verilated_vcd_c.h"
 #endif
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 import bfmBench_axi4Stream;
 using namespace bfmBench_axi4Stream_ns;
 #include "axi4_stream_bfm.h"

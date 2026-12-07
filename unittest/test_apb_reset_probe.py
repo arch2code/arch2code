@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The apb src BFM answers no transfer a reset abandoned (G9).
+"""The apb src BFM answers no transfer a reset abandoned, and the dst BFM
+raises no psel in reset (G9).
 
 The probe drives the src BFM's hdl_if pins from a SystemC thread that stands
 in for an RTL APB requester. It reads addresses 0 to 7 back to back, drops
@@ -32,6 +33,15 @@ the HDL makes after the reset, the HDL to get the answer to each of its own
 reads, never the abandoned one's, no edge out of reset with pready high
 outside an access phase, no edge in reset with pready high, and no BFM
 contract report.
+
+dstCall puts a model requester behind the dst BFM. It reads address 0, then
+makes its read of address 1 at 77 ns, inside the reset, and reads 2 to 7
+after. The HDL completer answers each read with no wait state and records
+psel on each edge in reset. No transfer is on the pins when the reset
+asserts, so the BFM holds the call and drives psel only from one step after
+the first edge out of reset. The probe expects psel low on both edges in
+reset, the model to get each read's answer in order, and no BFM contract
+report.
 """
 
 import os
@@ -75,6 +85,7 @@ struct wordSt {
 
 using hdlT = apb_hdl_if<sc_bv<32>, sc_bv<32>>;
 using srcBfmT = apb_src_bfm<wordSt, wordSt, sc_bv<32>, sc_bv<32>>;
+using dstBfmT = apb_dst_bfm<wordSt, wordSt, sc_bv<32>, sc_bv<32>>;
 
 constexpr int BEATS = 8;
 
@@ -152,6 +163,53 @@ SC_MODULE( srcReset )
     void print() { std::printf( "rec %s times=%s recv=%s rdata=%s readyIdle=%s readyInReset=%s\\n", name(), join( times ).c_str(), join( recv ).c_str(), join( rdatas ).c_str(), join( readyIdle ).c_str(), join( readyInReset ).c_str() ); }
 };
 
+// A model requester behind a dst BFM, reading address 0, then 1 to 7 from
+// 77 ns. The HDL completer raises pready with the answer at the setup edge,
+// so each access phase completes on its first edge.
+SC_MODULE( dstCall )
+{
+    sc_in<bool> clk, rst_n;
+    apb_channel<wordSt, wordSt> ch;
+    sc_port<apb_out_if<wordSt, wordSt>> out;
+    hdlT hdl;
+    dstBfmT bfm;
+    std::vector<std::uint64_t> times, got, selInReset;
+
+    SC_HAS_PROCESS( dstCall );
+    dstCall( sc_module_name n ) : sc_module( n ), ch( "ch", "tb" ), out( "out" ), bfm( "bfm" )
+    {
+        out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( hdlThread );
+    }
+    void model()
+    {
+        for (int i = 0; i < BEATS; i++) {
+            if (i == 1) { wait( sc_time( 77, SC_NS ) - sc_time_stamp() ); }
+            wordSt addr, data;
+            addr.w = i;
+            out->request( false, addr, data );
+            got.push_back( data.w );
+        }
+    }
+    void hdlThread()
+    {
+        hdl.pready = 0;
+        while (true) {
+            wait( clk.posedge_event() );
+            if (!rst_n) {
+                if (nowNs() > 30) { selInReset.push_back( hdl.psel.read() ); }
+                hdl.pready = 0;
+                continue;
+            }
+            if (hdl.psel && hdl.penable && hdl.pready) { times.push_back( nowNs() ); }
+            const bool setup = hdl.psel && !hdl.penable;
+            hdl.pready = setup;
+            if (setup) { sc_bv<32> d; d = hdl.paddr.read().to_uint64() + 1000; hdl.prdata = d; }
+        }
+    }
+    void print() { std::printf( "rec %s times=%s got=%s selInReset=%s\\n", name(), join( times ).c_str(), join( got ).c_str(), join( selInReset ).c_str() ); }
+};
+
 SC_MODULE( probe )
 {
     sc_clock clk;
@@ -159,14 +217,16 @@ SC_MODULE( probe )
     sc_signal<bool> rstMid;
     sc_signal<bool> rstEdge;
     srcReset srcAway, srcNone, srcOther, srcEarly, srcMidReset, srcEdgeReset;
+    dstCall dstCallMid;
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ), srcAway( "srcAway", SAME ), srcNone( "srcNone", NONE ),
         srcOther( "srcOther", OTHER ), srcEarly( "srcEarly", SAME, 85 ), srcMidReset( "srcMidReset", SAME, 83 ),
-        srcEdgeReset( "srcEdgeReset", SAME, 0 )
+        srcEdgeReset( "srcEdgeReset", SAME, 0 ), dstCallMid( "dstCallMid" )
     {
         for (srcReset *s : { &srcAway, &srcNone, &srcOther, &srcEarly }) { s->clk( clk ); s->rst_n( rst ); }
+        dstCallMid.clk( clk ); dstCallMid.rst_n( rst );
         srcMidReset.clk( clk ); srcMidReset.rst_n( rstMid );
         srcEdgeReset.clk( clk ); srcEdgeReset.rst_n( rstEdge );
         SC_THREAD( run ); SC_THREAD( runMid ); SC_THREAD( runEdge );
@@ -210,7 +270,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        srcAway.print(); srcNone.print(); srcOther.print(); srcEarly.print(); srcMidReset.print(); srcEdgeReset.print();
+        srcAway.print(); srcNone.print(); srcOther.print(); srcEarly.print(); srcMidReset.print(); srcEdgeReset.print(); dstCallMid.print();
         sc_stop();
     }
 };
@@ -274,6 +334,17 @@ def main():
                           f"{scenario}: no edge in reset has pready high (edges: {rec.get('readyInReset')})")
                     check(bfmLines(output, scenario) == [],
                           f"{scenario}: logs no BFM contract report (got {bfmLines(output, scenario)})")
+                rec = records.get('dstCallMid', {})
+                want = [1000 + i for i in range(BEATS)]
+                check(rec.get('got') == want, f"dstCallMid: the model gets rdata {want} (got {rec.get('got')})")
+                check(rec.get('selInReset') == [0, 0],
+                      f"dstCallMid: a call made in reset drives no psel on an edge in reset "
+                      f"(psel on the edges in reset: {rec.get('selInReset')})")
+                times = rec.get('times', [])
+                check(len(times) == BEATS and not any(t in RESET_EDGES for t in times),
+                      f"dstCallMid: the HDL completes {BEATS} reads, none on an edge in reset (times={times})")
+                check(bfmLines(output, 'dstCallMid') == [],
+                      f"dstCallMid: logs no BFM contract report (got {bfmLines(output, 'dstCallMid')})")
                 if not all(check.passed):
                     print(output)
     finally:

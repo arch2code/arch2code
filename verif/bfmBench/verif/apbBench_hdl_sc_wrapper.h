@@ -23,8 +23,8 @@ import bfmBench_apbBench.base;
 #ifdef VERILATOR
 #include "verilated_vcd_c.h"
 #endif
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 import bfmBench_apb;
 using namespace bfmBench_apb_ns;
 #include "apb_bfm.h"

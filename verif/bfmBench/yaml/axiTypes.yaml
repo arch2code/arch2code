@@ -4,7 +4,7 @@
 # ID and every USER sideband.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     AX_LANE_A: { value: 0, desc: "Lane A, 32-bit address and data; ID and USER unbound" }

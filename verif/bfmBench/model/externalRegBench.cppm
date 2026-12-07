@@ -14,7 +14,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_externalRegBench.block;
 import bfmBench_externalRegBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_externalRegSnd.base;
 import bfmBench_externalRegRcv.base;
 // GENERATED_CODE_END
@@ -22,7 +22,7 @@ import bfmBench_externalRegRcv.base;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(externalRegBench), public blockBase, public externalRegBenchBase
 {
 private:

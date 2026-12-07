@@ -1,0 +1,32 @@
+# What every BFM bench shares: the bench types, the done report interface,
+# and the shared model and RTL code in model/ and rtl/. Each bench opens this
+# project through its projectFiles and so compiles none of another bench's
+# blocks. It has no blocks and no topInstance, so it builds nothing alone;
+# run make gen here after editing yaml/bfmBenchTypes.yaml.
+
+yamlFormat: 2
+projectName: bfmBenchCommon
+
+projectFiles:
+    - ../yaml/bfmBenchTypes.yaml
+
+dirs:
+    root: ..
+
+instanceGroups:
+    top:
+        varType: inst_top
+        enumPrefix: INST_TOP_
+
+addressObjects:
+    memories:
+        alignment: memsize
+        sizeRoundUpPowerOf2: true
+        sortDescending: true
+    registers:
+        alignment: 8
+        sortDescending: true
+
+fileGeneration:
+    layout: hierarchical
+    fileCopyrightStatement: "copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE"

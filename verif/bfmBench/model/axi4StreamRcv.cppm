@@ -16,7 +16,7 @@ module;
 export module bfmBench_axi4StreamRcv.block;
 import bfmBench_axi4StreamRcv.base;
 import bfmBench_axi4Stream;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 import bfmBench_axi4Stream;
@@ -26,7 +26,7 @@ import bfmBench_axi4Stream;
 #include "axi4StreamLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
 using namespace bfmBench_axi4Stream_ns;
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(axi4StreamRcv), public blockBase, public axi4StreamRcvBase
 {
 private:

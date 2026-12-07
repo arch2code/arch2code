@@ -649,8 +649,10 @@ doc-hash :
 # this rule. Each project's own clean:: reaches the sub-projects it composes.
 EXAMPLE_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,\
 	$(wildcard examples/*/include/make/shared.mk examples/*/*/include/make/shared.mk))
-# The BFM test benches. They stay out of PIPELINE_TARGETS; bfm-bench runs them.
+# The BFM test benches and the project they share. They stay out of
+# PIPELINE_TARGETS; bfm-bench runs the benches, the projects with a regression.
 VERIF_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,$(wildcard verif/*/include/make/shared.mk))
+VERIF_BENCH_DIRS = $(patsubst %/rundir/,%,$(dir $(wildcard verif/*/rundir/regr_*.json)))
 
 # This should remove all generated files. The db removals and the arch/
 # systemVerilog recursions below cover the legacy-layout examples that own no
@@ -706,7 +708,7 @@ newmodule-all:
 # rundir. Pass launcher options in REGR_USER_OPTS, for example
 # REGR_USER_OPTS="--labels function" to run the function rows only.
 bfm-bench:
-	for d in $(VERIF_PROJECT_DIRS); do \
+	for d in $(VERIF_BENCH_DIRS); do \
 		$(MAKE) -C $$d/rundir regr || exit $$?; \
 	done
 

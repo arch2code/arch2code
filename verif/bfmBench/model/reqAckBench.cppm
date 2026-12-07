@@ -14,7 +14,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_reqAckBench.block;
 import bfmBench_reqAckBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_reqAckSnd.base;
 import bfmBench_reqAckRelay.base;
 import bfmBench_reqAckRcv.base;
@@ -24,7 +24,7 @@ import bfmBench_reqAckEnds.base;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(reqAckBench), public blockBase, public reqAckBenchBase
 {
 private:

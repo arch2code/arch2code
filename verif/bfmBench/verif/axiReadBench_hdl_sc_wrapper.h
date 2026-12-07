@@ -23,8 +23,8 @@ import bfmBench_axiReadBench.base;
 #ifdef VERILATOR
 #include "verilated_vcd_c.h"
 #endif
-import bfmBench_bfmBenchTypes;
-using namespace bfmBench_bfmBenchTypes_ns;
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 import bfmBench_axiTypes;
 using namespace bfmBench_axiTypes_ns;
 #include "axi_read_bfm.h"

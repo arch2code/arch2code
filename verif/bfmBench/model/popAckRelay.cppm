@@ -14,7 +14,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_popAckRelay.block;
 import bfmBench_popAckRelay.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 import bfmBench_popAck;
@@ -23,7 +23,7 @@ import bfmBench_popAck;
 #include "bfmBenchShared.h"
 #include "ackLanes.h"
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 export SC_MODULE(popAckRelay), public blockBase, public popAckRelayBase
 {
 private:

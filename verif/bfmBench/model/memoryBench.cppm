@@ -14,7 +14,7 @@ module;
 // GENERATED_CODE_BEGIN --template=moduleExport
 export module bfmBench_memoryBench.block;
 import bfmBench_memoryBench.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 import bfmBench_memory;
 import bfmBench_memorySnd.base;
 import bfmBench_memoryRcv.base;
@@ -23,7 +23,7 @@ import bfmBench_memoryRcv.base;
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=classDecl
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 using namespace bfmBench_memory_ns;
 export SC_MODULE(memoryBench), public blockBase, public memoryBenchBase
 {

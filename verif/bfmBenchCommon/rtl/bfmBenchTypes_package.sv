@@ -1,6 +1,6 @@
 
 // copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
-// GENERATED_CODE_PARAM --project=bfmBench --context=../yaml/bfmBenchTypes.yaml
+// GENERATED_CODE_PARAM --project=bfmBenchCommon --context=../yaml/bfmBenchTypes.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package bfmBenchTypes_package;
 localparam int unsigned BENCH_N_DEFAULT = 32'h0000_0100;  // Transfers per lane when +n= is not given

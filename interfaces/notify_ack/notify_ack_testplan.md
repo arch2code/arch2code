@@ -38,9 +38,15 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Functio
 | R13 | Misuse | P5 | Lane B ack interlocked with lane C notify (`+bad_comb`, `+sc_pair`): the break names lane C's BFM | T3, T5 | `r13_comb` |
 | G15 | Oracle | P7 | Lane A sender raises notify in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | N1 | Lane B: a skipped event, an extra one, one idle clock, one idle clock too few, a withheld done report | skip and extra in T0, T1, T3, T4; idle, early and nodone in T4 | `g17_skip`, `g17_extra`, `g17_idle`, `g17_early`, `g17_nodone` |
-| G9 | Function | P7 | Reset with an event outstanding: stalled behind the dst BFM, and inside a model call on the src BFM with the receiver away or polling; after that reset the HDL raises notify again or not at all | unit test | `unittest/test_notify_ack_reset_probe.py`, which runs the probe in `unittest/test_push_ack_reset_probe.py` |
+| G9 | Function | P7 | Reset with an event outstanding: stalled behind the dst BFM, made by the model in reset behind the dst BFM, and inside a model call on the src BFM with the receiver away or polling; after that reset the HDL raises notify again or not at all | unit test | `unittest/test_notify_ack_reset_probe.py`, which runs the probe in `unittest/test_push_ack_reset_probe.py` |
 
 A skipped event cannot be told from a late one, so in `g17_skip` in T0, T1 and T3 the receivers wait for event 256 until the time limit. The row pins the two senders' done reports and the absence of the receivers' reports, which places the hang. The RTL receivers in T4 report the missing event by its clock.
+
+## BFM defects
+
+- Fixed: the dst BFM waited for reset only at start-up, so a notify the model raised during a later reset went on the pins at once, with `notify` high in that reset. At its drive point the BFM now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`, used in `notify_ack_bfm.h`). dstCall in `unittest/test_notify_ack_reset_probe.py` failed before the fix, with `notify` high at 90 ns, and passes after it.
+
+As P7 of the push_ack plan states, an event already on the pins when a reset asserts keeps `notify` high until the HDL takes it.
 
 ## Departures from the proposal
 

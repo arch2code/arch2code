@@ -8,11 +8,11 @@
 // send returns where its BFM may return it. rtl/bfmBenchShared.svh is the
 // same generator and options in SystemVerilog; the plusargs are listed there.
 // Include after the module's imports, with bfmBenchSys.h in the global
-// fragment; the module imports bfmBench_bfmBenchTypes.
+// fragment; the module imports bfmBenchCommon_bfmBenchTypes.
 
 namespace bfmBench {
 
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 
 // splitmix64's finaliser.
 inline uint64_t mix(uint64_t x)

@@ -4,7 +4,7 @@
 # interfaces/memory/memory_testplan.md.
 
 include:
-    - bfmBenchTypes.yaml
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
 
 constants:
     ME_LANE_A: { value: 0, desc: "Lane A, 37-bit words; carries the oracle and misuse faults" }

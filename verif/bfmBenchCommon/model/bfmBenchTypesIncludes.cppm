@@ -1,5 +1,5 @@
 
-// GENERATED_CODE_PARAM --project=bfmBench --context=../yaml/bfmBenchTypes.yaml --mode=module
+// GENERATED_CODE_PARAM --project=bfmBenchCommon --context=../yaml/bfmBenchTypes.yaml --mode=module
 // copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
 
 // GENERATED_CODE_BEGIN --template=moduleScaffold --section=moduleHeader
@@ -10,23 +10,23 @@ module;
 #include "bitTwiddling.h"
 #include "q_assert.h"
 
-export module bfmBench_bfmBenchTypes;
+export module bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=headers
 
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=includes --section=constants
-export namespace bfmBench_bfmBenchTypes_ns {
+export namespace bfmBenchCommon_bfmBenchTypes_ns {
 //constants
 inline constexpr uint32_t BENCH_N_DEFAULT = 256;  // Transfers per lane when +n= is not given
 inline constexpr uint32_t BENCH_FIRST_CLOCK = 1;  // Clock count of the first edge out of reset that can transfer
 inline constexpr uint32_t BENCH_LONG_CLOCKS = 16;  // Length of the long gap and the long stall patterns, in clocks
 inline constexpr uint32_t BENCH_DRAIN_NS = 500;  // Time the voter waits after the last done report, so a beat past the n-th still reaches its receiver
 
-} // namespace bfmBench_bfmBenchTypes_ns
+} // namespace bfmBenchCommon_bfmBenchTypes_ns
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=includes --section=types
-export namespace bfmBench_bfmBenchTypes_ns {
+export namespace bfmBenchCommon_bfmBenchTypes_ns {
 // types
 typedef uint8_t benchBit1T; // [1] 1-bit payload field
 typedef uint8_t benchBit2T; // [2] 2-bit payload field
@@ -34,16 +34,16 @@ typedef uint64_t benchBit37T; // [37] 37-bit payload field, wider than a 32-bit 
 typedef uint64_t benchBit64T; // [64] 64-bit payload field, and the generator seed
 typedef uint32_t benchCountT; // [32] Transfer index, clock count or pattern length in the bench RTL
 
-} // namespace bfmBench_bfmBenchTypes_ns
+} // namespace bfmBenchCommon_bfmBenchTypes_ns
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=includes --section=enums
-export namespace bfmBench_bfmBenchTypes_ns {
+export namespace bfmBenchCommon_bfmBenchTypes_ns {
 // enums
 
-} // namespace bfmBench_bfmBenchTypes_ns
+} // namespace bfmBenchCommon_bfmBenchTypes_ns
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=structures
-export namespace bfmBench_bfmBenchTypes_ns {
+export namespace bfmBenchCommon_bfmBenchTypes_ns {
 // structures
 struct pay1St {
     benchBit1T d; //1-bit payload
@@ -401,11 +401,11 @@ struct doneSt {
     explicit doneSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
 
 };
-} // namespace bfmBench_bfmBenchTypes_ns
+} // namespace bfmBenchCommon_bfmBenchTypes_ns
 
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=structures --section=testStructsHeader
-export namespace bfmBench_bfmBenchTypes_ns {
+export namespace bfmBenchCommon_bfmBenchTypes_ns {
 inline sc_bv<pay1St::_bitWidth> testRefPack(const pay1St &x);
 inline void testRefUnpack(pay1St &x, const sc_bv<pay1St::_bitWidth> &packed_data);
 inline sc_bv<pay37St::_bitWidth> testRefPack(const pay37St &x);
@@ -472,8 +472,8 @@ inline void testRefUnpack(doneSt &x, const sc_bv<doneSt::_bitWidth> &packed_data
     x.ran = (benchBit1T) packed_data.range(0+1-1, 0).to_uint64();
     x.pass = (benchBit1T) packed_data.range(1+1-1, 1).to_uint64();
 }
-} // namespace bfmBench_bfmBenchTypes_ns
-export namespace bfmBench_bfmBenchTypes_test_ns {
+} // namespace bfmBenchCommon_bfmBenchTypes_ns
+export namespace bfmBenchCommon_bfmBenchTypes_test_ns {
 class test_bfmBenchTypes_structs {
 public:
     static std::string name(void);
@@ -554,12 +554,12 @@ private:
         }
     }
 };
-} // namespace bfmBench_bfmBenchTypes_test_ns
+} // namespace bfmBenchCommon_bfmBenchTypes_test_ns
 
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=structures --section=testStructsCPP
-export namespace bfmBench_bfmBenchTypes_test_ns {
-using namespace bfmBench_bfmBenchTypes_ns;
+export namespace bfmBenchCommon_bfmBenchTypes_test_ns {
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 std::string test_bfmBenchTypes_structs::name(void) { return "test_bfmBenchTypes_structs"; }
 void test_bfmBenchTypes_structs::test(void) {
     std::vector<uint8_t> patterns{0x6a, 0xa6};
@@ -571,6 +571,6 @@ void test_bfmBenchTypes_structs::test(void) {
     roundTrip<pay130St>("pay130St", patterns);
     roundTrip<doneSt>("doneSt", patterns);
 }
-} // namespace bfmBench_bfmBenchTypes_test_ns
+} // namespace bfmBenchCommon_bfmBenchTypes_test_ns
 
 // GENERATED_CODE_END

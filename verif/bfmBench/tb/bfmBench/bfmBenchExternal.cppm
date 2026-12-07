@@ -14,14 +14,14 @@ export module bfmBench.external;
 import a2c.endOfTest;
 import bfmBench.base;
 import bfmBench_benchVoter.base;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
 // A #include here closes the preamble and attaches to THIS module; use it only for
 // headers that name module or Config types.
 // GENERATED_CODE_BEGIN --template=tbExternal --section=header
 
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 
 export class bfmBenchExternal: public sc_module, public bfmBenchInverted {
 

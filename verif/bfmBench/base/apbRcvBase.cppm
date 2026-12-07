@@ -9,9 +9,9 @@ module;
 
 export module bfmBench_apbRcv.base;
 import bfmBench_apb;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 using namespace bfmBench_apb_ns;
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 // GENERATED_CODE_END
 
 // GENERATED_CODE_BEGIN --template=baseClassDecl

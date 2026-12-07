@@ -14,6 +14,9 @@ A second reset asserts while a transfer is outstanding:
 
 - dstStalled: a model pusher behind a dst BFM, its request on the pins and
   the HDL receiver holding ack low across the reset;
+- dstCall: a model pusher behind a dst BFM that makes its second call at
+  77 ns, inside the reset. The BFM holds the call and raises the request only
+  after the first edge out of reset;
 - srcAway: an HDL sender behind a src BFM whose model receiver is away
   across the reset, so the BFM is inside the model's push() when reset
   asserts. The sender raises the same request again after the reset;
@@ -36,7 +39,9 @@ no edge out of reset has ack high without a request, and no edge in reset
 has ack high. Every scenario
 expects the HDL side to see each of its requests transfer once and in
 order, no transfer on an edge in reset, and no BFM contract report. In
-dstStalled the BFM keeps push high in reset, which the probe checks.
+dstStalled the BFM keeps push high in reset, which the probe checks. In
+dstCall no request is on the pins when the reset asserts, so push stays low
+on every edge in reset.
 
 test_notify_ack_reset_probe.py, test_req_ack_reset_probe.py and
 test_pop_ack_reset_probe.py run the same probe on the other _ack types.
@@ -164,7 +169,7 @@ std::string join( const std::vector<std::uint64_t> &v )
 // transfer, with the answer to the request on rdata. It takes `stallAfter`
 // requests, holds ack low from then until the first edge out of the second
 // reset, and acks every request after. In reset ack is low and nothing
-// transfers.
+// transfers. With `callNs` the model makes its second call at that time.
 SC_MODULE( dstReset )
 {
     sc_in<bool> clk, rst_n;
@@ -173,18 +178,22 @@ SC_MODULE( dstReset )
     hdlT hdl;
     dstBfmT bfm;
     int stallAfter;
+    std::uint64_t callNs;
     std::vector<std::uint64_t> times, vals, reqInReset, got;
 
     SC_HAS_PROCESS( dstReset );
-    dstReset( sc_module_name n, int stallAfter_ )
-      : sc_module( n ), ch( "ch", "tb" ), out( "out" ), bfm( "bfm" ), stallAfter( stallAfter_ )
+    dstReset( sc_module_name n, int stallAfter_, std::uint64_t callNs_ = 0 )
+      : sc_module( n ), ch( "ch", "tb" ), out( "out" ), bfm( "bfm" ), stallAfter( stallAfter_ ), callNs( callNs_ )
     {
         out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
     void model()
     {
-        for (int i = 0; i < BEATS; i++) { got.push_back( send( out, i ) ); }
+        for (int i = 0; i < BEATS; i++) {
+            if (i == 1 && callNs) { wait( sc_time( callNs, SC_NS ) - sc_time_stamp() ); }
+            got.push_back( send( out, i ) );
+        }
     }
     void hdlThread()
     {
@@ -293,6 +302,7 @@ SC_MODULE( probe )
     sc_signal<bool> rst;
     sc_signal<bool> rstMid;
     dstReset dstStalled;
+    dstReset dstCall;
     srcReset srcAway;
     srcReset srcEarly;
     srcReset srcMidReset;
@@ -303,12 +313,12 @@ SC_MODULE( probe )
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ),
-        dstStalled( "dstStalled", 3 ), srcAway( "srcAway", false, SAME, 3, 120 ),
+        dstStalled( "dstStalled", 3 ), dstCall( "dstCall", BEATS, 77 ), srcAway( "srcAway", false, SAME, 3, 120 ),
         srcEarly( "srcEarly", false, SAME, 3, 85 ), srcMidReset( "srcMidReset", false, SAME, 3, 83 ),
         srcPoll( "srcPoll", true, SAME, 3, 120 ), srcNone( "srcNone", false, NONE, 3, 120 ),
         srcOther( "srcOther", false, OTHER, 3, 120 )
     {
-        dstStalled.clk( clk ); dstStalled.rst_n( rst );
+        for (dstReset *d : { &dstStalled, &dstCall }) { d->clk( clk ); d->rst_n( rst ); }
         for (srcReset *s : { &srcAway, &srcEarly, &srcPoll, &srcNone, &srcOther }) { s->clk( clk ); s->rst_n( rst ); }
         srcMidReset.clk( clk ); srcMidReset.rst_n( rstMid );
         SC_THREAD( run ); SC_THREAD( runMid );
@@ -328,7 +338,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        dstStalled.print(); srcAway.print(); srcEarly.print(); srcMidReset.print(); srcPoll.print(); srcNone.print(); srcOther.print();
+        dstStalled.print(); dstCall.print(); srcAway.print(); srcEarly.print(); srcMidReset.print(); srcPoll.print(); srcNone.print(); srcOther.print();
         sc_stop();
     }
 };
@@ -449,6 +459,16 @@ def runAckProbe(kind, src, scenarios, check):
               f"dstStalled: the dst BFM keeps {kind} high on both edges of a mid-run reset "
               f"({kind} on the edges in reset: {rec.get('reqInReset')})")
 
+        # A call made in reset waits for the first edge out of it, as the
+        # boot reset's does.
+        rec = records.get('dstCall', {})
+        check(rec.get('reqInReset') == [0, 0],
+              f"dstCall: a call made in reset drives no {kind} on an edge in reset "
+              f"({kind} on the edges in reset: {rec.get('reqInReset')})")
+        check(rec.get('times', [])[1:2] == [120],
+              f"dstCall: the request called in reset transfers at 120 ns, the registered ack's clock after the "
+              f"first edge out of reset (times={rec.get('times')})")
+
         # The src BFM is inside the model's call when reset asserts, so the
         # request stays offered to the model across the reset.
         rec = records.get('srcPoll', {})
@@ -484,4 +504,4 @@ def main(kind, src, scenarios):
 
 
 if __name__ == '__main__':
-    main('push', PROBE_SRC, ['dstStalled', 'srcAway', 'srcEarly', 'srcMidReset', 'srcPoll', 'srcNone', 'srcOther'])
+    main('push', PROBE_SRC, ['dstStalled', 'dstCall', 'srcAway', 'srcEarly', 'srcMidReset', 'srcPoll', 'srcNone', 'srcOther'])

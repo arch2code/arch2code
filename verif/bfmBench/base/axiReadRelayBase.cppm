@@ -8,9 +8,9 @@ module;
 
 export module bfmBench_axiReadRelay.base;
 import bfmBench_axiTypes;
-import bfmBench_bfmBenchTypes;
+import bfmBenchCommon_bfmBenchTypes;
 using namespace bfmBench_axiTypes_ns;
-using namespace bfmBench_bfmBenchTypes_ns;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
 // GENERATED_CODE_END
 
 // GENERATED_CODE_BEGIN --template=baseClassDecl
