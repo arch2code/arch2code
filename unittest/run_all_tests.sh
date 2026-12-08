@@ -650,6 +650,12 @@ python3 test_memory_dp_ports_sim.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: memory models with a parameter-sized address struct"
+echo "------------------------------------------------------------------------"
+python3 test_memory_param_addr.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: memory_dp lint"
 echo "------------------------------------------------------------------------"
 python3 test_memory_dp_lint.py || FAILED=1
