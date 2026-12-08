@@ -7,9 +7,14 @@
     "build": {
         "command": "make -j8 USE_UVM=1 USE_VCS=1 UVM_TOP=rdyVldRelay uvm_snapshots",
         "command+": [
-            "UVM_TOPOLOGIES+=rdyVldRelay:model,rtl,both"
+            "UVM_TOPOLOGIES+=rdyVldRelay:model,rtl,both",
+            "UVM_TOPOLOGIES+=pushAckRelay:model,rtl,both",
+            "UVM_TOPOLOGIES+=axi4StreamRelay:model,rtl,both",
+            "UVM_TOPOLOGIES+=notifyAckRelay:model,rtl,both",
+            "UVM_TOPOLOGIES+=reqAckRelay:model,rtl,both",
+            "UVM_TOPOLOGIES+=popAckRelay:model,rtl,both"
         ],
-        "timeout": 3600
+        "timeout": 5400
     },
     "run": {
         "command": "/usr/bin/time -f CPU_TIME_USER=%U ../../../dutRun.py build/run",
@@ -58,6 +63,130 @@
                         "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test"
                     }
                 }
+            },
+            "pushAckRelay": {
+                "command+": "pushAckRelay_uvm",
+                "args+": "--uvmTop pushAckRelay +bench=push_ack +no_rate",
+                "labels+": [
+                    "pushAckRelay"
+                ],
+                "test_group": {
+                    "pushAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_smoke_test"
+                    },
+                    "pushAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "pushAckRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_rt_test"
+                    },
+                    "pushAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_fail_test"
+                    },
+                    "pushAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_sb_fault_test"
+                    }
+                }
+            },
+            "axi4StreamRelay": {
+                "command+": "axi4StreamRelay_uvm",
+                "args+": "--uvmTop axi4StreamRelay +bench=axi4_stream +no_rate",
+                "labels+": [
+                    "axi4StreamRelay"
+                ],
+                "test_group": {
+                    "axi4StreamRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_smoke_test"
+                    },
+                    "axi4StreamRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "axi4StreamRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_rt_test"
+                    },
+                    "axi4StreamRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_fail_test"
+                    },
+                    "axi4StreamRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_sb_fault_test"
+                    },
+                    "axi4StreamRelay_rt_fire_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_rt_fire_test"
+                    }
+                }
+            },
+            "notifyAckRelay": {
+                "command+": "notifyAckRelay_uvm",
+                "args+": "--uvmTop notifyAckRelay +bench=notify_ack +no_rate",
+                "labels+": [
+                    "notifyAckRelay"
+                ],
+                "test_group": {
+                    "notifyAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_smoke_test"
+                    },
+                    "notifyAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "notifyAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_fail_test"
+                    },
+                    "notifyAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_sb_fault_test"
+                    }
+                }
+            },
+            "reqAckRelay": {
+                "command+": "reqAckRelay_uvm",
+                "args+": "--uvmTop reqAckRelay +bench=req_ack +no_rate",
+                "labels+": [
+                    "reqAckRelay"
+                ],
+                "test_group": {
+                    "reqAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_smoke_test"
+                    },
+                    "reqAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "reqAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_fail_test"
+                    },
+                    "reqAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_sb_fault_test"
+                    }
+                }
+            },
+            "popAckRelay": {
+                "command+": "popAckRelay_uvm",
+                "args+": "--uvmTop popAckRelay +bench=pop_ack +no_rate",
+                "labels+": [
+                    "popAckRelay"
+                ],
+                "test_group": {
+                    "popAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_smoke_test"
+                    },
+                    "popAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "popAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_fail_test"
+                    },
+                    "popAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_sb_fault_test"
+                    }
+                }
             }
         },
         "rtl_dut": {
@@ -93,6 +222,133 @@
                         "args+": "+UVM_TESTNAME=rdyVldRelay_rt_fire_test"
                     }
                 }
+            },
+            "pushAckRelay": {
+                "command+": "pushAckRelay_uvm",
+                "args+": "--uvmTop pushAckRelay +bench=push_ack +no_rate",
+                "labels+": [
+                    "pushAckRelay"
+                ],
+                "test_group": {
+                    "pushAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_smoke_test"
+                    },
+                    "pushAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "pushAckRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_rt_test"
+                    },
+                    "pushAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_fail_test"
+                    },
+                    "pushAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_sb_fault_test"
+                    },
+                    "pushAckRelay_rt_fire_test": {
+                        "args+": "+UVM_TESTNAME=pushAckRelay_rt_fire_test"
+                    }
+                }
+            },
+            "axi4StreamRelay": {
+                "command+": "axi4StreamRelay_uvm",
+                "args+": "--uvmTop axi4StreamRelay +bench=axi4_stream +no_rate",
+                "labels+": [
+                    "axi4StreamRelay"
+                ],
+                "test_group": {
+                    "axi4StreamRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_smoke_test"
+                    },
+                    "axi4StreamRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "axi4StreamRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_rt_test"
+                    },
+                    "axi4StreamRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_fail_test"
+                    },
+                    "axi4StreamRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_sb_fault_test"
+                    },
+                    "axi4StreamRelay_rt_fire_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_rt_fire_test"
+                    }
+                }
+            },
+            "notifyAckRelay": {
+                "command+": "notifyAckRelay_uvm",
+                "args+": "--uvmTop notifyAckRelay +bench=notify_ack +no_rate",
+                "labels+": [
+                    "notifyAckRelay"
+                ],
+                "test_group": {
+                    "notifyAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_smoke_test"
+                    },
+                    "notifyAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "notifyAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_fail_test"
+                    },
+                    "notifyAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=notifyAckRelay_sb_fault_test"
+                    }
+                }
+            },
+            "reqAckRelay": {
+                "command+": "reqAckRelay_uvm",
+                "args+": "--uvmTop reqAckRelay +bench=req_ack +no_rate",
+                "labels+": [
+                    "reqAckRelay"
+                ],
+                "test_group": {
+                    "reqAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_smoke_test"
+                    },
+                    "reqAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "reqAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_fail_test"
+                    },
+                    "reqAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=reqAckRelay_sb_fault_test"
+                    }
+                }
+            },
+            "popAckRelay": {
+                "command+": "popAckRelay_uvm",
+                "args+": "--uvmTop popAckRelay +bench=pop_ack +no_rate",
+                "labels+": [
+                    "popAckRelay"
+                ],
+                "test_group": {
+                    "popAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_smoke_test"
+                    },
+                    "popAckRelay_random_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_random_test",
+                        "count": 3,
+                        "seed": "random"
+                    },
+                    "popAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_fail_test"
+                    },
+                    "popAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_sb_fault_test"
+                    }
+                }
             }
         },
         "both_dut": {
@@ -126,15 +382,64 @@
                         "args+": "+UVM_TESTNAME=rdyVldRelay_model_mismatch_test"
                     }
                 }
+            },
+            "axi4StreamRelay": {
+                "command+": "axi4StreamRelay_uvm",
+                "args+": "--uvmTop axi4StreamRelay +bench=axi4_stream +no_rate",
+                "labels+": [
+                    "axi4StreamRelay"
+                ],
+                "test_group": {
+                    "axi4StreamRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_smoke_test"
+                    },
+                    "axi4StreamRelay_rt_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_rt_test"
+                    },
+                    "axi4StreamRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_fail_test"
+                    },
+                    "axi4StreamRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_sb_fault_test"
+                    },
+                    "axi4StreamRelay_rt_fire_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_rt_fire_test"
+                    },
+                    "axi4StreamRelay_model_mismatch_test": {
+                        "args+": "+UVM_TESTNAME=axi4StreamRelay_model_mismatch_test"
+                    }
+                }
+            },
+            "popAckRelay": {
+                "command+": "popAckRelay_uvm",
+                "args+": "--uvmTop popAckRelay +bench=pop_ack +no_rate",
+                "labels+": [
+                    "popAckRelay"
+                ],
+                "test_group": {
+                    "popAckRelay_smoke_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_smoke_test"
+                    },
+                    "popAckRelay_fail_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_fail_test"
+                    },
+                    "popAckRelay_sb_fault_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_sb_fault_test"
+                    },
+                    "popAckRelay_model_mismatch_test": {
+                        "args+": "+UVM_TESTNAME=popAckRelay_model_mismatch_test"
+                    }
+                }
             }
         },
         "seed_repro": {
-            "command": "../../../seedRepro.py ../../../dutRun.py build/run rdyVldRelay_uvm",
+            "command": "../../../seedRepro.py ../../../dutRun.py build/run",
             "timeout": 1800,
             "labels+": [
                 "seed"
             ],
             "rdyVldRelay": {
+                "command+": "rdyVldRelay_uvm",
                 "args+": "--uvmTop rdyVldRelay +bench=rdy_vld +no_rate",
                 "labels+": [
                     "rdyVldRelay"
@@ -146,6 +451,91 @@
                     },
                     "rdyVldRelay_random_test_rtl": {
                         "args+": "--uvmDut rtl +UVM_TESTNAME=rdyVldRelay_random_test",
+                        "seed": "random"
+                    }
+                }
+            },
+            "pushAckRelay": {
+                "command+": "pushAckRelay_uvm",
+                "args+": "--uvmTop pushAckRelay +bench=push_ack +no_rate",
+                "labels+": [
+                    "pushAckRelay"
+                ],
+                "test_group": {
+                    "pushAckRelay_random_test_model": {
+                        "args+": "--uvmDut model +UVM_TESTNAME=pushAckRelay_random_test",
+                        "seed": "random"
+                    },
+                    "pushAckRelay_random_test_rtl": {
+                        "args+": "--uvmDut rtl +UVM_TESTNAME=pushAckRelay_random_test",
+                        "seed": "random"
+                    }
+                }
+            },
+            "axi4StreamRelay": {
+                "command+": "axi4StreamRelay_uvm",
+                "args+": "--uvmTop axi4StreamRelay +bench=axi4_stream +no_rate",
+                "labels+": [
+                    "axi4StreamRelay"
+                ],
+                "test_group": {
+                    "axi4StreamRelay_random_test_model": {
+                        "args+": "--uvmDut model +UVM_TESTNAME=axi4StreamRelay_random_test",
+                        "seed": "random"
+                    },
+                    "axi4StreamRelay_random_test_rtl": {
+                        "args+": "--uvmDut rtl +UVM_TESTNAME=axi4StreamRelay_random_test",
+                        "seed": "random"
+                    }
+                }
+            },
+            "notifyAckRelay": {
+                "command+": "notifyAckRelay_uvm",
+                "args+": "--uvmTop notifyAckRelay +bench=notify_ack +no_rate",
+                "labels+": [
+                    "notifyAckRelay"
+                ],
+                "test_group": {
+                    "notifyAckRelay_random_test_model": {
+                        "args+": "--uvmDut model +UVM_TESTNAME=notifyAckRelay_random_test",
+                        "seed": "random"
+                    },
+                    "notifyAckRelay_random_test_rtl": {
+                        "args+": "--uvmDut rtl +UVM_TESTNAME=notifyAckRelay_random_test",
+                        "seed": "random"
+                    }
+                }
+            },
+            "reqAckRelay": {
+                "command+": "reqAckRelay_uvm",
+                "args+": "--uvmTop reqAckRelay +bench=req_ack +no_rate",
+                "labels+": [
+                    "reqAckRelay"
+                ],
+                "test_group": {
+                    "reqAckRelay_random_test_model": {
+                        "args+": "--uvmDut model +UVM_TESTNAME=reqAckRelay_random_test",
+                        "seed": "random"
+                    },
+                    "reqAckRelay_random_test_rtl": {
+                        "args+": "--uvmDut rtl +UVM_TESTNAME=reqAckRelay_random_test",
+                        "seed": "random"
+                    }
+                }
+            },
+            "popAckRelay": {
+                "command+": "popAckRelay_uvm",
+                "args+": "--uvmTop popAckRelay +bench=pop_ack +no_rate",
+                "labels+": [
+                    "popAckRelay"
+                ],
+                "test_group": {
+                    "popAckRelay_random_test_model": {
+                        "args+": "--uvmDut model +UVM_TESTNAME=popAckRelay_random_test",
+                        "seed": "random"
+                    },
+                    "popAckRelay_random_test_rtl": {
+                        "args+": "--uvmDut rtl +UVM_TESTNAME=popAckRelay_random_test",
                         "seed": "random"
                     }
                 }

@@ -1124,6 +1124,12 @@ python3 test_regr_launcher_expect.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a step that times out leaves none of its processes behind"
+echo "------------------------------------------------------------------------"
+python3 test_regr_launcher_timeout.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: combo-source diagnostics (missing/empty combo sources)"
 echo "------------------------------------------------------------------------"
 python3 test_error_combo_sources.py || FAILED=1

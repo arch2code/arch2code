@@ -37,6 +37,16 @@ blocks:
     pushAckRelay:
         desc: "Two-entry stage per lane; input ack follows the fill level, the relay's own pattern and +ack_mode"
         hasVl: true
+        # The UVM rows' DUT (push_ack_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: paPay1If,   direction: dst }
+            inB:   { interface: paPay37If,  direction: dst }
+            inC:   { interface: paPay130If, direction: dst }
+            outA:  { interface: paPay1If,   direction: src }
+            outB:  { interface: paPay37If,  direction: src }
+            outC:  { interface: paPay130If, direction: src }
     pushAckRcv:
         desc: "Plays a seeded ack pattern on each lane in the +ack_mode timing, checks each request, then reports done"
         hasVl: true

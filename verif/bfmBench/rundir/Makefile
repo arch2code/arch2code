@@ -9,7 +9,7 @@ include $(A2C_ROOT)/include/make/a2c-systemc.mk
 
 REGR_JOBS ?= 8
 
-.PHONY : run regr regr-json regr_xcelium regr_vcs regr_uvm_xcelium regr_uvm_vcs
+.PHONY : run regr regr-json regr-json-uvm regr_xcelium regr_vcs regr_uvm_xcelium regr_uvm_vcs
 
 run: $(BIN_DIR)/$(BIN)
 ifndef VL_DUT
@@ -33,6 +33,11 @@ regr_vcs:
 # rows there.
 regr-json:
 	python3 mkregr.py regr_bfmBench.json
+
+# The UVM row and control files are written by mkregr_uvm.py; edit the
+# BLOCKS table there.
+regr-json-uvm:
+	python3 mkregr_uvm.py
 
 # Farm-only: the UVM rows need Xcelium or VCS (SIMULATOR_INTEGRATION.md
 # section 9.7), and neither regr nor the base bfm-bench target runs them.

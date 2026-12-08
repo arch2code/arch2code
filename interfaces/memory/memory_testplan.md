@@ -58,6 +58,10 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 The target is one access per clock. The RTL lanes' exact-clock checks prove it: in T1 and T2 the RTL end makes or takes accesses on clocks 1 to 256.
 
+## UVM rows
+
+No UVM row is built yet, so ME5 and ME8 stay open. memory has fixed timing, so the bench has no relay. ME5 needs a DUT whose model makes accesses on two memory ports in a program order, such as `memorySnd`, and ME8 a DUT that serves accesses, such as `memoryRcv`. Each end block plays or checks the bench's seeded sequence and reports done on a push_ack port (`benchDoneIf`), so its test package must replay the sequence and answer the done report, or a new block without the sequence is needed. That work was not done in this pass.
+
 ## BFM defects
 
 None found.

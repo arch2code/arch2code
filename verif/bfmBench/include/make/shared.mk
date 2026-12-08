@@ -14,6 +14,13 @@ EXTRA_CPP_INCLUDES += -I$(A2C_ROOT)/verif/bfmBenchCommon/model
 # build compiles in only with --assert.
 EXTRA_VERILATOR_OPTS += --assert
 
+# popAckRelay's UVM test package includes bfmBenchShared.svh. Under VCS,
+# VCS_UVM_OTHER_VLOGAN (include/make/a2c-vcs.mk) analyses the test package of
+# each top other than UVM_TOP without rtl.f's +incdir+ entries, so the file is
+# not found. This line puts the directory on the HDL hook as well. Remove it
+# once VCS_UVM_OTHER_VLOGAN passes those entries.
+EXTRA_HDL_INCDIRS += $(A2C_ROOT)/verif/bfmBenchCommon/rtl
+
 -include $(A2C_ROOT)/pro/include/make/a2cPro.mk
 include $(A2C_ROOT)/include/make/a2c-common.mk
 

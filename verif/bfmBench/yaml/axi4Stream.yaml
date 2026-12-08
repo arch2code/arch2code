@@ -65,6 +65,16 @@ blocks:
     axi4StreamRelay:
         desc: "Two-entry stage per lane; input TREADY follows the fill level and the relay's own pattern"
         hasVl: true
+        # The UVM rows' DUT (axi4_stream_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: asData40If,     direction: dst }
+            inB:   { interface: asData64UserIf, direction: dst }
+            inN:   { interface: asData64NbpIf,  direction: dst }
+            outA:  { interface: asData40If,     direction: src }
+            outB:  { interface: asData64UserIf, direction: src }
+            outN:  { interface: asData64NbpIf,  direction: src }
     axi4StreamRcv:
         desc: "Plays a seeded TREADY pattern on each lane, checks each beat, then reports done"
         hasVl: true

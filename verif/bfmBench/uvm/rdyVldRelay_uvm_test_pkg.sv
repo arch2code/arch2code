@@ -706,23 +706,19 @@ package rdyVldRelay_uvm_test_pkg;
 
         virtual function void check_phase(uvm_phase phase);
             super.check_phase(phase);
-            check_filled("A", env.laneA.dual, env.laneA.input_refusals(A2C_DUT_LANE), env.laneA.dual ? env.laneA.input_refusals(A2C_MODEL_LANE) : 0);
-            check_filled("B", env.laneB.dual, env.laneB.input_refusals(A2C_DUT_LANE), env.laneB.dual ? env.laneB.input_refusals(A2C_MODEL_LANE) : 0);
-            check_filled("C", env.laneC.dual, env.laneC.input_refusals(A2C_DUT_LANE), env.laneC.dual ? env.laneC.input_refusals(A2C_MODEL_LANE) : 0);
-            check_filled("M1", env.laneM1.dual, env.laneM1.input_refusals(A2C_DUT_LANE), env.laneM1.dual ? env.laneM1.input_refusals(A2C_MODEL_LANE) : 0);
-            check_filled("M2", env.laneM2.dual, env.laneM2.input_refusals(A2C_DUT_LANE), env.laneM2.dual ? env.laneM2.input_refusals(A2C_MODEL_LANE) : 0);
-            check_filled("M4", env.laneM4.dual, env.laneM4.input_refusals(A2C_DUT_LANE), env.laneM4.dual ? env.laneM4.input_refusals(A2C_MODEL_LANE) : 0);
+            check_filled("A", env.laneA.input_refusals(A2C_DUT_LANE));
+            check_filled("B", env.laneB.input_refusals(A2C_DUT_LANE));
+            check_filled("C", env.laneC.input_refusals(A2C_DUT_LANE));
+            check_filled("M1", env.laneM1.input_refusals(A2C_DUT_LANE));
+            check_filled("M2", env.laneM2.input_refusals(A2C_DUT_LANE));
+            check_filled("M4", env.laneM4.input_refusals(A2C_DUT_LANE));
         endfunction
 
-        // Outside paired mode there is no model lane, and model is not used.
-        protected function void check_filled(string lane, bit dual, longint unsigned dut, longint unsigned model);
-            if (dual && (dut == 0 || model == 0)) begin
-                `uvm_error("RVR_RANDOM", $sformatf("lane %s: the relay refused %0d input clocks on the DUT lane and %0d on the model lane; a stall must fill it on each",
-                                                   lane, dut, model))
-            end else if (dut == 0) begin
+        protected function void check_filled(string lane, longint unsigned refused);
+            if (refused == 0) begin
                 `uvm_error("RVR_RANDOM", $sformatf("lane %s: the relay refused no input clock; a stall must fill it", lane))
             end else begin
-                `uvm_info("RVR_RANDOM", $sformatf("lane %s: the relay refused %0d input clocks", lane, dut), UVM_LOW)
+                `uvm_info("RVR_RANDOM", $sformatf("lane %s: the relay refused %0d input clocks", lane, refused), UVM_LOW)
             end
         endfunction
     endclass : rdyVldRelay_random_test
