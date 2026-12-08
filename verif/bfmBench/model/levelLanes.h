@@ -18,11 +18,18 @@
 //   +sc_late       the raw receiver waits 20 clocks before its first read,
 //                  on a port a BFM serves (RW2)
 //   +sc_raw_sleep  the raw receiver sleeps across one edge after every tenth
-//                  read until it has seen the last value, on a port a BFM
-//                  serves (RW4)
+//                  of its first RAW_SLEEP_READS reads, on a port a BFM serves
+//                  (RW4). Each sleep loses one edge, so the BFM's total is a
+//                  tenth of RAW_SLEEP_READS. RW4's row runs the default
+//                  +n=256 with +gap=alt, so each value is held two clocks and
+//                  the last value comes near read 470. The sleeps end at read
+//                  200, so the total does not hang on the order of the last
+//                  read and the last value.
 // Include after bfmBenchShared.h.
 
 namespace bfmBench {
+
+constexpr uint64_t RAW_SLEEP_READS = 200;
 
 template <class T>
 T levelValue(const config &cfg, unsigned stream, uint64_t k)
@@ -108,7 +115,7 @@ void levelRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, boo
     for (uint64_t reads = 1;; reads++) {
         T v;
         in->read(v);
-        if (sleep && !done && reads % 10 == 0) {
+        if (sleep && reads <= RAW_SLEEP_READS && reads % 10 == 0) {
             wait(clk->posedge_event());
             wait(clk->posedge_event());
         }

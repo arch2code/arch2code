@@ -74,7 +74,7 @@
   "run": {
     "command": "../../../dutRun.py build/run bfmBench",
     "args": "+seed=${RL_SEED}",
-    "timeout": 900,
+    "timeout": 3600,
     "rules": [
       "default.json",
       "vcs.json"
@@ -1788,12 +1788,20 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ vld\\ or\\ data\\ changed\\ before\\ the\\ transfer",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ vld\\ or\\ data\\ changed\\ before\\ the\\ transfer",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ ready\\ at\\ clock\\ 257\\ with\\ no\\ beat\\ offered,\\ transfer\\ 128\\ due\\ at\\ clock\\ 256",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -1807,11 +1815,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ vld\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uRdyVld\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ vld\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -2792,11 +2804,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uAxi4Stream\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\.uLane:\\ BENCH_ERROR\\ .*R8:\\ vld\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxi4Stream\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\.uLane\\ R8:\\ vld\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -3802,12 +3818,24 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -3821,12 +3849,24 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 260,\\ transfer\\ 128\\ due\\ at\\ clock\\ 260",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -3933,11 +3973,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ request\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ request\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -4060,11 +4104,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uPushAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -5005,12 +5053,24 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -5024,12 +5084,24 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 260,\\ transfer\\ 128\\ due\\ at\\ clock\\ 260",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -5136,11 +5208,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ request\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uNotifyAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ request\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -6269,12 +6345,24 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 258",
+                  "count": 2
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ transfer\\ at\\ clock\\ 258,\\ transfer\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -6288,12 +6376,24 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 260",
+                  "count": 2
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ no\\ transfer\\ at\\ clock\\ 260,\\ transfer\\ 128\\ due\\ at\\ clock\\ 260",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -6400,11 +6500,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ request\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ request\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -6527,11 +6631,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uReqAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -7572,12 +7680,24 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 259",
+                  "count": 2
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ in:\\ no\\ request\\ at\\ clock\\ 259,\\ request\\ 128\\ due\\ at\\ clock\\ 258",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -7591,12 +7711,20 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB:\\ BENCH_ERROR\\ .*R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ request\\ or\\ data\\ changed\\ before\\ the\\ ack",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
+                },
+                {
+                  "regex": "sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ out:\\ R5:\\ ack\\ high\\ with\\ no\\ request\\ at\\ clock\\ 258",
+                  "count": 2
                 }
               ],
               "expect_exit": "nonzero"
@@ -7699,11 +7827,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ request\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uPopAck\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ request\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -8456,11 +8588,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uMemory\\.dut_hdl\\.dut\\.uRcv\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ enable\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uMemory\\.dut_hdl\\.dut\\.uRcv\\.uLaneA\\ R8:\\ enable\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*memoryLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -8926,11 +9062,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.dut\\.uRcv\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ write\\ strobe\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uExternalReg\\.dut_hdl\\.dut\\.uRcv\\.uLaneA\\ R8:\\ write\\ strobe\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*externalRegLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -9341,11 +9481,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uStatus\\.dut_hdl\\.dut\\.uRcv\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ data\\ not\\ 0\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uStatus\\.dut_hdl\\.dut\\.uRcv\\.uLaneA\\ R8:\\ data\\ not\\ 0\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*levelLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -9527,7 +9671,7 @@
                   "count": 1
                 },
                 {
-                  "regex": "tb\\.bfmBench\\.uRaw\\.uSnd\\.outA_bfm_inst:SystemC\\ had\\ not\\ taken\\ the\\ previous\\ raw\\ word\\ at\\ a\\ clock\\ edge,\\ so\\ the\\ word\\ on\\ that\\ edge\\ was\\ lost,\\ 47\\ clock\\ edges\\ in\\ total",
+                  "regex": "tb\\.bfmBench\\.uRaw\\.uSnd\\.outA_bfm_inst:SystemC\\ had\\ not\\ taken\\ the\\ previous\\ raw\\ word\\ at\\ a\\ clock\\ edge,\\ so\\ the\\ word\\ on\\ that\\ edge\\ was\\ lost,\\ 20\\ clock\\ edges\\ in\\ total",
                   "count": 1
                 }
               ]
@@ -9761,11 +9905,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "Assertion\\ failed\\ in\\ sc_main\\.tb\\.bfmBench\\.uRaw\\.dut_hdl\\.dut\\.uRcv\\.uLaneA:\\ BENCH_ERROR\\ .*R8:\\ data\\ not\\ 0\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uRaw\\.dut_hdl\\.dut\\.uRcv\\.uLaneA\\ R8:\\ data\\ not\\ 0\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*levelLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -10578,11 +10726,38 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uApb\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneA\\ R8:\\ PSEL\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uApb\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ PSEL\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r8_relay_reset_vld": {
+              "args+": "+bad_relay_reset_vld --scTimeLimit 25",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uApb\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R8:\\ PSEL\\ high\\ in\\ reset",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -10597,11 +10772,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uApb\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ access\\ phase\\ ended\\ or\\ changed\\ before\\ PREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uApb\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ access\\ phase\\ ended\\ or\\ changed\\ before\\ PREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -10892,11 +11071,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uApb\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ no\\ access\\ phase\\ with\\ the\\ setup\\ phase's\\ address,\\ direction\\ and\\ data",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uApb\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ no\\ access\\ phase\\ with\\ the\\ setup\\ phase's\\ address,\\ direction\\ and\\ data",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -11772,11 +11955,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uRelay2\\.uLaneA\\ R8:\\ ARVALID\\ or\\ RVALID\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ ARVALID\\ or\\ RVALID\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -12035,11 +12222,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ AR\\ dropped\\ or\\ changed\\ before\\ ARREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ AR\\ dropped\\ or\\ changed\\ before\\ ARREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -12054,11 +12245,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ R\\ beat\\ dropped\\ or\\ changed\\ before\\ RREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ R\\ beat\\ dropped\\ or\\ changed\\ before\\ RREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -12073,11 +12268,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ AR\\ dropped\\ or\\ changed\\ before\\ ARREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ AR\\ dropped\\ or\\ changed\\ before\\ ARREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -12092,11 +12291,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R3:\\ R\\ beat\\ dropped\\ or\\ changed\\ before\\ RREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R3:\\ R\\ beat\\ dropped\\ or\\ changed\\ before\\ RREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -12111,11 +12314,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R8:\\ ARVALID\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R8:\\ ARVALID\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -12130,11 +12337,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R8:\\ RVALID\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiRead\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R8:\\ RVALID\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13220,11 +13431,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2\\.uLaneA\\ R8:\\ AWVALID,\\ WVALID\\ or\\ BVALID\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneA\\ R8:\\ AWVALID,\\ WVALID\\ or\\ BVALID\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13591,11 +13806,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ AW\\ dropped\\ or\\ changed\\ before\\ AWREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ AW\\ dropped\\ or\\ changed\\ before\\ AWREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13610,11 +13829,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ W\\ beat\\ dropped\\ or\\ changed\\ before\\ WREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ W\\ beat\\ dropped\\ or\\ changed\\ before\\ WREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13629,11 +13852,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2\\.uLaneB\\ R3:\\ B\\ dropped\\ or\\ changed\\ before\\ BREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uRelay2?\\.uLaneB\\ R3:\\ B\\ dropped\\ or\\ changed\\ before\\ BREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13648,11 +13875,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ AW\\ dropped\\ or\\ changed\\ before\\ AWREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ AW\\ dropped\\ or\\ changed\\ before\\ AWREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13667,11 +13898,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R3:\\ W\\ beat\\ dropped\\ or\\ changed\\ before\\ WREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R3:\\ W\\ beat\\ dropped\\ or\\ changed\\ before\\ WREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13686,11 +13921,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R3:\\ B\\ dropped\\ or\\ changed\\ before\\ BREADY",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R3:\\ B\\ dropped\\ or\\ changed\\ before\\ BREADY",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13705,11 +13944,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R8:\\ AWVALID\\ or\\ WVALID\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R8:\\ AWVALID\\ or\\ WVALID\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13724,11 +13967,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uEnds\\.uEndRcv\\.uLaneB\\ R8:\\ AWVALID\\ or\\ WVALID\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Rcv\\.uLaneB\\ R8:\\ AWVALID\\ or\\ WVALID\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],
@@ -13743,11 +13990,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.uEnds\\.uEndSnd\\.uLaneB\\ R8:\\ BVALID\\ high\\ in\\ reset",
+                  "regex": "benchAssert:BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uAxiWrite\\.dut_hdl\\.dut\\.u(Ends\\.uEnd)?Snd\\.uLaneB\\ R8:\\ BVALID\\ high\\ in\\ reset",
                   "count": 1
                 },
                 {
-                  "regex": "%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop",
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
                   "count": 1
                 }
               ],

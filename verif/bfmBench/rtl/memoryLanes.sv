@@ -144,7 +144,7 @@ module memSndLane
     // R8 on its own output. Synchronous-reset flops hold their reset value
     // from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> !enable)
-        else $error("BENCH_ERROR %s R8: enable high in reset", label);
+        else benchAssertFail($sformatf("%s R8: enable high in reset", label));
 
     logic [W-1:0] rdataAtFall;
     logic fellLive = 1'b0;
@@ -309,7 +309,7 @@ module memRcvLane
     // R8 on the pins the peer drives. Synchronous-reset flops hold their
     // reset value from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !enable)
-        else $error("BENCH_ERROR %s R8: enable high in reset", label);
+        else benchAssertFail($sformatf("%s R8: enable high in reset", label));
 
     logic enAtFall, wrAtFall;
     logic [AW-1:0] addrAtFall;

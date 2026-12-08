@@ -47,6 +47,22 @@ EXIT1 = line("^exit code : 1", 1)
 PREMATURE = line(q("Premature end of test detected"), 3)
 
 
+def sva_failed(path, text):
+    """The expected lines when an SVA check in the bench RTL fails. path is a
+    regex for the lane that fails. benchAssertFail logs the first failure and
+    stops the run before the vote. Run on Verilator and Xcelium; the VCS rows
+    are generated and not run."""
+    return [line(q("benchAssert:BENCH_ERROR ") + path + q(f" {text}"), 1), PREMATURE, EXIT1]
+
+
+def both_chains(h4, block):
+    """A T4 topology runs the fault on both chains, and either chain's check
+    can run first: uRelay or uRelay2, u<block> or uEnds.uEnd<block>."""
+    if block == "Relay":
+        return q(f"{h4}.uRelay") + "2?"
+    return q(f"{h4}.u") + "(Ends\\.uEnd)?" + q(block)
+
+
 def time_limit(n):
     """Microseconds for n transfers per lane: eight 10 ns clocks a transfer,
     which covers the slowest pattern mix, and 5 us for reset and the drain."""
@@ -243,13 +259,11 @@ T4 = {
         line(t4("uRelay") + "2?" + q(".uLaneB R2: vld never seen high with ready low under a relay pattern"), 2)],
         exit_nonzero=False),
     "r3_withdraw": oracle("+bad_r3 +relay_stall=alt", [
-        line(q("Assertion failed in ") + t4("uRelay") + "2?" + q(".uLaneB: BENCH_ERROR ") + ".*"
-             + q("R3: vld or data changed before the transfer"), 1),
-        line("%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
-    "r8_reset_vld": oracle("+bad_reset_vld", [
-        line(q("Assertion failed in ") + t4("uRelay") + "2?" + q(".uLaneA: BENCH_ERROR ") + ".*"
-             + q("R8: vld high in reset"), 1),
-        line("%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+        *sva_failed(both_chains(HDL["T4"], "Relay") + q(".uLaneB"), "R3: vld or data changed before the transfer"),
+        # The relays' own checks of the same clock run before the stop.
+        line(t4("uRelay") + "2?" + q(".uLaneB in: ready at clock 257 with no beat offered, transfer 128 due at clock 256"), 2)]),
+    "r8_reset_vld": oracle("+bad_reset_vld",
+                           sva_failed(both_chains(HDL["T4"], "Relay") + q(".uLaneA"), "R8: vld high in reset")),
 }
 
 T5 = {
@@ -464,10 +478,8 @@ AS_T4 = {
         line(q(f"DONE {VOTER}.axi4StreamRcvDone "), 0),
         line(q(f"DONE {VOTER}.axi4StreamEndsRcvDone "), 0),
         PREMATURE, EXIT1]),
-    "r8_reset_vld": oracle("+bad_reset_vld", [
-        line(q("Assertion failed in ") + as_t4("uRelay") + "2?" + q(".uLaneA.uLane: BENCH_ERROR ") + ".*"
-             + q("R8: vld high in reset"), 1),
-        line("%Error: .*rdyVldLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+    "r8_reset_vld": oracle("+bad_reset_vld",
+                           sva_failed(both_chains(AS_HDL["T4"], "Relay") + q(".uLaneA.uLane"), "R8: vld high in reset")),
 }
 
 AS_T5 = {
@@ -512,13 +524,11 @@ def ack_tables(prefix, bench, hdl, kind, clk):
     def t4_any(block, text, count):
         """Lane B of both T4 chains: uSnd and uEnds.uEndSnd, uRelay and
         uRelay2, uRcv and uEnds.uEndRcv."""
-        path = t4("uRelay") + "2?" if block == "Relay" else t4("u") + "(Ends\\.uEnd)?" + q(block)
-        return line(path + q(f".uLaneB {text}"), count)
+        return line(both_chains(t4hdl, block) + q(f".uLaneB {text}"), count)
 
-    def stopped(path, text):
-        """An R3 assertion on lane B of path stops the run."""
-        return [line(q("Assertion failed in ") + path + q(".uLaneB: BENCH_ERROR ") + ".*" + q(text), 1),
-                line("%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop", 1)]
+    def stopped(block, text):
+        """An R3 assertion on lane B of block, in either T4 chain, stops the run."""
+        return sva_failed(both_chains(t4hdl, block) + q(".uLaneB"), text)
 
     def extra(first_rcv, last_rcv):
         text = "transfer 256 beyond the 256 expected" + ("" if pop else f": {b256}")
@@ -676,9 +686,17 @@ def ack_tables(prefix, bench, hdl, kind, clk):
             t4_any("Snd", "R5: ack high with no request at clock 513", 2),
             voter_twice(prefix, "Snd", 4),
             EXIT1]),
-        "r3_drop": oracle(f"{reg} +bad_drop", stopped(t4("uRelay2"), "R3: request or data changed before the ack")),
-        "r3_relay_drop": oracle(f"{reg} +bad_relay_drop",
-                                stopped(t4("uEnds.uEndRcv"), "R3: request or data changed before the ack")),
+        # The other checks of the clock the request drops in run before the
+        # stop. A pop_ack relay prefetches, so its drop lands a clock later.
+        "r3_drop": oracle(f"{reg} +bad_drop", [
+            *stopped("Relay", "R3: request or data changed before the ack"),
+            t4_any("Snd", f"R5: ack high with no request at clock {259 if pop else 258}", 2),
+            t4_any("Relay", "in: no request at clock 259, request 128 due at clock 258" if pop
+                   else "in: no transfer at clock 258, transfer 128 due at clock 258", 2)]),
+        "r3_relay_drop": oracle(f"{reg} +bad_relay_drop", [
+            *stopped("Rcv", "R3: request or data changed before the ack"),
+            t4_any("Relay", f"out: R5: ack high with no request at clock {258 if pop else 260}", 2),
+            *([] if pop else [t4_any("Rcv", "no transfer at clock 260, transfer 128 due at clock 260", 2)])]),
         # Control of the relay's stall check, as g3_stall_unseen in T2.
         # relay_seen() below adds the receivers' failed reports.
         "g13_relay_stall_unseen": oracle(f"{reg} +n=1 +relay_stall=long", [
@@ -697,10 +715,8 @@ def ack_tables(prefix, bench, hdl, kind, clk):
             line(q(f"DONE {VOTER}.{prefix}RcvDone "), 0),
             line(q(f"DONE {VOTER}.{prefix}EndsRcvDone "), 0),
             PREMATURE, EXIT1]),
-        "r8_reset_vld": oracle(f"{reg} +bad_reset_vld", [
-            line(q("Assertion failed in ") + t4("uRelay") + "2?" + q(".uLaneA: BENCH_ERROR ") + ".*"
-                 + q("R8: request high in reset"), 1),
-            line("%Error: .*ackLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+        "r8_reset_vld": oracle(f"{reg} +bad_reset_vld",
+                               sva_failed(both_chains(t4hdl, "Relay") + q(".uLaneA"), "R8: request high in reset")),
     }
     if data:
         t4_["g17_skip"] = oracle(f"{reg} +bad_skip", [
@@ -710,7 +726,7 @@ def ack_tables(prefix, bench, hdl, kind, clk):
         t4_["g17_dup"] = oracle(f"{reg} +bad_dup", mismatch("0c613270e3"))
         t4_["g17_corrupt"] = oracle(f"{reg} +bad_corrupt", mismatch("0889338699"))
         t4_["g17_reorder"] = oracle(f"{reg} +bad_reorder", mismatch("1d677263dc"))
-        t4_["r3_change"] = oracle(f"{reg} +bad_change", stopped(t4("uRelay2"), "R3: request or data changed before the ack"))
+        t4_["r3_change"] = oracle(f"{reg} +bad_change", stopped("Relay", "R3: request or data changed before the ack"))
     elif pop:
         # A pop_ack relay prefetches its answers, so a fault on the sender's
         # request shows on the relay's input, and a fault on an answer shows
@@ -949,9 +965,8 @@ def fixed_err(path, text, count=1):
     return line(q(f"BENCH_ERROR {path} {text}"), count)
 
 
-def fixed_stopped(bench, hdl, file, text):
-    return [line(q(f"Assertion failed in {fixed_t4(bench, hdl, 'Rcv')}: BENCH_ERROR ") + ".*" + q(text), 1),
-            line(f"%Error: .*{file}:[0-9]+: Verilog \\$stop", 1)]
+def fixed_stopped(bench, hdl, text):
+    return sva_failed(q(fixed_t4(bench, hdl, "Rcv")), text)
 
 
 def nodone(prefix):
@@ -1025,7 +1040,7 @@ ME_T4.update({
         fixed_err(ME_RCV4, "R1: an access pin changed between the falling edge and clock 129"),
         fixed_err(ME_RCV4, "no access at clock 129, access 128 due at clock 129"),
         voter_failed("memory", "Rcv", 3), EXIT1]),
-    "r8_reset_vld": oracle("+bad_reset_vld", fixed_stopped(ME, "memory", "memoryLanes.sv", "R8: enable high in reset")),
+    "r8_reset_vld": oracle("+bad_reset_vld", fixed_stopped(ME, "memory", "R8: enable high in reset")),
     "g17_nodone": oracle("+bad_nodone", nodone("memory")),
 })
 
@@ -1095,7 +1110,7 @@ ER_T4.update({
         fixed_err(ER_RCV4, "no write at clock 129, write 128 due at clock 129"),
         voter_failed("externalReg", "Rcv", 3), EXIT1]),
     "r8_reset_vld": oracle("+bad_reset_vld",
-                           fixed_stopped(ER, "externalReg", "externalRegLanes.sv", "R8: write strobe in reset")),
+                           fixed_stopped(ER, "externalReg", "R8: write strobe in reset")),
     "g17_nodone": oracle("+bad_nodone", nodone("externalReg")),
 })
 
@@ -1154,7 +1169,7 @@ def level_tables(bench, hdl):
               line(q(f"BENCH_ERROR {rcv4[:-1]}") + "[ABC]" + q(" first value at clock 3, expected at clock 2"), 3),
               voter_failed(hdl, "Rcv", 3), EXIT1]),
           "r8_reset_vld": oracle("+bad_reset_vld",
-                                 fixed_stopped(bench, hdl, "levelLanes.sv", "R8: data not 0 in reset")),
+                                 fixed_stopped(bench, hdl, "R8: data not 0 in reset")),
           "g17_nodone": oracle("+bad_nodone", nodone(hdl))}
     return t0, t1, t2, t4
 
@@ -1176,11 +1191,12 @@ RW_T1["rw1_keeps_up"] = oracle("", [bfm_line(RW_SRC, LOST, 0)], exit_nonzero=Fal
 # the edges before its first read are not counted.
 RW_T1["rw2_late"] = oracle("+snd_first=30 +sc_late", [bfm_line(RW_SRC, LOST, 0)], exit_nonzero=False,
                            kind="function")
-# RW4: the reader sleeps across an edge after every tenth read. Each value is
-# held two clocks, so no value is lost and the run passes.
+# RW4: the reader sleeps across an edge after every tenth of its first 200
+# reads (RAW_SLEEP_READS in model/levelLanes.h), and each sleep loses one edge.
+# Each value is held two clocks, so no value is lost and the run passes.
 RW_T1["rw4_sleep"] = oracle("+gap=alt +sc_raw_sleep", [
     bfm_line(RW_SRC, f"{LOST} at 120 ns", 1),
-    bfm_line(RW_SRC, f"{LOST}, 47 clock edges in total", 1)], exit_nonzero=False, kind="misuse")
+    bfm_line(RW_SRC, f"{LOST}, 20 clock edges in total", 1)], exit_nonzero=False, kind="misuse")
 
 # apb, axi_read and axi_write: lanes A and B; lane B carries the faults, and
 # on AXI it binds ID and USER. The apb bridge relays add a wait state to each
@@ -1364,12 +1380,13 @@ AP_T4 = {
     "g17_nodone": oracle("+bad_nodone", [
             PREMATURE,
             EXIT1]),
-    "r8_reset_vld": oracle("+bad_reset_vld", [
-            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneA R8: PSEL high in reset"), 1),
-            line("%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
-    "r3_drop": oracle("+bad_drop", [
-            line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB R3: access phase ended or changed before PREADY"), 1),
-            line("%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+    # The relay holds its output's PSEL low in reset, so only the relays' R8
+    # sees the sender's PSEL, and only the completers' R8 sees the relay's.
+    "r8_reset_vld": oracle("+bad_reset_vld",
+                           sva_failed(both_chains(AP_H4, "Relay") + q(".uLaneA"), "R8: PSEL high in reset")),
+    "r8_relay_reset_vld": oracle("+bad_relay_reset_vld",
+                                 sva_failed(both_chains(AP_H4, "Rcv") + q(".uLaneB"), "R8: PSEL high in reset")),
+    "r3_drop": oracle("+bad_drop", sva_failed(both_chains(AP_H4, "Relay") + q(".uLaneB"), "R3: access phase ended or changed before PREADY")),
     "r4_lower": oracle("+bad_lower", [
             line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB out: R1: PREADY changed between the falling edge and clock 386"), 1),
             line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB out: wait state at clock 386 from a completer that should not wait"), 1),
@@ -1430,9 +1447,7 @@ AP_T4 = {
             line(q(f"BENCH_ERROR {AP_H4}.uRcv.uLaneB R1: a requester pin changed between the falling edge and clock 388"), 1),
             voter_failed("apb", "Rcv", 4),
             EXIT1]),
-    "r3_relay_setup": oracle("+bad_relay_setup", [
-            line(q(f"BENCH_ERROR {AP_H4}.uEnds.uEndRcv.uLaneB R3: no access phase with the setup phase's address, direction and data"), 1),
-            line("%Error: .*apbLanes.sv:[0-9]+: Verilog \\$stop", 1)]),
+    "r3_relay_setup": oracle("+bad_relay_setup", sva_failed(both_chains(AP_H4, "Rcv") + q(".uLaneB"), "R3: no access phase with the setup phase's address, direction and data")),
     "r1_relay_in": oracle("+bad_r1", [
             line(q(f"BENCH_ERROR {AP_H4}.uRelay2.uLaneB in: R1: a requester pin changed between the falling edge and clock 388"), 1),
             line(q(f"BENCH_ERROR {AP_H4}.uRelay.uLaneB in: R1: a requester pin changed between the falling edge and clock 388"), 1),
@@ -1576,9 +1591,7 @@ AR_T4 = {
     "g17_nodone": oracle("+bad_nodone", [
             PREMATURE,
             EXIT1], limit=axi_time_limit(N_DEFAULT)),
-    "r8_reset_vld": oracle("+bad_reset_vld", [
-            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneA R8: ARVALID or RVALID high in reset"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r8_reset_vld": oracle("+bad_reset_vld", sva_failed(both_chains(AR_H4, "Relay") + q(".uLaneA"), "R8: ARVALID or RVALID high in reset"), limit=axi_time_limit(N_DEFAULT)),
     "g13_relay_stall_unseen": oracle("+n=1 +relay_stall=long", [
             line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB no AR met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneA no AR met a clock the relay pattern refuses"), 1),
@@ -1627,24 +1640,12 @@ AR_T4 = {
             line(q(f"BENCH_ERROR {AR_H4}.uRelay.uLaneB out: R1: ARREADY, RVALID or an R pin changed between the falling edge and clock 3324"), 1),
             voter_failed("axiRead", "Rcv", 4),
             EXIT1], limit=axi_time_limit(N_DEFAULT)),
-    "r3_drop_ar": oracle("+relay_stall=alt +bad_drop=ar", [
-            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB R3: AR dropped or changed before ARREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_drop_r": oracle("+relay_stall=alt +bad_drop=r", [
-            line(q(f"BENCH_ERROR {AR_H4}.uRelay2.uLaneB R3: R beat dropped or changed before RREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_relay_drop_ar": oracle("+stall=alt +bad_relay_drop=ar", [
-            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB R3: AR dropped or changed before ARREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_relay_drop_r": oracle("+r_stall=alt +bad_relay_drop=r", [
-            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R3: R beat dropped or changed before RREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r8_relay_ar": oracle("+bad_relay_reset_vld=ar", [
-            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndRcv.uLaneB R8: ARVALID high in reset"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r8_relay_r": oracle("+bad_relay_reset_vld=r", [
-            line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R8: RVALID high in reset"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_ar": oracle("+relay_stall=alt +bad_drop=ar", sva_failed(both_chains(AR_H4, "Relay") + q(".uLaneB"), "R3: AR dropped or changed before ARREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_r": oracle("+relay_stall=alt +bad_drop=r", sva_failed(both_chains(AR_H4, "Relay") + q(".uLaneB"), "R3: R beat dropped or changed before RREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_ar": oracle("+stall=alt +bad_relay_drop=ar", sva_failed(both_chains(AR_H4, "Rcv") + q(".uLaneB"), "R3: AR dropped or changed before ARREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_r": oracle("+r_stall=alt +bad_relay_drop=r", sva_failed(both_chains(AR_H4, "Snd") + q(".uLaneB"), "R3: R beat dropped or changed before RREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_ar": oracle("+bad_relay_reset_vld=ar", sva_failed(both_chains(AR_H4, "Rcv") + q(".uLaneB"), "R8: ARVALID high in reset"), limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_r": oracle("+bad_relay_reset_vld=r", sva_failed(both_chains(AR_H4, "Snd") + q(".uLaneB"), "R8: RVALID high in reset"), limit=axi_time_limit(N_DEFAULT)),
     "g17_xid": oracle("+bad_xid=1", [
             line(q(f"BENCH_ERROR {AR_H4}.uEnds.uEndSnd.uLaneB R beat with RID 3, which no AR used"), 1),
             line(q(f"BENCH_ERROR {AR_H4}.uSnd.uLaneB R beat with RID 3, which no AR used"), 1),
@@ -1818,9 +1819,7 @@ AW_T4 = {
     "g17_nodone": oracle("+bad_nodone", [
             PREMATURE,
             EXIT1], limit=axi_time_limit(N_DEFAULT)),
-    "r8_reset_vld": oracle("+bad_reset_vld", [
-            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneA R8: AWVALID, WVALID or BVALID high in reset"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r8_reset_vld": oracle("+bad_reset_vld", sva_failed(both_chains(AW_H4, "Relay") + q(".uLaneA"), "R8: AWVALID, WVALID or BVALID high in reset"), limit=axi_time_limit(N_DEFAULT)),
     "g13_relay_stall_unseen": oracle("+n=1 +relay_stall=long", [
             line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB no AW met a clock the relay pattern refuses"), 1),
             line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneA no AW met a clock the relay pattern refuses"), 1),
@@ -1889,33 +1888,15 @@ AW_T4 = {
             line(q(f"BENCH_ERROR {AW_H4}.uRelay.uLaneB out: R1: AWREADY, WREADY or a B pin changed between the falling edge and clock 3348"), 1),
             voter_failed("axiWrite", "Rcv", 4),
             EXIT1], limit=axi_time_limit(N_DEFAULT)),
-    "r3_drop_aw": oracle("+relay_stall=rand +bad_drop=aw", [
-            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB R3: AW dropped or changed before AWREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_drop_w": oracle("+relay_stall=alt +bad_drop=w", [
-            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB R3: W beat dropped or changed before WREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_drop_b": oracle("+relay_stall=rand +bad_drop=b", [
-            line(q(f"BENCH_ERROR {AW_H4}.uRelay2.uLaneB R3: B dropped or changed before BREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_relay_drop_aw": oracle("+stall=alt +bad_relay_drop=aw", [
-            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R3: AW dropped or changed before AWREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_relay_drop_w": oracle("+w_stall=alt +bad_relay_drop=w", [
-            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R3: W beat dropped or changed before WREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r3_relay_drop_b": oracle("+b_stall=alt +bad_relay_drop=b", [
-            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R3: B dropped or changed before BREADY"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r8_relay_aw": oracle("+bad_relay_reset_vld=aw", [
-            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R8: AWVALID or WVALID high in reset"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r8_relay_w": oracle("+bad_relay_reset_vld=w", [
-            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndRcv.uLaneB R8: AWVALID or WVALID high in reset"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
-    "r8_relay_b": oracle("+bad_relay_reset_vld=b", [
-            line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB R8: BVALID high in reset"), 1),
-            line("%Error: .*axiLanes.sv:[0-9]+: Verilog \\$stop", 1)], limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_aw": oracle("+relay_stall=rand +bad_drop=aw", sva_failed(both_chains(AW_H4, "Relay") + q(".uLaneB"), "R3: AW dropped or changed before AWREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_w": oracle("+relay_stall=alt +bad_drop=w", sva_failed(both_chains(AW_H4, "Relay") + q(".uLaneB"), "R3: W beat dropped or changed before WREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_drop_b": oracle("+relay_stall=rand +bad_drop=b", sva_failed(both_chains(AW_H4, "Relay") + q(".uLaneB"), "R3: B dropped or changed before BREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_aw": oracle("+stall=alt +bad_relay_drop=aw", sva_failed(both_chains(AW_H4, "Rcv") + q(".uLaneB"), "R3: AW dropped or changed before AWREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_w": oracle("+w_stall=alt +bad_relay_drop=w", sva_failed(both_chains(AW_H4, "Rcv") + q(".uLaneB"), "R3: W beat dropped or changed before WREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r3_relay_drop_b": oracle("+b_stall=alt +bad_relay_drop=b", sva_failed(both_chains(AW_H4, "Snd") + q(".uLaneB"), "R3: B dropped or changed before BREADY"), limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_aw": oracle("+bad_relay_reset_vld=aw", sva_failed(both_chains(AW_H4, "Rcv") + q(".uLaneB"), "R8: AWVALID or WVALID high in reset"), limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_w": oracle("+bad_relay_reset_vld=w", sva_failed(both_chains(AW_H4, "Rcv") + q(".uLaneB"), "R8: AWVALID or WVALID high in reset"), limit=axi_time_limit(N_DEFAULT)),
+    "r8_relay_b": oracle("+bad_relay_reset_vld=b", sva_failed(both_chains(AW_H4, "Snd") + q(".uLaneB"), "R8: BVALID high in reset"), limit=axi_time_limit(N_DEFAULT)),
     "g17_xid": oracle("+bad_xid=1", [
             line(q(f"BENCH_ERROR {AW_H4}.uEnds.uEndSnd.uLaneB B with BID 2, which no AW used"), 1),
             line(q(f"BENCH_ERROR {AW_H4}.uSnd.uLaneB B with BID 2, which no AW used"), 1),
@@ -2129,10 +2110,13 @@ def vl_insts(node, found):
 # the snapshot from each row's arguments. Four runs at once is the licence
 # count. Simulator start-up and a four-state kernel make a run slower than
 # Verilator's, so the run timeout is longer; --scTimeLimit still ends a hung
-# row first.
+# row first. A VCS run that finds no free runtime licence queues for one
+# inside the run (SNPSLMD_QUEUE), and a queue has outlasted 900 s, so VCS rows
+# allow an hour. The Xcelium rows are run; the VCS rows are generated and not
+# run.
 VENDOR = {
-    "xcelium": ("make -j4 USE_XCELIUM=1 xrun_snapshots", "build_xrun/run"),
-    "vcs": ("make -j4 USE_VCS=1 vcs_snapshots", "build/run"),
+    "xcelium": ("make -j4 USE_XCELIUM=1 xrun_snapshots", "build_xrun/run", 900),
+    "vcs": ("make -j4 USE_VCS=1 vcs_snapshots", "build/run", 3600),
 }
 
 
@@ -2182,7 +2166,7 @@ def vendor_rows(node, sim):
 
 
 def vendor(sim):
-    build, binary = VENDOR[sim]
+    build, binary, timeout = VENDOR[sim]
     # A JSON copy, so a row the tables share is rewritten once per use.
     v = json.loads(json.dumps(regr))
     vendor_rows(v["run"], sim)
@@ -2190,7 +2174,7 @@ def vendor(sim):
     v["build"] = {"command": build,
                   "command+": [f"DUT_TOPOLOGIES+={i}:verif" for i in vl_insts(regr["run"], [])],
                   "timeout": 14400}
-    v["run"].update(command=f"../../../dutRun.py {binary} bfmBench", timeout=900,
+    v["run"].update(command=f"../../../dutRun.py {binary} bfmBench", timeout=timeout,
                     rules=["default.json", f"{sim}.json"])
     return v
 

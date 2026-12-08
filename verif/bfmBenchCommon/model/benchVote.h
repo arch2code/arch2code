@@ -89,4 +89,22 @@ private:
 
 } // namespace bfmBench
 
+// DPI import of the bench RTL's SVA checks (rtl/bfmBenchShared.svh). The first
+// failure fails the run and stops it, so the run ends at the same point on
+// Verilator and Xcelium. The latch drops every later failure, those in the
+// same timestep included. A non-inline definition: only the bench's voter may
+// include this header, once per binary.
+extern "C" void benchAssertFail(const char *msg)
+{
+    static bool failed = false;
+    if (!failed) {
+        failed = true;
+        static logBlock log("benchAssert");
+        bfmBench::benchError(log, msg);
+        // Not Q_ASSERT: it forces end of test, and final() then drops the
+        // "Premature end of test" lines every row pins.
+        sc_stop();
+    }
+}
+
 #endif // BENCHVOTE_H_

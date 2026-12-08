@@ -304,13 +304,13 @@ module axiRdSndLane
 
 `ifndef SYNTHESIS
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> !arvalid)
-        else $error("BENCH_ERROR %s R8: ARVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: ARVALID high in reset", label));
     assert property (@(posedge clk) disable iff (!rst_n)
                      (rvalid && !rready) |=> (rvalid && $stable(rid) && $stable(rdata) && $stable(rresp) && $stable(rlast)
                                               && $stable(ruser)))
-        else $error("BENCH_ERROR %s R3: R beat dropped or changed before RREADY", label);
+        else benchAssertFail($sformatf("%s R3: R beat dropped or changed before RREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !rvalid)
-        else $error("BENCH_ERROR %s R8: RVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: RVALID high in reset", label));
 
     logic readyAtFall, rvalidAtFall;
     logic [DW-1:0] rdataAtFall;
@@ -628,9 +628,9 @@ module axiRdRcvLane
     assert property (@(posedge clk) disable iff (!rst_n)
                      (arvalid && !arready) |=> (arvalid && $stable(arid) && $stable(araddr) && $stable(arlen)
                                                 && $stable(arsize) && $stable(arburst) && $stable(aruser)))
-        else $error("BENCH_ERROR %s R3: AR dropped or changed before ARREADY", label);
+        else benchAssertFail($sformatf("%s R3: AR dropped or changed before ARREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !arvalid)
-        else $error("BENCH_ERROR %s R8: ARVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: ARVALID high in reset", label));
 
     logic validAtFall, readyAtFall;
     logic [AW-1:0] addrAtFall;
@@ -827,11 +827,11 @@ module axiRdRelayLane
 
 `ifndef SYNTHESIS
     assert property (@(posedge clk) disable iff (!rst_n) (inArvalid && !inArready) |=> (inArvalid && $stable(inAr)))
-        else $error("BENCH_ERROR %s R3: AR dropped or changed before ARREADY", label);
+        else benchAssertFail($sformatf("%s R3: AR dropped or changed before ARREADY", label));
     assert property (@(posedge clk) disable iff (!rst_n) (outRvalid && !outRready) |=> (outRvalid && $stable(outR)))
-        else $error("BENCH_ERROR %s R3: R beat dropped or changed before RREADY", label);
+        else benchAssertFail($sformatf("%s R3: R beat dropped or changed before RREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !(inArvalid || outRvalid))
-        else $error("BENCH_ERROR %s R8: ARVALID or RVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: ARVALID or RVALID high in reset", label));
 
     // The faults. A ready or valid lowered from a falling edge stays low to
     // the next falling edge; a dropped valid stays low for one clock.
@@ -1145,12 +1145,12 @@ module axiWrSndLane
 
 `ifndef SYNTHESIS
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> !(awvalid || wvalid))
-        else $error("BENCH_ERROR %s R8: AWVALID or WVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: AWVALID or WVALID high in reset", label));
     assert property (@(posedge clk) disable iff (!rst_n)
                      (bvalid && !bready) |=> (bvalid && $stable(bid) && $stable(bresp) && $stable(buser)))
-        else $error("BENCH_ERROR %s R3: B dropped or changed before BREADY", label);
+        else benchAssertFail($sformatf("%s R3: B dropped or changed before BREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !bvalid)
-        else $error("BENCH_ERROR %s R8: BVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: BVALID high in reset", label));
 
     logic awReadyAtFall, wReadyAtFall, bvalidAtFall;
     logic fellLive = 1'b0;
@@ -1433,13 +1433,13 @@ module axiWrRcvLane
     assert property (@(posedge clk) disable iff (!rst_n)
                      (awvalid && !awready) |=> (awvalid && $stable(awid) && $stable(awaddr) && $stable(awlen)
                                                 && $stable(awsize) && $stable(awburst) && $stable(awuser)))
-        else $error("BENCH_ERROR %s R3: AW dropped or changed before AWREADY", label);
+        else benchAssertFail($sformatf("%s R3: AW dropped or changed before AWREADY", label));
     assert property (@(posedge clk) disable iff (!rst_n)
                      (wvalid && !wready) |=> (wvalid && $stable(wid) && $stable(wdata) && $stable(wstrb) && $stable(wlast)
                                               && $stable(wuser)))
-        else $error("BENCH_ERROR %s R3: W beat dropped or changed before WREADY", label);
+        else benchAssertFail($sformatf("%s R3: W beat dropped or changed before WREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !(awvalid || wvalid))
-        else $error("BENCH_ERROR %s R8: AWVALID or WVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: AWVALID or WVALID high in reset", label));
 
     logic awvAtFall, wvAtFall, readyAtFall;
     logic [DW-1:0] wdataAtFall;
@@ -1680,13 +1680,13 @@ module axiWrRelayLane
 
 `ifndef SYNTHESIS
     assert property (@(posedge clk) disable iff (!rst_n) (inAwvalid && !inAwready) |=> (inAwvalid && $stable(inAw)))
-        else $error("BENCH_ERROR %s R3: AW dropped or changed before AWREADY", label);
+        else benchAssertFail($sformatf("%s R3: AW dropped or changed before AWREADY", label));
     assert property (@(posedge clk) disable iff (!rst_n) (inWvalid && !inWready) |=> (inWvalid && $stable(inW)))
-        else $error("BENCH_ERROR %s R3: W beat dropped or changed before WREADY", label);
+        else benchAssertFail($sformatf("%s R3: W beat dropped or changed before WREADY", label));
     assert property (@(posedge clk) disable iff (!rst_n) (outBvalid && !outBready) |=> (outBvalid && $stable(outB)))
-        else $error("BENCH_ERROR %s R3: B dropped or changed before BREADY", label);
+        else benchAssertFail($sformatf("%s R3: B dropped or changed before BREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !(inAwvalid || inWvalid || outBvalid))
-        else $error("BENCH_ERROR %s R8: AWVALID, WVALID or BVALID high in reset", label);
+        else benchAssertFail($sformatf("%s R8: AWVALID, WVALID or BVALID high in reset", label));
 
     // The faults. A ready or valid lowered from a falling edge stays low to
     // the next falling edge; a dropped valid stays low for one clock.

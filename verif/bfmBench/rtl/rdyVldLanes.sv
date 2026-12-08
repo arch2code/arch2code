@@ -178,7 +178,7 @@ module rdyVldSndLane
     // R8 on its own output. Synchronous-reset flops hold their reset value
     // from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> !out.vld)
-        else $error("BENCH_ERROR %s R8: vld high in reset", label);
+        else benchAssertFail($sformatf("%s R8: vld high in reset", label));
 
     // R1 compares a pin at each rising edge with its value at the falling
     // edge before, so it starts once a falling edge has passed out of reset.
@@ -358,9 +358,9 @@ module rdyVldRcvLane
     // flops hold their reset value from the second edge in reset, so the R8
     // check starts there.
     assert property (@(posedge clk) disable iff (!rst_n) (in.vld && !in.rdy) |=> (in.vld && $stable(in.data)))
-        else $error("BENCH_ERROR %s R3: vld or data changed before the transfer", label);
+        else benchAssertFail($sformatf("%s R3: vld or data changed before the transfer", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !in.vld)
-        else $error("BENCH_ERROR %s R8: vld high in reset", label);
+        else benchAssertFail($sformatf("%s R8: vld high in reset", label));
 
     logic vldAtFall;
     logic [W-1:0] dataAtFall;
@@ -553,9 +553,9 @@ module rdyVldRelayLane
     // R3 and R8 on the input pins. Synchronous-reset flops hold their reset
     // value from the second edge in reset, so the R8 check starts there.
     assert property (@(posedge clk) disable iff (!rst_n) (in.vld && !in.rdy) |=> (in.vld && $stable(in.data)))
-        else $error("BENCH_ERROR %s R3: vld or data changed before the transfer", label);
+        else benchAssertFail($sformatf("%s R3: vld or data changed before the transfer", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !in.vld)
-        else $error("BENCH_ERROR %s R8: vld high in reset", label);
+        else benchAssertFail($sformatf("%s R8: vld high in reset", label));
 
     logic vldAtFall, rdyAtFall;
     logic [W-1:0] dataAtFall;

@@ -59,7 +59,8 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | G6 | Function | P5 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
 | G7 | Function | P4 | The model sender's call returns at a Q6 return point of the rdy_vld plan | T2, T3, T5 | every function row without `--delay` |
 | G13 | Oracle | P1 | One transfer per lane meets no clock a 16-clock relay stall refuses; the relays' check folds into the receivers' done reports | T4 | `g13_relay_stall_unseen` |
-| G15 | Oracle | P6 | Lane A's RTL sender raises `psel` in reset; an RTL completer's R8 assertion stops the run | T4 | `r8_reset_vld` |
+| G15 | Oracle | P6 | Lane A's RTL sender raises `psel` in reset; the relays' R8 assertion stops the run. The relay holds its output's `psel` low in reset, so the completers do not see it | T4 | `r8_reset_vld` |
+| G15 | Oracle | P6 | Lane B's RTL relay raises its output's `psel` in reset (`+bad_relay_reset_vld`); the completers' R8 assertion stops the run | T4 | `r8_relay_reset_vld` |
 | G17 | Oracle | P1, P2 | Lane B: an extra transfer, a corrupt write, a wrong read answer from the model completer, one idle clock, one idle clock too few, a withheld done report | extra in T0, T1, T2, T4; answer in T0, T1; the rest in T1, T2 or T4 | `g17_extra`, `g17_answer`, `g17_corrupt`, `g17_idle`, `g17_early`, `g17_nodone` |
 | AP4 | Oracle | P2 | The RTL completer flips PSLVERR on transfer n/2 (`+bad_slverr`): the senders' PSLVERR checks fire, the model sender's in T2 and the RTL senders' in T4 | T2, T4 | `g17_slverr` |
 | R1 | Oracle | P1 | The RTL relay lowers `pready` to the sender from the falling edge to the next, with and without `--delay 10 +delayed` (`+bad_relay_lower`): the senders' R1 checks fire | T4 | `r1_relay_lower`, `r1_relay_lower_delay` |
@@ -96,12 +97,11 @@ The target is one transfer per 2 clocks: a setup clock and an access clock with 
 - AP2's wait states of 0, 1 and 3 come from the model completer in T1 (`+sc_slow`) and from the stall patterns elsewhere.
 - In T1 the model that faces the src BFM is the relay, so the relay, not the completer, runs `+sc_slow` and `+sc_ack_wait` there.
 - AP10's drop resumes in the access phase. A restart with a new setup phase hangs the run: the `pready` the BFM gives for the held call lands on the setup clock, where APB ignores it. Resuming in the access phase lets the held call complete, so the control logs one report and passes, as PA6 does.
-- `+bad_reset_vld` runs in T4 only. R8 has no BFM check, so only an RTL completer's assertion sees it.
-- Four checks have no row and were proved once by mutation, with `apbLanes.sv` restored byte for byte after each run. The RTL sender's own R8 is off under `+bad_reset_vld`. The relay passes `psel` and `penable` to its output in the same clock, so a requester that breaks the relay's input checks breaks the completer behind it at the same edge, and only the first failing assertion prints.
+- `+bad_reset_vld` and `+bad_relay_reset_vld` run in T4 only. R8 has no BFM check, so only an RTL relay's or completer's assertion sees them.
+- Three checks have no row and were proved once by mutation, with `apbLanes.sv` restored byte for byte after each run. The RTL sender's own R8 is off under `+bad_reset_vld`. Out of reset the relay passes `psel` and `penable` to its output in the same clock, so a requester that breaks the relay's input checks breaks the completer behind it at the same edge. The simulator picks which of the two assertions runs first, and only that one prints.
   - The RTL sender's own R8: with its `disable iff (badResetVld)` removed, `+bad_reset_vld` in T1 stopped the run with `uSnd...uLaneA R8: PSEL high in reset` at `apbLanes.sv` line 191.
-  - The relay's R8, in T4: with the completers' R8 assertion made vacuous, `+bad_reset_vld` stopped the run with `uRelay2.uLaneA R8: PSEL high in reset` at line 607.
   - The relay's R3 setup check, in T4: with the completers' R3 setup assertion made vacuous, `+bad_setup` stopped the run with `uRelay2.uLaneB R3: no access phase with the setup phase's address, direction and data` at line 602.
   - The relay's `in:` count check, in T4: with its `out:` count check off, `+bad_extra` printed `in: transfer 256 beyond the 256 expected, at clock 771` for both relays.
-- `+bad_setup` has no row. In T4 the completer's R3 setup assertion fires first, at the same edge as the relay's.
+- `+bad_setup` has no row. In T4 the relay's and the completer's R3 setup assertions fail at the same edge, and the simulator picks which runs first, so no row can pin one of them.
 - R13 runs in T3 only. In T5 the model relay sits between two BFM pairs, and the RTL endpoints have no interlock to break.
 - G12 and G14 have no apb rows: G12 runs on the second-clock rdy_vld bench only, and G14 applies to rdy_vld and axi4_stream only.

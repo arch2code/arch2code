@@ -188,7 +188,7 @@ module apbSndLane
     // R8 on its own output. Synchronous-reset flops hold their reset value
     // from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> !psel)
-        else $error("BENCH_ERROR %s R8: PSEL high in reset", label);
+        else benchAssertFail($sformatf("%s R8: PSEL high in reset", label));
 
     logic readyAtFall, slverrAtFall;
     logic [DW-1:0] rdataAtFall;
@@ -381,12 +381,12 @@ module apbRcvLane
     // R8 check starts there.
     assert property (@(posedge clk) disable iff (!rst_n)
                      (psel && !penable) |=> (psel && penable && $stable(paddr) && $stable(pwrite) && $stable(pwdata)))
-        else $error("BENCH_ERROR %s R3: no access phase with the setup phase's address, direction and data", label);
+        else benchAssertFail($sformatf("%s R3: no access phase with the setup phase's address, direction and data", label));
     assert property (@(posedge clk) disable iff (!rst_n)
                      (access && !pready) |=> (access && $stable(paddr) && $stable(pwrite) && $stable(pwdata)))
-        else $error("BENCH_ERROR %s R3: access phase ended or changed before PREADY", label);
+        else benchAssertFail($sformatf("%s R3: access phase ended or changed before PREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !psel)
-        else $error("BENCH_ERROR %s R8: PSEL high in reset", label);
+        else benchAssertFail($sformatf("%s R8: PSEL high in reset", label));
 
     logic selAtFall, enAtFall, writeAtFall;
     logic [AW-1:0] addrAtFall;
@@ -483,7 +483,7 @@ endmodule: apbRcvLane
 
 // A bridge: a completer port in and a requester port out. The output's setup
 // and access phases follow the input's combinationally until the output
-// completes; the response is then held in flops and returned on the input
+// completes, and PSEL stays low in reset; the response is then held in flops and returned on the input
 // with PREADY on the next clock, so the bridge adds one wait state and no
 // PREADY, PRDATA or PSLVERR follows another port combinationally (R13). The
 // +relay_stall pattern gates the input's PREADY. It prints XFER on both
@@ -501,7 +501,8 @@ endmodule: apbRcvLane
 // bit 0 the same way on a read (R6 control); +bad_relay_r1 flips the
 // output's PWDATA bit 0 on a read from the falling edge in its setup phase
 // to the rising edge that completes it (R1 control); +bad_relay_setup holds the output's PENABLE
-// low in the clock after a setup phase (R3 control). +bad_comb lowers the
+// low in the clock after a setup phase (R3 control). +bad_relay_reset_vld
+// raises the output's PSEL in reset (R8 control). +bad_comb lowers the
 // input's PREADY while interlock (lane A's input PSEL) is high, an interlock
 // between ports (R13).
 module apbRelayLane
@@ -540,7 +541,7 @@ module apbRelayLane
 
 `ifndef SYNTHESIS
     benchCfgT cfg;
-    bit clockExact, checkStall, badLower, badRdata, badR1, badSetup, badComb;
+    bit clockExact, checkStall, badLower, badRdata, badR1, badSetup, badComb, badResetVld;
     string label;
 
     initial begin
@@ -552,13 +553,14 @@ module apbRelayLane
         badR1    = cfg.selected && FAULTS && $test$plusargs("bad_relay_r1");
         badSetup = cfg.selected && FAULTS && $test$plusargs("bad_relay_setup");
         badComb  = cfg.selected && FAULTS && $test$plusargs("bad_comb");
+        badResetVld = cfg.selected && FAULTS && $test$plusargs("bad_relay_reset_vld");
         label = $sformatf("%m");
     end
 `else
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam bit clockExact = 1'b1;
     localparam bit checkStall = 1'b0;
-    localparam bit badComb = 1'b0;
+    localparam bit badComb = 1'b0, badResetVld = 1'b0;
 `endif
 
     `DFF_INST(logic, done)
@@ -573,7 +575,7 @@ module apbRelayLane
 
     always_comb begin
         allowedNow = benchReady(cfg.relayStall, cfg.seed, STREAM, cyc);
-        outSel   = inSel && !done;
+        outSel   = (rst_n && inSel && !done) || (badResetVld && !rst_n);
         outEn    = inEn && !done && !enHold;
         outWrite = outSel && inWrite;
         outAddr  = outSel ? inAddr : '0;
@@ -599,12 +601,12 @@ module apbRelayLane
 `ifndef SYNTHESIS
     assert property (@(posedge clk) disable iff (!rst_n)
                      (inSel && !inEn) |=> (inSel && inEn && $stable(inAddr) && $stable(inWrite) && $stable(inWdata)))
-        else $error("BENCH_ERROR %s R3: no access phase with the setup phase's address, direction and data", label);
+        else benchAssertFail($sformatf("%s R3: no access phase with the setup phase's address, direction and data", label));
     assert property (@(posedge clk) disable iff (!rst_n)
                      (inSel && inEn && !inReady) |=> (inSel && inEn && $stable(inAddr) && $stable(inWrite) && $stable(inWdata)))
-        else $error("BENCH_ERROR %s R3: access phase ended or changed before PREADY", label);
+        else benchAssertFail($sformatf("%s R3: access phase ended or changed before PREADY", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !inSel)
-        else $error("BENCH_ERROR %s R8: PSEL high in reset", label);
+        else benchAssertFail($sformatf("%s R8: PSEL high in reset", label));
 
     // The faults. A ready or read data changed from a falling edge stays so
     // to the next falling edge; +bad_relay_r1 is armed at the falling edge of

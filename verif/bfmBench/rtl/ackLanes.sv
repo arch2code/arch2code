@@ -218,7 +218,7 @@ module ackSndLane
     // R8 on its own output. Synchronous-reset flops hold their reset value
     // from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> !req)
-        else $error("BENCH_ERROR %s R8: request high in reset", label);
+        else benchAssertFail($sformatf("%s R8: request high in reset", label));
 
     // R1 and R5 on the ack the peer drives: no change between the falling
     // edge and the rising edge, and high only with the request.
@@ -475,9 +475,9 @@ module ackRcvLane
     // flops hold their reset value from the second edge in reset, so the R8
     // check starts there.
     assert property (@(posedge clk) disable iff (!rst_n) (req && !ack) |=> (req && $stable(data)))
-        else $error("BENCH_ERROR %s R3: request or data changed before the ack", label);
+        else benchAssertFail($sformatf("%s R3: request or data changed before the ack", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !req)
-        else $error("BENCH_ERROR %s R8: request high in reset", label);
+        else benchAssertFail($sformatf("%s R8: request high in reset", label));
 
     logic reqAtFall;
     logic [W-1:0] dataAtFall;
@@ -759,9 +759,9 @@ module ackRelayLane
     // R3 and R8 on the input pins. Synchronous-reset flops hold their reset
     // value from the second edge in reset, so the R8 check starts there.
     assert property (@(posedge clk) disable iff (!rst_n) (inReq && !inAck) |=> (inReq && $stable(inData)))
-        else $error("BENCH_ERROR %s R3: request or data changed before the ack", label);
+        else benchAssertFail($sformatf("%s R3: request or data changed before the ack", label));
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> !inReq)
-        else $error("BENCH_ERROR %s R8: request high in reset", label);
+        else benchAssertFail($sformatf("%s R8: request high in reset", label));
 
     logic reqAtFall, ackAtFall;
     logic [W-1:0] dataAtFall;

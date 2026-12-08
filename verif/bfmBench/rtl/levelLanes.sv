@@ -124,7 +124,7 @@ module levelSndLane
     // R8 on its own output. Synchronous-reset flops hold their reset value
     // from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> data == '0)
-        else $error("BENCH_ERROR %s R8: data not 0 in reset", label);
+        else benchAssertFail($sformatf("%s R8: data not 0 in reset", label));
 
     `DFF_INST(benchCountT, first)
     assign n_first = (load && idx == '0) ? cyc : first;
@@ -224,7 +224,7 @@ module levelRcvLane
     // R8 on the pins. Synchronous-reset flops hold their reset value from the
     // second edge in reset, so the check starts there.
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> data == '0)
-        else $error("BENCH_ERROR %s R8: data not 0 in reset", label);
+        else benchAssertFail($sformatf("%s R8: data not 0 in reset", label));
 
     logic lastHeld, errFirst, errValue, errAfter;
 

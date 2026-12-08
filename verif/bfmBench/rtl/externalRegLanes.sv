@@ -133,7 +133,7 @@ module erSndLane
     // R8 on its own output. Synchronous-reset flops hold their reset value
     // from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) disable iff (badResetVld) (!rst_n && $past(!rst_n)) |-> write == '0)
-        else $error("BENCH_ERROR %s R8: write strobe in reset", label);
+        else benchAssertFail($sformatf("%s R8: write strobe in reset", label));
 
     logic r1Done = 1'b0;
     initial r1Low = 1'b0;
@@ -273,7 +273,7 @@ module erRcvLane
     // R8 on the pins the peer drives. Synchronous-reset flops hold their
     // reset value from the second edge in reset, so the check starts there.
     assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> write == '0)
-        else $error("BENCH_ERROR %s R8: write strobe in reset", label);
+        else benchAssertFail($sformatf("%s R8: write strobe in reset", label));
 
     logic [1:0] writeAtFall;
     logic [W-1:0] wdataAtFall;

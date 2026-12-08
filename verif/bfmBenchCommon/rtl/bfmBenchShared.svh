@@ -130,6 +130,13 @@ function automatic string benchStr(input bit c, input string a, input string b);
     return b;
 endfunction
 
+// The fail action of every SVA check in a lane. model/benchVote.h logs
+// "BENCH_ERROR <msg>", fails the run and stops it, so the first failure ends
+// the run the same way on Verilator and Xcelium, the two simulators the rows
+// run on. A $error leaves the stop to the simulator: Verilator stops, Xcelium
+// runs on.
+import "DPI-C" function void benchAssertFail(input string msg);
+
 function automatic int unsigned benchModeOf(input string s);
     if (s == "" || s == "none") begin
         return BENCH_MODE_NONE;

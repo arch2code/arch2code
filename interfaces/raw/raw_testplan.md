@@ -38,7 +38,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | RW1 | Function | W1, W2 | The RTL sends a new word every clock, and the model reader keeps up: no lost-edge warning | T1 | `rw1_keeps_up`; the check also holds in `g1` |
 | RW2 | Function | W3 | The reader waits 20 clocks before its first read (`+sc_late`) and the first value comes at clock 30 (`+snd_first=30`): no lost-edge warning | T1 | `rw2_late` |
 | RW3 | Function | W4 | A model write reaches the RTL receiver on its clock and holds there, with gaps of 0, 1, 0 to 3, 5 and 16 clocks | T2 | `g1`, `g4_gap_alt`, `g4_gap_rand`, `g4_gap_long`, `g4_hold5`, `g5_long` |
-| RW4 | Misuse | W2 | The reader sleeps across one edge after every tenth read (`+sc_raw_sleep`, with `+gap=alt` so each value is held two clocks): the src BFM logs its first lost edge and 47 in total at seed 1, and the run passes | T1 | `rw4_sleep` |
+| RW4 | Misuse | W2 | The reader sleeps across one edge after every tenth of its first 200 reads (`+sc_raw_sleep`, with `+gap=alt` so each value is held two clocks): the src BFM logs its first lost edge and 20 in total, and the run passes | T1 | `rw4_sleep` |
 | G6 | n/a | W5 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
 | G15 | Oracle | W1 | The lane A sender drives all ones in reset; the receiver's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | W1, W4 | Lane A: a value skipped, a corrupt value, one idle clock, one idle clock too few, an extra value, a late first value, a withheld done report | extra in T0, T1, T2, T4; skip and corrupt in T1, T4; the rest in T4 | `g17_extra`, `g17_skip`, `g17_corrupt`, `g17_idle`, `g17_early`, `first_late`, `g17_nodone` |
@@ -62,7 +62,7 @@ None found.
 
 ## Departures from the proposal
 
-- RW4 sleeps across one edge after every tenth read, not "every tenth clock". A reader that sleeps for one posedge wakes at the next edge and takes that edge's word, so it loses nothing. It runs with `+gap=alt`, so each value is held two clocks and a lost edge loses no value, which keeps the run passing as RW4 requires.
+- RW4 sleeps across one edge after every tenth read, not "every tenth clock". A reader that sleeps for one posedge wakes at the next edge and takes that edge's word, so it loses nothing. It runs with `+gap=alt`, so each value is held two clocks and a lost edge loses no value, which keeps the run passing as RW4 requires. The sleeps stop after the first 200 reads, so the total is 20 on every simulator. A sleep at the last value made the total depend on whether the reader saw that value before its 470th read, which differed by one between VCS and the other simulators.
 - RW3's gap of 5 clocks comes from `+long_hold=5` before value n/2. The `+gap` patterns give 0, 1, 0 to 3 and 16.
 - The bench adds T4 and the oracle rows the other types have, which the proposal does not list for raw.
 - The bench has no delay rows, since the channel ignores `--delay`.
