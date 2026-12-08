@@ -1,26 +1,39 @@
-// AMBA AHB-Lite, one slave per link. The src end drives hsel and the slave's
-// hready input, which it ties to hreadyout because no other slave shares the
-// link.
+// AMBA AHB-Lite Protocol, one manager and one subordinate on a point-to-point link.
+// The src end is the manager with its decoder and response mux, so it drives hsel
+// and the subordinate's hready input. With one subordinate on the link it drives
+// hready = hreadyout.
 interface ahb_if #(
-        parameter type data_t = logic,
-        parameter type addr_t = logic
+        parameter type addr_t = logic [31:0],
+        parameter type data_t = logic [31:0]
     );
 
-    logic        hsel;
-    addr_t       haddr;
-    logic [1:0]  htrans; // 0 IDLE, 1 BUSY, 2 NONSEQ, 3 SEQ
-    logic        hwrite; // one write, zero read
-    logic [2:0]  hsize;  // 2 is a 32-bit word
-    data_t       hwdata;
-    logic        hready;
-    logic        hreadyout;
-    logic        hresp;  // one ERROR, zero OKAY
-    data_t       hrdata;
+    // Address phase
+    addr_t          haddr;
+    logic           hsel;
+    logic [1:0]     htrans;
+    logic           hwrite; // one write, zero read
+    logic [2:0]     hsize;
+    logic [2:0]     hburst;
+    logic [3:0]     hprot;
+    logic           hmastlock;
+
+    // Data phase
+    data_t          hwdata;
+    logic           hready;    // into the subordinate
+    logic           hreadyout; // from the subordinate
+    data_t          hrdata;
+    logic           hresp; // one ERROR, zero OKAY
 
     // Source
-    modport src (output hsel, haddr, htrans, hwrite, hsize, hwdata, hready, input  hreadyout, hresp, hrdata);
+    modport src (
+        output haddr, hsel, htrans, hwrite, hsize, hburst, hprot, hmastlock, hwdata, hready,
+        input  hreadyout, hrdata, hresp
+    );
 
     // Destination
-    modport dst (input  hsel, haddr, htrans, hwrite, hsize, hwdata, hready, output hreadyout, hresp, hrdata);
+    modport dst (
+        input  haddr, hsel, htrans, hwrite, hsize, hburst, hprot, hmastlock, hwdata, hready,
+        output hreadyout, hrdata, hresp
+    );
 
 endinterface : ahb_if

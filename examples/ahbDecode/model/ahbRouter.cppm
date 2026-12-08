@@ -25,7 +25,7 @@ export SC_MODULE(ahbRouter), public blockBase, public ahbRouterBase
 {
 private:
     void routerDecode(void);
-    regBusDecode< ahbAddrSt, ahbDataSt, ahb_in_if, ahb_out_if > decoder;
+    regBusDecode< ahbRegAddrSt, ahbRegDataSt, ahb_in_if, ahb_out_if > decoder;
 
 public:
 

@@ -891,12 +891,124 @@ module axw_case #(parameter int CASE = 0, parameter int EXP = 0,
     end
 endmodule
 
+module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
+                  parameter string SIG = "", parameter string NAME = "") (input logic clk);
+    logic rst_n;
+    ahb_if #(.addr_t(logic [31:0]), .data_t(logic [31:0])) intf();
+    ahb_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
+    localparam string CHK = "u_chk";
+`include "xcheck_case.svh"
+
+    // No address phase, and hready and hreadyout high, which end a data phase.
+    task automatic idle();
+        intf.haddr = '0;
+        intf.hsel = 1'b0;
+        intf.htrans = 2'b00;
+        intf.hwrite = 1'b0;
+        intf.hsize = '0;
+        intf.hburst = '0;
+        intf.hprot = '0;
+        intf.hmastlock = 1'b0;
+        intf.hwdata = '0;
+        intf.hready = 1'b1;
+        intf.hreadyout = 1'b1;
+        intf.hrdata = '0;
+        intf.hresp = 1'b0;
+    endtask
+
+    task automatic all_x();
+        intf.haddr = 'x;
+        intf.hsel = 1'bx;
+        intf.htrans = 'x;
+        intf.hwrite = 1'bx;
+        intf.hsize = 'x;
+        intf.hburst = 'x;
+        intf.hprot = 'x;
+        intf.hmastlock = 1'bx;
+        intf.hwdata = 'x;
+        intf.hready = 1'bx;
+        intf.hreadyout = 1'bx;
+        intf.hrdata = 'x;
+        intf.hresp = 1'bx;
+    endtask
+
+    // A NONSEQ address phase that hreadyout takes, so the next clock is its
+    // data phase.
+    task automatic nonseq(logic write);
+        intf.hsel = 1'b1;
+        intf.htrans = 2'b10;
+        intf.hwrite = write;
+    endtask
+
+    task automatic armed();
+        rst_n = 1'b1; idle(); reset_pulse(); cycles(2);
+    endtask
+
+    initial begin
+        case (CASE)
+            0: begin armed(); intf.hsel = 1'bx; cycles(1); idle(); end
+            1: begin armed(); intf.htrans = 'x; cycles(1); idle(); end
+            2: begin armed(); intf.hready = 1'bx; cycles(1); idle(); end
+            3: begin armed(); intf.hresp = 1'bx; cycles(1); idle(); end
+            4: begin armed(); nonseq(1'b0); intf.haddr = 'x; cycles(1); idle(); end
+            5: begin armed(); intf.hsel = 1'b1; intf.haddr = 'x; cycles(3); idle(); end
+            6: begin armed(); intf.htrans = 2'b10; intf.haddr = 'x; cycles(3); idle(); end
+            7: begin armed(); nonseq(1'b0); intf.hwrite = 1'bx; cycles(1); idle(); end
+            8: begin armed(); intf.hsel = 1'b1; intf.htrans = 2'b01; intf.hsize = 'x; cycles(1); idle(); end
+            9: begin armed(); nonseq(1'b0); intf.hburst = 'x; cycles(1); idle(); end
+            10: begin armed(); nonseq(1'b0); intf.hprot = 'x; cycles(1); idle(); end
+            11: begin armed(); nonseq(1'b0); intf.hmastlock = 1'bx; cycles(1); idle(); end
+            12: begin // hwdata X in a write's data phase, twice
+                armed();
+                nonseq(1'b1); cycles(1); idle(); intf.hwdata = 'x; cycles(1); idle(); cycles(2);
+                nonseq(1'b1); cycles(1); idle(); intf.hwdata = 'x; cycles(1); idle();
+            end
+            13: begin // hwdata X in a write's address phase only
+                armed(); nonseq(1'b1); intf.hwdata = 'x; cycles(1); idle(); cycles(2);
+            end
+            14: begin armed(); nonseq(1'b0); cycles(1); idle(); intf.hwdata = 'x; cycles(1); idle(); end
+            15: begin armed(); nonseq(1'b0); cycles(1); idle(); intf.hrdata = 'x; cycles(1); idle(); end
+            16: begin // hrdata X in a read's wait states
+                armed(); nonseq(1'b0); cycles(1); idle(); intf.hready = 1'b0; intf.hreadyout = 1'b0; intf.hrdata = 'x; cycles(3); idle(); cycles(1);
+            end
+            17: begin // hrdata X in both cycles of a read's ERROR
+                armed(); nonseq(1'b0); cycles(1); idle();
+                intf.hready = 1'b0; intf.hreadyout = 1'b0; intf.hresp = 1'b1; intf.hrdata = 'x; cycles(1);
+                intf.hready = 1'b1; intf.hreadyout = 1'b1; cycles(1); idle();
+            end
+            18: begin armed(); nonseq(1'b1); cycles(1); idle(); intf.hrdata = 'x; cycles(1); idle(); end
+            19: begin
+                rst_n = 1'b1; all_x(); cycles(3);
+                rst_n = 1'b0; cycles(2);
+                idle(); rst_n = 1'b1; cycles(3);
+                rst_n = 1'b0; all_x(); cycles(3);
+                idle(); rst_n = 1'b1; cycles(3);
+            end
+            20: begin
+                rst_n = 1'bx; all_x(); cycles(3);
+                rst_n = 1'b1; cycles(3); idle();
+            end
+            21: begin idle(); delta_reset(); cycles(3); intf.hsel = 1'bx; cycles(1); idle(); end
+            22: begin // hwdata X in a write's wait state
+                armed(); nonseq(1'b1); cycles(1); idle(); intf.hready = 1'b0; intf.hreadyout = 1'b0; cycles(1);
+                intf.hwdata = 'x; cycles(1); idle(); cycles(1);
+            end
+            23: begin // hwdata X in the data phase of a BUSY, then of an IDLE, hsel and hwrite high
+                armed(); intf.hsel = 1'b1; intf.htrans = 2'b01; intf.hwrite = 1'b1; cycles(1);
+                intf.htrans = 2'b00; intf.hwdata = 'x; cycles(1);
+                cycles(1); idle(); cycles(1);
+            end
+            24: begin armed(); intf.hreadyout = 1'bx; cycles(1); idle(); end
+        endcase
+    end
+endmodule
+
 module xcheck_tb;
     logic clk = 1'b0;
     // The first rising edge is at 5 ns, after the time-0 delta resets.
     always #5 clk = ~clk;
 
-    localparam int CASES = 7 + 16 + 15 + 4 + 4 + 7 + 5 + 9 + 7 + 16 + 8 + 24 + 32;
+    localparam int CASES = 7 + 16 + 15 + 4 + 4 + 7 + 5 + 9 + 7 + 16 + 8 + 24 + 32 + 25;
 
     rv_case #(0, 1, "data", "rdy_vld data X while vld, twice") rv0 (clk);
     rv_case #(1, 0, "", "rdy_vld data X while !vld") rv1 (clk);
@@ -1064,6 +1176,32 @@ module xcheck_tb;
     axw_case #(29, 0, "", "axi_write unbound awid and awuser X while awvalid", 1'b0) axw29 (clk);
     axw_case #(30, 0, "", "axi_write unbound wid and wuser X while wvalid", 1'b0) axw30 (clk);
     axw_case #(31, 0, "", "axi_write unbound bid and buser X while bvalid", 1'b0) axw31 (clk);
+
+    ahb_case #(0, 1, "hsel", "ahb hsel X") ahb0 (clk);
+    ahb_case #(1, 1, "htrans", "ahb htrans X") ahb1 (clk);
+    ahb_case #(2, 1, "hready", "ahb hready X") ahb2 (clk);
+    ahb_case #(3, 1, "hresp", "ahb hresp X") ahb3 (clk);
+    ahb_case #(4, 1, "haddr", "ahb haddr X in a NONSEQ address phase") ahb4 (clk);
+    ahb_case #(5, 0, "", "ahb haddr X while hsel and IDLE") ahb5 (clk);
+    ahb_case #(6, 0, "", "ahb haddr X while NONSEQ and !hsel") ahb6 (clk);
+    ahb_case #(7, 1, "hwrite", "ahb hwrite X in a NONSEQ address phase") ahb7 (clk);
+    ahb_case #(8, 1, "hsize", "ahb hsize X in a BUSY address phase") ahb8 (clk);
+    ahb_case #(9, 1, "hburst", "ahb hburst X in a NONSEQ address phase") ahb9 (clk);
+    ahb_case #(10, 1, "hprot", "ahb hprot X in a NONSEQ address phase") ahb10 (clk);
+    ahb_case #(11, 1, "hmastlock", "ahb hmastlock X in a NONSEQ address phase") ahb11 (clk);
+    ahb_case #(12, 1, "hwdata", "ahb hwdata X in a write data phase, twice") ahb12 (clk);
+    ahb_case #(13, 0, "", "ahb hwdata X in a write address phase") ahb13 (clk);
+    ahb_case #(14, 0, "", "ahb hwdata X in a read data phase") ahb14 (clk);
+    ahb_case #(15, 1, "hrdata", "ahb hrdata X as a read completes OKAY") ahb15 (clk);
+    ahb_case #(16, 0, "", "ahb hrdata X in a read's wait states") ahb16 (clk);
+    ahb_case #(17, 0, "", "ahb hrdata X in a read's ERROR") ahb17 (clk);
+    ahb_case #(18, 0, "", "ahb hrdata X in a write data phase") ahb18 (clk);
+    ahb_case #(19, 0, "", "ahb X before arming and in reset") ahb19 (clk);
+    ahb_case #(20, 0, "", "ahb power-on X reset") ahb20 (clk);
+    ahb_case #(21, 1, "hsel", "ahb reset released before a clock edge") ahb21 (clk);
+    ahb_case #(22, 1, "hwdata", "ahb hwdata X in a write's wait state") ahb22 (clk);
+    ahb_case #(23, 0, "", "ahb hwdata X in a BUSY or IDLE data phase with hwrite high") ahb23 (clk);
+    ahb_case #(24, 1, "hreadyout", "ahb hreadyout X") ahb24 (clk);
 
     initial begin
         $display("XC_CASES %0d", CASES);

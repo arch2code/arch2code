@@ -139,17 +139,21 @@ public:
     void setTimed(int nsec, timedDelayMode mode)
     {
         if (m_timedDelayRule != TIMED_DELAY_APPLIES) {
-            // Both ends of a channel call setTimed, so only the first drop logs.
-            if (nsec != 0 && !m_setTimedIgnoreLogged) {
-                m_setTimedIgnoreLogged = true;
-                const char * reason = m_timedDelayRule == TIMED_DELAY_FIXED_TIMING ? "fixed timing" : "no backpressure";
-                log_.logPrint(std::format("setTimed({}ns) ignored: {}", nsec, reason), LOG_IMPORTANT);
-            }
+            logTimedIgnored(nsec);
             return;
         }
+        m_timedNsec = nsec;
         m_delay->setTimed(nsec, mode);
     }
     timedDelayRule getTimedDelayRule(void) const { return m_timedDelayRule; }
+    // For a channel whose reader may not stall once a BFM writes it, decided
+    // at elaboration. A delay set before this is dropped, as one set after is.
+    void setNoBackpressure(void)
+    {
+        m_timedDelayRule = TIMED_DELAY_NO_BACKPRESSURE;
+        logTimedIgnored(m_timedNsec);
+        m_delay->setTimed(0, TIMED_DELAY_FIXED_INIT);
+    }
 
     void delay(bool waitOnZero=false)
     {
@@ -161,8 +165,19 @@ public:
     }
 
 private:
-    const timedDelayRule m_timedDelayRule;
+    // Both ends of a channel call setTimed, so only the first drop logs.
+    void logTimedIgnored(int nsec)
+    {
+        if (nsec != 0 && !m_setTimedIgnoreLogged) {
+            m_setTimedIgnoreLogged = true;
+            const char * reason = m_timedDelayRule == TIMED_DELAY_FIXED_TIMING ? "fixed timing" : "no backpressure";
+            log_.logPrint(std::format("setTimed({}ns) ignored: {}", nsec, reason), LOG_IMPORTANT);
+        }
+    }
+
+    timedDelayRule m_timedDelayRule;
     bool m_setTimedIgnoreLogged = false;
+    int m_timedNsec = 0;
 };
 
 

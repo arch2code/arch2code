@@ -7,8 +7,11 @@ answers.
 
 A transfer starts on HSEL & HTRANS[1] & HREADY, so NONSEQ and SEQ each start a
 single transfer at the address they carry, and IDLE and BUSY get the
-zero-wait OKAY the protocol requires. An error is the two-cycle response:
-HRESP high with HREADYOUT low, then HRESP high with HREADYOUT high.
+zero-wait OKAY the protocol requires. HBURST, HPROT and HMASTLOCK are ignored.
+An error is the two-cycle response: HRESP high with HREADYOUT low, then HRESP
+high with HREADYOUT high. The router drives each child a SINGLE NONSEQ,
+unlocked, with HPROT 4'b0011 (data, privileged), the transfer the SystemC
+register-bus calls on ahb_channel send when the manager holds no lock.
 """
 
 from jinja2 import Template
@@ -108,6 +111,9 @@ assign {{ child }}.htrans = {{ child }}_aphase ? 2'b10 : 2'b00;
 assign {{ child }}.haddr  = haddr_q;
 assign {{ child }}.hwrite = hwrite_q;
 assign {{ child }}.hsize  = hsize_q;
+assign {{ child }}.hburst = 3'b000;
+assign {{ child }}.hprot  = 4'b0011;
+assign {{ child }}.hmastlock = 1'b0;
 assign {{ child }}.hwdata = hwdata_q;
 assign {{ child }}.hready = {{ child }}.hreadyout;
 """
@@ -124,8 +130,9 @@ assign {{ port }}.hresp     = (hready_q & hresp_q) | ahb_err2;"""
 # The core runs while the data phase is open, except in the second cycle of an
 # error response and in the first cycle of a transfer that follows another
 # with no idle cycle between, which lets the core's memory read pipeline drain.
-# HRDATA holds through both error cycles. A write of less than a word does not
-# reach the core.
+# HRDATA holds through both error cycles. A word is HSIZE log2 of the data
+# bus's bytes, as ahbWordSize() defines it for the model, and a write of less
+# than a word does not reach the core.
 _handler_j2_template = """\
 logic ahb_start;
 assign ahb_start = {{ port }}.hsel & {{ port }}.htrans[1] & {{ port }}.hready;
@@ -133,7 +140,7 @@ assign ahb_start = {{ port }}.hsel & {{ port }}.htrans[1] & {{ port }}.hready;
 `DFFEN_DOM({{ clk }}, {{ rst }}, ahb_addr, {{ addrSt }}'({{ port }}.haddr) & {{ addrMask }}, ahb_start)
 logic ahb_write, ahb_word;
 `DFFEN_DOM({{ clk }}, {{ rst }}, ahb_write, {{ port }}.hwrite, ahb_start)
-`DFFEN_DOM({{ clk }}, {{ rst }}, ahb_word, {{ port }}.hsize == 3'd2, ahb_start)
+`DFFEN_DOM({{ clk }}, {{ rst }}, ahb_word, {{ port }}.hsize == 3'($clog2(($bits({{ port }}.hrdata) + 7) / 8)), ahb_start)
 logic ahb_dphase, ahb_ready, ahb_error, ahb_complete, ahb_err2, ahb_back2back;
 `DFF_DOM({{ clk }}, {{ rst }}, ahb_dphase, ahb_start | (ahb_dphase & ~{{ port }}.hreadyout))
 `DFF_DOM({{ clk }}, {{ rst }}, ahb_err2, ahb_complete & ahb_error & ~ahb_err2)

@@ -29,7 +29,8 @@ come from the view, which test_uvm_register_view.py checks against the
 firmware header. Everything else is worked out here from the YAML.
 
 The env must create one agent per port with its config, one transaction
-counter for the DUT stream output and none for the input or either APB port,
+counter for the DUT stream output, one for mst, an APB data path the DUT
+masters, and none for the input or the APB register bus,
 and an explicit predictor on the register bus agent's monitor with
 auto-predict off. Every port's monitor also feeds a transaction digest of
 its own. Its register model starts at its reset values, and write_reg()
@@ -244,6 +245,8 @@ ENV_LINES = [
     'ubRegs_cfg.role = a2c_uvm_pkg::A2C_SRC;',
     'ubRegs_cfg.port_name = "ubRegs";',
     'mst_cfg.role = a2c_uvm_pkg::A2C_DST;',
+    'mst_counter = a2c_uvm_pkg::a2c_txn_counter#(mst_item_t)::type_id::create("mst_counter", this);',
+    'mst_counter.port_name = "mst";',
     'rdM_cfg.id_unbound = 1;',
     'uvm_reg::include_coverage("*", a2c_uvm_pkg::a2c_reg_cov);',
     'regmodel = ubDut_reg_block::type_id::create("regmodel");',
@@ -270,12 +273,14 @@ ENV_LINES = [
 PAIRED_CONNECT = [
     'out_agent.model_mon.ap.connect(out_counter.model_export);',
     'rdM_agent.model_mon.ap.connect(rdM_counter.model_export);',
+    'mst_agent.model_mon.ap.connect(mst_counter.model_export);',
 ] + [f'{port}_digest.watch({port}_agent.model_mon, a2c_uvm_pkg::A2C_MODEL_LANE);' for port in PORTS] + [
     line for agent in PORTS
     for line in (f'if ({agent}_agent.model_cmp != null) begin', f'comparators.push_back({agent}_agent.model_cmp);',
                  f'{agent}_digest.cmp = {agent}_agent.model_cmp;', 'end')] + [
     'out_agent.model_cmp.counted = 1;',
     'rdM_agent.model_cmp.counted = 1;',
+    'mst_agent.model_cmp.counted = 1;',
     'reg_writes.map     = regmodel.default_map;',
     'reg_writes.adapter = adapter;',
     'ubRegs_agent.mon.ap.connect(reg_writes.analysis_export);',
@@ -284,6 +289,7 @@ PAIRED_CONNECT = [
     'ubRegs_agent.model_cmp.guard = guard;',
     'guard.counters.push_back(out_counter);',
     'guard.counters.push_back(rdM_counter);',
+    'guard.counters.push_back(mst_counter);',
     'guard.comparators = comparators;',
 ]
 
@@ -295,6 +301,7 @@ PAIRED_MEMBERS = [
     'if (!uvm_config_db#(bit)::get(this, "", "a2c_dual_dut", dual_dut)) begin',
     'out_counter.dual = dual_dut;',
     'rdM_counter.dual = dual_dut;',
+    'mst_counter.dual = dual_dut;',
 ] + [f'{port}_digest.dual = dual_dut;' for port in PORTS]
 
 STABLE_POINT = [
@@ -411,7 +418,7 @@ def check(project):
         expected = expected_regmodel(variant, offsets) + ENV_LINES
         problems += [f"{pkg}.sv lacks the line {line!r}" for line in expected if line not in lines]
         unexpected = [line for line in lines
-                      if re.match(r'(in|ubRegs|mst)_counter\b|.*_cfg\.ready_pct\b|(ubRegs|mst)_cfg\.no_backpressure\b'
+                      if re.match(r'(in|ubRegs)_counter\b|.*_cfg\.ready_pct\b|(ubRegs|mst)_cfg\.no_backpressure\b'
                                   r'|.*_cfg\.is_active\b|(in|out|rdS|ubRegs|mst)_cfg\.id_unbound\b', line)]
         problems += [f"{pkg}.sv has the line {line!r}" for line in unexpected]
         problems += check_paired(pkg, lines)

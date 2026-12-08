@@ -53,10 +53,10 @@ public:
 
     sc_signal<bool> clk;
 
-    ahb_src_bfm<ahbAddrSt, ahbDataSt, sc_bv<32>, sc_bv<32>> ahbReg_uLeafA_bfm_inst;
-    ahb_src_bfm<ahbAddrSt, ahbDataSt, sc_bv<32>, sc_bv<32>> ahbReg_uLeafB_bfm_inst;
-    ahb_src_bfm<ahbAddrSt, ahbDataSt, sc_bv<32>, sc_bv<32>> ahbReg_uSubSys_bfm_inst;
-    ahb_dst_bfm<ahbAddrSt, ahbDataSt, sc_bv<32>, sc_bv<32>> ahbReg_bfm_inst;
+    ahb_src_bfm<ahbRegAddrSt, ahbRegDataSt, sc_bv<32>, sc_bv<32>> ahbReg_uLeafA_bfm_inst;
+    ahb_src_bfm<ahbRegAddrSt, ahbRegDataSt, sc_bv<32>, sc_bv<32>> ahbReg_uLeafB_bfm_inst;
+    ahb_src_bfm<ahbRegAddrSt, ahbRegDataSt, sc_bv<32>, sc_bv<32>> ahbReg_uSubSys_bfm_inst;
+    ahb_dst_bfm<ahbRegAddrSt, ahbRegDataSt, sc_bv<32>, sc_bv<32>> ahbReg_bfm_inst;
 
     SC_HAS_PROCESS (ahbRouter_hdl_sc_wrapper);
 
@@ -78,46 +78,58 @@ public:
         dut_hdl = new VahbRouter_hdl_sv_wrapper("dut_hdl");
 #endif
 
-        dut_hdl->ahbReg_uLeafA_hsel(ahbReg_uLeafA_hdl_inst.hsel);
         dut_hdl->ahbReg_uLeafA_haddr(ahbReg_uLeafA_hdl_inst.haddr);
+        dut_hdl->ahbReg_uLeafA_hsel(ahbReg_uLeafA_hdl_inst.hsel);
         dut_hdl->ahbReg_uLeafA_htrans(ahbReg_uLeafA_hdl_inst.htrans);
         dut_hdl->ahbReg_uLeafA_hwrite(ahbReg_uLeafA_hdl_inst.hwrite);
         dut_hdl->ahbReg_uLeafA_hsize(ahbReg_uLeafA_hdl_inst.hsize);
+        dut_hdl->ahbReg_uLeafA_hburst(ahbReg_uLeafA_hdl_inst.hburst);
+        dut_hdl->ahbReg_uLeafA_hprot(ahbReg_uLeafA_hdl_inst.hprot);
+        dut_hdl->ahbReg_uLeafA_hmastlock(ahbReg_uLeafA_hdl_inst.hmastlock);
         dut_hdl->ahbReg_uLeafA_hwdata(ahbReg_uLeafA_hdl_inst.hwdata);
         dut_hdl->ahbReg_uLeafA_hready(ahbReg_uLeafA_hdl_inst.hready);
         dut_hdl->ahbReg_uLeafA_hreadyout(ahbReg_uLeafA_hdl_inst.hreadyout);
-        dut_hdl->ahbReg_uLeafA_hresp(ahbReg_uLeafA_hdl_inst.hresp);
         dut_hdl->ahbReg_uLeafA_hrdata(ahbReg_uLeafA_hdl_inst.hrdata);
-        dut_hdl->ahbReg_uLeafB_hsel(ahbReg_uLeafB_hdl_inst.hsel);
+        dut_hdl->ahbReg_uLeafA_hresp(ahbReg_uLeafA_hdl_inst.hresp);
         dut_hdl->ahbReg_uLeafB_haddr(ahbReg_uLeafB_hdl_inst.haddr);
+        dut_hdl->ahbReg_uLeafB_hsel(ahbReg_uLeafB_hdl_inst.hsel);
         dut_hdl->ahbReg_uLeafB_htrans(ahbReg_uLeafB_hdl_inst.htrans);
         dut_hdl->ahbReg_uLeafB_hwrite(ahbReg_uLeafB_hdl_inst.hwrite);
         dut_hdl->ahbReg_uLeafB_hsize(ahbReg_uLeafB_hdl_inst.hsize);
+        dut_hdl->ahbReg_uLeafB_hburst(ahbReg_uLeafB_hdl_inst.hburst);
+        dut_hdl->ahbReg_uLeafB_hprot(ahbReg_uLeafB_hdl_inst.hprot);
+        dut_hdl->ahbReg_uLeafB_hmastlock(ahbReg_uLeafB_hdl_inst.hmastlock);
         dut_hdl->ahbReg_uLeafB_hwdata(ahbReg_uLeafB_hdl_inst.hwdata);
         dut_hdl->ahbReg_uLeafB_hready(ahbReg_uLeafB_hdl_inst.hready);
         dut_hdl->ahbReg_uLeafB_hreadyout(ahbReg_uLeafB_hdl_inst.hreadyout);
-        dut_hdl->ahbReg_uLeafB_hresp(ahbReg_uLeafB_hdl_inst.hresp);
         dut_hdl->ahbReg_uLeafB_hrdata(ahbReg_uLeafB_hdl_inst.hrdata);
-        dut_hdl->ahbReg_uSubSys_hsel(ahbReg_uSubSys_hdl_inst.hsel);
+        dut_hdl->ahbReg_uLeafB_hresp(ahbReg_uLeafB_hdl_inst.hresp);
         dut_hdl->ahbReg_uSubSys_haddr(ahbReg_uSubSys_hdl_inst.haddr);
+        dut_hdl->ahbReg_uSubSys_hsel(ahbReg_uSubSys_hdl_inst.hsel);
         dut_hdl->ahbReg_uSubSys_htrans(ahbReg_uSubSys_hdl_inst.htrans);
         dut_hdl->ahbReg_uSubSys_hwrite(ahbReg_uSubSys_hdl_inst.hwrite);
         dut_hdl->ahbReg_uSubSys_hsize(ahbReg_uSubSys_hdl_inst.hsize);
+        dut_hdl->ahbReg_uSubSys_hburst(ahbReg_uSubSys_hdl_inst.hburst);
+        dut_hdl->ahbReg_uSubSys_hprot(ahbReg_uSubSys_hdl_inst.hprot);
+        dut_hdl->ahbReg_uSubSys_hmastlock(ahbReg_uSubSys_hdl_inst.hmastlock);
         dut_hdl->ahbReg_uSubSys_hwdata(ahbReg_uSubSys_hdl_inst.hwdata);
         dut_hdl->ahbReg_uSubSys_hready(ahbReg_uSubSys_hdl_inst.hready);
         dut_hdl->ahbReg_uSubSys_hreadyout(ahbReg_uSubSys_hdl_inst.hreadyout);
-        dut_hdl->ahbReg_uSubSys_hresp(ahbReg_uSubSys_hdl_inst.hresp);
         dut_hdl->ahbReg_uSubSys_hrdata(ahbReg_uSubSys_hdl_inst.hrdata);
-        dut_hdl->ahbReg_hsel(ahbReg_hdl_inst.hsel);
+        dut_hdl->ahbReg_uSubSys_hresp(ahbReg_uSubSys_hdl_inst.hresp);
         dut_hdl->ahbReg_haddr(ahbReg_hdl_inst.haddr);
+        dut_hdl->ahbReg_hsel(ahbReg_hdl_inst.hsel);
         dut_hdl->ahbReg_htrans(ahbReg_hdl_inst.htrans);
         dut_hdl->ahbReg_hwrite(ahbReg_hdl_inst.hwrite);
         dut_hdl->ahbReg_hsize(ahbReg_hdl_inst.hsize);
+        dut_hdl->ahbReg_hburst(ahbReg_hdl_inst.hburst);
+        dut_hdl->ahbReg_hprot(ahbReg_hdl_inst.hprot);
+        dut_hdl->ahbReg_hmastlock(ahbReg_hdl_inst.hmastlock);
         dut_hdl->ahbReg_hwdata(ahbReg_hdl_inst.hwdata);
         dut_hdl->ahbReg_hready(ahbReg_hdl_inst.hready);
         dut_hdl->ahbReg_hreadyout(ahbReg_hdl_inst.hreadyout);
-        dut_hdl->ahbReg_hresp(ahbReg_hdl_inst.hresp);
         dut_hdl->ahbReg_hrdata(ahbReg_hdl_inst.hrdata);
+        dut_hdl->ahbReg_hresp(ahbReg_hdl_inst.hresp);
         dut_hdl->clk(clk);
         dut_hdl->rst_n(rst_n);
 

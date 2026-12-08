@@ -26,6 +26,7 @@
    - [axi_write_channel](#411-axi_write_channel---axi-write)
    - [axi4_stream_channel](#412-axi4_stream_channel---axi4-stream)
    - [external_reg_channel](#413-external_reg_channel---register-owned-by-another-block)
+   - [ahb_channel](#414-ahb_channel---ahb-lite)
 5. [Transaction Tracking](#5-transaction-tracking-user-api)
 6. [Framework Reference](#6-framework-reference-minimal-documentation)
 7. [Advanced Topics](#7-advanced-topics-power-users)
@@ -422,7 +423,7 @@ All channels are created and connected in generated code. Users call methods on 
 |--------------|----------|----------|
 | `rdy_vld` | Ready/Valid handshake | Streaming data, FIFOs, pipelines |
 | `apb` | APB bus protocol | Register access, control |
-| `ahb` | AHB-Lite bus protocol | Register access, control |
+| `ahb` | AHB-Lite, one manager | Register access, memory-mapped access to AHB IP |
 | `memory` | Memory access | Memory-mapped access |
 | `req_ack` | Request/Acknowledge | Command/response protocols |
 | `push_ack` | Push with ack | Data streaming with backpressure |
@@ -514,7 +515,7 @@ A BFM's clock must come from the wrapper. A clock the DUT produces reaches the B
 
 A model that reads a port only while `isActive()` is true, through `setExternalEvent()`, moves as fast against RTL as a model that waits in `read()`. With no delay, that is one beat per clock. The src BFM offers a beat at the sample point after the RTL raises `vld`, so the model's `read()` raises `rdy` before the next rising edge. The BFM reads the RTL's outputs there because they have settled by then, and the protocol holds `vld` and the data until the handshake.
 
-This assumes `vld` and the data come from flops on the BFM clock's rising edge. An output with a combinational path from an input driven in that clock, or launched by another clock such as one the DUT divides, is offered at the next rising edge instead, and that timing may differ by simulator. Data and order do not change, because the BFM samples the wires again at the rising edge where the RTL hands the beat over. The `push_ack`, `pop_ack`, `notify_ack` and `req_ack` src BFMs also take the request at the sample point. The `ahb` src BFM reads a write's HWDATA at the falling edge and has no fallback.
+This assumes `vld` and the data come from flops on the BFM clock's rising edge. An output with a combinational path from an input driven in that clock, or launched by another clock such as one the DUT divides, is offered at the next rising edge instead, and that timing may differ by simulator. Data and order do not change, because the BFM samples the wires again at the rising edge where the RTL hands the beat over. The `push_ack`, `pop_ack`, `notify_ack` and `req_ack` src BFMs also take the request at the sample point. The `ahb` src BFM reads a write's HWDATA at the sample point of its data phase and has no fallback.
 
 The AXI and axi4_stream BFMs reach these calls through the channel's public inner rdy_vld ports, such as `m_addr_in` and `m_tx_out`.
 
@@ -573,7 +574,7 @@ void myModule::apbMaster() {
 
 **Register bus ports:** When a block's `apb` port is its register bus, the generator writes the handler (`regHandler`, which calls `registerHandler(_a2cRegs, ...)`, and `SC_THREAD(regHandler)`). Never add a thread on the register bus port. See section 8.5.
 
-**AHB-Lite:** `ahb_channel`, with ports `ahb_out` and `ahb_in`, has the same API as `apb_channel`. Both derive from `regBusChannel` in `common/systemc/regBusChannel.h`. The error bit that `requestWithResponse()` returns and `complete()` takes is the AHB ERROR response (HRESP high). The channel carries word transfers only. The Verilator BFM stops the run with an assertion when RTL masters a model AHB slave with an HSIZE other than a word.
+**AHB-Lite:** `ahb` is a register bus too. `ahb_channel` has the register-bus calls of `apb_channel`, built on its AHB-Lite calls (section 4.14), so the generated register handler and the register API work on an `ahb` port.
 
 ### 4.3 memory_channel - Memory Access Protocol
 
@@ -1065,6 +1066,55 @@ void myBlock::ctrlThread(void)
 }
 ```
 
+### 4.14 ahb_channel - AHB-Lite
+
+AHB-Lite between one manager and one subordinate, with an address phase (`ahbAddrSt`: `haddr`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`), write data, and a response (`ahbRespSt`: `hrdata`, `hresp`). `hresp` true is ERROR. A write carries its data in the address call, since an AHB manager cannot stall its data phase. The address and the response each have a sub-channel, so a manager that sends addresses from one thread and takes responses from another overlaps the address of transfer N+1 with the data phase of transfer N. `rules/skills/systemc-interfaces.md` has a two-thread example. Behind `ahb_dst_bfm` the manager must have called `receiveResp()` for a response by the end of the time step of the sample point (one resolution step before the falling edge) that ended its data phase, a single-thread pipelined manager one delta late inside the `sendAddr()` that completed there. While the manager has a `sendAddr()` that the HDL has not yet taken, the deadline moves to the end of the time step in which the HDL takes it. Otherwise the BFM keeps the response and reports `SystemC was not waiting for a response when the HDL ended the data phase`, which fails the run. `--delay` delays the manager's `sendAddr()`, which the BFM shows on the pins as IDLE or BUSY; it never delays a response, since an AHB manager cannot stall one, so `setTimed()` on the response sub-channel is ignored with `setTimed(...) ignored: no backpressure`. Behind `ahb_src_bfm` `--delay` delays the subordinate's `sendResp()`, which the BFM shows as wait states. `ahb_dst_bfm` does not support reset after start-up and asserts if `rst_n` is low at a clock edge while a transfer is in its address or data phase.
+
+The interface has both HREADY and HREADYOUT. The subordinate drives HREADYOUT, and HREADY is the bus's ready that every subordinate samples. With one manager and one subordinate, the manager ties HREADY to HREADYOUT. `ahb_dst_bfm` drives HREADY from the HREADYOUT it reads, and `ahb_src_bfm` drives HREADYOUT and takes a transfer only when HREADY is high.
+
+#### Register bus
+
+`ahb` is a register bus (`addressBus: true`, `svRegBusFrontEnd: ahb`), so it can feed an `apbDecode` router and serve as a block's register bus. The register-bus calls of `apb_channel` (section 4.2) are built on the calls below:
+
+- `request(isWrite, addr, data)` and `requestWithResponse(isWrite, addr, data)` send one SINGLE NONSEQ transfer of a whole data word (HSIZE is log2 of the data word's bytes), with HPROT `0b0011` (data, privileged), then wait for its response. A transfer sent between `hmastLock()` and `hmastUnlock()` is locked like any other. A write returns only once the subordinate has answered it, since every AHB transfer has a response. `requestWithResponse()` returns true on HRESP ERROR, and a read returns HRDATA.
+- `reqReceive(isWrite, addr, data)` calls `receiveAddr()`, and `complete(data, error)` calls `sendResp()`. HRDATA is zero on a write, and `error` true answers ERROR. `receivedWantsResponse()` is always true.
+- `reqReceive()` stops the run with an assertion on a transfer narrower than the data word. The generated RTL handler instead drops a sub-word write, answering OKAY, or ERROR under `regBusErrorResponses`, and serves a sub-word read as a whole word. A firmware negative test that makes byte accesses therefore runs against the RTL only.
+
+The register-bus calls and the AHB-Lite calls share the channel, so a manager on either side meets a subordinate on either side.
+
+#### Source side (manager)
+
+**API:**
+- `myPort->sendAddr(addr, data)` - Send an address phase with a write's data. `data` is ignored on a read. `addr.htrans` must be `AHBTRANS_NONSEQ` or `AHBTRANS_SEQ`
+- `myPort->receiveResp(resp)` - Blocking read of the response to the oldest transfer
+- `myPort->hmastLock()` - Lock the transfers sent from now on. HMASTLOCK rises with the first of them, not at the call
+- `myPort->hmastUnlock()` - End the locked sequence. Later transfers are unlocked, and the subordinate sees the release once it has taken every transfer sent before the call. A call with no lock held does nothing
+
+#### Sink side (subordinate)
+
+**API:**
+- `myPort->receiveAddr(addr, data)` - Blocking wait for an address phase and, on a write, its data
+- `myPort->receiveAddr(addr, data, hmastlock)` - As above, and `hmastlock` is the transfer's HMASTLOCK
+- `myPort->hmastLocked()` - Whether the manager's lock is held now. It rises when the subordinate takes a locked transfer and falls at the release
+- `myPort->hmastUnlockEvent()` - Notified at the release, before any later transfer from the manager arrives
+- `myPort->sendResp(resp)` - Complete the oldest transfer
+- `myPort->isActive()` / `myPort->isNotActive()` - Whether an address phase is pending
+- `myPort->setExternalEvent(event)` - Bind an external `sc_event*` to the address sub-channel
+
+#### Locked sequences
+
+HMASTLOCK is not part of `ahbAddrSt`. It belongs to the sequence of transfers and to the cycles between them. The manager calls `hmastLock()` before the first transfer of a sequence and `hmastUnlock()` after the last one's `sendAddr()`. Each transfer carries the lock state at its `sendAddr()`. Calling `hmastUnlock()` and then `hmastLock()` straight away starts a second sequence. The subordinate sees the release between the two, and `ahb_dst_bfm` puts an unlocked IDLE cycle between them on the pins.
+
+A subordinate that waits for the release tests the level first, because the release may already have happened:
+
+```cpp
+while (myPort->hmastLocked()) {
+    wait(myPort->hmastUnlockEvent());
+}
+```
+
+Behind `ahb_dst_bfm`, a transfer drives its own HMASTLOCK. IDLE cycles drive the level, and a release shows from the next address phase. AHB-Lite keeps a SEQ's control identical to the beat before it, and HMASTLOCK has control timing, so a burst's beats share one lock and BUSY drives its burst's lock. The BFM asserts `ahb hmastLock() or hmastUnlock() between the beats of a burst` on a SEQ whose lock differs from its burst's, and on a locked SEQ sent after an `hmastUnlock()` inside the burst, even when `hmastLock()` came before it. A release while an undefined-length INCR burst is idle ends the burst with IDLE. Behind `ahb_src_bfm`, the subordinate sees the lock from the first locked transfer the RTL sends. Locked IDLE cycles before that transfer do not raise the level. The release comes at the rising edge that ends a cycle with HMASTLOCK low and HREADYOUT high, before the transfer sampled at that edge arrives. The transaction log prints each transfer's `hmastlock` and a `hmastlock released` line at each release.
+
 ### Channel Selection Guide
 
 | Need | Use Channel |
@@ -1079,6 +1129,7 @@ void myBlock::ctrlThread(void)
 | Status broadcasting | `status` |
 | Burst read/write | `axi_read`/`axi_write` |
 | High-speed streaming | `axi4_stream` |
+| AHB-Lite manager or subordinate | `ahb` |
 | Firmware register stored in the block that owns it | `external_reg` |
 | External handshake-less boundary only | `raw` (**last resort**) |
 

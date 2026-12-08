@@ -19,7 +19,7 @@ public:
     virtual ~ahbSocBase() = default;
     // dst ports
     // uCPU->ahbReg: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     ahbSocBase(std::string name, const char * variant) :
@@ -40,7 +40,7 @@ export class ahbSocInverted : public virtual blockPortBase
 public:
     // dst ports
     // uCPU->ahbReg: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     ahbSocInverted(std::string name) :
@@ -61,7 +61,7 @@ export class ahbSocChannels
 public:
     // dst ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     ahbSocChannels(std::string name, std::string srcName) :

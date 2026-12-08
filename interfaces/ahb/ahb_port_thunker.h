@@ -3,230 +3,210 @@
 #define AHB_PORT_THUNKER_H
 
 #include "ahb_channel.h"
-#include "bitTwiddling.h"
-#include "sysc/kernel/sc_dynamic_processes.h"
+#include "../../common/systemc/bitTwiddling.h"
+#include <memory>
+#include <optional>
 #include <string>
 
 // ahb_port_thunker
 //
-// Header-only forwarding adapter held as a member of a generated container
-// class. Bridges an upstream AHB consumer-side endpoint carrying (UpA,
-// UpD) to a downstream AHB consumer port carrying (DownA, DownD), when
-// the two pairs are per-field _bitWidth equivalent but differ in nested
-// _packedSt width. Per-field equivalence is validated elsewhere; this
-// class performs the runtime payload bridge via copyPayload()
-// in both directions and preserves the AHB request / completion handshake
-// at both ends.
+// Joins a child ahb port to the parent's endpoint when the payload types are
+// per-field _bitWidth equivalent but distinct C++ types. Up is the parent side
+// and Down the child, whatever the data direction.
 //
-// DirectAddr and DirectData are the generator's verdicts for the two payload
-// pairs this protocol carries (addr_t and data_t, in that order): true when the
-// pair's two declarations emit identical member storage, which lets
-// copyPayload() transfer the value whole instead of packing and unpacking it
-// field by field. Both default to false, which is always correct and merely
-// slower, so a hand-written instantiation need not supply them.
+// DirectAddr and DirectData are the generator's verdicts for the addr_t and
+// data_t pairs: true when the pair's two declarations emit identical member
+// storage, so copyPayload() transfers the value whole. data_t crosses in both
+// directions, as write data and as read data. A false verdict is always correct
+// and merely slower.
 //
-// Up always denotes the parent side and Down the owned child channel; this
-// is a topological position, not a data-flow direction (the producer shape
-// below flows Down -> Up).
+// It owns no channel and no thread. The adapter converts every child call and
+// makes it on the parent's channel, so the address and data phases keep the
+// pipelining and timing of a direct bind.
 //
-// AHB handshake notes (see ahb_channel.h):
-//   * The completer side accepts a transaction via
-//     reqReceive(isWrite, addrIn, dataIn) and forwards it in the mode it
-//     arrived in. A posted write stays posted: the channel acknowledged it in
-//     reqReceive(), and its complete() is ignored. A response-aware request
-//     (requestWithResponse) is forwarded with requestWithResponse, and its
-//     data and HRESP ERROR are passed back through complete().
-//   * Reads always complete with the pack-converted response data.
-//
-// Four construction shapes are supported, spanning a 2x2 family: the child
-// (down) end is either a consumer (ahb_in<DownA, DownD>&) or a producer
-// (ahb_out<DownA, DownD>&), and the parent (up) end is either a fully-bound
-// channel interface base (captured eagerly) or an unbound parent port
-// (resolved lazily on the spawned thread's first iteration, since the port's
-// interface is not available until SystemC elaboration completes):
-//   * connectionMap shape (consumer child, up port) — up is a parent port
-//     ahb_in<UpA, UpD>&, resolved lazily in thunkIn().
-//   * connections shape (consumer child, up channel) — up is the parent-side
-//     channel bound directly by its ahb_in_if<UpA, UpD> interface base,
-//     captured immediately.
-//   * producer (out) shape (producer child, up channel) — the child producer
-//     port ahb_out<DownA, DownD>& drives the owned channel; the thunker
-//     receives from it and issues the bridged request onto the parent-side
-//     channel's ahb_out_if<UpA, UpD>, captured immediately. Data flows
-//     child -> parent, the reverse of the consumer shapes.
-//   * producer (out) port shape (producer child, up port) — as the producer
-//     shape, but the up side is an unbound parent port ahb_out<UpA, UpD>&
-//     (e.g. a testbench External's inherited <DUT>Inverted boundary port),
-//     resolved lazily in thunkOut(). Used when a parameterized producer
-//     instance feeds a non-parameterized boundary at an excluded-instance
-//     (tb/DUT) boundary.
-//
-// In every shape the child-side port bind to the owned channel must occur
-// during SystemC elaboration; that bind is performed in the constructor
-// body (which is only reached when the thunker is held as a container
-// member). The overloaded constructors are disambiguated by the child
-// end's port type (ahb_in vs ahb_out), so the container generator emits
-// identical wiring for both directions.
+// A parent port is unbound until elaboration completes, so it is resolved in
+// end_of_elaboration(). Template argument order must match _thunker_member_type
+// in pysrc/intf_gen_utils.py. block_ is unused.
 template <class UpA, class UpD, class DownA, class DownD,
           bool DirectAddr = false, bool DirectData = false>
 class ahb_port_thunker
 {
+    static_assert(!DirectAddr || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
+    static_assert(!DirectData || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
+
+    using UpAddr = ahbAddrSt<UpA>;
+    using DownAddr = ahbAddrSt<DownA>;
+    using UpResp = ahbRespSt<UpD>;
+    using DownResp = ahbRespSt<DownD>;
+    using UpIn = ahb_in_if<UpA, UpD>;
+    using UpOut = ahb_out_if<UpA, UpD>;
+    using DownIn = ahb_in_if<DownA, DownD>;
+    using DownOut = ahb_out_if<DownA, DownD>;
+
 public:
     // connectionMap shape: parent port reference.
     ahb_port_thunker( const char* name_,
                       ahb_in<UpA, UpD>&     upPort,
                       ahb_in<DownA, DownD>& downPort,
                       std::string block_ )
-      : m_up_port( &upPort ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkIn(); } );
+        m_in = std::make_unique<inAdapter>( name_, upPort );
+        downPort( *m_in );
     }
 
     // connections shape: parent-side channel bound by its interface base.
     ahb_port_thunker( const char* name_,
-                      ahb_in_if<UpA, UpD>& upInIface,
-                      ahb_in<DownA, DownD>&         downPort,
+                      ahb_in_if<UpA, UpD>&  upInIface,
+                      ahb_in<DownA, DownD>& downPort,
                       std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( &upInIface ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkIn(); } );
+        m_in = std::make_unique<inAdapter>( name_, upInIface );
+        downPort( *m_in );
     }
 
-    // producer (out) shape: the downstream child end is a producer port
-    // that drives the owned channel; the bridged request is issued onto
-    // the parent-side channel's ahb_out_if<UpA, UpD>.
+    // producer (out) shape: the child producer port drives the parent-side
+    // channel's ahb_out_if<UpA, UpD>.
     ahb_port_thunker( const char* name_,
-                      ahb_out_if<UpA, UpD>& upOutIface,
-                      ahb_out<DownA, DownD>&         downPort,
+                      ahb_out_if<UpA, UpD>&  upOutIface,
+                      ahb_out<DownA, DownD>& downPort,
                       std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( &upOutIface ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkOut(); } );
+        m_out = std::make_unique<outAdapter>( name_, upOutIface );
+        downPort( *m_out );
     }
 
-    // producer (out) port shape: the up side is an unbound parent OUT port
-    // (ahb_out<UpA, UpD>&), resolved lazily in thunkOut() once its interface
-    // binds during elaboration. Mirrors the connectionMap shape's lazy port
-    // handling for the producer direction.
+    // producer (out) port shape: the parent side is a parent OUT port.
     ahb_port_thunker( const char* name_,
                       ahb_out<UpA, UpD>&     upPort,
                       ahb_out<DownA, DownD>& downPort,
                       std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( &upPort ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkOut(); } );
+        m_out = std::make_unique<outAdapter>( name_, upPort );
+        downPort( *m_out );
     }
 
 private:
-    void thunkIn()
+    template <class To, class From>
+    static void copyAddr( To& out, const From& in )
     {
-        // Resolve the up-side interface once. For the port shape, sc_port
-        // binding is complete by the time the spawned thread first runs.
-        ahb_in_if<UpA, UpD>* upIn =
-            m_up_in_iface ? m_up_in_iface : m_up_port->operator->();
-        while (true) {
-            bool   isWrite = false;
-            UpA    addrIn;
-            UpD    dataIn;
-            DownA  addrOut;
-            DownD  dataOut;
-            upIn->reqReceive( isWrite, addrIn, dataIn );
-            static_assert( !DirectAddr || sizeof(DownA) == sizeof(UpA), "ahb addr_t direct copy requires equal payload size" );
-            copyPayload<DirectAddr>( addrOut, addrIn );
-            // reqReceive() fills dataIn only for a write; a read carries
-            // no data toward the completer.
-            if (isWrite) {
-                static_assert( !DirectData || sizeof(DownD) == sizeof(UpD), "ahb data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( dataOut, dataIn );
-            }
-            // Forward in the mode received: a posted write stays posted.
-            bool error = false;
-            if (upIn->receivedWantsResponse()) {
-                error = m_down_channel.requestWithResponse( isWrite, addrOut, dataOut );
-            } else {
-                m_down_channel.request( isWrite, addrOut, dataOut );
-            }
-            if (!isWrite) {
-                UpD dataUp;
-                static_assert( !DirectData || sizeof(UpD) == sizeof(DownD), "ahb data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( dataUp, dataOut );
-                upIn->complete( dataUp, error );
-            } else {
-                upIn->complete( dataIn, error );
-            }
-        }
+        copyPayload<DirectAddr>( out.haddr, in.haddr );
+        out.htrans = in.htrans;
+        out.hwrite = in.hwrite;
+        out.hsize = in.hsize;
+        out.hburst = in.hburst;
+        out.hprot = in.hprot;
     }
 
-    void thunkOut()
+    template <class To, class From>
+    static void copyResp( To& out, const From& in )
     {
-        // Producer (out) shape: the child producer drives DownA/DownD
-        // into the owned m_down_channel; bridge each transaction and
-        // issue the request onto the parent-side channel. This is
-        // thunkIn() with the consumer and producer objects swapped and
-        // every Up<->Down type swapped, preserving both read data and
-        // HRESP ERROR. Resolve the up-side
-        // interface once, from the eager channel iface or (port shape) the
-        // lazily-bound parent out port.
-        ahb_out_if<UpA, UpD>* upOut =
-            m_up_out_iface ? m_up_out_iface : m_up_out_port->operator->();
-        while (true) {
-            bool   isWrite = false;
-            DownA  addrIn;
-            DownD  dataIn;
-            UpA    addrOut;
-            UpD    dataOut;
-            m_down_channel.reqReceive( isWrite, addrIn, dataIn );
-            static_assert( !DirectAddr || sizeof(UpA) == sizeof(DownA), "ahb addr_t direct copy requires equal payload size" );
-            copyPayload<DirectAddr>( addrOut, addrIn );
-            // reqReceive() fills dataIn only for a write; a read carries
-            // no data toward the completer.
-            if (isWrite) {
-                static_assert( !DirectData || sizeof(UpD) == sizeof(DownD), "ahb data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( dataOut, dataIn );
-            }
-            // Forward in the mode received: a posted write stays posted.
-            bool error = false;
-            if (m_down_channel.receivedWantsResponse()) {
-                error = upOut->requestWithResponse( isWrite, addrOut, dataOut );
-            } else {
-                upOut->request( isWrite, addrOut, dataOut );
-            }
-            if (!isWrite) {
-                DownD respDown;
-                static_assert( !DirectData || sizeof(DownD) == sizeof(UpD), "ahb data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( respDown, dataOut );
-                m_down_channel.complete( respDown, error );
-            } else {
-                m_down_channel.complete(dataIn, error);
-            }
-        }
+        copyPayload<DirectData>( out.hrdata, in.hrdata );
+        out.hresp = in.hresp;
     }
 
-    ahb_in<UpA, UpD>*              m_up_port;
-    ahb_in_if<UpA, UpD>*  m_up_in_iface;
-    ahb_out_if<UpA, UpD>* m_up_out_iface;
-    ahb_out<UpA, UpD>*    m_up_out_port;
-    ahb_channel<DownA, DownD> m_down_channel;
+    // The portBase calls the child makes through its port, forwarded to the
+    // parent's interface as a direct bind would deliver them.
+    template <class UpIf>
+    struct forwardPortBase : virtual public portBase
+    {
+        void setMultiDriver( std::string name_, std::function<std::string(const uint64_t &value)> prt = nullptr ) override { m_up->setMultiDriver( name_, prt ); }
+        std::shared_ptr<trackerBase> getTracker( void ) override { return m_up->getTracker(); }
+        void setTeeBusy( bool busy ) override { m_up->setTeeBusy( busy ); }
+        void setTandem( void ) override { m_up->setTandem(); }
+        void setLogging( verbosity_e verbosity ) override { m_up->setLogging( verbosity ); }
+        void setTimed( int nsec, timedDelayMode mode ) override { m_up->setTimed( nsec, mode ); }
+        void setCycleTransaction( portType type_ ) override { m_up->setCycleTransaction( type_ ); }
+        void setTimedDelayPtr( std::shared_ptr<timedDelayBase> pTimedDelay ) override { m_up->setTimedDelayPtr( pTimedDelay ); }
+        portBase* getPort( void ) override { return m_up->getPort(); }
+        sc_core::sc_prim_channel* getChannel( void ) override { return m_up->getChannel(); }
+        void setLogQueue( std::shared_ptr<stringPingPong> logQueue ) override { m_up->setLogQueue( logQueue ); }
+
+        UpIf* m_up = nullptr;
+        sc_core::sc_port<UpIf>* m_up_port = nullptr;
+    };
+
+    // Consumer child: the child receives the address with its write data and
+    // sends the response.
+    class inAdapter final : public sc_core::sc_prim_channel, public DownIn, public forwardPortBase<UpIn>
+    {
+    public:
+        inAdapter( const char* name_, sc_core::sc_port<UpIn>& upPort ) : sc_core::sc_prim_channel( name_ ) { this->m_up_port = &upPort; }
+        inAdapter( const char* name_, UpIn& up ) : sc_core::sc_prim_channel( name_ ) { this->m_up = &up; }
+
+        using DownIn::receiveAddr;
+        void receiveAddr( DownAddr& addr_, DownD& wdata_, bool& hmastlock_ ) override
+        {
+            UpAddr up;
+            UpD upData;
+            this->m_up->receiveAddr( up, upData, hmastlock_ );
+            copyAddr( addr_, up );
+            if (up.hwrite) {
+                copyPayload<DirectData>( wdata_, upData );
+            }
+        }
+        void sendResp( const DownResp& resp_ ) override
+        {
+            UpResp up;
+            copyResp( up, resp_ );
+            this->m_up->sendResp( up );
+        }
+        bool hmastLocked() override { return this->m_up->hmastLocked(); }
+        const sc_event& hmastUnlockEvent() override { return this->m_up->hmastUnlockEvent(); }
+        bool isActive() override { return this->m_up->isActive(); }
+        bool isNotActive() override { return this->m_up->isNotActive(); }
+        void setExternalEvent( sc_event* event ) override { this->m_up->setExternalEvent( event ); }
+        const char* kind() const override { return "ahb_port_thunker"; }
+
+    private:
+        void end_of_elaboration() override
+        {
+            if (this->m_up_port) {
+                this->m_up = this->m_up_port->operator->();
+            }
+        }
+    };
+
+    // Producer child: the child sends the address with its write data and
+    // receives the response.
+    class outAdapter final : public sc_core::sc_prim_channel, public DownOut, public forwardPortBase<UpOut>
+    {
+    public:
+        outAdapter( const char* name_, sc_core::sc_port<UpOut>& upPort ) : sc_core::sc_prim_channel( name_ ) { this->m_up_port = &upPort; }
+        outAdapter( const char* name_, UpOut& up ) : sc_core::sc_prim_channel( name_ ) { this->m_up = &up; }
+
+        void sendAddr( const DownAddr& addr_, const DownD& wdata_, std::optional<std::string> str ) override
+        {
+            UpAddr up;
+            UpD upData;
+            copyAddr( up, addr_ );
+            // A read's data is unset, and packing it could trip a field range check.
+            if (addr_.hwrite) {
+                copyPayload<DirectData>( upData, wdata_ );
+            }
+            this->m_up->sendAddr( up, upData, std::move( str ) );
+        }
+        void receiveResp( DownResp& resp_ ) override
+        {
+            UpResp up;
+            this->m_up->receiveResp( up );
+            copyResp( resp_, up );
+        }
+        void hmastLock() override { this->m_up->hmastLock(); }
+        void hmastUnlock() override { this->m_up->hmastUnlock(); }
+        const char* kind() const override { return "ahb_port_thunker"; }
+
+    private:
+        void end_of_elaboration() override
+        {
+            if (this->m_up_port) {
+                this->m_up = this->m_up_port->operator->();
+            }
+        }
+    };
+
+    // One of the two, by construction shape.
+    std::unique_ptr<inAdapter> m_in;
+    std::unique_ptr<outAdapter> m_out;
 };
 
 #endif // AHB_PORT_THUNKER_H

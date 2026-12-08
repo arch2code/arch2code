@@ -70,7 +70,7 @@ namespace {
 // === End block factory registration ===
 
 void leafA::regHandler(void) { //handle register decode
-    registerHandler< ahbAddrSt, ahbDataSt >(_a2cRegs, ahbReg, (1<<(6))-1, true); }
+    registerHandler< ahbRegAddrSt, ahbRegDataSt >(_a2cRegs, ahbReg, (1<<(6))-1, true); }
 
 leafA::leafA(sc_module_name blockName, const char * variant, blockBaseMode bbMode)
        : sc_module(blockName)
