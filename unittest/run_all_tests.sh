@@ -1064,6 +1064,12 @@ python3 test_regr_run_dir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: regrLauncher stops a run's whole process group"
+echo "------------------------------------------------------------------------"
+python3 test_regr_timeout_group.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: uvm.json fails a run on UVM error reports and a missing or non-zero summary"
 echo "------------------------------------------------------------------------"
 python3 test_regr_rules_uvm.py || FAILED=1

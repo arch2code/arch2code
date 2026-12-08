@@ -1,6 +1,8 @@
 import subprocess
 import shlex
 import os
+import signal
+import threading
 import json
 import re
 import datetime
@@ -69,6 +71,36 @@ class sessionExecStatus(object):
         else:
             return True
 
+def _terminated(signum, frame):
+    raise SystemExit(128 + signum)
+
+def run_process_group(args, fp, timeout, env):
+    ''' subprocess.run(args, check=True, stdout=fp, stderr=fp, timeout=timeout, env=env), with the command in a
+    process group of its own. subprocess.run kills only the command on a timeout, so a run script that starts the
+    simulator under a pipeline (the Questa run script, include/make/a2c-questa.mk) left the simulator running and
+    holding its licence. Here the whole group is killed on a timeout, and when the caller is interrupted (SIGINT)
+    or terminated (SIGTERM, as Pool.terminate() sends a worker): the group no longer receives a terminal's SIGINT
+    itself. '''
+    in_main = threading.current_thread() is threading.main_thread()
+    prev = signal.signal(signal.SIGTERM, _terminated) if in_main else None
+    try:
+        with subprocess.Popen(args, stdout=fp, stderr=fp, env=env, start_new_session=True) as proc:
+            try:
+                rc = proc.wait(timeout=timeout)
+            except BaseException:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait()
+                raise
+    finally:
+        if in_main:
+            signal.signal(signal.SIGTERM, prev)
+    if rc:
+        raise subprocess.CalledProcessError(rc, args)
+    return subprocess.CompletedProcess(args, rc)
+
 class sessionExecutorBase:
 
     def __init__(self, session_db):
@@ -80,7 +112,7 @@ class sessionExecutorBase:
         ts = time.time()
         try:
             stat = sessionExecStatus(
-                subprocess.run(shlex.split(command), shell=False, check=True, stdout=fp, stderr=fp, timeout=timeout, env=env)
+                run_process_group(shlex.split(command), fp, timeout, env)
             )
         except subprocess.CalledProcessError as e:
             stat = sessionExecStatus(e)
