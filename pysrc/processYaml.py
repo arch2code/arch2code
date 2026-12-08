@@ -1900,6 +1900,10 @@ class projectOpen:
             # <top>_xcelium.h (a2c-owned name; Xcelium generates nothing here).
             'xceliumDutHeader': f'{bodyModule}_xcelium.h',
             'variantXceliumDutHeaders': {v: f'{t}_xcelium.h' for v, t in variantTops.items()},
+            # Questa foreign-module shell: the same class name, header
+            # <top>_questa.h (a2c-owned name; Questa generates nothing here).
+            'questaDutHeader': f'{bodyModule}_questa.h',
+            'variantQuestaDutHeaders': {v: f'{t}_questa.h' for v, t in variantTops.items()},
         }
 
     def getBDUvm(self, ret):
@@ -1950,7 +1954,8 @@ class projectOpen:
                     # A DUT data output with a handshake delivers a countable
                     # number of transactions, so the env counts them.
                     'counter': f"{portData['name']}_counter"
-                               if isOutput and elastic and not intfDef['addressBus'] else None,
+                               if isOutput and elastic
+                               and not self.isRegisterBusPort(ret['qualBlock'], portData['name']) else None,
                     # Every port's monitors feed a transaction digest.
                     'digest': f"{portData['name']}_digest",
                     'maxTransferBytes': maxTransferBytes,
@@ -2017,11 +2022,28 @@ class projectOpen:
                       'internalMonitors': internalMonitors, 'unmonitored': unmonitored,
                       'failTest': failTest, 'rtFireTest': rtFireTest, 'modelMismatchTest': modelMismatchTest}
 
+    def isRegisterBusPort(self, blockKey, portName):
+        """A port of an address-bus type can carry data as well as registers.
+        It carries the register bus when its block is a router, every port
+        of which is on the bus, or when it is the register-bus port a leaf or
+        a passthrough container is given."""
+        if self.data['blocks'][blockKey].get('addressBlock'):
+            return True
+        return any(row['registerBusPort'] == portName for row in self.data['blockClocksResets'].get(blockKey, []))
+
+    def isRegisterBusConnection(self, connVal):
+        """A connection between two children carries the register bus when
+        either end is a register-bus port of its child."""
+        return any(self.isRegisterBusPort(self.data['instances'][instKey]['instanceTypeKey'], port)
+                   for instKey, port in ((connVal['srcKey'], connVal['srcport']),
+                                         (connVal['dstKey'], connVal['dstport'])))
+
     def getUvmInternalMonitors(self, ret, clocks, portNames):
         """The connections between a block's children that its env watches
         with a passive agent on the RTL's own interface instance, named as
         the RTL names it. A connection is watched when its type has a UVM
-        agent and is not a register bus, which the register model covers.
+        agent and it does not carry the register bus, which the register
+        model covers.
         Returns the watched ones and, with a reason, the ones it cannot
         watch: a payload local to the block's module, which no package
         declares, a clock that is not one of the block's clock ports, or a
@@ -2048,7 +2070,7 @@ class projectOpen:
             intfData = intf_gen_utils.get_intf_data(connVal, self)
             intfType = intf_gen_utils.get_intf_type(intfData['interfaceType'], ret)
             intfDef = ret['interface_defs'][intfType]
-            if not intfDef['uvmAgent'] or intfDef['addressBus']:
+            if not intfDef['uvmAgent'] or self.isRegisterBusConnection(connVal):
                 continue
             name = intf_gen_utils.get_channel_name(connVal)
             paramBindings = self.getIntfParamBindings(intfDef, intfData['structures'])
@@ -3989,25 +4011,19 @@ class projectOpen:
 
     def _leafRegisterBusFromHandlerMap(self, qualBlock):
         # Read the (interface, port) the post-parse pass resolved onto a
-        # routed leaf's leaf-to-handler connectionMap (the map whose
-        # `block:` is this leaf). The resolved interface row must be
-        # addressBus: true so a datapath cross-interface map on the same leaf
-        # is not mistaken for the register bus. Returns None when the leaf has
-        # no synthesised register handler.
-        addressBusTypes = set()
-        for row in self.data.get('interface_defs', {}).values():
-            if isinstance(row, dict) and row.get('addressBus'):
-                addressBusTypes.add(row.get('interface_type'))
-        for cm in self.data.get('connectionMaps', {}).values():
-            if cm.get('blockKey') != qualBlock:
+        # routed leaf's leaf-to-handler connectionMap: the map whose `block:`
+        # is this leaf and whose instance is its synthesised register
+        # handler. A leaf can also map an address-bus data path to a child,
+        # so the handler instance, not the interface type, picks the map.
+        # Returns None when the leaf has no synthesised register handler.
+        for cm in self.data['connectionMaps'].values():
+            if cm['blockKey'] != qualBlock or not cm['instanceKey']:
                 continue
-            interfaceKey = cm.get('interfaceKey')
-            if not interfaceKey:
+            instRow = self.data['instances'][cm['instanceKey']]
+            if not self.data['blocks'][instRow['instanceTypeKey']]['isRegHandler']:
                 continue
-            ifaceRow = self.data['interfaces'][interfaceKey]
-            if ifaceRow.get('interfaceType') in addressBusTypes:
-                interface = ifaceRow['interface']
-                return interface, cm.get('port') or interface
+            interface = self.data['interfaces'][cm['interfaceKey']]['interface']
+            return interface, cm['port'] or interface
         return None
 
     def getBDAddressBlockView(self, ret):
@@ -5191,6 +5207,7 @@ class projectCreate:
         self.validateBlockParamScopeUniqueness()
         self.resolveInstanceVariantDeclarers()
         self._validateTopInstanceDeclared()
+        self._validateChannelStructureNames()
         self._validateTopInstanceBlockNotRouter()
         self._validateTopInstanceBlockNotContained()
         # reject a block that contains itself before anything descends the
@@ -5205,6 +5222,7 @@ class projectCreate:
         # run any user provided post processing
         self.postYamlExternalScript()
         self._validateRegisterConnectionForms()
+        self._validateExtRegisterWrapperPslverr()
         # create database indexes
         self.generateIndexes()
         # perform all address calculations
@@ -5974,6 +5992,8 @@ class projectCreate:
                                 'vcsDutHeader': f'{topModule}.h',
                                 'xceliumDutClass': topModule,
                                 'xceliumDutHeader': f'{topModule}_xcelium.h',
+                                'questaDutClass': topModule,
+                                'questaDutHeader': f'{topModule}_questa.h',
                             }, parent['block'], child['block'])
         for pair in pairs.values():
             pair['modelRegistrations'].sort(key=lambda entry: entry['variant'])
@@ -7037,6 +7057,30 @@ class projectCreate:
         if not isinstance(value, bool):
             self.logError(f"In {self.projFile}, fileGeneration.regBusErrorResponses must be true or false, "
                           f"got '{value}'")
+
+    def _validateExtRegisterWrapperPslverr(self):
+        """A model/RTL wrapper drops pslverr, so an ext register owner behind
+        one cannot refuse a write (arch2code#222). A registerConnections row
+        names a child of the register's block, and register handlers never
+        have hasVl, so the connection crosses a wrapper exactly when the
+        child's block has hasVl."""
+        if not self.proj['fileGeneration']['regBusErrorResponses']:
+            return
+        flat = self.flatData
+        for row in flat['registerConnections'].values():
+            if flat['registers'][row['registerBlockKey']]['regType'] != 'ext':
+                continue
+            owner = flat['instances'][row['instanceKey']]
+            ownerBlock = flat['blocks'][owner['instanceTypeKey']]
+            if not ownerBlock['hasVl']:
+                continue
+            self.logError(
+                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, ext register "
+                f"'{row['register']}' of block '{row['block']}' goes to instance "
+                f"'{row['instance']}' of hasVl block '{ownerBlock['block']}', whose model/RTL "
+                f"wrapper does not carry pslverr yet. Set fileGeneration.regBusErrorResponses: "
+                f"false, clear hasVl on '{ownerBlock['block']}', or remove the registerConnections "
+                f"row so that '{row['block']}' owns the register itself.")
 
     # Keys in hierarchicalDirs that locate project-scope artifacts rather than a
     # fileMap basePath segment: the authored-YAML subdir of a node (yaml), the
@@ -12432,6 +12476,22 @@ class projectCreate:
             f"Declare the topInstance row '{self.topInstance}' in the yaml of project "
             f"'{projectName}' (container: its own block). Its block may be a testbench "
             f"block from a composed child project.")
+
+    # Payload templates ahb_channel.h declares, which a generated structure of
+    # the same name would collide with in the model.
+    CHANNEL_STRUCTURE_NAMES = {'ahbAddrSt': 'ahb_channel.h', 'ahbRespSt': 'ahb_channel.h',
+                               'ahbXferSt': 'ahb_channel.h'}
+
+    def _validateChannelStructureNames(self):
+        for row in self.flatData['structures'].values():
+            header = self.CHANNEL_STRUCTURE_NAMES.get(row['structure'])
+            if header is None:
+                continue
+            self.logError(
+                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, structure "
+                f"'{row['structure']}' has the name of a payload template that {header} declares "
+                f"for the channel itself, and the generated model would not compile with both. "
+                f"Rename the structure.")
 
     def _validateTopInstanceBlockNotRouter(self):
         # A project's top block is its testbench: nothing contains it, so a

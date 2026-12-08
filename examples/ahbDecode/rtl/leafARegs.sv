@@ -20,11 +20,11 @@ module leafARegs
 
     logic ahb_start;
     assign ahb_start = ahbReg.hsel & ahbReg.htrans[1] & ahbReg.hready;
-    ahbAddrSt ahb_addr;
-    `DFFEN_DOM(clk, rst_n, ahb_addr, ahbAddrSt'(ahbReg.haddr) & 32'h3f, ahb_start)
+    ahbRegAddrSt ahb_addr;
+    `DFFEN_DOM(clk, rst_n, ahb_addr, ahbRegAddrSt'(ahbReg.haddr) & 32'h3f, ahb_start)
     logic ahb_write, ahb_word;
     `DFFEN_DOM(clk, rst_n, ahb_write, ahbReg.hwrite, ahb_start)
-    `DFFEN_DOM(clk, rst_n, ahb_word, ahbReg.hsize == 3'd2, ahb_start)
+    `DFFEN_DOM(clk, rst_n, ahb_word, ahbReg.hsize == 3'($clog2(($bits(ahbReg.hrdata) + 7) / 8)), ahb_start)
     logic ahb_dphase, ahb_ready, ahb_error, ahb_complete, ahb_err2, ahb_back2back;
     `DFF_DOM(clk, rst_n, ahb_dphase, ahb_start | (ahb_dphase & ~ahbReg.hreadyout))
     `DFF_DOM(clk, rst_n, ahb_err2, ahb_complete & ahb_error & ~ahb_err2)
@@ -115,7 +115,7 @@ module leafARegs
     end
 
     logic nxt_rd_ready, rd_ready;
-    ahbDataSt nxt_rd_data, rd_data;
+    ahbRegDataSt nxt_rd_data, rd_data;
     logic nxt_rd_slverr, rd_slverr;
     always_comb begin
         nxt_rd_ready = 1'b0;
@@ -126,22 +126,22 @@ module leafARegs
             case (ahb_addr) inside
                 REG_LEAFA_CFGA : begin
                     nxt_rd_ready = 1'b1;
-                    nxt_rd_data = ahbDataSt'(cfgA_reg[31:0]);
+                    nxt_rd_data = ahbRegDataSt'(cfgA_reg[31:0]);
                 end
                 REG_LEAFA_STATA : begin
                     nxt_rd_ready = 1'b1;
-                    nxt_rd_data = ahbDataSt'(statA_reg[15:0]);
+                    nxt_rd_data = ahbRegDataSt'(statA_reg[15:0]);
                 end
                 REG_LEAFA_CMDA : begin
                     nxt_rd_ready = 1'b1;
-                    nxt_rd_data = ahbDataSt'(cmdA_reg[15:0]);
+                    nxt_rd_data = ahbRegDataSt'(cmdA_reg[15:0]);
                 end
                 [REG_LEAFA_TBLA:REG_LEAFA_TBLA + REG_LEAFA_TBLA_SIZE - 32'd4]: begin
                     case (2'(ahb_addr - REG_LEAFA_TBLA))
                         2'h0: begin
                             if (tblA_rd_capture) begin
                                 nxt_rd_ready = 1'b1;
-                                nxt_rd_data = ahbDataSt'(tblA.read_data[31:0]);
+                                nxt_rd_data = ahbRegDataSt'(tblA.read_data[31:0]);
                             end
                         end
                         default: begin
@@ -153,7 +153,7 @@ module leafARegs
                 end
                 default: begin // unmapped read: ACK with 32'hBADD_C0DE and HRESP ERROR
                     nxt_rd_ready = 1'b1;
-                    nxt_rd_data = ahbDataSt'(32'hBADD_C0DE);
+                    nxt_rd_data = ahbRegDataSt'(32'hBADD_C0DE);
                     nxt_rd_slverr = 1'b1;
                 end
             endcase

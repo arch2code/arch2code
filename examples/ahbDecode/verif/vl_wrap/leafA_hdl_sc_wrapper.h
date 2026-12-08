@@ -13,6 +13,8 @@ import ahbDecode_leafA.base;
 #include "leafA_hdl_sv_wrapper.h"
 #elif defined(XCELIUM_DUT)
 #include "leafA_hdl_sv_wrapper_xcelium.h"
+#elif defined(QUESTA_DUT)
+#include "leafA_hdl_sv_wrapper_questa.h"
 #else
 #include "VleafA_hdl_sv_wrapper.h"
 #endif
@@ -32,7 +34,7 @@ using namespace ahbDecode_ns;
 // start the clocks low with the resets asserted, so no flop sees a clock edge
 // at time 0 while its reset is X; Verilator keeps a rising clock edge and a
 // reset negedge at time 0, which its 2-state flops need to be reset then.
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
 #define A2C_HDL_CLOCK_START false
 #define A2C_HDL_RESET_BORN false
 #else
@@ -43,7 +45,7 @@ class leafA_hdl_sc_wrapper: public sc_module, public blockBase, public leafABase
 
 public:
 
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
     leafA_hdl_sv_wrapper *dut_hdl;
 #else
     VleafA_hdl_sv_wrapper *dut_hdl;
@@ -51,7 +53,7 @@ public:
 
     sc_signal<bool> clk;
 
-    ahb_dst_bfm<ahbAddrSt, ahbDataSt, sc_bv<32>, sc_bv<32>> ahbReg_bfm_inst;
+    ahb_dst_bfm<ahbRegAddrSt, ahbRegDataSt, sc_bv<32>, sc_bv<32>> ahbReg_bfm_inst;
 
     SC_HAS_PROCESS (leafA_hdl_sc_wrapper);
 
@@ -64,22 +66,25 @@ public:
         rst_n("rst_n", A2C_HDL_RESET_BORN),
         clk_half_(sc_time(1, SC_NS) / 2)
     {
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
         dut_hdl = new leafA_hdl_sv_wrapper("dut_hdl");
 #else
         dut_hdl = new VleafA_hdl_sv_wrapper("dut_hdl");
 #endif
 
-        dut_hdl->ahbReg_hsel(ahbReg_hdl_inst.hsel);
         dut_hdl->ahbReg_haddr(ahbReg_hdl_inst.haddr);
+        dut_hdl->ahbReg_hsel(ahbReg_hdl_inst.hsel);
         dut_hdl->ahbReg_htrans(ahbReg_hdl_inst.htrans);
         dut_hdl->ahbReg_hwrite(ahbReg_hdl_inst.hwrite);
         dut_hdl->ahbReg_hsize(ahbReg_hdl_inst.hsize);
+        dut_hdl->ahbReg_hburst(ahbReg_hdl_inst.hburst);
+        dut_hdl->ahbReg_hprot(ahbReg_hdl_inst.hprot);
+        dut_hdl->ahbReg_hmastlock(ahbReg_hdl_inst.hmastlock);
         dut_hdl->ahbReg_hwdata(ahbReg_hdl_inst.hwdata);
         dut_hdl->ahbReg_hready(ahbReg_hdl_inst.hready);
         dut_hdl->ahbReg_hreadyout(ahbReg_hdl_inst.hreadyout);
-        dut_hdl->ahbReg_hresp(ahbReg_hdl_inst.hresp);
         dut_hdl->ahbReg_hrdata(ahbReg_hdl_inst.hrdata);
+        dut_hdl->ahbReg_hresp(ahbReg_hdl_inst.hresp);
         dut_hdl->clk(clk);
         dut_hdl->rst_n(rst_n);
 

@@ -206,7 +206,7 @@ public:
             outN_bfm_inst->rst_n(rst_n);
         }
 
-        clk.write(true);
+        clk.write(false);
         SC_THREAD(clock_gen_clk);
         SC_THREAD(reset_driver_rst_n);
         SC_THREAD(uvm_watch);

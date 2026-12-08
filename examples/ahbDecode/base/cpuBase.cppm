@@ -19,7 +19,7 @@ public:
     virtual ~cpuBase() = default;
     // src ports
     // ahbReg->uAhbSoc: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     cpuBase(std::string name, const char * variant) :
@@ -40,7 +40,7 @@ export class cpuInverted : public virtual blockPortBase
 public:
     // src ports
     // ahbReg->uAhbSoc: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     cpuInverted(std::string name) :
@@ -61,7 +61,7 @@ export class cpuChannels
 public:
     // src ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     cpuChannels(std::string name, std::string srcName) :

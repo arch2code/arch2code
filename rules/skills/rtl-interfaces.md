@@ -1,6 +1,6 @@
 ---
 name: rtl-interfaces
-description: Guide for using standard interface protocols (rdy_vld, push_ack, req_ack, pop_ack, notify_ack, status, external_reg, memory, apb, ahb, axi, axi4_stream, raw) in SystemVerilog RTL
+description: Guide for using standard interface protocols (rdy_vld, push_ack, req_ack, pop_ack, notify_ack, status, external_reg, memory, apb, axi, axi4_stream, ahb, raw) in SystemVerilog RTL
 ---
 # Skill: RTL interfaces
 
@@ -33,9 +33,9 @@ Every interface has two modports and no others:
 | `external_reg_if` | Register owned outside the handler | `write`, `wdata` from src; `rdata` from dst |
 | `memory_if` | Memory port | `addr`, `write_data`, `enable`, `wr_en` from src; `read_data` from dst |
 | `apb_if` | Register bus | `psel`, `penable`, `pwrite`, `paddr`, `pwdata` from src; `pready`, `prdata`, `pslverr` from dst |
-| `ahb_if` | AHB-Lite register bus | `hsel`, `haddr`, `htrans`, `hwrite`, `hsize`, `hwdata`, `hready` from src; `hreadyout`, `hresp`, `hrdata` from dst |
 | `axi_read_if`, `axi_write_if` | AXI4 | standard AXI4 channel signals |
 | `axi4_stream_if` | AXI4-Stream | `tvalid`, `tdata`, `tstrb`, `tkeep`, `tlast`, `tid`, `tdest`, `tuser`; `tready` from dst |
+| `ahb_if` | AHB-Lite, one manager, point to point; a register bus | `haddr`, `hsel`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`, `hmastlock`, `hwdata`, `hready` from src; `hreadyout`, `hrdata`, `hresp` from dst |
 | `raw_if` | Last resort, no handshake | `data` |
 
 The SV definitions are in `builder/base/interfaces/<name>/<name>_if.sv`.
@@ -169,4 +169,26 @@ Drive the channel signals directly. `rdata` is the interface's `data_t`, and `br
 assign axiRd.arvalid = startRead;
 assign axiRd.araddr  = targetAddr;
 // address accepted in a cycle where axiRd.arvalid && axiRd.arready
+```
+
+### 10. `ahb_if`
+AHB-Lite between one manager (`.src`) and one subordinate (`.dst`). It is an address bus, so it can feed a generated `apbDecode` router and be a block's register bus (`design-register-decode` section 12).
+*   The subordinate drives `hreadyout`. `hready` is the bus's ready, which the subordinate samples. With one manager and one subordinate the manager drives `hready` from `hreadyout`.
+*   An address phase starts a transfer at a clock edge where `hsel`, `hready` and `htrans[1]` are high. `htrans[1]` is high for NONSEQ and SEQ.
+*   The subordinate holds `hreadyout` low for wait states and drives `hrdata` and `hresp` in the cycle it raises `hreadyout`. The manager holds the next address phase and `hwdata` while `hready` is low.
+*   `hresp` is one bit, high for ERROR. An ERROR response takes two cycles, the first with `hreadyout` low.
+*   No SV package ships the `AHBTRANS_*` and `AHBBURST_*` names. To compare `htrans` or `hburst` by name, a project restates them in its own YAML types, for example an `ahbStd.yaml` with the same names and encodings.
+
+```systemverilog
+assign xferStart = ahbIn.hsel && ahbIn.hready && ahbIn.htrans[1];
+```
+
+The manager makes the point-to-point tie, and a subordinate IP connects its pins one to one:
+
+```systemverilog
+// manager
+assign ahbOut.hready = ahbOut.hreadyout;   // one subordinate, so HREADY is its HREADYOUT
+// subordinate IP
+.HREADYOUT (ahbIn.hreadyout),
+.HREADY    (ahbIn.hready),
 ```

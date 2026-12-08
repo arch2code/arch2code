@@ -19,15 +19,15 @@ public:
     virtual ~ahbRouterBase() = default;
     // src ports
     // ahbReg->uLeafA: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg_uLeafA;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafA;
     // ahbReg->uLeafB: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg_uLeafB;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafB;
     // ahbReg->uSubSys: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg_uSubSys;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg_uSubSys;
 
     // dst ports
     // External->ahbReg: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     ahbRouterBase(std::string name, const char * variant) :
@@ -57,15 +57,15 @@ export class ahbRouterInverted : public virtual blockPortBase
 public:
     // src ports
     // ahbReg->uLeafA: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg_uLeafA;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafA;
     // ahbReg->uLeafB: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg_uLeafB;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafB;
     // ahbReg->uSubSys: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg_uSubSys;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg_uSubSys;
 
     // dst ports
     // External->ahbReg: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     ahbRouterInverted(std::string name) :
@@ -95,15 +95,15 @@ export class ahbRouterChannels
 public:
     // src ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg_uLeafA;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafA;
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg_uLeafB;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg_uLeafB;
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg_uSubSys;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg_uSubSys;
 
     // dst ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     ahbRouterChannels(std::string name, std::string srcName) :

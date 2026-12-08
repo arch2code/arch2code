@@ -19,7 +19,7 @@ public:
     virtual ~leafBBase() = default;
     // dst ports
     // uRouter->ahbReg: CPU access to the registers in the design
-    ahb_in< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     leafBBase(std::string name, const char * variant) :
@@ -40,7 +40,7 @@ export class leafBInverted : public virtual blockPortBase
 public:
     // dst ports
     // uRouter->ahbReg: CPU access to the registers in the design
-    ahb_out< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_out< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     leafBInverted(std::string name) :
@@ -61,7 +61,7 @@ export class leafBChannels
 public:
     // dst ports
     // CPU access to the registers in the design
-    ahb_channel< ahbAddrSt, ahbDataSt > ahbReg;
+    ahb_channel< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
 
     leafBChannels(std::string name, std::string srcName) :

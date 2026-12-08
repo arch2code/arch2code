@@ -13,6 +13,8 @@ import bfmBench_rawBench.base;
 #include "rawBench_hdl_sv_wrapper.h"
 #elif defined(XCELIUM_DUT)
 #include "rawBench_hdl_sv_wrapper_xcelium.h"
+#elif defined(QUESTA_DUT)
+#include "rawBench_hdl_sv_wrapper_questa.h"
 #else
 #include "VrawBench_hdl_sv_wrapper.h"
 #endif
@@ -33,7 +35,7 @@ using namespace bfmBenchCommon_bfmBenchTypes_ns;
 // start the clocks low with the resets asserted, so no flop sees a clock edge
 // at time 0 while its reset is X; Verilator keeps a rising clock edge and a
 // reset negedge at time 0, which its 2-state flops need to be reset then.
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
 #define A2C_HDL_CLOCK_START false
 #define A2C_HDL_RESET_BORN false
 #else
@@ -44,7 +46,7 @@ class rawBench_hdl_sc_wrapper: public sc_module, public blockBase, public rawBen
 
 public:
 
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
     rawBench_hdl_sv_wrapper *dut_hdl;
 #else
     VrawBench_hdl_sv_wrapper *dut_hdl;
@@ -67,7 +69,7 @@ public:
         rst_n("rst_n", A2C_HDL_RESET_BORN),
         clk_half_(sc_time(10, SC_NS) / 2)
     {
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
         dut_hdl = new rawBench_hdl_sv_wrapper("dut_hdl");
 #else
         dut_hdl = new VrawBench_hdl_sv_wrapper("dut_hdl");

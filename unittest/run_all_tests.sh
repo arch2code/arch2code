@@ -126,6 +126,12 @@ echo "Test Suite 13c: Thunker Runtime Bridge"
 echo "------------------------------------------------------------------------"
 python3 test_thunker_runtime.py || FAILED=1
 
+# Test 13c2: the AHB-Lite BFMs and channel put the right cycles on the pins
+echo ""
+echo "Test Suite 13c2: AHB BFM Pin-Level Protocol"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_bfm.py || FAILED=1
+
 # Test 13d: the power-of-two helpers obey their contracts across the 64-bit domain
 echo ""
 echo "Test Suite 13d: Bit Twiddling Runtime Contract"
@@ -926,6 +932,12 @@ python3 test_reg_bus_error_ext_array.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: regBusErrorResponses rejects an ext register whose owner is behind a hasVl wrapper"
+echo "------------------------------------------------------------------------"
+python3 test_reg_bus_error_ext_wrapper.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: generated RTL register block reads 32'hBADD_C0DE and drops writes past a memory's variant depth"
 echo "------------------------------------------------------------------------"
 python3 test_regs_rtl_mem_depth.py || FAILED=1
@@ -1046,9 +1058,27 @@ python3 test_apb_channel_response.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: ahb_channel keeps posted writes posted and carries HRESP ERROR on request"
+echo "Test Suite ${idx}: ahb_channel register-bus calls wait for every response and carry HRESP ERROR"
 echo "------------------------------------------------------------------------"
 python3 test_ahb_channel_response.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: make db rejects structures named after the ahb_channel payload templates"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_channel_structure_names.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a routed leaf's register bus is its handler's port, not an address-bus data path"
+echo "------------------------------------------------------------------------"
+python3 test_leaf_register_bus_handler_map.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: UVM counts and monitors address-bus data paths, not the register bus"
+echo "------------------------------------------------------------------------"
+python3 test_uvm_register_bus_ports.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1235,6 +1265,12 @@ echo ""
 echo "Test Suite ${idx}: The Xcelium link reads BOOST_LIBS and keeps the LD_BOOST check"
 echo "------------------------------------------------------------------------"
 python3 test_xcelium_boost_libs.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: USE_QUESTA builds the Questa flow: vlog, sccom, vopt per topology, vsim script"
+echo "------------------------------------------------------------------------"
+python3 test_questa_flow.py || FAILED=1
 idx=$((idx+1))
 
 echo ""

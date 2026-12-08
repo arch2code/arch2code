@@ -2,7 +2,7 @@
 
 // GENERATED_CODE_PARAM --block=notifyAckRcv --parent=notifyAckBench/../yaml/notifyAck.yaml
 // GENERATED_CODE_BEGIN --template=vlRegistrar
-#if defined(VERILATOR) || defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VERILATOR) || defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
 #include "instanceFactory.h"
 #include "blockBase.h"
 #include "notifyAckRcv_hdl_sc_wrapper.h"
@@ -10,6 +10,8 @@
 #include "VnotifyAckRcv_hdl_sv_wrapper.h"
 #elif defined(VCS_DUT)
 #include "notifyAckRcv_hdl_sv_wrapper.h"
+#elif defined(QUESTA_DUT)
+#include "notifyAckRcv_hdl_sv_wrapper_questa.h"
 #else
 #include "notifyAckRcv_hdl_sv_wrapper_xcelium.h"
 #endif
@@ -18,6 +20,8 @@ namespace {
 #if defined(VERILATOR)
 using notifyAckRcv_hdl_sv_wrapper_dut_t = VnotifyAckRcv_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
+using notifyAckRcv_hdl_sv_wrapper_dut_t = notifyAckRcv_hdl_sv_wrapper;
+#elif defined(QUESTA_DUT)
 using notifyAckRcv_hdl_sv_wrapper_dut_t = notifyAckRcv_hdl_sv_wrapper;
 #else
 using notifyAckRcv_hdl_sv_wrapper_dut_t = notifyAckRcv_hdl_sv_wrapper;
@@ -34,5 +38,5 @@ struct _notifyAckRcv_vl_registrar {
 };
 static _notifyAckRcv_vl_registrar _notifyAckRcv_vl_registrar_instance;
 } // namespace
-#endif // VERILATOR || VCS_DUT || XCELIUM_DUT
+#endif // VERILATOR || VCS_DUT || XCELIUM_DUT || QUESTA_DUT
 // GENERATED_CODE_END

@@ -376,9 +376,11 @@ have the generated RTL and model raise PSLVERR for the two unmapped cases
 below, the address space no instance fills and the address no register or
 memory claims, and for an `ext` register write its owner refuses
 (`rtl-registers.md` §5). A write to an `ro` register or an `ro` memory is
-still dropped without PSLVERR. The option covers the whole build. A model
-master sees PSLVERR only through `requestWithResponse()`. A plain `request()`
-write is posted and ignores it.
+still dropped without PSLVERR. The option covers the whole build. `make db`
+rejects the option when a `registerConnections` row gives an `ext` register to
+an instance of a `hasVl` block, because the model/RTL wrapper does not carry
+pslverr yet. A model master sees PSLVERR only through `requestWithResponse()`.
+A plain `request()` write is posted and ignores it.
 
 The read value depends on who answers:
 
@@ -570,18 +572,23 @@ interfaces:
   ahbReg:
     interfaceType: ahb
     structures:
-      - {structure: ahbAddrSt, structureType: addr_t}
-      - {structure: ahbDataSt, structureType: data_t}
+      - {structure: ahbRegAddrSt, structureType: addr_t}
+      - {structure: ahbRegDataSt, structureType: data_t}
 ```
+
+`make db` rejects a structure named `ahbAddrSt`, `ahbRespSt` or `ahbXferSt`.
+Those are the channel's own templates in `ahb_channel.h`, and a generated
+structure of the same name collides with them.
 
 What the generated RTL does with AHB-Lite transfers:
 
 *   A transfer starts when `hsel`, `htrans[1]` and `hready` are high, so
     NONSEQ and SEQ each start one transfer at the address they carry. IDLE and
     BUSY get a zero-wait OKAY.
-*   The bus is word wide. A read of any `hsize` returns the whole word. A write
-    with an `hsize` other than a word is not written, and gets the ERROR
-    response when `regBusErrorResponses` is on.
+*   The bus is word wide: a word is an `hsize` of log2 of the data bus's
+    bytes, 2 on a 32-bit bus. A read of any `hsize` returns the whole word. A
+    write with an `hsize` other than a word is not written, and gets OKAY, or
+    the ERROR response when `regBusErrorResponses` is on.
 *   An error is the two-cycle response: `hresp` high with `hreadyout` low, then
     both high. Every error PSLVERR raises on APB (§7) is an ERROR response on
     AHB. An `ext` register's owner still refuses a write through
@@ -591,8 +598,12 @@ What the generated RTL does with AHB-Lite transfers:
     it returns, so every nested router adds more.
 
 A model master or slave on AHB uses the `apb` calls (`systemc-interfaces.md`).
-The Verilator BFM stops the run with an assertion when RTL masters a model AHB
-slave with an `hsize` other than a word.
+Each master call is one SINGLE NONSEQ word transfer with HPROT `0b0011`, locked
+only between `hmastLock()` and `hmastUnlock()`, and a write waits for its
+response. `reqReceive()` stops the run with an assertion on a transfer narrower
+than the data word, as when RTL masters a model register handler with a byte
+access, where the RTL handler answers as above. Firmware negative tests that
+make byte accesses therefore run against the RTL only.
 
 ---
 

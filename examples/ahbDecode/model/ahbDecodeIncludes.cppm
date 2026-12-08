@@ -67,23 +67,23 @@ inline const char* addr_id_ahb_sub_prt( addr_id_ahb_sub val )
 // GENERATED_CODE_BEGIN --template=structures
 export namespace ahbDecode_ns {
 // structures
-struct ahbAddrSt {
+struct ahbRegAddrSt {
     ahbAddrT address; //
 
-    ahbAddrSt() {}
+    ahbRegAddrSt() {}
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    inline bool operator == (const ahbAddrSt & rhs) const {
+    inline bool operator == (const ahbRegAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
         return ( ret );
         }
-    inline friend void sc_trace(sc_trace_file *tf, const ahbAddrSt & v, const std::string & NAME ) {
+    inline friend void sc_trace(sc_trace_file *tf, const ahbRegAddrSt & v, const std::string & NAME ) {
         sc_trace(tf,v.address, NAME + ".address");
     }
-    inline friend ostream& operator << ( ostream& os,  ahbAddrSt const & v ) {
+    inline friend ostream& operator << ( ostream& os,  ahbRegAddrSt const & v ) {
         os << v.prt();
         return os;
     }
@@ -105,52 +105,52 @@ struct ahbAddrSt {
     {
         address = (ahbAddrT)((_src));
     }
-    inline sc_bv<ahbAddrSt::_bitWidth> sc_pack(void) const
+    inline sc_bv<ahbRegAddrSt::_bitWidth> sc_pack(void) const
     {
-        sc_bv<ahbAddrSt::_bitWidth> packed_data;
+        sc_bv<ahbRegAddrSt::_bitWidth> packed_data;
         _packedSt _packed;
         pack(_packed);
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
         }
-        constexpr int _last = (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE - 1;
-        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * sc_dt::SC_DIGIT_SIZE))) == 0,
-                     "ahbAddrSt", "a field holds more bits than its type");
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
+                     "ahbRegAddrSt", "a field holds more bits than its type");
         return packed_data;
     }
-    inline void sc_unpack(const sc_bv<ahbAddrSt::_bitWidth> &packed_data)
+    inline void sc_unpack(const sc_bv<ahbRegAddrSt::_bitWidth> &packed_data)
     {
         uint64_t _word{0};
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
         }
         unpack((_packedSt)_word);
     }
-    explicit ahbAddrSt(const sc_bv<ahbAddrSt::_bitWidth> &packed_data) { sc_unpack(packed_data); }
-    explicit ahbAddrSt(
+    explicit ahbRegAddrSt(const sc_bv<ahbRegAddrSt::_bitWidth> &packed_data) { sc_unpack(packed_data); }
+    explicit ahbRegAddrSt(
         ahbAddrT address_) :
         address(address_)
     {}
-    explicit ahbAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    explicit ahbRegAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
 
 };
-struct ahbDataSt {
+struct ahbRegDataSt {
     ahbDataT data; //
 
-    ahbDataSt() {}
+    ahbRegDataSt() {}
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    inline bool operator == (const ahbDataSt & rhs) const {
+    inline bool operator == (const ahbRegDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
         return ( ret );
         }
-    inline friend void sc_trace(sc_trace_file *tf, const ahbDataSt & v, const std::string & NAME ) {
+    inline friend void sc_trace(sc_trace_file *tf, const ahbRegDataSt & v, const std::string & NAME ) {
         sc_trace(tf,v.data, NAME + ".data");
     }
-    inline friend ostream& operator << ( ostream& os,  ahbDataSt const & v ) {
+    inline friend ostream& operator << ( ostream& os,  ahbRegDataSt const & v ) {
         os << v.prt();
         return os;
     }
@@ -173,33 +173,33 @@ struct ahbDataSt {
     {
         data = (ahbDataT)((_src));
     }
-    inline sc_bv<ahbDataSt::_bitWidth> sc_pack(void) const
+    inline sc_bv<ahbRegDataSt::_bitWidth> sc_pack(void) const
     {
-        sc_bv<ahbDataSt::_bitWidth> packed_data;
+        sc_bv<ahbRegDataSt::_bitWidth> packed_data;
         _packedSt _packed;
         pack(_packed);
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
         }
-        constexpr int _last = (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE - 1;
-        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * sc_dt::SC_DIGIT_SIZE))) == 0,
-                     "ahbDataSt", "a field holds more bits than its type");
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
+                     "ahbRegDataSt", "a field holds more bits than its type");
         return packed_data;
     }
-    inline void sc_unpack(const sc_bv<ahbDataSt::_bitWidth> &packed_data)
+    inline void sc_unpack(const sc_bv<ahbRegDataSt::_bitWidth> &packed_data)
     {
         uint64_t _word{0};
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
         }
         unpack((_packedSt)_word);
     }
-    explicit ahbDataSt(const sc_bv<ahbDataSt::_bitWidth> &packed_data) { sc_unpack(packed_data); }
-    explicit ahbDataSt(
+    explicit ahbRegDataSt(const sc_bv<ahbRegDataSt::_bitWidth> &packed_data) { sc_unpack(packed_data); }
+    explicit ahbRegDataSt(
         ahbDataT data_) :
         data(data_)
     {}
-    explicit ahbDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    explicit ahbRegDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
 
 };
 struct cfgRegSt {
@@ -256,18 +256,18 @@ struct cfgRegSt {
         sc_bv<cfgRegSt::_bitWidth> packed_data;
         _packedSt _packed;
         pack(_packed);
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
         }
-        constexpr int _last = (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE - 1;
-        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * sc_dt::SC_DIGIT_SIZE))) == 0,
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
                      "cfgRegSt", "a field holds more bits than its type");
         return packed_data;
     }
     inline void sc_unpack(const sc_bv<cfgRegSt::_bitWidth> &packed_data)
     {
         uint64_t _word{0};
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
         }
         unpack((_packedSt)_word);
@@ -334,18 +334,18 @@ struct statRegSt {
         sc_bv<statRegSt::_bitWidth> packed_data;
         _packedSt _packed;
         pack(_packed);
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
         }
-        constexpr int _last = (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE - 1;
-        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * sc_dt::SC_DIGIT_SIZE))) == 0,
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
                      "statRegSt", "a field holds more bits than its type");
         return packed_data;
     }
     inline void sc_unpack(const sc_bv<statRegSt::_bitWidth> &packed_data)
     {
         uint64_t _word{0};
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
         }
         unpack((_packedSt)_word);
@@ -412,18 +412,18 @@ struct cmdRegSt {
         sc_bv<cmdRegSt::_bitWidth> packed_data;
         _packedSt _packed;
         pack(_packed);
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
         }
-        constexpr int _last = (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE - 1;
-        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * sc_dt::SC_DIGIT_SIZE))) == 0,
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
                      "cmdRegSt", "a field holds more bits than its type");
         return packed_data;
     }
     inline void sc_unpack(const sc_bv<cmdRegSt::_bitWidth> &packed_data)
     {
         uint64_t _word{0};
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
         }
         unpack((_packedSt)_word);
@@ -478,18 +478,18 @@ struct tblSt {
         sc_bv<tblSt::_bitWidth> packed_data;
         _packedSt _packed;
         pack(_packed);
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
         }
-        constexpr int _last = (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE - 1;
-        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * sc_dt::SC_DIGIT_SIZE))) == 0,
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
                      "tblSt", "a field holds more bits than its type");
         return packed_data;
     }
     inline void sc_unpack(const sc_bv<tblSt::_bitWidth> &packed_data)
     {
         uint64_t _word{0};
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
         }
         unpack((_packedSt)_word);
@@ -544,18 +544,18 @@ struct tblAddrSt {
         sc_bv<tblAddrSt::_bitWidth> packed_data;
         _packedSt _packed;
         pack(_packed);
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
         }
-        constexpr int _last = (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE - 1;
-        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * sc_dt::SC_DIGIT_SIZE))) == 0,
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
                      "tblAddrSt", "a field holds more bits than its type");
         return packed_data;
     }
     inline void sc_unpack(const sc_bv<tblAddrSt::_bitWidth> &packed_data)
     {
         uint64_t _word{0};
-        for (int i = 0; i < (_bitWidth + sc_dt::SC_DIGIT_SIZE - 1) / sc_dt::SC_DIGIT_SIZE; i++) {
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
             _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
         }
         unpack((_packedSt)_word);
@@ -573,10 +573,10 @@ struct tblAddrSt {
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=structures --section=testStructsHeader
 export namespace ahbDecode_ns {
-inline sc_bv<ahbAddrSt::_bitWidth> testRefPack(const ahbAddrSt &x);
-inline void testRefUnpack(ahbAddrSt &x, const sc_bv<ahbAddrSt::_bitWidth> &packed_data);
-inline sc_bv<ahbDataSt::_bitWidth> testRefPack(const ahbDataSt &x);
-inline void testRefUnpack(ahbDataSt &x, const sc_bv<ahbDataSt::_bitWidth> &packed_data);
+inline sc_bv<ahbRegAddrSt::_bitWidth> testRefPack(const ahbRegAddrSt &x);
+inline void testRefUnpack(ahbRegAddrSt &x, const sc_bv<ahbRegAddrSt::_bitWidth> &packed_data);
+inline sc_bv<ahbRegDataSt::_bitWidth> testRefPack(const ahbRegDataSt &x);
+inline void testRefUnpack(ahbRegDataSt &x, const sc_bv<ahbRegDataSt::_bitWidth> &packed_data);
 inline sc_bv<cfgRegSt::_bitWidth> testRefPack(const cfgRegSt &x);
 inline void testRefUnpack(cfgRegSt &x, const sc_bv<cfgRegSt::_bitWidth> &packed_data);
 inline sc_bv<statRegSt::_bitWidth> testRefPack(const statRegSt &x);
@@ -587,23 +587,23 @@ inline sc_bv<tblSt::_bitWidth> testRefPack(const tblSt &x);
 inline void testRefUnpack(tblSt &x, const sc_bv<tblSt::_bitWidth> &packed_data);
 inline sc_bv<tblAddrSt::_bitWidth> testRefPack(const tblAddrSt &x);
 inline void testRefUnpack(tblAddrSt &x, const sc_bv<tblAddrSt::_bitWidth> &packed_data);
-inline sc_bv<ahbAddrSt::_bitWidth> testRefPack(const ahbAddrSt &x)
+inline sc_bv<ahbRegAddrSt::_bitWidth> testRefPack(const ahbRegAddrSt &x)
 {
-    sc_bv<ahbAddrSt::_bitWidth> packed_data;
+    sc_bv<ahbRegAddrSt::_bitWidth> packed_data;
     packed_data.range(0+DWORD-1, 0) = x.address;
     return packed_data;
 }
-inline void testRefUnpack(ahbAddrSt &x, const sc_bv<ahbAddrSt::_bitWidth> &packed_data)
+inline void testRefUnpack(ahbRegAddrSt &x, const sc_bv<ahbRegAddrSt::_bitWidth> &packed_data)
 {
     x.address = (ahbAddrT) packed_data.range(0+DWORD-1, 0).to_uint64();
 }
-inline sc_bv<ahbDataSt::_bitWidth> testRefPack(const ahbDataSt &x)
+inline sc_bv<ahbRegDataSt::_bitWidth> testRefPack(const ahbRegDataSt &x)
 {
-    sc_bv<ahbDataSt::_bitWidth> packed_data;
+    sc_bv<ahbRegDataSt::_bitWidth> packed_data;
     packed_data.range(0+DWORD-1, 0) = x.data;
     return packed_data;
 }
-inline void testRefUnpack(ahbDataSt &x, const sc_bv<ahbDataSt::_bitWidth> &packed_data)
+inline void testRefUnpack(ahbRegDataSt &x, const sc_bv<ahbRegDataSt::_bitWidth> &packed_data)
 {
     x.data = (ahbDataT) packed_data.range(0+DWORD-1, 0).to_uint64();
 }
@@ -750,8 +750,8 @@ void test_ahbDecode_structs::test(void) {
     std::vector<uint8_t> patterns{0x6a, 0xa6};
     std::vector<uint8_t> signedPatterns{0x00, 0x6a, 0xa6, 0x77, 0x88, 0x55, 0xAA, 0xFF};
     cout << "Running " << name() << endl;
-    roundTrip<ahbAddrSt>("ahbAddrSt", patterns);
-    roundTrip<ahbDataSt>("ahbDataSt", patterns);
+    roundTrip<ahbRegAddrSt>("ahbRegAddrSt", patterns);
+    roundTrip<ahbRegDataSt>("ahbRegDataSt", patterns);
     roundTrip<cfgRegSt>("cfgRegSt", patterns);
     roundTrip<statRegSt>("statRegSt", patterns);
     roundTrip<cmdRegSt>("cmdRegSt", patterns);

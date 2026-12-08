@@ -338,6 +338,11 @@ struct bfmSameClockAnswer {
     bool waitOfferPointInClock(const sc_in<bool> &clk) {
         return measured() && waitInClock(clk, offerPoint());
     }
+    // Called at any point in a clock. False when the clock is low or this
+    // clock's last sample point has passed.
+    bool waitLastSamplePointInClock(const sc_in<bool> &clk) {
+        return measured() && waitInClock(clk, lastSamplePoint());
+    }
     // Called as a dst BFM drives a send's pins. True, with sampled set, at
     // the first sample point where ready is high: one step after the drive or
     // the offer point, whichever is later, then the last sample point. The

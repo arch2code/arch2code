@@ -2,7 +2,7 @@
 
 // GENERATED_CODE_PARAM --block=externalRegSnd --parent=externalRegBench/../yaml/externalReg.yaml
 // GENERATED_CODE_BEGIN --template=vlRegistrar
-#if defined(VERILATOR) || defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VERILATOR) || defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
 #include "instanceFactory.h"
 #include "blockBase.h"
 #include "externalRegSnd_hdl_sc_wrapper.h"
@@ -10,6 +10,8 @@
 #include "VexternalRegSnd_hdl_sv_wrapper.h"
 #elif defined(VCS_DUT)
 #include "externalRegSnd_hdl_sv_wrapper.h"
+#elif defined(QUESTA_DUT)
+#include "externalRegSnd_hdl_sv_wrapper_questa.h"
 #else
 #include "externalRegSnd_hdl_sv_wrapper_xcelium.h"
 #endif
@@ -18,6 +20,8 @@ namespace {
 #if defined(VERILATOR)
 using externalRegSnd_hdl_sv_wrapper_dut_t = VexternalRegSnd_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
+using externalRegSnd_hdl_sv_wrapper_dut_t = externalRegSnd_hdl_sv_wrapper;
+#elif defined(QUESTA_DUT)
 using externalRegSnd_hdl_sv_wrapper_dut_t = externalRegSnd_hdl_sv_wrapper;
 #else
 using externalRegSnd_hdl_sv_wrapper_dut_t = externalRegSnd_hdl_sv_wrapper;
@@ -34,5 +38,5 @@ struct _externalRegSnd_vl_registrar {
 };
 static _externalRegSnd_vl_registrar _externalRegSnd_vl_registrar_instance;
 } // namespace
-#endif // VERILATOR || VCS_DUT || XCELIUM_DUT
+#endif // VERILATOR || VCS_DUT || XCELIUM_DUT || QUESTA_DUT
 // GENERATED_CODE_END

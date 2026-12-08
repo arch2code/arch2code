@@ -361,9 +361,11 @@ EXPECTED_FAILURES += [
     XFail(('apb',), 'src', ('served once',), resetDelayed, 'RTL 4/3, model 4', APB_SRC_RESET),
     XFail(('apb',), 'src', ('values',), resetDelayed, None, APB_SRC_RESET),
     XFail(('apb',), 'src', ('an error reaches the RTL on its own transfer',), resetDelayed, '[0, 0, 0]', APB_SRC_RESET),
-    XFail(('ahb',), 'dst', ('served once', 'values'), inReset, None, f"ahb_bfm.h:146-197 {BUS_RESET}"),
+    XFail(('ahb',), 'dst', (NO_ASSERT, 'served once'), inReset, None,
+          "ahb_bfm.h:468-470 asserts on a reset during a transfer: ahb_dst_bfm supports power-on reset only "
+          "(SIMULATOR_INTEGRATION.md section 9.11)"),
     XFail(('ahb',), 'src', ('served once', 'values', 'an error reaches the RTL on its own transfer'), inReset, None,
-          f"ahb_bfm.h:79-106 {BUS_RESET}; line 104 takes an address phase on a reset edge and sends it to the model"),
+          f"ahb_bfm.h:146-185 {BUS_RESET}"),
     XFail(('mem',), 'dst', ('served once',), inReset, 'RTL 2/2, model 4',
           f"memory_dst_bfm {MEM_RESET}: it drives operations 2 and 3 on reset edges, where the fixture's RTL "
           "takes neither, and the model's calls return"),
@@ -699,24 +701,25 @@ SRC_VALUES = [0, 0x11, 0, 0x22]
 MIN_GAP = {'mem': PERIOD, 'apb': 2 * PERIOD, 'ahb': PERIOD}
 # An RTL master's request reaches the model in the timestep of the edge after
 # the master drives it: the memory access, the apb setup phase, or the ahb
-# address phase. An ahb write's data goes on the wire only after that edge.
-# The BFM reads it at the next falling edge, half a clock later, and a model
-# that answers there adds no wait state.
+# address phase. An ahb write's data goes on the wire only after that edge,
+# and ahb_src_bfm reads it at the last sample point of that clock.
 ERROR_OPS = [0, 1, 1, 0]
 # Where a dst bus call that waits for the RTL returns, against the RTL's
 # completion edge. apb completes the model's call at the offer point before
 # the edge where PREADY is high, its first sample point in the access phase,
 # and memory a read at the offer point after the edge that takes the access,
-# where the read data has settled. ahb completes it at the edge.
-DST_BUS_OFFSET = {'apb': -OFFER_LEAD, 'mem': HIGH // 2, 'ahb': 0}
+# where the read data has settled. ahb completes it at the last sample point
+# before the edge that ends the data phase.
+DST_BUS_OFFSET = {'apb': -OFFER_LEAD, 'mem': HIGH // 2, 'ahb': -SAMPLE_LEAD}
 DST_BUS_RETURN = {'apb': 'dst call returns at the offer point before its completion edge',
                   'mem': 'dst read returns at the offer point after its access edge',
-                  'ahb': 'dst call returns at its completion edge'}
+                  'ahb': 'dst call returns at the last sample point before its completion edge'}
 
 
 def awaitsResponse(case, k):
-    """A dst model call that waits for the RTL: a read, or a response-aware write in error runs."""
-    return k % 2 == 1 or (case.rtl == 'error' and k != 2)
+    """A dst model call that waits for the RTL: a read, or a response-aware write in error runs. Every ahb
+    transfer has a response, so an ahb write that request() posts waits for it too."""
+    return case.family == 'ahb' or k % 2 == 1 or (case.rtl == 'error' and k != 2)
 
 
 def busChecks(case, ev):
@@ -765,8 +768,9 @@ def busChecks(case, ev):
                   all(rets[k][1] == ack[k][1] + DST_BUS_OFFSET[case.family] for k in waits),
                   f"model returns {[rets[k][1] for k in waits]}, RTL completion edges {[ack[k][1] for k in waits]}")
             posted = [k for k in range(OPS) if not awaitsResponse(case, k)]
-            check(case, 'a posted write returns at its call', all(rets[k][1] == calls[k][1] for k in posted),
-                  f"calls {[calls[k][1] for k in posted]}, returns {[rets[k][1] for k in posted]}")
+            if posted:
+                check(case, 'a posted write returns at its call', all(rets[k][1] == calls[k][1] for k in posted),
+                      f"calls {[calls[k][1] for k in posted]}, returns {[rets[k][1] for k in posted]}")
         else:
             check(case, 'dst call returns no earlier than its completion',
                   all(rets[k][1] >= ack[k][1] + DST_BUS_OFFSET[case.family] for k in waits),
@@ -788,7 +792,14 @@ def busChecks(case, ev):
         # An ahb error response takes a second cycle. The apb BFM drives
         # PREADY one step after an edge, so an answer later than that waits
         # for the next edge.
+        # ahb_src_bfm changes HREADYOUT only between a rising edge and the
+        # next falling edge, because the monitors sample at the falling edge
+        # (rules/dev-skills/authoring-interface-definitions.md). An answer
+        # after the sample point shows after the next rising edge, a clock
+        # later.
         def answered(t):
+            if case.family == 'ahb':
+                return t if t % PERIOD <= HIGH - STEP else nextEdge(t)
             return nextEdge(t) if case.family == 'apb' and t % PERIOD > STEP else t
         want = [liveEdge(answered(rets[k][1]), resetEdges)
                 + (PERIOD if case.family == 'ahb' and errorRun and ERROR_OPS[k] else 0) for k in range(OPS)]
@@ -805,11 +816,14 @@ def busChecks(case, ev):
               f"model completes {[t for _, t in rets]}, RTL sees read data {smp}, expected {want}")
     if case.rtl in ('always', 'parked') and case.delay == 0:
         # Operation 0 is the first write, and operation 1 the first read. An ahb write's HWDATA goes on the
-        # wire in the data phase, after the edge that takes the address phase, so the BFM reads it at the
-        # falling edge after that.
+        # wire in the data phase, after the edge that takes the address phase, and ahb_src_bfm reads it at
+        # the sample point of that clock, so the HREADYOUT it drives changes before the falling edge where
+        # the monitors sample (rules/dev-skills/authoring-interface-definitions.md). An ahb address phase is
+        # taken only at the edge that ends the previous transfer's data phase.
         for name, k in (('src latency', 0), ('src read latency', 1)):
-            hwdata = PERIOD // 2 if case.family == 'ahb' and k == 0 else 0
-            first = max(req[k][1] + PERIOD + hwdata, rcalls[k][1])
+            hwdata = HIGH - STEP if case.family == 'ahb' and k == 0 else 0
+            previous = ack[k - 1][1] if case.family == 'ahb' and k > 0 else 0
+            first = max(req[k][1] + PERIOD + hwdata, rcalls[k][1], previous)
             check(case, name, rcvs[k][1] == first,
                   f"RTL request {req[k][1]}, model asks {rcalls[k][1]}, model gets it {rcvs[k][1]}, expected {first}",
                   f"{(rcvs[k][1] - first) // 1000:+d} ns")

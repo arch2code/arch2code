@@ -20,7 +20,7 @@ and pinned here so a future edit that weakens it is visible:
   than that storage, so `copyPayload`'s two arms disagree - the packed arm drops
   the bits above `_bitWidth`, the direct arm keeps them. Every asserted value
   therefore says WHICH ARM RAN.
-- The two multi-payload protocols are instantiated at complementary verdict
+- The multi-payload protocols are instantiated at complementary verdict
   subsets, so a flag wired to the wrong payload slot fails.
 - Each protocol except `axi_read` and `axi_write` runs in the consumer-child
   shape (`thunkIn`) and the producer-child shape (`thunkOut`), and `raw`
@@ -43,6 +43,12 @@ and pinned here so a future edit that weakens it is visible:
 - `axi_read` and `axi_write` run with the same optional user type on both
   sides and a non-default id width, the combination the AXI harness below
   does not cover.
+- `ahb` runs manager and subordinate with one thread for addresses, which
+  carry a write's data, and one for responses. The subordinate answers each
+  transfer only after the next address has crossed the adapter, and checks
+  that it has. Every fourth transfer returns ERROR. The manager locks one
+  transfer, so its lock bit, the subordinate's lock level and one release,
+  seen before the next transfer, must cross the adapter.
 
 `fixtures/thunker-runtime/axi_thunker_runtime.cpp` does the same for `axi_read` and
 `axi_write`. Each case runs one traffic pattern through a thunker and again over a
@@ -90,7 +96,7 @@ WARNINGS = ['-Wall', '-Wextra', '-Wpedantic', '-Wshadow', '-Wno-unused-variable'
 DEFINES = ['-DSC_CPLUSPLUS=201703L', '-DSC_INCLUDE_DYNAMIC_PROCESSES']
 LIBS = ['-ldl', '-lrt', '-lsystemc', '-pthread']
 
-# Twelve consumer-shape, twelve producer-shape and two port-shape harnesses,
+# Fourteen consumer-shape, fourteen producer-shape and two port-shape harnesses,
 # twelve notification-semantics and unfilled-read-data harnesses, two APB
 # posted-write harnesses, eight
 # external_reg mirror-publisher harnesses (four shapes, two verdicts), eight
@@ -99,7 +105,7 @@ LIBS = ['-ldl', '-lrt', '-lsystemc', '-pthread']
 # two axi_read/axi_write harnesses with the optional parameters. Pinned so a
 # harness that stopped being constructed fails here rather than reducing the
 # evidence silently.
-EXPECTED_CHECKS = 943
+EXPECTED_CHECKS = 1275
 # Twenty-eight axi_read and fifty axi_write cases, each with its direct-connection
 # control run.
 AXI_EXPECTED_CASES = 78
@@ -139,7 +145,8 @@ def run(cmd, what):
 
 
 def build_and_run(build_dir, env, fixture):
-    """Compile the endOfTest module, the runtime and the harness; link and run."""
+    """Compile the endOfTest module, the runtime and the harness; link and run.
+    Returns the run's result and the binary path."""
     common = [STD] + WARNINGS + DEFINES + include_flags(env)
 
     # `q_assert.cpp` and its neighbours import the a2c.endOfTest module, so the
@@ -168,7 +175,7 @@ def build_and_run(build_dir, env, fixture):
     run([CXX, STD, '-o', binary] + objects +
         env['BOOST_LIBS'] + ['-L' + env['SYSTEMC_LIBDIR']] + LIBS, 'link')
 
-    return subprocess.run([binary], capture_output=True, text=True, timeout=300)
+    return subprocess.run([binary], capture_output=True, text=True, timeout=300), binary
 
 
 def test_thunkers_bridge_payloads_in_both_directions_at_both_verdicts():
@@ -177,7 +184,7 @@ def test_thunkers_bridge_payloads_in_both_directions_at_both_verdicts():
     assert shutil.which(CXX), f"{CXX} not found on PATH"
     build_dir = tempfile.mkdtemp(prefix='a2c_thunker_rt_')
     try:
-        result = build_and_run(build_dir, env, FIXTURE)
+        result, _ = build_and_run(build_dir, env, FIXTURE)
     finally:
         remove_tree(build_dir)
 
@@ -191,7 +198,7 @@ def test_thunkers_bridge_payloads_in_both_directions_at_both_verdicts():
     assert failures == 'failures:0', f"{output}"
     count = int(checks.split(':')[1])
     assert count == EXPECTED_CHECKS, f"expected {EXPECTED_CHECKS} checks, got {count}:\n{output}"
-    print(f"  {count} payload and beat-count checks across 66 harnesses, 0 failures")
+    print(f"  {count} payload and beat-count checks across 70 harnesses, 0 failures")
 
 
 def test_axi_thunkers_match_a_direct_connection():
@@ -200,7 +207,7 @@ def test_axi_thunkers_match_a_direct_connection():
     assert shutil.which(CXX), f"{CXX} not found on PATH"
     build_dir = tempfile.mkdtemp(prefix='a2c_axi_thunker_rt_')
     try:
-        result = build_and_run(build_dir, env, AXI_FIXTURE)
+        result, _ = build_and_run(build_dir, env, AXI_FIXTURE)
     finally:
         remove_tree(build_dir)
 

@@ -44,9 +44,9 @@ types:
     tblAddrT: { width: 2,     desc: "Table row" }
 
 structures:
-    ahbAddrSt:
+    ahbRegAddrSt:
         address: { varType: ahbAddrT, generator: address }
-    ahbDataSt:
+    ahbRegDataSt:
         data: { varType: ahbDataT, generator: data }
     cfgRegSt:
         value: { varType: cfgT, generator: register, desc: "Register payload" }
@@ -60,8 +60,8 @@ interfaces:
         desc: "AHB register bus"
         interfaceType: ahb
         structures:
-            - { structure: ahbAddrSt, structureType: addr_t }
-            - { structure: ahbDataSt, structureType: data_t }
+            - { structure: ahbRegAddrSt, structureType: addr_t }
+            - { structure: ahbRegDataSt, structureType: data_t }
 """
 
 DESIGN = """include:
@@ -161,10 +161,10 @@ module ahb_tb
     logic rst_n = 0;
     always #5 clk = ~clk;
 
-    ahb_if #(.addr_t(ahbAddrSt), .data_t(ahbDataSt)) bus();
-    ahb_if #(.addr_t(ahbAddrSt), .data_t(ahbDataSt)) busA();
-    ahb_if #(.addr_t(ahbAddrSt), .data_t(ahbDataSt)) busB();
-    ahb_if #(.addr_t(ahbAddrSt), .data_t(ahbDataSt)) busD();
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) bus();
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busA();
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busB();
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busD();
 
     ahbDecode uAHBDecode (.ahbReg(bus), .ahbReg_uLeafA(busA), .ahbReg_uLeafB(busB), .clk(clk), .rst_n(rst_n));
     leafA uLeafA (.regs(busA), .clk(clk), .rst_n(rst_n));
@@ -338,7 +338,7 @@ def check_generated(fixture, error_responses):
     """The SystemC side uses the AHB channel, and the RTL the AHB front end at
     the addresses the bench assumes."""
     label = 'on' if error_responses else 'off'
-    check("regBusDecode< ahbAddrSt, ahbDataSt, ahb_in_if, ahb_out_if > decoder;"
+    check("regBusDecode< ahbRegAddrSt, ahbRegDataSt, ahb_in_if, ahb_out_if > decoder;"
           in read(fixture, 'model/ahbDecode.cppm'), f"{label}: router model decodes over the AHB channel")
     check('#include "ahb_channel.h"' in read(fixture, 'model/leafA.cppm'), f"{label}: leafA model includes the AHB channel")
     regs = read(fixture, 'rtl/leafA_regs.sv')

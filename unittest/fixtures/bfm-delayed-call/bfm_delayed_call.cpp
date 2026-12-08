@@ -1730,8 +1730,8 @@ struct ahbDst : handoverBase
         SC_THREAD( slave );
     }
 
-    // Samples an address phase on an edge with hready, then holds the data
-    // phase for any wait states. An error takes two cycles, HRESP high with
+    // Samples an address phase on an edge with hready, which the BFM returns
+    // from hreadyout, then holds the data phase for any wait states. An error takes two cycles, HRESP high with
     // HREADYOUT low and then with HREADYOUT high.
     SC_HAS_PROCESS( ahbDst );
     void slave()
@@ -1752,7 +1752,7 @@ struct ahbDst : handoverBase
                 data = false;
                 n++;
             }
-            if (ready && hdl.hsel && hdl.htrans.read()[1].to_bool()) {
+            if (hdl.hready && hdl.hsel && hdl.htrans.read()[1].to_bool()) {
                 addr = hdl.haddr.read().to_uint64();
                 isWrite = hdl.hwrite;
                 logEv( "req", n );
@@ -1830,9 +1830,11 @@ struct ahbSrc : handoverBase
                 addrOp = next++;
                 masterRequests( addrOp );
                 hdl.hsel = true;
-                hdl.htrans = sc_bv<2>( AHB_HTRANS_NONSEQ );
+                hdl.htrans = sc_bv<2>( AHBTRANS_NONSEQ );
                 hdl.hwrite = opWrites( addrOp );
-                hdl.hsize = sc_bv<3>( AHB_HSIZE_WORD );
+                hdl.hsize = sc_bv<3>( 2 );
+                hdl.hburst = sc_bv<3>( AHBBURST_SINGLE );
+                hdl.hprot = sc_bv<4>( AHB_REG_HPROT );
                 hdl.haddr = sc_bv<32>( opAddr( addrOp ) );
             } else if (addrOp < 0) {
                 hdl.hsel = false;
@@ -2363,7 +2365,8 @@ template <class... A> pinList pinsOf( apbHdl &h, apb_src_bfm<A...> & )
 }
 template <class... A> pinList pinsOf( ahbHdl &h, ahb_dst_bfm<A...> & )
 {
-    return { PIN( hsel ), PIN( haddr ), PIN( htrans ), PIN( hwrite ), PIN( hsize ), PIN( hwdata ), PIN( hready ) };
+    return { PIN( hsel ), PIN( haddr ), PIN( htrans ), PIN( hwrite ), PIN( hsize ), PIN( hburst ), PIN( hprot ),
+             PIN( hmastlock ), PIN( hwdata ), PIN( hready ) };
 }
 template <class... A> pinList pinsOf( ahbHdl &h, ahb_src_bfm<A...> & )
 {

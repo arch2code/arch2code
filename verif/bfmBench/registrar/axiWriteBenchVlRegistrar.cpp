@@ -2,7 +2,7 @@
 
 // GENERATED_CODE_PARAM --block=axiWriteBench --parent=bfmBench/../yaml/bfmBench.yaml
 // GENERATED_CODE_BEGIN --template=vlRegistrar
-#if defined(VERILATOR) || defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VERILATOR) || defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
 #include "instanceFactory.h"
 #include "blockBase.h"
 #include "axiWriteBench_hdl_sc_wrapper.h"
@@ -10,6 +10,8 @@
 #include "VaxiWriteBench_hdl_sv_wrapper.h"
 #elif defined(VCS_DUT)
 #include "axiWriteBench_hdl_sv_wrapper.h"
+#elif defined(QUESTA_DUT)
+#include "axiWriteBench_hdl_sv_wrapper_questa.h"
 #else
 #include "axiWriteBench_hdl_sv_wrapper_xcelium.h"
 #endif
@@ -18,6 +20,8 @@ namespace {
 #if defined(VERILATOR)
 using axiWriteBench_hdl_sv_wrapper_dut_t = VaxiWriteBench_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
+using axiWriteBench_hdl_sv_wrapper_dut_t = axiWriteBench_hdl_sv_wrapper;
+#elif defined(QUESTA_DUT)
 using axiWriteBench_hdl_sv_wrapper_dut_t = axiWriteBench_hdl_sv_wrapper;
 #else
 using axiWriteBench_hdl_sv_wrapper_dut_t = axiWriteBench_hdl_sv_wrapper;
@@ -34,5 +38,5 @@ struct _axiWriteBench_vl_registrar {
 };
 static _axiWriteBench_vl_registrar _axiWriteBench_vl_registrar_instance;
 } // namespace
-#endif // VERILATOR || VCS_DUT || XCELIUM_DUT
+#endif // VERILATOR || VCS_DUT || XCELIUM_DUT || QUESTA_DUT
 // GENERATED_CODE_END

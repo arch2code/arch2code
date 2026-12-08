@@ -15,9 +15,9 @@ types:
   tblAddrT: {width: 3,     desc: "leafA table row"}
 
 structures:
-  ahbAddrSt:
+  ahbRegAddrSt:
     address: {varType: ahbAddrT, generator: address}
-  ahbDataSt:
+  ahbRegDataSt:
     data: {varType: ahbDataT, generator: data}
   cfgRegSt:
     value: {varType: u32T, generator: register}
@@ -35,8 +35,8 @@ interfaces:
     desc: "CPU access to the registers in the design"
     interfaceType: ahb
     structures:
-      - {structure: ahbAddrSt, structureType: addr_t}
-      - {structure: ahbDataSt, structureType: data_t}
+      - {structure: ahbRegAddrSt, structureType: addr_t}
+      - {structure: ahbRegDataSt, structureType: data_t}
 
 blocks:
   top:
