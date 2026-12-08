@@ -4,6 +4,7 @@
 +incdir+.
 +incdir+./../../bfmBenchCommon/rtl
 ../../bfmBenchCommon/rtl/bfmBenchTypes_package.sv
+ahb_package.sv
 apb_package.sv
 raw_package.sv
 status_package.sv
@@ -27,3 +28,4 @@ externalRegLanes.sv
 levelLanes.sv
 apbLanes.sv
 axiLanes.sv
+ahbLanes.sv

@@ -110,6 +110,14 @@ public:
     push_ack_out< doneSt > axiWriteEndsSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > axiWriteEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > ahbSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > ahbRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > ahbEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > ahbEndsRcvDone;
 
 
     bfmBenchBase(std::string name, const char * variant) :
@@ -159,6 +167,10 @@ public:
         ,axiWriteRcvDone("axiWriteRcvDone")
         ,axiWriteEndsSndDone("axiWriteEndsSndDone")
         ,axiWriteEndsRcvDone("axiWriteEndsRcvDone")
+        ,ahbSndDone("ahbSndDone")
+        ,ahbRcvDone("ahbRcvDone")
+        ,ahbEndsSndDone("ahbEndsSndDone")
+        ,ahbEndsRcvDone("ahbEndsRcvDone")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -208,6 +220,10 @@ public:
         axiWriteRcvDone->setTimed(nsec, mode);
         axiWriteEndsSndDone->setTimed(nsec, mode);
         axiWriteEndsRcvDone->setTimed(nsec, mode);
+        ahbSndDone->setTimed(nsec, mode);
+        ahbRcvDone->setTimed(nsec, mode);
+        ahbEndsSndDone->setTimed(nsec, mode);
+        ahbEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -258,6 +274,10 @@ public:
         axiWriteRcvDone->setLogging(verbosity);
         axiWriteEndsSndDone->setLogging(verbosity);
         axiWriteEndsRcvDone->setLogging(verbosity);
+        ahbSndDone->setLogging(verbosity);
+        ahbRcvDone->setLogging(verbosity);
+        ahbEndsSndDone->setLogging(verbosity);
+        ahbEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchInverted : public virtual blockPortBase
@@ -356,6 +376,14 @@ public:
     push_ack_in< doneSt > axiWriteEndsSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > axiWriteEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > ahbSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > ahbRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > ahbEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > ahbEndsRcvDone;
 
 
     bfmBenchInverted(std::string name) :
@@ -405,6 +433,10 @@ public:
         ,axiWriteRcvDone(("axiWriteRcvDone"+name).c_str())
         ,axiWriteEndsSndDone(("axiWriteEndsSndDone"+name).c_str())
         ,axiWriteEndsRcvDone(("axiWriteEndsRcvDone"+name).c_str())
+        ,ahbSndDone(("ahbSndDone"+name).c_str())
+        ,ahbRcvDone(("ahbRcvDone"+name).c_str())
+        ,ahbEndsSndDone(("ahbEndsSndDone"+name).c_str())
+        ,ahbEndsRcvDone(("ahbEndsRcvDone"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -454,6 +486,10 @@ public:
         axiWriteRcvDone->setTimed(nsec, mode);
         axiWriteEndsSndDone->setTimed(nsec, mode);
         axiWriteEndsRcvDone->setTimed(nsec, mode);
+        ahbSndDone->setTimed(nsec, mode);
+        ahbRcvDone->setTimed(nsec, mode);
+        ahbEndsSndDone->setTimed(nsec, mode);
+        ahbEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -504,6 +540,10 @@ public:
         axiWriteRcvDone->setLogging(verbosity);
         axiWriteEndsSndDone->setLogging(verbosity);
         axiWriteEndsRcvDone->setLogging(verbosity);
+        ahbSndDone->setLogging(verbosity);
+        ahbRcvDone->setLogging(verbosity);
+        ahbEndsSndDone->setLogging(verbosity);
+        ahbEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchChannels
@@ -602,6 +642,14 @@ public:
     push_ack_channel< doneSt > axiWriteEndsSndDone;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > axiWriteEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > ahbSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > ahbRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > ahbEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > ahbEndsRcvDone;
 
 
     bfmBenchChannels(std::string name, std::string srcName) :
@@ -651,6 +699,10 @@ public:
     ,axiWriteRcvDone(("axiWriteRcvDone"+name).c_str(), srcName)
     ,axiWriteEndsSndDone(("axiWriteEndsSndDone"+name).c_str(), srcName)
     ,axiWriteEndsRcvDone(("axiWriteEndsRcvDone"+name).c_str(), srcName)
+    ,ahbSndDone(("ahbSndDone"+name).c_str(), srcName)
+    ,ahbRcvDone(("ahbRcvDone"+name).c_str(), srcName)
+    ,ahbEndsSndDone(("ahbEndsSndDone"+name).c_str(), srcName)
+    ,ahbEndsRcvDone(("ahbEndsRcvDone"+name).c_str(), srcName)
     {};
     void bind( bfmBenchBase *a, bfmBenchInverted *b)
     {
@@ -746,6 +798,14 @@ public:
         b->axiWriteEndsSndDone( axiWriteEndsSndDone );
         a->axiWriteEndsRcvDone( axiWriteEndsRcvDone );
         b->axiWriteEndsRcvDone( axiWriteEndsRcvDone );
+        a->ahbSndDone( ahbSndDone );
+        b->ahbSndDone( ahbSndDone );
+        a->ahbRcvDone( ahbRcvDone );
+        b->ahbRcvDone( ahbRcvDone );
+        a->ahbEndsSndDone( ahbEndsSndDone );
+        b->ahbEndsSndDone( ahbEndsSndDone );
+        a->ahbEndsRcvDone( ahbEndsRcvDone );
+        b->ahbEndsRcvDone( ahbEndsRcvDone );
     };
 };
 

@@ -19,6 +19,7 @@ include:
     - apb.yaml
     - axiRead.yaml
     - axiWrite.yaml
+    - ahb.yaml
 
 blocks:
     bfmBench:
@@ -46,6 +47,7 @@ instances:
     uApb:        { container: bfmBench, instanceType: apbBench,        clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uAxiRead:    { container: bfmBench, instanceType: axiReadBench,    clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uAxiWrite:   { container: bfmBench, instanceType: axiWriteBench,   clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uAhb:        { container: bfmBench, instanceType: ahbBench,        clocks: { clk: clk },   resets: { rst_n: rst_n } }
 
 connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldSndDone,     instancePort: sndDone }
@@ -94,3 +96,7 @@ connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiWrite, port: axiWriteRcvDone, instancePort: rcvDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiWrite, port: axiWriteEndsSndDone, instancePort: endsSndDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAxiWrite, port: axiWriteEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAhb,        port: ahbSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAhb,        port: ahbRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAhb,        port: ahbEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAhb,        port: ahbEndsRcvDone, instancePort: endsRcvDone }

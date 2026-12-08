@@ -356,16 +356,35 @@ BUS_RESET = "never reads rst_n after the first reset, so a transfer in flight at
 APB_SRC_RESET = ("apb_bfm.h:59-106 abandons a transfer when reset lands inside the model's call and gives the "
                  "HDL no PREADY for it. The model has already served it and cannot take it back, so it also "
                  "serves the RTL's repeat of it as the next operation")
+# The ahb dst BFM reads HREADYOUT and the response at the last sample point
+# before the edge that ends a data phase. The fixture asserts reset at the
+# falling edge after that point.
+AHB_DST_SAMPLE = ("ahb_bfm.h:462-475 reads the response at the last sample point before the edge that ends the data "
+                  "phase. The transfer taken at 70 ns has HREADYOUT high at 74999 ps, before reset asserts at the "
+                  "75 ns falling edge, so the model is told OKAY, while the fixture's RTL drops the transfer on the "
+                  "80 ns edge, in reset. This is SAMPLE_RESET for ahb")
+# The ahb src BFM takes a transfer at the edge that samples its address
+# phase, as ACK_SRC_RESET's BFMs take a request at the offer point.
+AHB_SRC_RESET = ("ahb_bfm.h:94-143 takes the transfer at the edge that samples its address phase, before the "
+                 "falling edge where reset asserts, so the model has served a transfer whose data phase ends on the "
+                 "reset edge, where the RTL drops it. The BFM gives the RTL no response for it but cannot take it "
+                 "back from the model, as in ACK_SRC_RESET")
+AHB_SRC_RESET_DELAYED = (f"{AHB_SRC_RESET}. With a 15 ns channel delay, the model's call for the write taken at 40 ns "
+                         "returns at 74999 ps, and ahb_bfm.h:215-227 abandons it at the 80 ns reset edge")
 EXPECTED_FAILURES += [
     XFail(('apb',), 'dst', ('served once',), lambda c: inReset(c) and c.delay == 0, None, f"apb_bfm.h:201-258 {BUS_RESET}"),
     XFail(('apb',), 'src', ('served once',), resetDelayed, 'RTL 4/3, model 4', APB_SRC_RESET),
     XFail(('apb',), 'src', ('values',), resetDelayed, None, APB_SRC_RESET),
     XFail(('apb',), 'src', ('an error reaches the RTL on its own transfer',), resetDelayed, '[0, 0, 0]', APB_SRC_RESET),
-    XFail(('ahb',), 'dst', (NO_ASSERT, 'served once'), inReset, None,
-          "ahb_bfm.h:468-470 asserts on a reset during a transfer: ahb_dst_bfm supports power-on reset only "
-          "(SIMULATOR_INTEGRATION.md section 9.11)"),
-    XFail(('ahb',), 'src', ('served once', 'values', 'an error reaches the RTL on its own transfer'), inReset, None,
-          f"ahb_bfm.h:146-185 {BUS_RESET}"),
+    XFail(('ahb',), 'dst', ('served once',), lambda c: inReset(c) and c.delay == 0, 'RTL 4/3, model 4', AHB_DST_SAMPLE),
+    XFail(('ahb',), 'src', ('served once',), lambda c: inReset(c) and c.delay == 0, 'RTL 4/3, model 4', AHB_SRC_RESET),
+    XFail(('ahb',), 'src', ('values',), lambda c: inReset(c) and c.delay == 0, None, AHB_SRC_RESET),
+    XFail(('ahb',), 'src', ('an error reaches the RTL on its own transfer',), lambda c: inReset(c) and c.delay == 0,
+          '[0, 0, 0]', AHB_SRC_RESET),
+    XFail(('ahb',), 'src', ('served once',), resetDelayed, 'RTL 4/2, model 3', AHB_SRC_RESET_DELAYED),
+    XFail(('ahb',), 'src', ('values',), resetDelayed, None, AHB_SRC_RESET_DELAYED),
+    XFail(('ahb',), 'src', ('an error reaches the RTL on its own transfer',), resetDelayed, '[0, 0]',
+          AHB_SRC_RESET_DELAYED),
     XFail(('mem',), 'dst', ('served once',), inReset, 'RTL 2/2, model 4',
           f"memory_dst_bfm {MEM_RESET}: it drives operations 2 and 3 on reset edges, where the fixture's RTL "
           "takes neither, and the model's calls return"),

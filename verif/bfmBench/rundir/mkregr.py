@@ -1940,6 +1940,296 @@ AW_T5 = {
     "g18_pair": axi_row("+sc_pair +no_rate"),
 }
 
+# ahb: lanes A and B, n bursts a lane in ten shapes (SINGLE, INCR, INCR4 to
+# INCR16, WRAP4 to WRAP16, a split INCR and an ERROR SINGLE), 1680 transfers
+# a lane at n = 256. Lane B carries the faults, at burst n/2. The bridge
+# relays add a wait state to each transfer, so T4's RTL managers expect one.
+# At seed 1 the first beat of lane B's burst 128 writes 64ba7f70222b1f61,
+# and burst 129 reads it back. Plan: interfaces/ahb/ahb_testplan.md.
+AH = "bfmBench.uAhb"
+AH_H1 = f"tb.{AH}.uSnd.dut_hdl.ahbSnd_hdl_sv_wrapper.dut"
+AH_H2 = f"tb.{AH}.uRcv.dut_hdl.ahbRcv_hdl_sv_wrapper.dut"
+AH_H4 = f"tb.{AH}.dut_hdl.ahbBench_hdl_sv_wrapper.dut"
+AH_BFM = f"tb.{AH}.uRcv.inB_bfm_inst"
+AH_H3 = f"tb.{AH}.uRelay.dut_hdl.ahbRelay_hdl_sv_wrapper.dut"
+AH_LONG = 1536
+# Beats a burst pair, by shape, as ahbLenOf() in rtl/ahbLanes.sv.
+AH_BEATS = (1, 3, 4, 8, 16, 4, 8, 16, 4, 1)
+AH_TOTAL = sum(AH_BEATS[(b // 2) % 10] for b in range(N_DEFAULT))
+AH_RDATA = "burst 129 beat 0 read 64ba7f70222b1f60, expected 64ba7f70222b1f61"
+
+
+def ahb_time_limit(n):
+    """Microseconds for n bursts a lane: seven beats a burst and ten clocks a
+    beat, which covers the slowest pattern mix at 6.7 clocks a beat, and 5 us
+    for reset and the drain."""
+    return n * 7 * 10 * 10 // 1000 + 5
+
+
+def ahb_row(args="", n=N_DEFAULT, **kw):
+    return row(args, n=n, limit=ahb_time_limit(n), **kw)
+
+
+def ahb_oracle(args, lines, kind="oracle"):
+    return oracle(args, lines, kind=kind, limit=ahb_time_limit(N_DEFAULT))
+
+
+def ahb_patterns(arg, prefix):
+    return {f"{prefix}_{m}": ahb_row(f"+{arg}={m}") for m in ("alt", "long", "rand")}
+
+
+def ahb_delays():
+    return {
+        "delay10": ahb_row("--delay 10 +delayed", labels=["delay"]),
+        "delay7": ahb_row("--delay 7 +delayed", labels=["delay"]),
+        "delay_rand": ahb_row("--delay 10 --delayMode randFull +delayed +gap=rand +stall=rand", n=AH_LONG,
+                              labels=["delay"]),
+    }
+
+
+AH_G5 = ahb_row("+gap=rand +stall=rand +no_rate", n=AH_LONG)
+
+
+def ahb_beyond(path, clocks=None, last=1):
+    """Lane B's four transfers past the AH_TOTAL expected, one line each. A
+    model receiver whose done report failed last repeats the fourth in the
+    run's two closing lines, so last is 3 there."""
+    return [line(q(f"BENCH_ERROR {path} transfer {AH_TOTAL + i} beyond the {AH_TOTAL} expected"
+                   + (f", at clock {clocks[i]}" if clocks else "")), last if i == 3 else 1)
+            for i in range(4)]
+
+
+def ahb_voters(**counts):
+    """The voter lines: each done report that failed, once, and the one that
+    failed last, three times."""
+    return [line(q(f"BENCH_ERROR {VOTER}.ahb{k} reported a failed check"), n) for k, n in counts.items()]
+
+
+AH_T0 = {
+    "g1": ahb_row(),
+    "g5_long": ahb_row(n=AH_LONG),
+    "g17_extra": ahb_oracle("+bad_extra", [
+            *ahb_beyond(f"tb.{AH}.uRcv.inB"),
+            *ahb_beyond(f"tb.{AH}.uEnds.uEndRcv.inB", last=3),
+            EXIT1]),
+    "g17_answer": ahb_oracle("+bad_answer", [
+            line(q(f"BENCH_ERROR tb.{AH}.uSnd.outB {AH_RDATA}"), 1),
+            line(q(f"BENCH_ERROR tb.{AH}.uEnds.uEndSnd.outB {AH_RDATA}"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbSndDone reported a failed check"), 3),
+            EXIT1]),
+}
+AH_T1 = {
+    "g1": ahb_row(),
+    **ahb_patterns("gap", "g4_gap"),
+    "g5_long": AH_G5,
+    **ahb_delays(),
+    # H6: the model subordinate behind the src BFM waits 0, 1 and 3 clocks.
+    "h6_slow": ahb_row("+sc_slow +no_rate"),
+    # H3: the RTL manager cancels the rest of a burst after an ERROR.
+    "h3_cancel": ahb_row("+err_cancel"),
+    # G11: the model relay waits for isActive() on lane A.
+    "g11_poll": ahb_row("+sc_poll"),
+    "g17_extra": ahb_oracle("+bad_extra", [
+            *ahb_beyond(f"tb.{AH}.uRcv.inB", last=3),
+            *ahb_beyond(f"tb.{AH}.uEnds.uEndRcv.inB"),
+            EXIT1]),
+    "g17_corrupt": ahb_oracle("+bad_corrupt", [
+            line(q(f"BENCH_ERROR tb.{AH}.uRcv.inB burst 128 beat 0 is w 80 NONSEQ INCR16 size 3 lock false 64ba7f70222b1f60, "
+                   "expected w 80 NONSEQ INCR16 size 3 lock false 64ba7f70222b1f61"), 1),
+            line(q(f"BENCH_ERROR {AH_H1}.uLaneB {AH_RDATA}"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbRcvDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbSndDone reported a failed check"), 3),
+            EXIT1]),
+    "g17_answer": ahb_oracle("+bad_answer", [
+            line(q(f"BENCH_ERROR tb.{AH}.uEnds.uEndSnd.outB {AH_RDATA}"), 1),
+            line(q(f"BENCH_ERROR {AH_H1}.uLaneB {AH_RDATA}"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsSndDone reported a failed check"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbSndDone reported a failed check"), 3),
+            EXIT1]),
+}
+AH_T2 = {
+    "g1": ahb_row(),
+    **ahb_patterns("stall", "g3_stall"),
+    "g5_long": AH_G5,
+    **ahb_delays(),
+    "g17_extra": ahb_oracle("+bad_extra", [
+            *ahb_beyond(f"{AH_H2}.uLaneB", clocks=(1744, 1745, 1746, 1747)),
+            *ahb_beyond(f"tb.{AH}.uEnds.uEndRcv.inB"),
+            PREMATURE,
+            EXIT1]),
+    # H7: the dst BFM's contract checks, each fed the misuse it reports.
+    "h7_lower": ahb_oracle("+bad_lower", [
+            bfm_line(AH_BFM, f"{LOWERED} at ", 1),
+            bfm_line(AH_BFM, f"{LOWERED}, 1 clock edges in total", 1),
+            line(q(f"BENCH_ERROR {AH_H2}.uLaneB burst 21 beat 0 taken at clock 138, expected clock 137"), 1),
+            voter_failed("ahb", "Rcv", 3),
+            EXIT1], kind="misuse"),
+    "h7_rdata": ahb_oracle("+bad_rdata", [
+            bfm_line(AH_BFM, "HDL changed read data after the sample point where the model received it at ", 3),
+            bfm_line(AH_BFM, "HDL changed read data after the sample point where the model received it, 1 clock edges in total", 1),
+            EXIT1], kind="misuse"),
+    "h7_late": ahb_oracle("+bad_late", [
+            bfm_line(AH_BFM, "SystemC was not waiting for a response when the HDL ended the data phase at ", 1),
+            bfm_line(AH_BFM, "SystemC was not waiting for a response when the HDL ended the data phase, 1 data phases in total", 1),
+            line(q(f"BENCH_ERROR {AH_H2}.uLaneB burst 19 beat 0 taken at clock 138, expected clock 134"), 1),
+            voter_failed("ahb", "Rcv", 3),
+            EXIT1], kind="misuse"),
+    # H4 and H5: the dst BFM asserts on a SEQ that starts a burst and on a
+    # lock change between beats.
+    "h4_seq": ahb_oracle("+bad_seq", [
+            line(q(f"[Q_ASSERT][{AH_BFM}] ahb SEQ with no burst in progress"), 3),
+            line(q(f"BENCH_ERROR tb.{AH}.uEnds.uEndRcv.inB burst 128 beat 0 is w 80 SEQ INCR16 size 3 lock false 64ba7f70222b1f61, "
+                   "expected w 80 NONSEQ INCR16 size 3 lock false 64ba7f70222b1f61"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsRcvDone reported a failed check"), 1),
+            EXIT1], kind="misuse"),
+    "h5_lock": ahb_oracle("+bad_lock", [
+            line(q(f"[Q_ASSERT][{AH_BFM}] ahb hmastLock() or hmastUnlock() between the beats of a burst"), 3),
+            line(q(f"BENCH_ERROR tb.{AH}.uEnds.uEndRcv.inB burst 128 beat 1 is w 88 SEQ INCR16 size 3 lock true 36ca6969e5c3b953, "
+                   "expected w 88 SEQ INCR16 size 3 lock false 36ca6969e5c3b953"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsRcvDone reported a failed check"), 1),
+            EXIT1], kind="misuse"),
+    "g17_nodone": ahb_oracle("+bad_nodone", nodone("ahb")),
+    "g3_stall_unseen": ahb_oracle("+n=1 +stall=long", [
+            line(q(f"BENCH_ERROR {AH_H2}.uLaneB no transfer met a clock the stall pattern refuses"), 1),
+            line(q(f"BENCH_ERROR {AH_H2}.uLaneA no transfer met a clock the stall pattern refuses"), 1),
+            voter_failed("ahb", "Rcv", 3),
+            EXIT1]),
+    # Control of the first-transfer clock check (G16): the RTL subordinate is
+    # told its first transfer comes a clock later than it does.
+    "g16_first": ahb_oracle("+rcv_first=2", [
+            *[line(q(f"BENCH_ERROR {AH_H2}.uLane{x} burst 0 beat 0 taken at clock 1, expected clock 2"), 1) for x in "BA"],
+            voter_failed("ahb", "Rcv", 3),
+            EXIT1]),
+}
+AH_T3 = {
+    "g1": ahb_row(),
+    **ahb_patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": AH_G5,
+    **ahb_delays(),
+    "h6_slow": ahb_row("+sc_slow +no_rate"),
+    # G11: the model subordinate waits for isActive() on lane A.
+    "g11_poll": ahb_row("+sc_poll"),
+    # H4: the model manager's HSIZE and alignment faults reach only the RTL
+    # relay's input check, since the subordinates are models.
+    "h4_hsize": ahb_oracle("+bad_hsize", [
+            line(q(f"BENCH_ERROR tb.{AH}.uEnds.uEndRcv.inB burst 128 beat 0 is w 80 NONSEQ INCR16 size 4 lock false "
+                   "64ba7f70222b1f61, expected w 80 NONSEQ INCR16 size 3 lock false 64ba7f70222b1f61"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsRcvDone reported a failed check"), 1),
+            *sva_failed(q(f"{AH_H3}.uLaneB.uIn"), "HSIZE 4 is wider than the 64-bit bus")]),
+    "h4_align": ahb_oracle("+bad_align", [
+            line(q(f"BENCH_ERROR tb.{AH}.uEnds.uEndRcv.inB burst 128 beat 0 is w 81 NONSEQ INCR16 size 3 lock false "
+                   "64ba7f70222b1f61, expected w 80 NONSEQ INCR16 size 3 lock false 64ba7f70222b1f61"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsRcvDone reported a failed check"), 1),
+            *sva_failed(q(f"{AH_H3}.uLaneB.uIn"), "HADDR 0081 is not aligned to HSIZE 3")]),
+}
+# The SVA checks stop the run at the first failure, and the simulator picks
+# which of the clock's failing checks prints, so each row's fault fails one
+# kind of check, on either chain. The relays check their input (uIn) and the
+# subordinates theirs (uCheck). A relay passes its input's address phase
+# straight through, so the rows that fault a manager add +no_sub_check, which
+# turns the subordinates' checks off, and the relay output faults reach only
+# the subordinates.
+
+
+def ahb_relay_in(lane):
+    return q(f"{AH_H4}.uRelay") + "2?" + q(f".uLane{lane}.uIn")
+
+
+def ahb_sub(lane):
+    return q(f"{AH_H4}.u") + "(Ends\\.uEnd)?Rcv" + q(f".uLane{lane}.uCheck")
+
+
+def ahb_script(beat, got, want):
+    """Both RTL subordinates report lane B's beat against the script."""
+    return [line(q(f"BENCH_ERROR {AH_H4}.{r}.uLaneB {beat} is {got}, expected {want}"), 1)
+            for r in ("uRcv", "uEnds.uEndRcv")]
+
+
+AH_T4 = {
+    "g1": ahb_row(),
+    **ahb_patterns("gap", "g4_gap"),
+    **ahb_patterns("stall", "g3_stall"),
+    **ahb_patterns("relay_stall", "g13_relay_stall"),
+    "g5_long": AH_G5,
+    "h3_cancel": ahb_row("+err_cancel"),
+    "g17_extra": ahb_oracle("+bad_extra", [
+            *ahb_beyond(f"{AH_H4}.uRcv.uLaneB", clocks=(3448, 3450, 3452, 3454)),
+            *ahb_beyond(f"{AH_H4}.uEnds.uEndRcv.uLaneB", clocks=(3448, 3450, 3452, 3454)),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsRcvDone reported done twice, the second time with pass 0"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbRcvDone reported done twice, the second time with pass 0"), 3),
+            EXIT1]),
+    "g17_corrupt": ahb_oracle("+bad_corrupt", [
+            *[line(q(f"BENCH_ERROR {AH_H4}.{r}.uLaneB burst 128 beat 0 wrote 64ba7f70222b1f60, expected 64ba7f70222b1f61"), 1)
+              for r in ("uRcv", "uEnds.uEndRcv")],
+            *[line(q(f"BENCH_ERROR {AH_H4}.{s}.uLaneB {AH_RDATA}"), 1) for s in ("uSnd", "uEnds.uEndSnd")],
+            *ahb_voters(EndsRcvDone=1, RcvDone=1, EndsSndDone=1, SndDone=3),
+            EXIT1]),
+    "g17_nodone": ahb_oracle("+bad_nodone", nodone("ahb")),
+    "g13_relay_stall_unseen": ahb_oracle("+n=1 +relay_stall=long", [
+            *[line(q(f"BENCH_ERROR {AH_H4}.{r}.uLane{x} no transfer met a clock the relay pattern refuses"), 1)
+              for r in ("uRelay2", "uRelay") for x in "BA"],
+            line(q(f"BENCH_ERROR {VOTER}.ahbRcvDone reported done twice, the second time with pass 0"), 1),
+            line(q(f"BENCH_ERROR {VOTER}.ahbEndsRcvDone reported done twice, the second time with pass 0"), 3),
+            EXIT1]),
+    # H3: a subordinate that ends an ERROR in one cycle.
+    "h3_err1": ahb_oracle("+bad_err1", [
+            *[line(q(f"BENCH_ERROR {AH_H4}.{r}.uLaneB out: single-cycle ERROR at clock 261"), 1)
+              for r in ("uRelay", "uRelay2")],
+            *ahb_voters(EndsRcvDone=1, RcvDone=3),
+            EXIT1]),
+    # H4: the RTL managers' HSIZE, alignment, 1 KB and BUSY faults, at the
+    # relays' input checks.
+    "h4_hsize": ahb_oracle("+bad_hsize +no_sub_check", [
+            *ahb_script("burst 128 beat 0", "w 0080 trans 2 burst 7 size 4 prot 0 lock 0", "w 0080 trans 2 burst 7 lock 0"),
+            *sva_failed(ahb_relay_in("B"), "HSIZE 4 is wider than the 64-bit bus")]),
+    "h4_align": ahb_oracle("+bad_align +no_sub_check", [
+            *ahb_script("burst 128 beat 0", "w 0081 trans 2 burst 7 size 3 prot 0 lock 0", "w 0080 trans 2 burst 7 lock 0"),
+            *sva_failed(ahb_relay_in("B"), "HADDR 0081 is not aligned to HSIZE 3")]),
+    "h4_1k": ahb_oracle("+bad_1k +no_sub_check", [
+            *ahb_script("burst 136 beat 2", "w 0400 trans 3 burst 1 size 3 prot 4 lock 0", "w 0400 trans 2 burst 1 lock 0"),
+            *sva_failed(ahb_relay_in("B"), "SEQ to 0400 crosses the 1 KB boundary after 03f8")]),
+    "h4_busy": ahb_oracle("+bad_busy +no_sub_check", sva_failed(ahb_relay_in("B"), "BUSY in a SINGLE burst")),
+    # H4: the relays' output faults, at the subordinates' checks.
+    "h4_relay_hsize": ahb_oracle("+bad_relay_hsize", [
+            *ahb_script("burst 18 beat 0", "w 8400 trans 2 burst 0 size 4 prot 9 lock 0", "w 8400 trans 2 burst 0 lock 0"),
+            *sva_failed(ahb_sub("B"), "HSIZE 4 is wider than the 64-bit bus")]),
+    "h4_relay_align": ahb_oracle("+bad_relay_align", [
+            *ahb_script("burst 18 beat 0", "w 8401 trans 2 burst 0 size 3 prot 9 lock 0", "w 8400 trans 2 burst 0 lock 0"),
+            *sva_failed(ahb_sub("B"), "HADDR 8401 is not aligned to HSIZE 3")]),
+    "h4_relay_1k": ahb_oracle("+bad_relay_1k", [
+            *ahb_script("burst 36 beat 2", "w 0400 trans 3 burst 1 size 3 prot 2 lock 0", "w 0400 trans 2 burst 1 lock 0"),
+            *sva_failed(ahb_sub("B"), "SEQ to 0400 crosses the 1 KB boundary after 03f8")]),
+    "h4_relay_busy": ahb_oracle("+bad_relay_busy", sva_failed(ahb_sub("B"), "BUSY in a SINGLE burst")),
+    # R8: the relays drive IDLE in reset, so a manager's transfer in reset
+    # reaches only their input checks.
+    "r8_reset_vld": ahb_oracle("+bad_reset_vld", sva_failed(ahb_relay_in("A"), "reset: a transfer in reset")),
+    "r8_relay_reset_vld": ahb_oracle("+bad_relay_reset_vld", sva_failed(ahb_sub("B"), "reset: a transfer in reset")),
+    # H2: the relays' checks of the subordinates' HREADYOUT and HRDATA.
+    "h2_lower": ahb_oracle("+bad_lower", [
+            *[line(q(f"BENCH_ERROR {AH_H4}.{r}.uLaneB out: R1: HREADYOUT changed between the falling edge and clock 269"), 1)
+              for r in ("uRelay", "uRelay2")],
+            *[line(q(f"BENCH_ERROR {AH_H4}.{s}.uLaneB burst 20 beat 0 had 2 wait states at clock 271, expected 1"), 1)
+              for s in ("uSnd", "uEnds.uEndSnd")],
+            *ahb_voters(EndsRcvDone=1, RcvDone=1, EndsSndDone=1, SndDone=3),
+            EXIT1]),
+    "h2_rdata": ahb_oracle("+bad_rdata", [
+            *[line(q(f"BENCH_ERROR {AH_H4}.{r}.uLaneB out: R6: HRDATA or HRESP changed between the falling edge and clock 271"), 1)
+              for r in ("uRelay", "uRelay2")],
+            *[line(q(f"BENCH_ERROR {AH_H4}.{s}.uLaneB burst 21 beat 0 read 670372c611c37cc2, expected 670372c611c37cc3"), 1)
+              for s in ("uSnd", "uEnds.uEndSnd")],
+            *ahb_voters(EndsRcvDone=1, RcvDone=1, EndsSndDone=1, SndDone=3),
+            EXIT1]),
+}
+AH_T5 = {
+    "g1": ahb_row(),
+    "g4_gap_rand": ahb_row("+gap=rand"),
+    "g3_stall_rand": ahb_row("+stall=rand"),
+    "g5_long": AH_G5,
+    **ahb_delays(),
+    "h6_slow": ahb_row("+sc_slow +no_rate"),
+}
+
 SELECTOR = {
     "no_bench": oracle("", [
         line(q("BENCH_ERROR no endpoint ran: +bench= names no bench"), 3), EXIT1]),
@@ -1985,6 +2275,7 @@ regr = {
             "apb": bench("apb", {"T0": ("", AP_T0)}),
             "axi_read": bench("axi_read", {"T0": ("", AR_T0)}),
             "axi_write": bench("axi_write", {"T0": ("", AW_T0)}),
+            "ahb": bench("ahb", {"T0": ("", AH_T0)}),
         },
         "hdl_tests": {
             "labels+": ["hdl"],
@@ -2088,6 +2379,16 @@ regr = {
                 "T3": (f"--vlInst {AW}.uRelay", AW_T3),
                 "T4": (f"--vlInst {AW} +rcv_first=2", AW_T4),
                 "T5": (f"--vlInst {AW}.uEnds +rcv_first=2", AW_T5),
+            }),
+            # T1's RTL manager sees no wait state from the src BFM; T2's RTL
+            # subordinate checks the clock of each take; T4's managers see
+            # the relays' wait state.
+            "ahb": bench("ahb", {
+                "T1": (f"--vlInst {AH}.uSnd +snd_wait=0", AH_T1),
+                "T2": (f"--vlInst {AH}.uRcv +rcv_dense", AH_T2),
+                "T3": (f"--vlInst {AH}.uRelay", AH_T3),
+                "T4": (f"--vlInst {AH} +snd_wait=1", AH_T4),
+                "T5": (f"--vlInst {AH}.uEnds", AH_T5),
             }),
         },
     },
