@@ -33,6 +33,14 @@ blocks:
     axiReadRelay:
         desc: "Register slice per lane: a two-entry stage on each channel, so every beat moves one clock later"
         hasVl: true
+        # The UVM rows' DUT (axi_read_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: axiRdAIf, direction: dst }
+            inB:   { interface: axiRdBIf, direction: dst }
+            outA:  { interface: axiRdAIf, direction: src }
+            outB:  { interface: axiRdBIf, direction: src }
     axiReadRcv:
         desc: "Completer per lane: checks each burst, answers it under its ready patterns, then reports done"
         hasVl: true

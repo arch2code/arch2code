@@ -1,3 +1,4 @@
+import signal
 import subprocess
 import shlex
 import os
@@ -76,12 +77,23 @@ class sessionExecutorBase:
         self.__session_done = False
         self.__init_ts = time.time()
 
+    # A step's own children, such as the simulator make starts, must not
+    # outlive it. The step runs in a session of its own, and a timeout or an
+    # interrupt kills that whole process group.
     def execute_command(self, command, fp, timeout, env):
         ts = time.time()
+        args = shlex.split(command)
         try:
-            stat = sessionExecStatus(
-                subprocess.run(shlex.split(command), shell=False, check=True, stdout=fp, stderr=fp, timeout=timeout, env=env)
-            )
+            proc = subprocess.Popen(args, shell=False, stdout=fp, stderr=fp, env=env, start_new_session=True)
+            try:
+                returncode = proc.wait(timeout=timeout)
+            except BaseException:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                raise
+            if returncode:
+                raise subprocess.CalledProcessError(returncode, args)
+            stat = sessionExecStatus(subprocess.CompletedProcess(args, returncode))
         except subprocess.CalledProcessError as e:
             stat = sessionExecStatus(e)
         except subprocess.TimeoutExpired as e:

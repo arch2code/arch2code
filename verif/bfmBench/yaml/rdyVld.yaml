@@ -70,6 +70,24 @@ blocks:
     rdyVldRelay:
         desc: "Two-entry stage per lane; input ready follows the fill level and the relay's own pattern"
         hasVl: true
+        # The UVM rows' DUT (rdy_vld_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: rvPay1If,     direction: dst }
+            inB:   { interface: rvPay37If,    direction: dst }
+            inC:   { interface: rvPay130If,   direction: dst }
+            inN:   { interface: rvPay37NbpIf, direction: dst }
+            inM1:  { interface: rvPay64Mc1If, direction: dst }
+            inM2:  { interface: rvPay64Mc2If, direction: dst }
+            inM4:  { interface: rvPay64Mc4If, direction: dst }
+            outA:  { interface: rvPay1If,     direction: src }
+            outB:  { interface: rvPay37If,    direction: src }
+            outC:  { interface: rvPay130If,   direction: src }
+            outN:  { interface: rvPay37NbpIf, direction: src }
+            outM1: { interface: rvPay64Mc1If, direction: src }
+            outM2: { interface: rvPay64Mc2If, direction: src }
+            outM4: { interface: rvPay64Mc4If, direction: src }
     rdyVldRcv:
         desc: "Plays a seeded ready pattern on each lane, checks each transfer, then reports done"
         hasVl: true

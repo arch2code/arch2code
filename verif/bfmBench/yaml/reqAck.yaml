@@ -41,6 +41,16 @@ blocks:
     reqAckRelay:
         desc: "Two-entry stage per lane; answers its input and checks the answers its output gets; input ack follows the fill level, the relay's own pattern and +ack_mode"
         hasVl: true
+        # The UVM rows' DUT (req_ack_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: raPay1If,   direction: dst }
+            inB:   { interface: raPay37If,  direction: dst }
+            inC:   { interface: raPay130If, direction: dst }
+            outA:  { interface: raPay1If,   direction: src }
+            outB:  { interface: raPay37If,  direction: src }
+            outC:  { interface: raPay130If, direction: src }
     reqAckRcv:
         desc: "Plays a seeded ack pattern on each lane in the +ack_mode timing, checks and answers each request, then reports done"
         hasVl: true

@@ -38,6 +38,16 @@ blocks:
     popAckRelay:
         desc: "Two-entry stage per lane that pops ahead; input ack follows the fill level, the relay's own pattern and +ack_mode"
         hasVl: true
+        # The UVM rows' DUT (pop_ack_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: poPay1If,   direction: dst }
+            inB:   { interface: poPay37If,  direction: dst }
+            inC:   { interface: poPay130If, direction: dst }
+            outA:  { interface: poPay1If,   direction: src }
+            outB:  { interface: poPay37If,  direction: src }
+            outC:  { interface: poPay130If, direction: src }
     popAckRcv:
         desc: "Answers pop k with payload k on each lane, on a seeded ack pattern in the +ack_mode timing, then reports done"
         hasVl: true

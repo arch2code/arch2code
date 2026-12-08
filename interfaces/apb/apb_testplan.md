@@ -85,6 +85,10 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 The target is one transfer per 2 clocks: a setup clock and an access clock with no wait state, the next setup straight after. The exact-clock checks prove it. In T1 and T2 the RTL endpoints complete 256 transfers on clocks 2 to 512. In T4 and T5 the bridges add a wait state, and the endpoints complete them on clocks 3 to 768, one per 3 clocks. T5 matches T4.
 
+## UVM rows
+
+No UVM row is built. The bench's apb relay `apbRelay` carries a 37-bit word on lane B, and the apb agent's slave serves whole bytes only: with `data_t` 37 bits it stops in `build_phase` with `A2C_CFG` ("the apb slave serves whole bytes, and data_t is 37 bits", `interfaces/apb/apb_uvm_pkg.sv`). Every row stopped there on Xcelium (`rundir/regr/regr_bfmBench_uvm_xcelium.atomlin.2026-07-12-121515.3700668`, `apbRelay_smoke_test` run_0). The rows need a slave that serves a word that is not a whole number of bytes, or a lane B of whole bytes, which would change the Verilator rows.
+
 ## BFM defects
 
 - Fixed: the src BFM put an answer the model gave while the clock was high on `pready` one clock late, at the next rising edge. A zero-time model relay in T5 then cost a clock per transfer. The BFM now drives at once while the clock is high (`bfmSameClockAnswer::waitDrivePoint` in `common/systemc/bfmContractCheck.h`). `unittest/test_apb_src_bfm_answer_point.py` failed before the fix and passes after it. `specs/SIMULATOR_INTEGRATION.md` states the drive point.

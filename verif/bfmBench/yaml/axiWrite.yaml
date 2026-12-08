@@ -36,6 +36,14 @@ blocks:
     axiWriteRelay:
         desc: "Register slice per lane: a two-entry stage on each channel, so every beat moves one clock later"
         hasVl: true
+        # The UVM rows' DUT (axi_write_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: axiWrAIf, direction: dst }
+            inB:   { interface: axiWrBIf, direction: dst }
+            outA:  { interface: axiWrAIf, direction: src }
+            outB:  { interface: axiWrBIf, direction: src }
     axiWriteRcv:
         desc: "Completer per lane: checks each burst, answers it under its ready patterns, then reports done"
         hasVl: true

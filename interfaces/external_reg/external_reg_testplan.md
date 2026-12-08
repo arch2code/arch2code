@@ -60,6 +60,10 @@ The model sender has no clock, so in T0 the model owner shows no marker and ER6 
 
 The target is one strobe per clock. The RTL lanes' exact-clock checks prove it. In T2 the RTL owner takes writes on clocks 0 to 255, one per clock from the dst BFM; in T1 the RTL sender strobes on clocks 1 to 256.
 
+## UVM rows
+
+No UVM row is built yet. The bench has no external_reg relay, so a UVM bench would take an end block as its DUT: `externalRegRcv`, the owner, behind an `external_reg` src agent. That block checks each command against the bench's seeded sequence and reports done on a push_ack port (`benchDoneIf`), so its test package must replay the sequence and answer the done report. That work was not done in this pass.
+
 ## BFM defects
 
 - Fixed: the dst BFM dropped a command issued while `rst_n` was low. It now holds the command and strobes it once reset releases (`external_reg_bfm.h`, `write_driver_thread`). `unittest/test_external_reg_dst_bfm.py` case `inReset` checks it.

@@ -25,6 +25,16 @@ blocks:
     notifyAckRelay:
         desc: "Two-entry stage per lane; input ack follows the fill level, the relay's own pattern and +ack_mode"
         hasVl: true
+        # The UVM rows' DUT (notify_ack_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: naEventIf, direction: dst }
+            inB:   { interface: naEventIf, direction: dst }
+            inC:   { interface: naEventIf, direction: dst }
+            outA:  { interface: naEventIf, direction: src }
+            outB:  { interface: naEventIf, direction: src }
+            outC:  { interface: naEventIf, direction: src }
     notifyAckRcv:
         desc: "Plays a seeded ack pattern on each lane in the +ack_mode timing, checks each request, then reports done"
         hasVl: true

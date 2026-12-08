@@ -50,6 +50,10 @@ module benchDoneReport
     `DFF_INST(logic, doneSent)
     `DFF_INST(logic, sentPass)
 
+    // Built in a doneSt first: Xcelium rejects an assignment pattern on
+    // done.data, whose type is the interface's type parameter (*E,APTMAP).
+    doneSt doneData;
+
     always_comb begin
         n_donePush = donePush;
         n_doneSent = doneSent;
@@ -62,7 +66,8 @@ module benchDoneReport
             n_sentPass = pass;
         end
         done.push = donePush;
-        done.data = '{pass: benchBit1T'(sentPass), ran: benchBit1T'(ran)};
+        doneData = '{pass: benchBit1T'(sentPass), ran: benchBit1T'(ran)};
+        done.data = doneData;
     end
 
 endmodule: benchDoneReport
