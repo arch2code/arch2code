@@ -36,6 +36,7 @@ types:
     modeT:
         desc: "Mode"
         enum:
+            - { enumName: MODE_Z, value: 0, desc: "Zero" }
             - { enumName: MODE_A, value: 2, desc: "A" }
 """
 
@@ -114,9 +115,9 @@ def test_rejected():
         ("a constant value of 0 is rejected",
          "            waitTo: { value: ZERO }\n",
          ["value: ZERO, which resolves to 0"]),
-        ("an enum value is rejected",
-         "            waitTo: { value: MODE_A }\n",
-         ["value: MODE_A, an enum value"]),
+        ("an enum member whose value is 0 is rejected as a value",
+         "            waitTo: { value: MODE_Z }\n",
+         ["value: MODE_Z, which resolves to 0", "positive integer"]),
         ("a count that resolves to nothing is rejected",
          "            waitTo: { count: NO_SUCH_N }\n",
          ["Constant or enum 'NO_SUCH_N' is not declared"]),
@@ -126,9 +127,9 @@ def test_rejected():
         ("a quoted count is rejected, as a quoted register count is",
          "            waitTo: { count: \"2\" }\n",
          ["count: 2, which resolves to '2'"]),
-        ("an enum count is rejected",
-         "            waitTo: { count: MODE_A }\n",
-         ["timeout 'waitTo' of block 'leaf'", "count: MODE_A, an enum value"]),
+        ("an enum member whose value is 0 is rejected as a count",
+         "            waitTo: { count: MODE_Z }\n",
+         ["timeout 'waitTo' of block 'leaf'", "count: MODE_Z, which resolves to 0"]),
         ("a count from a block parameter is rejected",
          "            waitTo: { count: P_TO }\n",
          ["timeout 'waitTo' of block 'leaf'", "count: P_TO, a parameter of block 'leaf'"],
@@ -156,6 +157,7 @@ def test_rejected():
 GEN_BODY = """
 include:
     - {include}
+    - {enumInclude}
 
 blocks:
     top:
@@ -172,6 +174,8 @@ blocks:
             litTo:   {{ count: 3, value: 40, timeUnit: cycles, clock: clkSlow }}
             constTo: {{ count: N_TO, value: TO_US }}
             incTo:   {{ count: INC_N }}
+            incEnTo: {{ count: INC_TWO }}
+            ownEnTo: {{ count: MODE_A, value: MODE_A }}
     plain:
         desc: "Leaf without timeouts"
         hasVl: true
@@ -197,6 +201,16 @@ constants:
     INC_N: { value: 3, desc: "Timers, from an included file" }
 """
 
+# Only an enum, so nothing but the enum count imports this file's context.
+ENUM_INCLUDE_YAML = """
+types:
+    incModeT:
+        desc: "Mode, from an included file"
+        enum:
+            - { enumName: INC_ONE, value: 1, desc: "One" }
+            - { enumName: INC_TWO, value: 2, desc: "Two" }
+"""
+
 
 def check(ok, label):
     print(f"  {'PASS' if ok else 'FAIL'}: {label}")
@@ -206,11 +220,13 @@ def check(ok, label):
 def test_generated():
     print("timeouts generate the model members and the wrapper registration")
     include_path = write_temp(INCLUDE_YAML, suffix='.yaml', prefix='addrctl_inc_')
+    enum_include_path = write_temp(ENUM_INCLUDE_YAML, suffix='.yaml', prefix='addrctl_incenum_')
     try:
         db_path, project_path, arch_paths = build_database(
-            COMMON + GEN_BODY.format(include=os.path.basename(include_path)))
+            COMMON + GEN_BODY.format(include=os.path.basename(include_path),
+                                     enumInclude=os.path.basename(enum_include_path)))
     except RuntimeError as e:
-        cleanup([include_path])
+        cleanup([include_path, enum_include_path])
         print(f"  FAIL: {e}")
         return False
     try:
@@ -227,6 +243,8 @@ def test_generated():
             'sc_vector<a2cTimeout> litTo{ "litTo", 3, ' + lam,
             'sc_vector<a2cTimeout> constTo{ "constTo", N_TO, ' + lam,
             'sc_vector<a2cTimeout> incTo{ "incTo", INC_N, ' + lam,
+            'sc_vector<a2cTimeout> incEnTo{ "incEnTo", INC_TWO, ' + lam,
+            'sc_vector<a2cTimeout> ownEnTo{ "ownEnTo", MODE_A, ' + lam,
         ]
         start = lines.index(want[0]) if want[0] in lines else -1
         ok = check(start >= 0 and lines[start:start + len(want)] == want,
@@ -237,6 +255,13 @@ def test_generated():
         incContext = next(row['_context'] for row in prj.data['constants'].values() if row['constant'] == 'INC_N')
         ok = check(incContext in leaf['classIncludeContext'],
                    "the context of a count constant from an included file is imported") and ok
+        usings = intf_gen_utils.sc_class_module_usings(prj, leaf)
+        enumContext = next(row['_context'] for row in prj.data['types'].values() if row['type'] == 'incModeT')
+        for ctx, label in ((enumContext, "an included file"), (leaf['blockInfo']['_context'], "the block's own file")):
+            ctxUsings = [line for line in intf_gen_utils.cpp_context_include_lines(prj, ctx)
+                         if line.startswith('using namespace ')]
+            ok = check(ctx in leaf['classIncludeContext'] and ctxUsings and set(ctxUsings) <= set(usings),
+                       f"the context of an enum count from {label} is imported and used: {ctxUsings}") and ok
 
         args = types.SimpleNamespace(section='hdl_sc_wrapper_class', hierarchy=False)
         wrapper = module_hdl_wrapper.render_sc(args, prj, leaf)
@@ -257,7 +282,7 @@ def test_generated():
                    "a value from a block parameter, backed only by ipParameters, is accepted") and ok
         return ok
     finally:
-        cleanup([project_path, db_path, include_path] + arch_paths)
+        cleanup([project_path, db_path, include_path, enum_include_path] + arch_paths)
 
 
 def run_all_tests():

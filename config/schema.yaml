@@ -531,9 +531,10 @@ blocks:
     _attribs: [optional, multiple]
     timeout: key
     desc: optional
-    # Left out, one timer.
+    # A positive integer, a constant or an enum member. Left out, one timer.
     count: optionalConst()
-    # A positive integer, a constant or one of the block's params:. Left out,
+    # A positive integer, a constant, an enum member or one of the block's
+    # params:. Left out,
     # the duration is the implementation's, such as a register firmware
     # programs, and desc says where it comes from.
     value: optional

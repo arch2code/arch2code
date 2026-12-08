@@ -6184,15 +6184,14 @@ class projectCreate:
     def validateBlockTimeouts(self, tree):
         """Checks each timeouts: row of a block. The model declares count
         timers, so count is one integer of at least 1 in every variant. value,
-        when given, is a positive integer: a literal, a constant or one of the
-        block's params, which an ipParameters constant backs. A wait counted in
-        cycles names the block clock that counts it, and only such a wait
-        names a clock. tree is the project's clockTree: it holds every block's
+        when given, is a positive integer: a literal, a constant, an enum
+        member or one of the block's params, which an ipParameters constant
+        backs. A wait counted in cycles names the block clock that counts it,
+        and only such a wait names a clock. tree is the project's clockTree: it holds every block's
         clocks, the implicit clk included, and the names the block's generated
         class already declares.
         """
         resolver = ValueResolver(self)
-        constants = self.flatData['constants']
         for blockKey, blockRow in self.flatData['blocks'].items():
             if 'timeouts' not in blockRow:
                 continue
@@ -6207,9 +6206,6 @@ class projectCreate:
                     self.logError(f"{where} takes the name of the block's {domain.names[name]} "
                                   f"'{name}', which the generated class also declares. Rename the timeout.")
                 if row['count'] != '':
-                    if row['countKey'] and row['countKey'] not in constants:
-                        self.logError(f"{where} sets count: {row['count']}, an enum value. count is a "
-                                      f"number of timers: an integer or a constant.")
                     self._validateFixedCount(where, blockRow['block'], row, row['_context'],
                                              "The model declares the same number of timers in every variant",
                                              "remove count for one timer")
@@ -6218,12 +6214,9 @@ class projectCreate:
                     valueKey = resolver.qualifyKey(value, row['_context'], fatal=False)
                     if valueKey is None:
                         self.logError(f"{where} sets value: {value}, which is not a number, a parameter of "
-                                      f"block '{blockRow['block']}', or a constant declared in "
+                                      f"block '{blockRow['block']}', or a constant or enum declared in "
                                       f"'{row['_context']}' or any file it includes.")
-                    if valueKey and valueKey not in constants:
-                        self.logError(f"{where} sets value: {value}, an enum value. value is a duration: "
-                                      f"a positive integer, a constant or one of the block's params.")
-                    resolved = constants[valueKey]['value'] if valueKey else value
+                    resolved = resolver.lookupNamedRow(valueKey, 'value')['value'] if valueKey else value
                     if isinstance(resolved, bool) or not isinstance(resolved, int) or resolved < 1:
                         self.logError(f"{where} sets value: {value}, which resolves to {resolved!r}. value "
                                       f"must be a positive integer; give a fraction in a smaller timeUnit.")
