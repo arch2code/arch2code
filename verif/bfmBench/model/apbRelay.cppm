@@ -39,10 +39,25 @@ public:
 private:
     // One thread per lane; lane A is the one +sc_poll reads. +sc_pair
     // forwards lanes B and A from one thread instead (G18).
-    void laneA(void) { bfmBench::apbRelayLane<apbAddr8St, apbData32St>(log_, m_cfg, inA, outA, false, true, label("A")); }
-    void laneB(void) { bfmBench::apbRelayLane<apbAddr12St, apbData37St>(log_, m_cfg, inB, outB, true, false, label("B")); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::apbRelayLane<apbAddr8St, apbData32St>(log_, m_cfg, inA, outA, false, true, label("A"));
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected || bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
+        bfmBench::apbRelayLane<apbAddr12St, apbData37St>(log_, m_cfg, inB, outB, true, false, label("B"));
+    }
     void pairBA(void)
     {
+        if (!m_cfg.selected || !bfmBench::plusargSet("sc_pair")) {
+            return;
+        }
         bfmBench::apbRelayPair<apbAddr12St, apbData37St, apbAddr8St, apbData32St>(log_, m_cfg, inB, outB, label("B"), inA,
                                                                                 outA, label("A"));
     }
@@ -73,12 +88,10 @@ apbRelay::apbRelay(sc_module_name blockName, const char * variant, blockBaseMode
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        if (bfmBench::plusargSet("sc_pair")) {
-            SC_THREAD(pairBA);
-        } else {
-            SC_THREAD(laneA);
-            SC_THREAD(laneB);
-        }
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(pairBA);
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
 };

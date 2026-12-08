@@ -39,8 +39,20 @@ public:
     // block implementation members
 private:
     // One thread per lane, so each lane makes an access per clock against RTL.
-    void laneA(void) { m_done.finish(1, bfmBench::memSendLane<pay37St>(log_, m_cfg, outA, ME_LANE_A, true, label("A"))); }
-    void laneB(void) { m_done.finish(1, bfmBench::memSendLane<pay130St>(log_, m_cfg, outB, ME_LANE_B, false, label("B"))); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        m_done.finish(1, bfmBench::memSendLane<pay37St>(log_, m_cfg, outA, ME_LANE_A, true, label("A")));
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        m_done.finish(1, bfmBench::memSendLane<pay130St>(log_, m_cfg, outB, ME_LANE_B, false, label("B")));
+    }
     void report(void) { m_done.send(done, m_cfg.selected, ME_LANES); }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("memory");
@@ -70,9 +82,10 @@ memorySnd::memorySnd(sc_module_name blockName, const char * variant, blockBaseMo
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
     SC_THREAD(report);
 };

@@ -39,8 +39,20 @@ public:
     // block implementation members
 private:
     // One thread per lane; lane A is the one +sc_poll reads.
-    void laneA(void) { bfmBench::axiRdRcvLane(log_, m_cfg, inA, AX_LANE_A, true, label("A"), finisher()); }
-    void laneB(void) { bfmBench::axiRdRcvLane(log_, m_cfg, inB, AX_LANE_B, false, label("B"), finisher()); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::axiRdRcvLane(log_, m_cfg, inA, AX_LANE_A, true, label("A"), finisher());
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::axiRdRcvLane(log_, m_cfg, inB, AX_LANE_B, false, label("B"), finisher());
+    }
     std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
     void report(void) { m_done.send(done, m_cfg.selected, AX_LANES); }
     std::string label(const char *lane) const { return std::format("{}.in{}", name(), lane); }
@@ -71,9 +83,10 @@ axiReadRcv::axiReadRcv(sc_module_name blockName, const char * variant, blockBase
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
     SC_THREAD(report);
 };

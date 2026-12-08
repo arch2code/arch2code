@@ -2112,6 +2112,91 @@ regr = {
     },
 }
 
-with open(sys.argv[1] if len(sys.argv) > 1 else "regr_bfmBench.json", "w") as f:
-    json.dump(regr, f, indent=2)
-    f.write("\n")
+
+def vl_insts(node, found):
+    """Every --vlInst path in the rows, in the order the rows first use it."""
+    for k, v in node.items():
+        if k == "args+":
+            for m in re.finditer(r"--vlInst (\S+)", v):
+                if m.group(1) not in found:
+                    found.append(m.group(1))
+        elif isinstance(v, dict):
+            vl_insts(v, found)
+    return found
+
+
+# Xcelium and VCS build one snapshot per --vlInst path, and dutRun.py picks
+# the snapshot from each row's arguments. Four runs at once is the licence
+# count. Simulator start-up and a four-state kernel make a run slower than
+# Verilator's, so the run timeout is longer; --scTimeLimit still ends a hung
+# row first.
+VENDOR = {
+    "xcelium": ("make -j4 USE_XCELIUM=1 xrun_snapshots", "build_xrun/run"),
+    "vcs": ("make -j4 USE_VCS=1 vcs_snapshots", "build/run"),
+}
+
+
+# Xcelium and VCS print an RTL %m from sc_main and without the wrapper
+# module's level: tb.<path>.dut_hdl.<block>_hdl_sv_wrapper.dut is
+# sc_main.tb.<path>.dut_hdl.dut there.
+HDL_PATH = re.compile(r"tb\\\.((?:\w+\\\.)*?)dut_hdl\\\.\w+_hdl_sv_wrapper\\\.")
+# The voter takes the done reports of an endpoint and its Ends twin in one
+# delta, in the kernel's process order, and the run's last two lines repeat
+# whichever failed last. Their BENCH_ERROR lines are counted together.
+ENDS = re.compile(r"(?:\(Ends\)\?|Ends)(?=(?:Snd|Rcv)Done)")
+# The hdl_sc_wrapper starts its clocks low under Xcelium and VCS and high under
+# Verilator (A2C_HDL_CLOCK_START), so each rising edge of the bench's 10 ns clk
+# comes half a period earlier there, and a pinned time is 5 ns less.
+AT_TIME = re.compile(r"at\\ (\d+)\\ (ns|ps)")
+
+
+def vendor_lines(lines):
+    out = {}
+    for e in lines:
+        rx = HDL_PATH.sub(r"sc_main\\.tb\\.\1dut_hdl\\.", e["regex"])
+        rx = AT_TIME.sub(lambda m: f"at\\ {int(m[1]) - (5 if m[2] == 'ns' else 5000)}\\ {m[2]}", rx)
+        key = ENDS.sub("", rx) if "BENCH_ERROR" in rx and "uVoter" in rx else rx
+        if key in out:
+            out[key]["regex"] = re.sub(r"(?=(?:Snd|Rcv)Done)", "(Ends)?", key, count=1)
+            out[key]["count"] += e["count"]
+        else:
+            out[key] = {"regex": rx, "count": e["count"]}
+    return list(out.values())
+
+
+# The Xcelium run script gives a +plusarg to the simulator only, and the
+# models read theirs from sc_argv(), so each one also goes to sc_main as
+# +systemc_args+<plusarg>.
+def systemc_plusargs(args):
+    return " ".join(f"{a} +systemc_args+{a}" if a.startswith("+") else a for a in args.split())
+
+
+def vendor_rows(node, sim):
+    for k, v in node.items():
+        if k == "expect_lines":
+            node[k] = vendor_lines(v)
+        elif k in ("args", "args+") and sim == "xcelium":
+            node[k] = systemc_plusargs(v)
+        elif isinstance(v, dict):
+            vendor_rows(v, sim)
+
+
+def vendor(sim):
+    build, binary = VENDOR[sim]
+    # A JSON copy, so a row the tables share is rewritten once per use.
+    v = json.loads(json.dumps(regr))
+    vendor_rows(v["run"], sim)
+    v["session"].update(name=f"regr_bfmBench_{sim}", jobs=4)
+    v["build"] = {"command": build,
+                  "command+": [f"DUT_TOPOLOGIES+={i}:verif" for i in vl_insts(regr["run"], [])],
+                  "timeout": 14400}
+    v["run"].update(command=f"../../../dutRun.py {binary} bfmBench", timeout=900,
+                    rules=["default.json", f"{sim}.json"])
+    return v
+
+
+out = sys.argv[1] if len(sys.argv) > 1 else "regr_bfmBench.json"
+for path, data in [(out, regr)] + [(out.replace(".json", f"_{sim}.json"), vendor(sim)) for sim in VENDOR]:
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")

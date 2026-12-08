@@ -39,8 +39,20 @@ public:
     // block implementation members
 private:
     // One thread per lane.
-    void laneA(void) { m_done.finish(1, bfmBench::axiWrSendLane(log_, m_cfg, outA, AX_LANE_A, false, label("A"))); }
-    void laneB(void) { m_done.finish(1, bfmBench::axiWrSendLane(log_, m_cfg, outB, AX_LANE_B, true, label("B"))); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        m_done.finish(1, bfmBench::axiWrSendLane(log_, m_cfg, outA, AX_LANE_A, false, label("A")));
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        m_done.finish(1, bfmBench::axiWrSendLane(log_, m_cfg, outB, AX_LANE_B, true, label("B")));
+    }
     void report(void) { m_done.send(done, m_cfg.selected, AX_LANES); }
     std::string label(const char *lane) const { return std::format("{}.out{}", name(), lane); }
     const bfmBench::config m_cfg = bfmBench::configOf("axi_write");
@@ -70,9 +82,10 @@ axiWriteSnd::axiWriteSnd(sc_module_name blockName, const char * variant, blockBa
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
     SC_THREAD(report);
 };

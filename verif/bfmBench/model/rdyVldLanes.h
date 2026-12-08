@@ -144,15 +144,11 @@ void sendPair(const config &cfg, rdy_vld_out<T> &out1, unsigned stream1, rdy_vld
 }
 
 // Forwards the lane for ever, checking each send as sendLane() does against
-// the RTL receiver's pattern. Returns at once when the bench is not selected,
-// so a relay can start its lane threads in every run.
+// the RTL receiver's pattern.
 template <class T>
 void relayLane(logBlock &log, const config &cfg, rdy_vld_in<T> &in, rdy_vld_out<T> &out, unsigned stream,
                const std::string &label, bool clocked)
 {
-    if (!cfg.selected) {
-        return;
-    }
     laneReader<T> reader(in, stream, clocked);
     const auto clock = clocked ? nullptr : benchClock::of(out.get_interface());
     const auto accepts = rcvAccepts(cfg, stream);

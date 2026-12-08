@@ -38,9 +38,27 @@ public:
     // block implementation members
 private:
     // One thread per lane, so each lane moves a request per clock against RTL.
-    void laneA(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inA, bfmBench_notifyAck_ns::NA_LANE_A, true, false, label("A"), finisher()); }
-    void laneB(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inB, bfmBench_notifyAck_ns::NA_LANE_B, false, true, label("B"), finisher()); }
-    void laneC(void) { bfmBench::ackRcvLane<bool>(log_, m_cfg, inC, bfmBench_notifyAck_ns::NA_LANE_C, false, false, label("C"), finisher()); }
+    void laneA(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::ackRcvLane<bool>(log_, m_cfg, inA, bfmBench_notifyAck_ns::NA_LANE_A, true, false, label("A"), finisher());
+    }
+    void laneB(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::ackRcvLane<bool>(log_, m_cfg, inB, bfmBench_notifyAck_ns::NA_LANE_B, false, true, label("B"), finisher());
+    }
+    void laneC(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::ackRcvLane<bool>(log_, m_cfg, inC, bfmBench_notifyAck_ns::NA_LANE_C, false, false, label("C"), finisher());
+    }
     std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
     void report(void) { m_done.send(done, m_cfg.selected, bfmBench_notifyAck_ns::NA_LANES); }
     std::string label(const char *lane) const { return std::format("{}.in{}", name(), lane); }
@@ -71,10 +89,11 @@ notifyAckRcv::notifyAckRcv(sc_module_name blockName, const char * variant, block
 {
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
-    if (m_cfg.selected) {
-        SC_THREAD(laneA);
-        SC_THREAD(laneB);
-        SC_THREAD(laneC);
-    }
+    // Every thread exists in every run and returns at once when the run does not
+    // select it. Xcelium elaborates the snapshot without the run's plusargs and
+    // stops a run whose SystemC processes differ from the snapshot's.
+    SC_THREAD(laneA);
+    SC_THREAD(laneB);
+    SC_THREAD(laneC);
     SC_THREAD(report);
 };

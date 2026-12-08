@@ -16,3 +16,11 @@ EXTRA_VERILATOR_OPTS += --assert
 
 -include $(A2C_ROOT)/pro/include/make/a2cPro.mk
 include $(A2C_ROOT)/include/make/a2c-common.mk
+
+# Xcelium elaborates every uninstantiated unit as a top, and the bench top's
+# RTL alone leaves its interface ports' types unbound, so $bits() of their
+# members in the lanes fails each RTL snapshot with *E,URCEN. No run
+# instantiates it; a run replaces one child instance with its wrapper.
+ifdef USE_XCELIUM
+A2C_SV_FILES := $(filter-out $(REPO_ROOT)/rtl/bfmBench.sv,$(A2C_SV_FILES))
+endif
