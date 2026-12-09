@@ -520,9 +520,13 @@ public:
     virtual void receiveDataCycle( axiWriteDataSt<D, S, WU, ID, IDW>& ) override;
     virtual void sendResp( const axiWriteRespSt<BU, ID, IDW>& ) override;
     virtual void sendRespCycle( const axiWriteRespSt<BU, ID, IDW>& ) override;
+    // sendAddr() queues the count itself when the W sender is cycle based,
+    // so this call then queues nothing. It stays for models written before.
     virtual void push_burst(uint32_t burstCount) override
     {
-        m_data_in->push_context(burstCount * sizeof(axiWriteDataSt<D, S, WU, ID, IDW>));
+        if (!(m_sender_cycle_transaction && !m_receiver_cycle_transaction)) {
+            m_data_in->push_context(burstCount * sizeof(axiWriteDataSt<D, S, WU, ID, IDW>));
+        }
     }
     virtual uint8_t * getReceiveDataPtr(void) override { return m_data_in->getReadPtr(); }
     virtual uint32_t getReceiveBeatCount(void) override
@@ -653,7 +657,7 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendDataTran
     } else {
         // addr is first so use the transaction from the queue and push to the response queue
         m_current_send_data_transaction = m_send_transactions.front();
-        Q_ASSERT(m_current_send_data_transaction.id == data_.wid, "transaction id not valid");
+        Q_ASSERT(m_current_send_data_transaction.id == data_.wid, "W burst id does not match the id of its AW");
         m_send_transactions.pop();
         m_resp_transactions[m_current_send_data_transaction.id].emplace(m_current_send_data_transaction);
     }
@@ -675,7 +679,7 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendRespTran
 {
     if (m_resp_transactions[resp_.bid].empty()) {
         m_resp_channel.log_.logPrint(std::format("transaction id not valid: {}", resp_.prt()));
-        Q_ASSERT(false, "transaction id not valid");
+        Q_ASSERT(false, "B id matches no write burst waiting for a response");
     }
     m_current_send_resp_transaction = m_resp_transactions[resp_.bid].front();
     m_resp_transactions[resp_.bid].pop();

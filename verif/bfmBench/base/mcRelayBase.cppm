@@ -33,8 +33,6 @@ public:
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > outSF;
     // mcAsListIf->uRcv: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > outSL;
-    // mcAsTagIf->uRcv: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_out< pay64St, mcIdSt, mcDestSt > outSK;
     // mcAxRdFixedIf->uRcv: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_out< axiAddrASt, axiDataASt > outAF;
     // mcAxRdListIf->uRcv: Lane AL, read bursts of every length the axi_read bench uses
@@ -53,8 +51,6 @@ public:
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > inSF;
     // uSnd->mcAsListIf: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > inSL;
-    // uSnd->mcAsTagIf: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_in< pay64St, mcIdSt, mcDestSt > inSK;
     // uSnd->mcAxRdFixedIf: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_in< axiAddrASt, axiDataASt > inAF;
     // uSnd->mcAxRdListIf: Lane AL, read bursts of every length the axi_read bench uses
@@ -70,7 +66,6 @@ public:
         ,outRK("outRK")
         ,outSF("outSF")
         ,outSL("outSL")
-        ,outSK("outSK")
         ,outAF("outAF")
         ,outAL("outAL")
         ,outWF("outWF")
@@ -79,7 +74,6 @@ public:
         ,inRK("inRK")
         ,inSF("inSF")
         ,inSL("inSL")
-        ,inSK("inSK")
         ,inAF("inAF")
         ,inAL("inAL")
         ,inWF("inWF")
@@ -91,7 +85,6 @@ public:
         outRK->setTimed(nsec, mode);
         outSF->setTimed(nsec, mode);
         outSL->setTimed(nsec, mode);
-        outSK->setTimed(nsec, mode);
         outAF->setTimed(nsec, mode);
         outAL->setTimed(nsec, mode);
         outWF->setTimed(nsec, mode);
@@ -100,7 +93,6 @@ public:
         inRK->setTimed(nsec, mode);
         inSF->setTimed(nsec, mode);
         inSL->setTimed(nsec, mode);
-        inSK->setTimed(nsec, mode);
         inAF->setTimed(nsec, mode);
         inAL->setTimed(nsec, mode);
         inWF->setTimed(nsec, mode);
@@ -113,7 +105,6 @@ public:
         outRK->setLogging(verbosity);
         outSF->setLogging(verbosity);
         outSL->setLogging(verbosity);
-        outSK->setLogging(verbosity);
         outAF->setLogging(verbosity);
         outAL->setLogging(verbosity);
         outWF->setLogging(verbosity);
@@ -122,7 +113,6 @@ public:
         inRK->setLogging(verbosity);
         inSF->setLogging(verbosity);
         inSL->setLogging(verbosity);
-        inSK->setLogging(verbosity);
         inAF->setLogging(verbosity);
         inAL->setLogging(verbosity);
         inWF->setLogging(verbosity);
@@ -141,8 +131,6 @@ public:
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > outSF;
     // mcAsListIf->uRcv: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > outSL;
-    // mcAsTagIf->uRcv: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_in< pay64St, mcIdSt, mcDestSt > outSK;
     // mcAxRdFixedIf->uRcv: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_in< axiAddrASt, axiDataASt > outAF;
     // mcAxRdListIf->uRcv: Lane AL, read bursts of every length the axi_read bench uses
@@ -161,8 +149,6 @@ public:
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > inSF;
     // uSnd->mcAsListIf: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > inSL;
-    // uSnd->mcAsTagIf: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_out< pay64St, mcIdSt, mcDestSt > inSK;
     // uSnd->mcAxRdFixedIf: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_out< axiAddrASt, axiDataASt > inAF;
     // uSnd->mcAxRdListIf: Lane AL, read bursts of every length the axi_read bench uses
@@ -178,7 +164,6 @@ public:
         ,outRK(("outRK"+name).c_str())
         ,outSF(("outSF"+name).c_str())
         ,outSL(("outSL"+name).c_str())
-        ,outSK(("outSK"+name).c_str())
         ,outAF(("outAF"+name).c_str())
         ,outAL(("outAL"+name).c_str())
         ,outWF(("outWF"+name).c_str())
@@ -187,7 +172,6 @@ public:
         ,inRK(("inRK"+name).c_str())
         ,inSF(("inSF"+name).c_str())
         ,inSL(("inSL"+name).c_str())
-        ,inSK(("inSK"+name).c_str())
         ,inAF(("inAF"+name).c_str())
         ,inAL(("inAL"+name).c_str())
         ,inWF(("inWF"+name).c_str())
@@ -199,7 +183,6 @@ public:
         outRK->setTimed(nsec, mode);
         outSF->setTimed(nsec, mode);
         outSL->setTimed(nsec, mode);
-        outSK->setTimed(nsec, mode);
         outAF->setTimed(nsec, mode);
         outAL->setTimed(nsec, mode);
         outWF->setTimed(nsec, mode);
@@ -208,7 +191,6 @@ public:
         inRK->setTimed(nsec, mode);
         inSF->setTimed(nsec, mode);
         inSL->setTimed(nsec, mode);
-        inSK->setTimed(nsec, mode);
         inAF->setTimed(nsec, mode);
         inAL->setTimed(nsec, mode);
         inWF->setTimed(nsec, mode);
@@ -221,7 +203,6 @@ public:
         outRK->setLogging(verbosity);
         outSF->setLogging(verbosity);
         outSL->setLogging(verbosity);
-        outSK->setLogging(verbosity);
         outAF->setLogging(verbosity);
         outAL->setLogging(verbosity);
         outWF->setLogging(verbosity);
@@ -230,7 +211,6 @@ public:
         inRK->setLogging(verbosity);
         inSF->setLogging(verbosity);
         inSL->setLogging(verbosity);
-        inSK->setLogging(verbosity);
         inAF->setLogging(verbosity);
         inAL->setLogging(verbosity);
         inWF->setLogging(verbosity);
@@ -249,8 +229,6 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > outSF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > outSL;
-    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > outSK;
     // Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_channel< axiAddrASt, axiDataASt > outAF;
     // Lane AL, read bursts of every length the axi_read bench uses
@@ -269,8 +247,6 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > inSF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > inSL;
-    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > inSK;
     // Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_channel< axiAddrASt, axiDataASt > inAF;
     // Lane AL, read bursts of every length the axi_read bench uses
@@ -286,7 +262,6 @@ public:
     ,outRK(("outRK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,outSF(("outSF"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
     ,outSL(("outSL"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
-    ,outSK(("outSK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,outAF(("outAF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
     ,outAL(("outAL"+name).c_str(), srcName, "api_list_size", MC_AX_MAX_BEATS, "")
     ,outWF(("outWF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
@@ -295,7 +270,6 @@ public:
     ,inRK(("inRK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,inSF(("inSF"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
     ,inSL(("inSL"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
-    ,inSK(("inSK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,inAF(("inAF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
     ,inAL(("inAL"+name).c_str(), srcName, "api_list_size", MC_AX_MAX_BEATS, "")
     ,inWF(("inWF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
@@ -311,8 +285,6 @@ public:
         b->outSF( outSF );
         a->outSL( outSL );
         b->outSL( outSL );
-        a->outSK( outSK );
-        b->outSK( outSK );
         a->outAF( outAF );
         b->outAF( outAF );
         a->outAL( outAL );
@@ -329,8 +301,6 @@ public:
         b->inSF( inSF );
         a->inSL( inSL );
         b->inSL( inSL );
-        a->inSK( inSK );
-        b->inSK( inSK );
         a->inAF( inAF );
         b->inAF( inAF );
         a->inAL( inAL );

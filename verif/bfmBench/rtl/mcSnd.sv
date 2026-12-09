@@ -13,7 +13,6 @@ import bfmBenchTypes_package::*;
     rdy_vld_if.src outRK,
     axi4_stream_if.src outSF,
     axi4_stream_if.src outSL,
-    axi4_stream_if.src outSK,
     axi_read_if.src outAF,
     axi_read_if.src outAL,
     axi_write_if.src outWF,
@@ -45,10 +44,8 @@ import bfmBenchTypes_package::*;
         .out(outRK), .cyc, .finished(finished[MC_LANE_RK]), .pass(pass[MC_LANE_RK]), .clk, .rst_n);
     axi4StreamSndLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SF), .MC(MC_AS_FIXED), .TLAST_FAULT(1'b1)) uLaneSF (
         .out(outSF), .cyc, .finished(finished[MC_LANE_SF]), .pass(pass[MC_LANE_SF]), .clk, .rst_n);
-    axi4StreamSndLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SL), .FAULTS(1'b1), .MC(MC_AS_CYCLE)) uLaneSL (
+    axi4StreamSndLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SL), .FAULTS(1'b1), .MC(MC_AS_CYCLE), .TLAST_FAULT(1'b1)) uLaneSL (
         .out(outSL), .cyc, .finished(finished[MC_LANE_SL]), .pass(pass[MC_LANE_SL]), .clk, .rst_n);
-    axi4StreamSndLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SK), .MC(MC_AS_CYCLE)) uLaneSK (
-        .out(outSK), .cyc, .finished(finished[MC_LANE_SK]), .pass(pass[MC_LANE_SK]), .clk, .rst_n);
 
     // AXI lanes: FIXED_BEATS gives a fixed_size lane's burst length.
     axiRdSndLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_AF), .AW($bits(outAF.araddr)), .DW($bits(outAF.rdata)),

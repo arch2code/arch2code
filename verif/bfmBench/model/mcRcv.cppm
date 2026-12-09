@@ -76,13 +76,6 @@ private:
         }
         bfmBench::mcRcvLane<bfmBench::mcAsBeat>(log_, m_cfg, inSL, MC_LANE_SL, bfmBench::mcMode::list, label("SL"), finisher());
     }
-    void laneSK(void)
-    {
-        if (!m_cfg.selected) {
-            return;
-        }
-        bfmBench::mcRcvLane<bfmBench::mcAsBeat>(log_, m_cfg, inSK, MC_LANE_SK, bfmBench::mcMode::tag, label("SK"), finisher());
-    }
     std::function<void(bool)> finisher(void) { return [this](bool pass) { m_done.finish(1, pass); }; }
     void laneAF(void)
     {
@@ -148,7 +141,6 @@ mcRcv::mcRcv(sc_module_name blockName, const char * variant, blockBaseMode bbMod
     SC_THREAD(laneRK);
     SC_THREAD(laneSF);
     SC_THREAD(laneSL);
-    SC_THREAD(laneSK);
     SC_THREAD(laneAF);
     SC_THREAD(laneAL);
     SC_THREAD(laneWF);

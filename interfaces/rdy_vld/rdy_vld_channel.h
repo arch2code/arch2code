@@ -169,7 +169,11 @@ public:
         Q_ASSERT(tracker_==nullptr, "getReadBufferSize not supported with tracker");
         return m_multicycle->getReadBufferSize(0);
     }
-    virtual void push_context(uint32_t size) override { m_multicycle->push_context(size); }
+    virtual void push_context(uint32_t size) override
+    {
+        Q_ASSERT(m_multicycle != nullptr, "push_context requires a burst buffer");
+        m_multicycle->push_context(size);
+    }
     virtual uint32_t get_context(void) override
     {
         if (m_tee_handle_context) {
@@ -487,6 +491,7 @@ template <class T>
 inline uint8_t * rdy_vld_channel<T>::getReadPtr()
 {
     Q_ASSERT(tracker_==nullptr, "getReadPtr not supported with tracker");
+    Q_ASSERT(m_multicycle != nullptr, "getReadPtr requires a burst buffer");
     return m_multicycle->getReadPtr(0);
 }
 
@@ -495,6 +500,7 @@ template <class T>
 inline uint8_t * rdy_vld_channel<T>::getWritePtr()
 {
     Q_ASSERT(tracker_==nullptr, "getWritePtr not supported with tracker");
+    Q_ASSERT(m_multicycle != nullptr, "getWritePtr requires a burst buffer");
     return m_multicycle->getWritePtr(0);
 }
 

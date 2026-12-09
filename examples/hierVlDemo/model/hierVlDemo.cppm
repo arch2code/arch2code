@@ -66,8 +66,10 @@ hierVlDemo::hierVlDemo(sc_module_name blockName, const char * variant, blockBase
 void hierVlDemo::axis4_t1_listener_thread()
 {
     while (true) {
-        // Each t1 burst is one packet; it leaves as one t2 burst of four
+        // Each t1 burst is one packet; it leaves as one t2 burst of split
         // times as many beats, with TLAST on the last.
+        constexpr uint32_t split = data_t1_t::_bitWidth / data_t2_t::_bitWidth;
+        static_assert(AXIS_T2_FRAME_BEATS == split * AXIS_T1_FRAME_BEATS, "a t2 frame holds a t1 frame's beats, split");
         axis4_t1_info_t first;
         axis4_t1->receiveInfo(first);
         const uint32_t beats = axis4_t1->getReceiveBeatCount();
@@ -77,8 +79,8 @@ void hierVlDemo::axis4_t1_listener_thread()
             const axis4_t1_info_t &t1_info = t1[k];
             Q_ASSERT(check_parity_t1(t1_info.tdata.data, t1_info.tuser.parity), "Parity mismatch");
             // Split the transaction based on downsize ratio between upstream and downstream
-            for(int i=0; i<4; i++) {
-                axis4_t2_info_t &t2_info = t2[4 * k + i];
+            for(uint32_t i=0; i<split; i++) {
+                axis4_t2_info_t &t2_info = t2[split * k + i];
                 for(int j=0; j<8; j++) {
                     t2_info.tstrb[j] = t1_info.tstrb[i*8 + j];
                     t2_info.tkeep[j] = t1_info.tkeep[i*8 + j];
@@ -87,9 +89,9 @@ void hierVlDemo::axis4_t1_listener_thread()
                 t2_info.tuser.parity = calc_parity_t2(t2_info.tdata.data);
                 t2_info.tid.tid = t1_info.tid.tid;
                 t2_info.tdest.tid = t1_info.tdest.tid;
-                t2_info.tlast = (i==3) ? t1_info.tlast : false;
+                t2_info.tlast = (i == split - 1) ? t1_info.tlast : false;
             }
         }
-        axis4_t2->sendInfo(t2[0], int(4 * beats));
+        axis4_t2->sendInfo(t2[0], int(split * beats));
     }
 }

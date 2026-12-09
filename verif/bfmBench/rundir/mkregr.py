@@ -2232,8 +2232,8 @@ AH_T5 = {
 
 
 # Multicycle bench: lanes RL and RK (rdy_vld api_list_size and
-# api_list_tracker), SF, SL and SK (axi4_stream fixed_size, api_list_size
-# and api_list_tracker), AF and AL (axi_read R fixed_size and api_list_size)
+# api_list_tracker), SF and SL (axi4_stream fixed_size and api_list_size),
+# AF and AL (axi_read R fixed_size and api_list_size)
 # and WF and WL (axi_write W fixed_size and api_list_size). At seed 1
 # transfer 128 opens burst 51, of 2 beats. The AXI lanes set the run time, so
 # every row takes the AXI limit. In T5 a model relay stores each burst, and
@@ -2259,8 +2259,7 @@ def mc_model_chain(text, lanes, rcvs=("uEnds.uEndRcv",)):
 
 
 def mc_tag(rcvs):
-    return (mc_model_chain("beat 0 (transfer 128) is d:0x0000000000000000, expected d:0x0e2a4b4889338698", ["RK"], rcvs)
-            + mc_model_chain("beat 0 (transfer 128) is tdata:d:0x0000000000000000", ["SK"], rcvs))
+    return mc_model_chain("beat 0 (transfer 128) is d:0x0000000000000000, expected d:0x0e2a4b4889338698", ["RK"], rcvs)
 
 
 def mc_short(path, port):
@@ -2271,6 +2270,11 @@ def mc_short(path, port):
 def mc_voter(port, count):
     """One voter port's report of a failed check, named exactly."""
     return line(q(f"BENCH_ERROR {VOTER}.{port} reported a failed check"), count)
+
+
+def mc_ends_clean():
+    """A fault scoped to uSnd leaves the uEnds chain without a report."""
+    return [line(q(f"BENCH_ERROR tb.{MC}.uEnds"), 0), mc_voter("mcEndsRcvDone", 0)]
 
 
 def mc_oracle(args, lines):
@@ -2294,13 +2298,17 @@ MC_T1 = {
     "g1": axi_row(),
     **axi_patterns("gap", "g4_gap"),
     "g5_long": axi_row("+gap=rand +stall=rand +no_rate", n=N_LONG),
-    # The RTL sender drops transfer 128 on RL and SL; the model sender of the
-    # uEnds chain drops it as well.
-    "mc1_drop": mc_oracle("+bad_drop", [
+    # The RTL sender uSnd drops transfer 128 on RL and SL. The fault names
+    # uSnd, so the model sender of the uEnds chain sends its bursts whole.
+    "mc1_drop": mc_oracle("+bad_drop=uSnd", [
         mc_rcv("uRcv", "RL", "beat 0 (transfer 128) is d:0xc6fc0f1c5344e8bb, expected d:0x78eeb3fa847e7419"),
         mc_rcv("uRcv", "SL", f"beat 0 (transfer 128) is {MC_SL129}, expected {MC_SL128}"),
-        *mc_model_chain("has 1 beats, expected 2", ["RL", "SL"]),
-        mc_voter("mcEndsRcvDone", 1), PREMATURE, EXIT1]),
+        *mc_ends_clean(), PREMATURE, EXIT1]),
+    # The RTL SL sender clears TLAST on transfers 128 to 135, so the packet
+    # runs past MC_AS_BEATS beats into the src BFM's channel.
+    "as7_tlast_run": mc_oracle("+bad_tlast_run", [
+        line(q(f"[Q_ASSERT][tb.{MC}.mcRelay_sndRelaySL] a packet has more than maxTransferSize 4 beats with no TLAST"), 3),
+        EXIT1]),
     # The model relay forwards uRcv's short R burst, and the channel reports
     # RLAST out of place at the RTL manager's BFM. +no_rate keeps the RTL
     # manager's missing-beat check off.
@@ -2311,29 +2319,27 @@ MC_T2 = {
     "g1": axi_row(),
     **axi_patterns("stall", "g3_stall"),
     "g5_long": axi_row("+stall=rand +no_rate", n=N_LONG),
-    "mc1_drop": mc_oracle("+bad_drop", [
+    # The model faults below name uSnd, so the uEnds chain runs clean and
+    # only the RTL receiver reports.
+    "mc1_drop": mc_oracle("+bad_drop=uSnd", [
         line(q(f"BENCH_ERROR {MC_H2}.uLaneRL transfer 128 is c6fc0f1c5344e8bb, expected 78eeb3fa847e7419"), 1),
         line(q(f"BENCH_ERROR {MC_H2}.uLaneSL TLAST 1 on transfer 128, expected 0"), 1),
         line(q(f"BENCH_ERROR {MC_H2}.uLaneSL.uLane transfer 128 is 16b4d7fcbed9948b28baed5, expected 1692ff2f5f0fcb61b34737b"), 1),
-        *mc_model_chain("has 1 beats, expected 2", ["RL", "SL"]),
-        voter_failed("mc", "Rcv", 1), PREMATURE, EXIT1]),
+        *mc_ends_clean(), PREMATURE, EXIT1]),
     # rdy_vld carries no burst boundary on its pins, so the RTL receiver sees
     # lane RL's late boundary as a correct stream.
-    "as5_size": mc_oracle("+bad_size", [
+    "as5_size": mc_oracle("+bad_size=uSnd", [
         line(q(f"BENCH_ERROR {MC_H2}.uLaneSL TLAST 0 on transfer 129, expected 1"), 1),
         line(q(f"BENCH_ERROR {MC_H2}.uLaneRL "), 0),
-        *mc_model_chain("has 3 beats, expected 2", ["RL", "SL"]),
-        voter_failed("mc", "Rcv", 4), EXIT1]),
-    "mc3_tag": mc_oracle("+bad_tag", [
+        *mc_ends_clean(), mc_voter("mcRcvDone", 3), EXIT1]),
+    "mc3_tag": mc_oracle("+bad_tag=uSnd", [
         line(q(f"BENCH_ERROR {MC_H2}.uLaneRK transfer 128 is 0000000000000000, expected 0e2a4b4889338698"), 1),
-        line(q(f"BENCH_ERROR {MC_H2}.uLaneSK.uLane transfer 128 is 00100000000000000000000, expected 181163762f983dccd931ae3"), 1),
-        *mc_tag(("uEnds.uEndRcv",)),
-        voter_failed("mc", "Rcv", 4), EXIT1]),
+        *mc_ends_clean(), mc_voter("mcRcvDone", 3), EXIT1]),
     # uSnd's model WL sender ends burst 128 a beat early; the RTL completer
     # takes burst 129's first W beat as burst 128's last.
     "mc5_wsize": mc_oracle("+bad_wsize=uSnd", [
-        line(q(f"BENCH_ERROR {MC_H2}.uLaneWL burst 128 beat 7 is wid 1 d0236dc6 strb 1 last 0, "
-               "expected wid 0 041bbb15 strb c last 1"), 1),
+        line(q(f"BENCH_ERROR {MC_H2}.uLaneWL burst 128 beat 7 is wid 1 f544cd55 strb d last 0, "
+               "expected wid 0 0c62b656 strb a last 1"), 1),
         PREMATURE, EXIT1]),
     # uSnd's model SF sender sets TLAST on transfer 128, a middle beat; the
     # dst BFM's channel stops the run before the beat reaches the pins.
@@ -2341,6 +2347,11 @@ MC_T2 = {
     # never comes.
     "as6_sc_tlast": mc_oracle("+bad_sc_tlast=uSnd +no_rate", [
         line(q(f"[Q_ASSERT][tb.{MC}.mcRcv_relayRcvSF] the writer set TLAST 1 on a middle beat of a burst; "
+               "TLAST must be 1 on the last beat and 0 on the others"), 3), EXIT1]),
+    # uSnd's model SF sender clears TLAST on the last beat of the burst that
+    # holds transfer 128; the dst BFM's channel stops the run.
+    "as6_sc_tlast_end": mc_oracle("+bad_sc_tlast_end=uSnd +no_rate", [
+        line(q(f"[Q_ASSERT][tb.{MC}.mcRcv_relayRcvSF] the writer set TLAST 0 on the last beat of a burst; "
                "TLAST must be 1 on the last beat and 0 on the others"), 3), EXIT1]),
 }
 MC_T3 = {
@@ -2354,16 +2365,18 @@ MC_T3 = {
         line(q(f"BENCH_ERROR tb.{MC}.uRcv.inRL "), 0),
         *mc_model_chain("has 3 beats, expected 2", ["RL", "SL"]),
         voter_failed("mc", "Rcv", 4), EXIT1]),
-    # Through the RTL relay, the R channel reports RLAST out of place in
-    # uRcv's short R burst. +no_sc_check keeps the model manager's checks
-    # off; mc4_rsize in T0 proves them.
+    # uRcv's short R burst crosses the RTL relay with RLAST clear, so the
+    # next burst, of another ID, starts while it is open; the R channel to
+    # uSnd stops the run. +no_sc_check keeps the model manager's checks off;
+    # mc4_rsize in T0 proves them.
     "mc4_rsize": mc_oracle("+bad_rsize=uRcv +no_sc_check", [
-        line(q(f"[Q_ASSERT][tb.{MC}.mcRcv_relayRcvAL] last set incorrectly"), 3), EXIT1]),
+        line(q(f"[Q_ASSERT][tb.{MC}.mcRelay_sndRelayAL] R burst of id 1 starts while the burst of id 0 is open; "
+               "a multicycle R channel to a transactional receiver cannot interleave bursts"), 3), EXIT1]),
     # uSnd's short W burst reaches uRcv with burst 129's first beat as its
     # last; the W channel reports the ID. mc5_wsize in T0 proves the model
     # completer's checks.
     "mc5_wsize": mc_oracle("+bad_wsize=uSnd +no_sc_check", [
-        line(q(f"[Q_ASSERT][tb.{MC}.mcRcv_relayRcvWL] transaction id not valid"), 3), EXIT1]),
+        line(q(f"[Q_ASSERT][tb.{MC}.mcRcv_relayRcvWL] W burst id does not match the id of its AW"), 3), EXIT1]),
 }
 MC_T4 = {
     "g1": axi_row(),

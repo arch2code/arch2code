@@ -45,6 +45,15 @@ interfaces:
     structures:
       - {structure: addr_st, structureType: addr_t}
       - {structure: data_st, structureType: data_t}
+  axis:
+    interfaceType: axi4_stream
+    desc: "AXI4-Stream"
+    multiCycleMode: MODE_AXIS
+    maxTransferSize: 4
+    structures:
+      - {structure: data_st, structureType: tdata_t}
+      - {structure: data_st, structureType: tid_t}
+      - {structure: data_st, structureType: tdest_t}
   ctrl:
     interfaceType: push_ack
     desc: "Control"
@@ -65,6 +74,7 @@ instances:
 connections:
   - {interface: stream, src: uProducer, srcport: outS, dst: uConsumer, dstport: inS}
   - {interface: rd, src: uProducer, srcport: outR, dst: uConsumer, dstport: inR}
+  - {interface: axis, src: uProducer, srcport: outA, dst: uConsumer, dstport: inA}
   - {interface: ctrl, src: uProducer, srcport: outC, dst: uConsumer, dstport: inC}
 """
 
@@ -77,10 +87,10 @@ def check(condition, message):
         FAILURES.append(message)
 
 
-def build(stream, rd, ctrl):
-    """Run projectCreate with the three interfaces' modes. Returns the result."""
+def build(stream, rd, ctrl, axis=''):
+    """Run projectCreate with the four interfaces' modes. Returns the result."""
     archText = (ARCH_YAML.replace('MODE_STREAM', stream)
-                .replace('MODE_RD', rd).replace('MODE_CTRL', ctrl))
+                .replace('MODE_RD', rd).replace('MODE_CTRL', ctrl).replace('MODE_AXIS', axis))
     # An empty mode means the interface leaves multiCycleMode out.
     archText = '\n'.join(line for line in archText.splitlines()
                          if line.strip() != 'multiCycleMode:') + '\n'
@@ -103,8 +113,9 @@ def build(stream, rd, ctrl):
 
 def main():
     print("\n[accept] listed modes build")
-    result = build('api_list_tracker', 'api_list_size', '')
-    check(result.returncode == 0, f"rdy_vld api_list_tracker and axi_read api_list_size build\n{result.stdout}{result.stderr}")
+    result = build('api_list_tracker', 'api_list_size', '', 'api_list_size')
+    check(result.returncode == 0, f"rdy_vld api_list_tracker, axi_read and axi4_stream api_list_size build\n"
+                                  f"{result.stdout}{result.stderr}")
 
     print("\n[reject] a mode the interfaceType does not list")
     cases = [
@@ -116,6 +127,10 @@ def main():
          "interface 'rd' sets multiCycleMode: api_list_tracker, but interfaceType 'axi_read' does not support it. "
          "Its multicycle_types are: fixed_size, api_list_size.",
          "axi_read api_list_tracker is reported"),
+        (('', '', '', 'api_list_tracker'),
+         "interface 'axis' sets multiCycleMode: api_list_tracker, but interfaceType 'axi4_stream' does not support it. "
+         "Its multicycle_types are: fixed_size, api_list_size.",
+         "axi4_stream api_list_tracker is reported"),
         (('', '', 'fixed_size'),
          "interface 'ctrl' sets multiCycleMode: fixed_size, but interfaceType 'push_ack' does not support it. "
          "Its multicycle_types are: none.",

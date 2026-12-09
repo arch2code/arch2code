@@ -105,8 +105,8 @@ Test names are regression paths under `/hdl_tests/<bench>/<topology>/`, `/model_
 - Every model lane moves whole bursts with the transactional API. A model reader on lane RL pushes each burst's size one burst ahead, whatever its writer is. A model that fills a tag allocates it from its own range of 8 tags, and the last model to read the tag frees it.
 - Limit, `api_list_tracker`: the pins carry no tag, so a model reader whose writer is a BFM allocates and queues each tag, and a model writer whose reader is a BFM frees each tag after the BFM reads it. Lane RK's models ask `bfmClocks::of()` whether a BFM faces them for this alone. Queuing tags whatever the writer is would leak them, because a model writer allocates its own. `trackersAndInterfaces.adoc` gives the same limit.
 - A model receiver checks each burst's beat count, then every beat in order, and fails on a burst beyond the n-th beat. An RTL receiver checks every beat in order. A rdy_vld pin carries no burst boundary, so the RTL cannot check one there.
-- Each fault row proves one checker. A model fault takes `+<fault>=<instance>` to reach one model only, and `+no_rate` or `+no_sc_check` (the AXI model checks) turns off a second checker the fault would reach; the row that proves that checker is named in the type's plan. Where one fault reaches the same checker in both chains, as `mc1_drop` to `mc3_tag` do, the row pins both instances and both voter ports.
-- Every multicycle row runs all nine lanes, so each row covers every type. Rows take the AXI time limit, n x 840 ns + 5 us, because the AXI lanes are the slowest.
+- Each fault row proves one checker. A model fault takes `+<fault>=<instance>` to reach one model only, and `+no_rate` or `+no_sc_check` (the AXI model checks) turns off a second checker the fault would reach; the row that proves that checker is named in the type's plan. In T0, where one fault reaches the same checker in both chains, `mc1_drop` to `mc3_tag` pin both instances and both voter ports. The T1 and T2 rows name `uSnd`, so the other chain runs clean.
+- Every multicycle row runs all eight lanes, so each row covers every type. Rows take the AXI time limit, n x 840 ns + 5 us, because the AXI lanes are the slowest.
 
 | Topology | `--vlInst` | Extra arguments |
 | --- | --- | --- |
@@ -122,9 +122,9 @@ The rows are under `/model_tests/multicycle/T0/` and `/hdl_tests/multicycle/`, l
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
 | MC | Function | Q12, Q14 | Lanes RL and RK: every burst whole, in order, at one beat per clock, under each gap, stall and relay pattern | T0 to T5 | `g1`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
-| MC1 | Oracle | Q14 | The sender leaves transfer 128 out of burst 51 (`+bad_drop`). Model receivers behind a model sender report `burst 51 has 1 beats, expected 2`. In T1 the RTL sender drops the transfer too, and the model receiver reports transfer 128's payload. The T2 RTL receiver reports transfer 128's payload | T0, T1, T2 | `mc1_drop` |
-| MC2 | Oracle | Q14 | The model sender ends burst 51 one beat late (`+bad_size`). Model receivers report `burst 51 has 3 beats, expected 2`; the T2 row pins no RL line from the RTL receiver, which sees a correct stream | T0, T2, T3 | `mc2_size`, `as5_size` |
-| MC3 | Oracle | Q14 | The model sender sends a spare tag that holds burst 0's data (`+bad_tag`). Model receivers report beat 0 of burst 51; the T2 RTL receiver reports transfer 128's payload | T0, T2 | `mc3_tag` |
+| MC1 | Oracle | Q14 | The sender leaves transfer 128 out of burst 51 (`+bad_drop`). In T0 model receivers behind a model sender report `burst 51 has 1 beats, expected 2`. In T1 only the RTL sender uSnd drops it (`+bad_drop=uSnd`), and the model receiver reports transfer 128's payload. In T2 only the model sender uSnd drops it, and the RTL receiver reports transfer 128's payload | T0, T1, T2 | `mc1_drop` |
+| MC2 | Oracle | Q14 | The model sender ends burst 51 one beat late (`+bad_size`). In T0 and T3 model receivers report `burst 51 has 3 beats, expected 2`. The T2 row (`+bad_size=uSnd`) pins no RL line from the RTL receiver, which sees a correct stream | T0, T2, T3 | `mc2_size`, `as5_size` |
+| MC3 | Oracle | Q14 | The model sender sends a spare tag that holds burst 0's data (`+bad_tag`). In T0 model receivers report beat 0 of burst 51. In T2 only uSnd sends it (`+bad_tag=uSnd`), and the RTL receiver reports transfer 128's payload | T0, T2 | `mc3_tag` |
 
 ## UVM rows
 

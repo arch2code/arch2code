@@ -14,7 +14,7 @@
 | `awuser` | src | `awuser_t`, 1 bit when unbound | Optional AW sideband |
 | `awvalid` | src | 1 | An AW beat is on the bus |
 | `awready` | dst | 1 | The subordinate takes the AW beat |
-| `wid` | src | `id_t` | ID of the burst the beat belongs to. An AXI3 signal: the channel requires `wid` to equal the burst's `awid` and stops the run with `transaction id not valid` otherwise. AXI4 IP leaves it unconnected |
+| `wid` | src | `id_t` | ID of the burst the beat belongs to. An AXI3 signal: the channel requires `wid` to equal the burst's `awid` and stops the run with `W burst id does not match the id of its AW` otherwise. AXI4 IP leaves it unconnected |
 | `wdata` | src | `data_t` | Write data |
 | `wstrb` | src | `strb_t` | Byte strobes, one bit per byte lane of `wdata` |
 | `wlast` | src | 1 | The beat is the burst's last |
@@ -189,7 +189,7 @@ Per-type options:
 
 ## SystemC model API
 
-The src port is `axi_write_out<...>` and the dst port `axi_write_in<...>`, with template arguments the generator fills in from the bound parameters. `axiWriteAddressSt` carries `awid`, `awaddr`, `awlen`, `awsize`, `awburst` and `user`. `axiWriteDataSt` carries `wid`, `wdata`, `wstrb`, `wlast` and `user`. `axiWriteRespSt` carries `bid`, `bresp` and `user`. AW, W and B each run on a `rdy_vld` sub-channel. The channel pairs each W burst with an AW in either order, and each B with its burst by ID. It stops the run with `transaction id not valid` when the IDs do not match.
+The src port is `axi_write_out<...>` and the dst port `axi_write_in<...>`, with template arguments the generator fills in from the bound parameters. `axiWriteAddressSt` carries `awid`, `awaddr`, `awlen`, `awsize`, `awburst` and `user`. `axiWriteDataSt` carries `wid`, `wdata`, `wstrb`, `wlast` and `user`. `axiWriteRespSt` carries `bid`, `bresp` and `user`. AW, W and B each run on a `rdy_vld` sub-channel. The channel pairs each W burst with an AW in either order, and each B with its burst by ID. It stops the run with `W burst id does not match the id of its AW` when a W burst's ID is not its AW's, and with `B id matches no write burst waiting for a response` when a B's ID matches no burst.
 
 Manager side, `axi_write_out`:
 
@@ -211,7 +211,7 @@ Subordinate side, `axi_write_in`:
 | `getReceiveDataPtr()`, `getReceiveBeatCount()` | | After `receiveData()` on a multicycle channel, the burst's beats and their count |
 | `sendResp(b)` | the manager's side takes it | |
 | `setCycleTransaction(PORTTYPE_IN)`, `receiveDataCycle(d)`, `sendRespCycle(b)` | the beat or response moves | Per-beat calls |
-| `push_burst(beats)` | does not block | A model never needs it: the channel queues the counts itself ([Multicycle transfers](#multicycle-transfers)). A call still queues a count, so against a per-beat sender each count is queued twice. Remove the call |
+| `push_burst(beats)` | does not block | A model never needs it: the channel queues the counts itself ([Multicycle transfers](#multicycle-transfers)). Against a per-beat sender a call queues nothing, so a model that still calls it works |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | Reflect the AW sub-channel |
 
 Set `wid` and `wlast` on every beat a manager sends. A channel without `multiCycleMode` counts each `sendData()` or `receiveData()` as one whole burst, so a multi-beat burst on such a channel uses the per-beat calls at both ends, as `verif/bfmBench/model/axiLanes.h` does.
@@ -364,7 +364,7 @@ The multicycle bench lanes WF and WL in [the test plan's Multicycle lanes](axi_w
 - On a multicycle port of a `hasUvm` block the one `maxTransferSize` value is read in two units. The channel counts beats, and the generated UVM env sets it as `max_transfer_bytes` in bytes (`templates/systemVerilog/uvmPkg.py`, `max_transfer_bytes`).
 - The UVM agent stops at build with `A2C_CFG` unless `$bits(data_t)` is 8 times `$bits(strb_t)` (`axi_write_uvm_pkg.sv`).
 - `IDW`, the ID width, is at most 16, as on `axi_read` (`axi_write_channel.h`).
-- Neither the channel nor the BFMs check `wlast` or a burst's beat count against `awlen`. A short burst shows up later as a misplaced beat or `transaction id not valid` ([test plan, Multicycle lanes](axi_write_testplan.md#multicycle-lanes), MC5).
+- Neither the channel nor the BFMs check `wlast` or a burst's beat count against `awlen`. A short burst shows up later as a misplaced beat or `W burst id does not match the id of its AW` ([test plan, Multicycle lanes](axi_write_testplan.md#multicycle-lanes), MC5).
 - Neither BFM checks the burst rules of protocol rule 6, or valid in reset. The UVM monitor checks the burst rules ([test plan, Departures from the proposal](axi_write_testplan.md#departures-from-the-proposal), "R8 has no BFM check").
 - The UVM rows run on Xcelium only. The VCS build stopped at `axiReadRelay`'s model snapshot before it reached this block ([test plan, UVM rows](axi_write_testplan.md#uvm-rows)).
 - The bench has no `random` UVM row in `both`, because its model relay is shallower than its RTL relay and the run raises `A2C_MODEL_THROTTLE` ([test plan, Departures from the proposal](axi_write_testplan.md#departures-from-the-proposal)).

@@ -30,13 +30,15 @@
 //   +bad_drop  lanes RL and SL leave that transfer out of its burst
 //   +bad_size  lanes RL and SL end the first burst from there with fewer than
 //              MC_AS_BEATS beats one beat late, taking it from the next burst
-//   +bad_tag   lanes RK and SK send a spare tag that holds burst 0's data
+//   +bad_tag   lane RK sends a spare tag that holds burst 0's data
 //   +bad_sc_tlast  lane SF sets TLAST on that transfer, a middle beat
+//   +bad_sc_tlast_end  lane SF clears TLAST on the last beat of that burst
 // and on the AXI api_list_size lanes, at burst n/2:
 //   +bad_rsize  the AL read completer gives a beat count one short
 //   +bad_wsize  the WL write sender gives a beat count one short
 // +<fault>=<instance> limits a fault to that instance, for example
-// +bad_rsize=uRcv. +no_sc_check turns off the AXI manager's and completer's
+// +bad_rsize=uRcv. An RTL sender's +bad_drop takes no instance and acts on
+// any value. +no_sc_check turns off the AXI manager's and completer's
 // burst checks, so a row can prove the channel's own check alone.
 // Include after bfmBenchShared.h, axi4StreamLanes.h and axiLanes.h; the
 // module imports bfmBench_multicycle and bfmBench_axi4Stream.
@@ -123,8 +125,8 @@ struct mcPort<mcAsBeat> {
 // The range is 8 * (role * 4 + i): role 0 for a sender, 1 for a relay and 2
 // for a receiver, and i the order of the model's tracker lanes, counted over
 // every model of that role in the bench. Six senders, relays and receivers
-// of two tracker lanes each (uSnd, uRelay, uRcv, uEndSnd, uRelay2, uEndRcv)
-// take i = 0 to 3 of each role, so the ranges run from tag 0 to tag 95,
+// of one tracker lane each (uSnd, uRelay, uRcv, uEndSnd, uRelay2, uEndRcv)
+// take i = 0 and 1 of each role, so the ranges run from tag 0 to tag 79,
 // inside MC_TAGS.
 struct mcTags {
     std::shared_ptr<trackerBase> tracker_ = trackerCollection::GetInstance().getTracker("mcTag");
@@ -247,11 +249,12 @@ void mcSendLane(const config &cfg, typename mcPort<B>::out_t &out, unsigned lane
 {
     using P = mcPort<B>;
     const bool sizeLane = lane == MC_LANE_RL || lane == MC_LANE_SL;
-    const bool tagLane = lane == MC_LANE_RK || lane == MC_LANE_SK;
-    const bool drop = sizeLane && plusargSet("bad_drop");
-    bool late = sizeLane && plusargSet("bad_size");
-    const bool badTag = tagLane && plusargSet("bad_tag");
+    const bool tagLane = lane == MC_LANE_RK;
+    const bool drop = sizeLane && mcFault("bad_drop", out.name());
+    bool late = sizeLane && mcFault("bad_size", out.name());
+    const bool badTag = tagLane && mcFault("bad_tag", out.name());
     const bool badTlast = lane == MC_LANE_SF && mcFault("bad_sc_tlast", out.name());
+    const bool badTlastEnd = lane == MC_LANE_SF && mcFault("bad_sc_tlast_end", out.name());
     std::vector<uint32_t> bursts = mcBursts(mode, cfg.n);
     mcWriter<B> writer(out, mode);
     mcTags tags(0, mode);
@@ -283,7 +286,8 @@ void mcSendLane(const config &cfg, typename mcPort<B>::out_t &out, unsigned lane
             dst = writer.buffer();
         }
         for (uint32_t i = 0; i < n; i++) {
-            dst[i] = P::beat(cfg.seed, lane, transfers[i], i + 1 == n || (badTlast && transfers[i] == cfg.faultAt));
+            dst[i] = P::beat(cfg.seed, lane, transfers[i], (i + 1 == n && !(badTlastEnd && fault))
+                                                           || (badTlast && transfers[i] == cfg.faultAt));
         }
         const B first = dst[0];
         if (badTag && fault) {

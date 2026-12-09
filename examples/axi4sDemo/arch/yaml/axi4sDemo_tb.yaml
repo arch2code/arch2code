@@ -1,6 +1,10 @@
 include:
   - axi4sDemo.yaml
 
+constants:
+  AXIS_T1_FRAME_BEATS: {value: 1024, desc: "Beats in one axi4str_t1 frame, sent as one burst"}
+  AXIS_T2_FRAME_BEATS: {value: 4096, desc: "Beats in one axi4str_t2 frame: each 256-bit t1 beat splits into four 64-bit t2 beats"}
+
 types:
   bv4_t:
     width: 4
@@ -41,7 +45,7 @@ interfaces:
     interfaceType: axi4_stream
     desc: "AXI4 Stream Interface Type 1 (256 bits data)"
     multiCycleMode: api_list_size
-    maxTransferSize: 1024
+    maxTransferSize: AXIS_T1_FRAME_BEATS
     structures:
       - {structure: data_t1_t, structureType: tdata_t}
       - {structure: tid_t1_t, structureType: tid_t}
@@ -51,7 +55,7 @@ interfaces:
     interfaceType: axi4_stream
     desc: "AXI4 Stream Interface Type 2 (64 bits data)"
     multiCycleMode: api_list_size
-    maxTransferSize: 4096
+    maxTransferSize: AXIS_T2_FRAME_BEATS
     structures:
       - {structure: data_t2_t, structureType: tdata_t}
       - {structure: tid_t2_t, structureType: tid_t}

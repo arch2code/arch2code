@@ -21,13 +21,24 @@ The probe checks each case on its own channel:
 - fixedBadTlast: a fixed_size channel of 4-beat packets through both BFMs,
   with TLAST forced high on the second beat. The src BFM reports it, and the
   receiving model still gets TLAST on each packet's last beat only.
+- axisReset: an api_list_size axi4_stream src BFM sees two beats of a packet
+  with no TLAST, then a reset, then a 3-beat packet. The model gets the
+  3-beat packet alone: the BFM drops the part packet when reset asserts.
+- axisThunker: a port thunker reads from an api_list_size axi4_stream
+  channel. It moves single beats, so it stops the run at its first read.
 - axiRd: an api_list_size axi_read channel between two models, one side on the
   cycle API. A slave that sends 3-beat bursts with sendData(data, 3) reaches a
   master that reads beats with receiveDataCycle(), and a slave that sends
   beats with sendDataCycle() reaches a master that reads each burst with
-  receiveData(); sendAddr() queues the burst's beat count from arlen. The side
+  receiveData(); the channel queues the burst's beat count from arlen. The side
   on the cycle API keeps the burst buffer, so each burst arrives whole and in
   order.
+- axiRdOoo: a per-beat slave answers ARs of id 1 (3 beats) and id 2 (2 beats)
+  in reverse order, without interleaving. The channel queues each count on the
+  burst's first beat from that burst's AR, so a transactional master gets the
+  id 2 burst as 2 beats, then the id 1 burst as 3.
+- axiRdInterleave: as axiRdOoo, with the id 2 burst starting while the id 1
+  burst is open. The channel stops the run and names both ids.
 """
 
 import os
@@ -44,6 +55,7 @@ PROBE_SRC = """
 #include "logging.h"
 #include "rdy_vld_channel.h"
 #include "axi4_stream_bfm.h"
+#include "axi4_stream_port_thunker.h"
 #include "axi_read_channel.h"
 #include <cstdint>
 #include <cstdio>
@@ -228,6 +240,71 @@ SC_MODULE( axisProbe )
     }
 };
 
+// axisReset: pins, src BFM, model, with a reset in the middle of a packet.
+SC_MODULE( axisResetProbe )
+{
+    sc_clock clk;
+    sc_signal<bool> rst_n;
+    axChan ch;
+    axi4_stream_in<wordSt, wordSt, wordSt> in;
+    axHdl pins;
+    axi4_stream_src_bfm<wordSt, wordSt, wordSt, sc_bv<64>, sc_bv<64>, sc_bv<64>, sc_bv<8>, sc_bv<8>> src;
+    SC_HAS_PROCESS( axisResetProbe );
+    axisResetProbe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ),
+        ch( "ch", "tb", BACKPRESSURE_ALLOWED, "api_list_size", 8, "" ), in( "in" ), src( "src" )
+    {
+        in( ch ); src.if_p( ch ); src.hdl_if_p( pins ); src.clk( clk ); src.rst_n( rst_n );
+        SC_THREAD( driver ); SC_THREAD( receiver );
+    }
+    void beat( std::uint64_t d, bool last )
+    {
+        pins.tvalid = true;
+        pins.tdata = d;
+        pins.tlast = last;
+        do { wait( clk.posedge_event() ); } while (!pins.tready.read());
+        pins.tvalid = false;
+    }
+    void driver()
+    {
+        rst_n = 0;
+        for (int c = 0; c < 3; c++) { wait( clk.posedge_event() ); }
+        rst_n = 1;
+        beat( 0, false );
+        beat( 1, false );
+        rst_n = 0;
+        for (int c = 0; c < 3; c++) { wait( clk.posedge_event() ); }
+        rst_n = 1;
+        wait( clk.posedge_event() );
+        for (int b = 0; b < 3; b++) { beat( 10 + b, b == 2 ); }
+    }
+    void receiver()
+    {
+        infoT h;
+        in->receiveInfo( h );
+        const infoT *buf = (const infoT *)in->getReadPtr();
+        std::string got = "[";
+        for (std::uint32_t b = 0; b < in->getReceiveBeatCount(); b++) {
+            got += std::format( "{}{},", buf[b].tdata.w, buf[b].tlast ? "L" : "" );
+        }
+        std::printf( "axisReset received %s]\\n", got.c_str() );
+        wait( 20, SC_NS );
+        sc_stop();
+    }
+};
+
+// axisThunker: a thunker on a multicycle channel.
+SC_MODULE( axisThunkerProbe )
+{
+    axChan up;
+    axi4_stream_in<wordSt, wordSt, wordSt> down;
+    axi4_stream_port_thunker<wordSt, wordSt, wordSt, wordSt, wordSt, wordSt, true, true, true> th;
+    SC_HAS_PROCESS( axisThunkerProbe );
+    axisThunkerProbe( sc_module_name n ) : sc_module( n ),
+        up( "up", "tb", BACKPRESSURE_ALLOWED, "api_list_size", 4, "" ), down( "down" ),
+        th( "th", up, down, "tb", BACKPRESSURE_ALLOWED )
+    {}
+};
+
 // axiRd: one side of each channel on the cycle API.
 SC_MODULE( axiRdProbe )
 {
@@ -304,6 +381,61 @@ SC_MODULE( axiRdProbe )
     }
 };
 
+// axiRdOoo and axiRdInterleave: a per-beat slave answers two IDs out of order.
+SC_MODULE( axiRdOooProbe )
+{
+    rdChan ch;
+    axi_read_out<wordSt, wordSt> m;
+    axi_read_in<wordSt, wordSt> s;
+    SC_HAS_PROCESS( axiRdOooProbe );
+    axiRdOooProbe( sc_module_name n ) : sc_module( n ), ch( "ch", "tb", "api_list_size", 4, "" ), m( "m" ), s( "s" )
+    {
+        m( ch ); s( ch );
+        SC_THREAD( master ); SC_THREAD( slave );
+    }
+    void end_of_elaboration() override { s->setCycleTransaction( PORTTYPE_IN ); }
+    void master()
+    {
+        for (int id = 1; id <= 2; id++) {
+            axiReadAddressSt<wordSt> a;
+            a.arid = id; a.araddr.w = 0x100 * id; a.arlen = id == 1 ? 2 : 1; a.arsize = 3; a.arburst = AXIBURST_INCR;
+            m->sendAddr( a, std::nullopt );
+        }
+        std::string got;
+        for (int k = 0; k < 2; k++) {
+            rT r;
+            m->receiveData( r );
+            const rT *buf = (const rT *)m->getReadPtr();
+            got += std::format( "[id{}:", int(r.rid) );
+            for (int b = 0; b < m->getReceiveBeatCount(); b++) {
+                got += std::format( "{}{},", buf[b].rdata.w, buf[b].rlast ? "L" : "" );
+            }
+            got += "]";
+        }
+        std::printf( "axiRdOoo master %s\\n", got.c_str() );
+        wait( 10, SC_NS );
+        sc_stop();
+    }
+    rT beat( int id, int b, int beats )
+    {
+        rT r;
+        r.rid = id; r.rdata.w = 0x100 * id + b; r.rlast = b == beats - 1;
+        return r;
+    }
+    void slave()
+    {
+        for (int k = 0; k < 2; k++) {
+            axiReadAddressSt<wordSt> a;
+            s->receiveAddr( a );
+        }
+        if (mode == "axiRdInterleave") {
+            s->sendDataCycle( beat( 1, 0, 3 ) );
+        }
+        for (int b = 0; b < 2; b++) { s->sendDataCycle( beat( 2, b, 2 ) ); }
+        for (int b = mode == "axiRdInterleave" ? 1 : 0; b < 3; b++) { s->sendDataCycle( beat( 1, b, 3 ) ); }
+    }
+};
+
 int sc_main( int, char *argv[] )
 {
     mode = argv[1];
@@ -311,8 +443,14 @@ int sc_main( int, char *argv[] )
     std::unique_ptr<sc_module> top;
     if (mode == "fixed") {
         top = std::make_unique<fixedProbe>( "p" );
+    } else if (mode == "axisThunker") {
+        top = std::make_unique<axisThunkerProbe>( "p" );
+    } else if (mode == "axisReset") {
+        top = std::make_unique<axisResetProbe>( "p" );
     } else if (mode == "axiRd") {
         top = std::make_unique<axiRdProbe>( "p" );
+    } else if (mode == "axiRdOoo" || mode == "axiRdInterleave") {
+        top = std::make_unique<axiRdOooProbe>( "p" );
     } else {
         top = std::make_unique<axisProbe>( "p" );
     }
@@ -345,7 +483,8 @@ def main():
             check(False, f"the probe builds and links: {binPath}")
             return
         runs = {}
-        for mode in ['fixed', 'axis', 'axisBadTlast', 'axisModelTlast', 'fixedBadTlast', 'axiRd']:
+        for mode in ['fixed', 'axis', 'axisBadTlast', 'axisModelTlast', 'fixedBadTlast', 'axisReset', 'axisThunker', 'axiRd', 'axiRdOoo',
+                     'axiRdInterleave']:
             run = subprocess.run([binPath, mode], capture_output=True, text=True, timeout=60,
                                  env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
             runs[mode] = (run.returncode, run.stdout + run.stderr)
@@ -393,6 +532,18 @@ def main():
         check(line(out, 'axis received') == '[0,1,2,3L,][4,5,6,7L,]',
               f"the model gets TLAST on each packet's last beat only (got {line(out, 'axis received')})")
 
+        status, out = runs['axisReset']
+        print("\n[axisReset] api_list_size: a reset in the middle of a packet")
+        check(status == 0 and 'probe done' in out, f"the axisReset probe runs clean (status {status})\n{out}")
+        check(line(out, 'axisReset received') == '[10,11,12L,]',
+              f"the model gets the packet after the reset alone (got {line(out, 'axisReset received')})")
+
+        status, out = runs['axisThunker']
+        print("\n[axisThunker] a port thunker on a multicycle axi4_stream channel")
+        check(status != 0 and re.search(r'^\[Q_ASSERT\]\[p\.th_ch\] axi4_stream thunker does not support a multicycle '
+                                        r'channel \(multiCycleMode\); it moves single beats', out, re.M),
+              f"the thunker stops the run (status {status})\n{out}")
+
         status, out = runs['axiRd']
         print("\n[axiRd] one side on the cycle API keeps the burst buffer")
         check(status == 0 and 'probe done' in out, f"the axiRd probe runs clean (status {status})\n{out}")
@@ -402,6 +553,20 @@ def main():
         check(line(out, 'axiRd burst master') == '0,1,2L,256,257,258L,',
               f"sendDataCycle() beats reach receiveData() as one 3-beat burst "
               f"(got {line(out, 'axiRd burst master')})")
+
+        status, out = runs['axiRdOoo']
+        print("\n[axiRdOoo] a per-beat slave answers two IDs out of order")
+        check(status == 0 and 'probe done' in out, f"the axiRdOoo probe runs clean (status {status})\n{out}")
+        check(line(out, 'axiRdOoo master') == '[id2:512,513L,][id1:256,257,258L,]',
+              f"each burst is sized from its own AR, in the order the slave sent them "
+              f"(got {line(out, 'axiRdOoo master')})")
+
+        status, out = runs['axiRdInterleave']
+        print("\n[axiRdInterleave] a per-beat slave interleaves two IDs")
+        check(status != 0 and re.search(r'^\[Q_ASSERT\]\[p\.ch\] R burst of id 2 starts while the burst of id 1 is open; '
+                                        r'a multicycle R channel to a transactional receiver cannot interleave bursts',
+                                        out, re.M),
+              f"the channel stops the run and names both ids (status {status})\n{out}")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 

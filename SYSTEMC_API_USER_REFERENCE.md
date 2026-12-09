@@ -916,7 +916,7 @@ AXI read with an address channel (`axiReadAddressSt`: `arid`, `araddr`, `arlen`,
 **API:**
 - `myPort->sendAddr(addr)` - Send a read request
 - `myPort->receiveData(resp)` - Blocking read of the response
-- `myPort->push_burst(beats)` - Not needed. When the subordinate sends beats one at a time, a BFM or `sendDataCycle`, `sendAddr` queues `arlen + 1` as the burst's beat count and `push_burst` queues nothing; R bursts must then return in AR order. Kept for models written before
+- `myPort->push_burst(beats)` - Not needed. When the subordinate sends beats one at a time, a BFM or `sendDataCycle`, the channel queues `arlen + 1` on each R burst's first beat and `push_burst` queues nothing; R bursts of different IDs may then return in any order but must not interleave. Kept for models written before
 - `myPort->getReadPtr()` - After `receiveData`, a pointer to the received burst buffer
 - `myPort->getReceiveBeatCount()` - After `receiveData`, the beat count of the received burst
 - `myPort->receiveDataCycle(resp)` - Receive one beat. Needs the interface's `multiCycleMode` and `setCycleTransaction(PORTTYPE_OUT)` on this port
@@ -1013,13 +1013,13 @@ axiWr0->sendResp(resp);
 
 One data channel carrying `axi4StreamInfoSt` (`tdata`, `tstrb`, `tkeep`, `tid`, `tlast`, `tdest`, and `tuser` when the interface has one). `tstrb` and `tkeep` hold one qualifier per byte, indexed with `[]` and set to `Q_TRUE` or `Q_FALSE`.
 
-With `multiCycleMode` set on the interface, each transfer is one packet, a burst of beats with `tlast` set on the last beat and clear on the others. `maxTransferSize` counts beats. On `api_list_size` an RTL sender's `tlast` ends each packet, so a model receiver queues no sizes. On `api_list_tracker` a model receiver whose sender is a BFM queues each packet's tag with `push_context()`.
+With `multiCycleMode` set on the interface, each transfer is one packet, a burst of beats with `tlast` set on the last beat and clear on the others. `maxTransferSize` counts beats. The modes are `fixed_size` and `api_list_size`; `make db` rejects `api_list_tracker` on this type. On `api_list_size` an RTL sender's `tlast` ends each packet, so a model receiver queues no sizes.
 
 #### Source side
 
 **API:**
 - `myPort->sendInfo(info)` - Blocking send of one transfer, or on `fixed_size` of one packet of `maxTransferSize` beats from the buffer that `getWritePtr()` returns
-- `myPort->sendInfo(first, context)` - On `api_list_size`, send a packet of `context` beats from the `getWritePtr()` buffer; on `api_list_tracker`, send the packet in tracker tag `context`. `first` is its first beat
+- `myPort->sendInfo(first, context)` - On `api_list_size`, send a packet of `context` beats from the `getWritePtr()` buffer. `first` is its first beat
 - `myPort->getWritePtr()` - The send buffer, to fill before a packet send
 - `myPort->sendInfoCycle(info)` - Send one beat of a packet. BFMs use it
 
@@ -1029,8 +1029,8 @@ With `multiCycleMode` set on the interface, each transfer is one packet, a burst
 - `myPort->receiveInfo(info)` - Blocking receive of one transfer, or of one packet whose first beat is `info`
 - `myPort->getReadPtr()` - After `receiveInfo` of a packet, the received beats
 - `myPort->getReceiveBeatCount()` - After `receiveInfo` of a packet, its beat count
-- `myPort->push_context(context)` - Before the packet arrives, queue its beat count (`api_list_size`) or tag (`api_list_tracker`)
-- `myPort->get_context()` - After `receiveInfo` of a packet, the beat count or tag it came with, in the units of `push_context`
+- `myPort->push_context(context)` - Not needed: `tlast` ends each `api_list_size` packet. The run stops if it is called on `fixed_size` or on a channel without `multiCycleMode`
+- `myPort->get_context()` - After `receiveInfo` of a packet, its beat count
 - `myPort->receiveInfoCycle(info)` - Receive one beat of a packet. BFMs use it. The run stops if the writer set `tlast` anywhere but on the packet's last beat
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether a transfer is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` for multi-interface arbitration

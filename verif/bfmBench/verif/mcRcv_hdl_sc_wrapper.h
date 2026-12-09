@@ -65,7 +65,6 @@ public:
     rdy_vld_dst_bfm<pay64St, sc_bv<64>> inRK_bfm_inst;
     axi4_stream_dst_bfm<pay64St, mcIdSt, mcDestSt, sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>, bool> inSF_bfm_inst;
     axi4_stream_dst_bfm<pay64St, mcIdSt, mcDestSt, sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>, bool> inSL_bfm_inst;
-    axi4_stream_dst_bfm<pay64St, mcIdSt, mcDestSt, sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>, bool> inSK_bfm_inst;
     axi_read_dst_bfm<axiAddrASt, axiDataASt, sc_bv<32>, sc_bv<32>, bool, bool, sc_bv<4>> inAF_bfm_inst;
     axi_read_dst_bfm<axiAddrASt, axiDataASt, sc_bv<32>, sc_bv<32>, bool, bool, sc_bv<4>> inAL_bfm_inst;
     axi_write_dst_bfm<axiAddrASt, axiDataASt, axiStrbASt, sc_bv<32>, sc_bv<32>, sc_bv<4>, bool, bool, bool, sc_bv<4>> inWF_bfm_inst;
@@ -83,7 +82,6 @@ public:
         inRK_bfm_inst("inRK_bfm_inst"),
         inSF_bfm_inst("inSF_bfm_inst"),
         inSL_bfm_inst("inSL_bfm_inst"),
-        inSK_bfm_inst("inSK_bfm_inst"),
         inAF_bfm_inst("inAF_bfm_inst"),
         inAL_bfm_inst("inAL_bfm_inst"),
         inWF_bfm_inst("inWF_bfm_inst"),
@@ -122,15 +120,6 @@ public:
         dut_hdl->inSL_tid(inSL_hdl_inst.tid);
         dut_hdl->inSL_tdest(inSL_hdl_inst.tdest);
         dut_hdl->inSL_tuser(inSL_hdl_inst.tuser);
-        dut_hdl->inSK_tvalid(inSK_hdl_inst.tvalid);
-        dut_hdl->inSK_tready(inSK_hdl_inst.tready);
-        dut_hdl->inSK_tdata(inSK_hdl_inst.tdata);
-        dut_hdl->inSK_tstrb(inSK_hdl_inst.tstrb);
-        dut_hdl->inSK_tkeep(inSK_hdl_inst.tkeep);
-        dut_hdl->inSK_tlast(inSK_hdl_inst.tlast);
-        dut_hdl->inSK_tid(inSK_hdl_inst.tid);
-        dut_hdl->inSK_tdest(inSK_hdl_inst.tdest);
-        dut_hdl->inSK_tuser(inSK_hdl_inst.tuser);
         dut_hdl->inAF_araddr(inAF_hdl_inst.araddr);
         dut_hdl->inAF_arid(inAF_hdl_inst.arid);
         dut_hdl->inAF_arlen(inAF_hdl_inst.arlen);
@@ -227,11 +216,6 @@ public:
         inSL_bfm_inst.clk(clk);
         inSL_bfm_inst.rst_n(rst_n);
 
-        inSK_bfm_inst.if_p(this->inSK);
-        inSK_bfm_inst.hdl_if_p(inSK_hdl_inst);
-        inSK_bfm_inst.clk(clk);
-        inSK_bfm_inst.rst_n(rst_n);
-
         inAF_bfm_inst.if_p(this->inAF);
         inAF_bfm_inst.hdl_if_p(inAF_hdl_inst);
         inAF_bfm_inst.clk(clk);
@@ -279,7 +263,6 @@ private:
     rdy_vld_hdl_if<sc_bv<64>> inRK_hdl_inst;
     axi4_stream_hdl_if<sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>> inSF_hdl_inst;
     axi4_stream_hdl_if<sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>> inSL_hdl_inst;
-    axi4_stream_hdl_if<sc_bv<64>, sc_bv<4>, sc_bv<4>, sc_bv<8>, sc_bv<8>> inSK_hdl_inst;
     axi_read_hdl_if<sc_bv<32>, sc_bv<32>> inAF_hdl_inst;
     axi_read_hdl_if<sc_bv<32>, sc_bv<32>> inAL_hdl_inst;
     axi_write_hdl_if<sc_bv<32>, sc_bv<32>, sc_bv<4>> inWF_hdl_inst;

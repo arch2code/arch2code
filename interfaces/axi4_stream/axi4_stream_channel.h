@@ -140,7 +140,8 @@ public:
 
     // receiver interfaces
     virtual void receiveInfo( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& ) = 0;
-    // One beat of a burst, with tlast set on the burst's last beat.
+    // One beat of a burst. On a multicycle channel the channel stops the run
+    // when tlast is not 1 on the burst's last beat and 0 on the others.
     virtual void receiveInfoCycle( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& ) = 0;
     virtual uint8_t * getReadPtr( void ) = 0;
     virtual uint32_t getReceiveBeatCount( void ) = 0;
@@ -228,7 +229,6 @@ public:
         m_reader(nullptr),
         m_writer(nullptr),
         m_logQueue(std::make_shared<stringPingPong>()),
-        m_bursts(true),
         m_context_is_tag(multiCycleType_ == "api_list_tracker"),
         m_list_size(multiCycleType_ == "api_list_size"),
         m_max_beats(uint32_t(pingpong_size_)),
@@ -248,22 +248,28 @@ public:
     virtual void sendInfo(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>&, std::optional<std::string> str ) override;
     virtual void sendInfo(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& info_, int context ) override
     {
-        Q_ASSERT(m_bursts, "sendInfo(info, context) needs a multicycle axi4_stream channel; use sendInfo(info)");
+        Q_ASSERT(isMultiCycle(), "sendInfo(info, context) needs a multicycle axi4_stream channel; use sendInfo(info)");
         m_tx_out->write(info_, toChannelContext(context));
     }
     virtual void sendInfoCycle( const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& info_ ) override;
     virtual uint8_t * getWritePtr( void ) override { return m_tx_out->getWritePtr(); }
+    // True while the channel keeps a burst buffer: it has multiCycleMode and
+    // at least one end is transactional.
+    bool isMultiCycle() const { return m_tx_channel.isMultiCycle(); }
     // True when TLAST from a cycle-based sender ends each burst.
-    bool burstEndsAtTlast() const { return m_list_size && m_tx_channel.isMultiCycle(); }
+    bool burstEndsAtTlast() const { return m_list_size && isMultiCycle(); }
     // The beats of every burst on fixed_size, else 0.
-    uint32_t fixedBurstBeats() const { return m_tx_channel.isMultiCycle() ? m_fixed_beats : 0; }
+    uint32_t fixedBurstBeats() const { return isMultiCycle() ? m_fixed_beats : 0; }
+    // Drops the beats a cycle-based sender has put in an api_list_size burst
+    // with no TLAST yet. A src BFM calls it when reset asserts.
+    void dropCycleBeats() { m_cycle_beats = 0; }
 
     // in interface
     virtual void receiveInfo( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& ) override;
     virtual void receiveInfoCycle( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& info_ ) override
     {
         m_tx_in->readClocked(info_);
-        if (m_tx_channel.isMultiCycle()) {
+        if (isMultiCycle()) {
             const bool last = m_tx_in->getReadCycle() == 0;
             Q_ASSERT(info_.tlast == last, std::format("the writer set TLAST {} on {} beat of a burst; TLAST must be 1 on "
                                                       "the last beat and 0 on the others", int(info_.tlast),
@@ -274,7 +280,8 @@ public:
     virtual uint32_t getReceiveBeatCount( void ) override { return m_tx_channel.getReadBufferSize() / sizeof(infoT); }
     virtual void push_context( uint32_t context ) override
     {
-        Q_ASSERT(m_bursts, "push_context() needs a multicycle axi4_stream channel");
+        Q_ASSERT(isMultiCycle(), "push_context() needs a multicycle axi4_stream channel");
+        Q_ASSERT(m_fixed_beats == 0, "push_context() on a fixed_size axi4_stream channel; every burst has maxTransferSize beats");
         m_tx_in->push_context(toChannelContext(context));
     }
     virtual uint32_t get_context( void ) override
@@ -314,7 +321,6 @@ private:
     axi4_stream_channel( const axi4_stream_channel<TDATA, TID, TDEST, TUSER>& );
     axi4_stream_channel& operator = ( const axi4_stream_channel<TDATA, TID, TDEST, TUSER>& );
     std::shared_ptr<stringPingPong> m_logQueue;
-    bool m_bursts = false;
     // The beat channel takes a burst's size in bytes, or a tracker tag.
     bool m_context_is_tag = false;
     bool m_list_size = false;

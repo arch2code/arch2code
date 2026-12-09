@@ -35,7 +35,7 @@ public:
     void axis4_t1_driver_thread();
 
     // One frame is one burst, which is one AXI4-Stream packet.
-    static constexpr int frame_beats = 1024;
+    static constexpr int frame_beats = AXIS_T1_FRAME_BEATS;
 };
 
 // GENERATED_CODE_BEGIN --template=constructor --section=init

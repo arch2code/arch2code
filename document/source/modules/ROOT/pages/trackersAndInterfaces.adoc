@@ -54,7 +54,7 @@ rejects an `interfaces:` entry whose `multiCycleMode` the type does not list.
 | Mode | `rdy_vld` | `axi4_stream` | `axi_read` (R) and `axi_write` (W)
 | `fixed_size` | yes | yes | yes
 | `api_list_size` | yes | yes | yes
-| `api_list_tracker` | yes | yes | no
+| `api_list_tracker` | yes | no | no
 | `header_tracker`, `header_size` | no | no | no
 |===
 
@@ -73,26 +73,29 @@ Who gives a burst's size or tag when one end is a BFM, which carries none on the
 may queue them whatever its writer is: when the writer is a model, the channel takes the size from `write()` and ignores the
 queue.
 * `axi4_stream` `api_list_size`: TLAST ends each burst. A src BFM collects the beats up to TLAST and writes them as one burst
-of that many beats, so a model reader queues no sizes. A packet longer than `maxTransferSize` with no TLAST stops the run.
-* `api_list_tracker`, on `rdy_vld` and `axi4_stream`: the pins carry no tag. A model reader whose writer is a BFM allocates
+of that many beats, so a model reader queues no sizes. A packet longer than `maxTransferSize` with no TLAST stops the run,
+and a reset ends the packet in progress.
+* `rdy_vld` `api_list_tracker`: the pins carry no tag. A model reader whose writer is a BFM allocates
 each tag and queues it with `push_context()`, and a model writer whose reader is a BFM frees each tag once the BFM has read
 it. A model therefore has to know whether a BFM faces it on a tracker lane. This is a limit of the mode: queuing tags
-whatever the writer is would leak them, because a model writer allocates its own.
-* `axi_read` and `axi_write`: when the R or W sender is cycle based, a BFM or a model on the per-beat API, `sendAddr()` queues
-`arlen + 1` or `awlen + 1` as the burst's beat count, so a model pushes nothing. These counts form a queue in address order,
-so the R bursts of an `axi_read` port must come back in AR order. `push_burst()` is no longer needed. On `axi_read` it queues
-nothing when `sendAddr()` already does, so a model written before still works. On `axi_write` it still queues, so a model that
-calls it against a BFM sender queues each count twice; remove the call.
+whatever the writer is would leak them, because a model writer allocates its own. `axi4_stream` no longer lists the
+mode: TLAST already ends a variable burst, so `api_list_size` covers it without the limit.
+* `axi_read` and `axi_write`: when the R or W sender is cycle based, a BFM or a model on the per-beat API, the channel queues
+the burst's beat count, `arlen + 1` or `awlen + 1`, so a model pushes nothing. On `axi_read` the count is queued on each R
+burst's first beat from the AR of its `rid`, so bursts of different IDs may come back out of order, but a burst that starts
+while another ID's burst is open stops the run. `push_burst()` is no longer needed, and queues nothing when the channel already
+does, so a model written before still works.
 
 On `axi4_stream` a burst is one packet. TLAST is high on the burst's last beat and low on the others.
 
 * A model writer sets TLAST in each beat it sends. When a dst BFM reads a beat whose TLAST is anywhere else, the channel stops
 the run with `the writer set TLAST <v> on <a middle|the last> beat of a burst`.
-* On `fixed_size` and `api_list_tracker` a src BFM that receives TLAST anywhere else reports `HDL drove TLAST off the end of a
+* On `fixed_size` a src BFM that receives TLAST anywhere else reports `HDL drove TLAST off the end of a
 burst`. On `fixed_size` it then passes the beat on with the TLAST the burst position gives, so the fault goes no further.
 * On `api_list_size` TLAST is the boundary, so a src BFM has nothing to check.
 
-Pro's `axi4_stream` tees move one beat per transaction and stop the run when built on a multicycle channel.
+The `axi4_stream` port thunker, port socket and Pro's tees move one beat per transaction, and stop the run on a channel
+whose `isMultiCycle()` is true.
 
 On `axi_read` and `axi_write` the R and W channels carry the bursts, and AR and AW carry one beat each.
 

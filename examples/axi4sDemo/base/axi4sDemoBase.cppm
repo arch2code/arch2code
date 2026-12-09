@@ -83,8 +83,8 @@ public:
 
 
     axi4sDemoChannels(std::string name, std::string srcName) :
-    axis4_t2(("axis4_t2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", 4096, "")
-    ,axis4_t1(("axis4_t1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", 1024, "")
+    axis4_t2(("axis4_t2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", AXIS_T2_FRAME_BEATS, "")
+    ,axis4_t1(("axis4_t1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", AXIS_T1_FRAME_BEATS, "")
     {};
     void bind( axi4sDemoBase *a, axi4sDemoInverted *b)
     {

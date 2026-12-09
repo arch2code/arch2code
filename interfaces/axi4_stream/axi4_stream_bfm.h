@@ -58,6 +58,9 @@ public:
         SC_METHOD(clock_fall);
         sensitive << clk.neg();
         dont_initialize();
+        SC_METHOD(reset_assert);
+        sensitive << rst_n.neg();
+        dont_initialize();
     }
 
     virtual void end_of_elaboration() {
@@ -146,6 +149,11 @@ public:
 
     void clock_fall() {
         m_clock.fell();
+    }
+
+    // A reset ends the packet in progress; the next packet starts afresh.
+    void reset_assert() {
+        m_chnl->dropCycleBeats();
     }
 
 private:

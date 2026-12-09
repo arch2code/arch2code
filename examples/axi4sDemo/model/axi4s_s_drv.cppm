@@ -67,9 +67,9 @@ axi4s_s_drv::axi4s_s_drv(sc_module_name blockName, const char * variant, blockBa
 
 void axi4s_s_drv::axis4_t2_driver_thread()
 {
-    // Each frame is one burst of 4096 beats with TLAST on the last. When RTL
-    // sends the frames, TLAST ends each burst.
-    constexpr uint32_t frame_beats = 4096;
+    // Each frame is one burst of AXIS_T2_FRAME_BEATS beats with TLAST on the
+    // last. When RTL sends the frames, TLAST ends each burst.
+    constexpr uint32_t frame_beats = AXIS_T2_FRAME_BEATS;
     constexpr unsigned frames = 4;
     m_eot.registerVoter();
     for (unsigned num_frames = 1; num_frames <= frames; num_frames++) {

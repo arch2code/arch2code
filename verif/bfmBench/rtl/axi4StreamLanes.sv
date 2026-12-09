@@ -14,9 +14,11 @@
 // drives it from asBurstLast(), and the receiver checks it there, then hands
 // the rdy_vld lane the payload's bit so that lane's checks apply unchanged.
 // Faults on a sender lane with TLAST_FAULT set, which needs MC set:
-//   +bad_tlast      inverts TLAST on transfer n/2
+//   +bad_tlast      inverts TLAST on transfer n/2 (AS_MC_FIXED)
 //   +bad_tlast_end  clears TLAST on the last beat of the burst that holds
-//                   transfer n/2; the burst positions are AS_MC_FIXED's
+//                   transfer n/2 (AS_MC_FIXED)
+//   +bad_tlast_run  clears TLAST on transfers n/2 to n/2+7, so the burst
+//                   runs past MC_AS_BEATS beats (AS_MC_CYCLE)
 
 `include "bfmBenchName.svh"
 
@@ -75,17 +77,20 @@ module axi4StreamSndLane
 
 `ifndef SYNTHESIS
     benchCfgT cfg;
-    bit badTlast, badTlastEnd;
+    bit badTlast, badTlastEnd, badTlastRun;
     initial begin
         cfg = benchConfig(BENCH);
-        badTlast    = cfg.selected && TLAST_FAULT && MC != AS_MC_NONE && $test$plusargs("bad_tlast")
-                      && !$test$plusargs("bad_tlast_end");
-        badTlastEnd = cfg.selected && TLAST_FAULT && MC != AS_MC_NONE && $test$plusargs("bad_tlast_end");
+        // $test$plusargs matches a prefix, so +bad_tlast excludes the longer names.
+        badTlast    = cfg.selected && TLAST_FAULT && MC == AS_MC_FIXED && $test$plusargs("bad_tlast")
+                      && !$test$plusargs("bad_tlast_end") && !$test$plusargs("bad_tlast_run");
+        badTlastEnd = cfg.selected && TLAST_FAULT && MC == AS_MC_FIXED && $test$plusargs("bad_tlast_end");
+        badTlastRun = cfg.selected && TLAST_FAULT && MC == AS_MC_CYCLE && $test$plusargs("bad_tlast_run");
     end
 `else
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam bit badTlast = 1'b0;
     localparam bit badTlastEnd = 1'b0;
+    localparam bit badTlastRun = 1'b0;
 `endif
 
     // Transfers so far, for TLAST.
@@ -97,7 +102,8 @@ module axi4StreamSndLane
         tlast = payloadLast;
         if (MC != AS_MC_NONE) begin
             tlast = (asBurstLast(MC, k, cfg.n) ^ (badTlast && k == cfg.faultAt))
-                    && !(badTlastEnd && k == (cfg.faultAt | benchCountT'(3)));
+                    && !(badTlastEnd && k == (cfg.faultAt | benchCountT'(3)))
+                    && !(badTlastRun && k >= cfg.faultAt && k < cfg.faultAt + benchCountT'(8));
         end
     end
     assign out.tlast = tlast;

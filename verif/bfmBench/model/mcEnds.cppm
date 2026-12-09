@@ -74,12 +74,10 @@ mcEnds::mcEnds(sc_module_name blockName, const char * variant, blockBaseMode bbM
     uEndSnd->outRK(outRK);
     uEndSnd->outSF(outSF);
     uEndSnd->outSL(outSL);
-    uEndSnd->outSK(outSK);
     uEndRcv->inRL(inRL);
     uEndRcv->inRK(inRK);
     uEndRcv->inSF(inSF);
     uEndRcv->inSL(inSL);
-    uEndRcv->inSK(inSK);
     uEndSnd->outAF(outAF);
     uEndSnd->outAL(outAL);
     uEndSnd->outWF(outWF);

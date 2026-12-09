@@ -403,11 +403,12 @@ public:
     {
         return m_data_in->getReadBufferSize() / sizeof(axiReadRespSt<D, RU, ID, IDW>);
     }
-    // sendAddr() queues the count itself when the R sender is cycle based,
-    // so this call then queues nothing. It stays for models written before.
+    // sendDataCycle() queues the count itself when the R sender is cycle
+    // based, so this call then queues nothing. It stays for models written
+    // before.
     virtual void push_burst(uint32_t burstCount) override
     {
-        if (!(senderCycle() && !receiverCycle())) {
+        if (!burstFromBeats()) {
             m_data_in->push_context(burstCount * sizeof(axiReadRespSt<D, RU, ID, IDW>));
         }
     }
@@ -482,6 +483,8 @@ private:
     std::vector<_axi_transaction_st> m_active_write_transactions;
     bool m_sender_cycle_transaction = false;
     bool m_receiver_cycle_transaction = false;
+    // A cycle-based R sender feeds a transactional receiver's burst buffer.
+    bool burstFromBeats() const { return senderCycle() && !receiverCycle(); }
     bool senderCycle() const { return m_sender_cycle_transaction || (m_receiver_cycle_transaction && !m_data_channel.isMultiCycle()); }
     bool receiverCycle() const { return m_receiver_cycle_transaction || (m_sender_cycle_transaction && !m_data_channel.isMultiCycle()); }
     std::vector<int> m_read_cycle;
@@ -623,11 +626,6 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendAddr( const axiReadAdd
         }
     }
     m_transactions[addr_.arid].emplace(addr_.arid, addr_.arlen, addr_.arsize, transactionNo++, std::move(str));
-    if (senderCycle() && !receiverCycle()) {
-        // The R sender is cycle based, so it has no burst size of its own:
-        // queue it for the transactional receiver from arlen.
-        m_data_in->push_context((addr_.arlen + 1) * sizeof(axiReadRespSt<D, RU, ID, IDW>));
-    }
     m_addr_out->write(addr_);
 }
 
@@ -655,6 +653,18 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendDataCycle( const axiRe
     Q_ASSERT(senderCycle(), "sendDataCycle not valid api for non cycle based transactions, make sure you setCycleTransaction(PORTTYPE_IN)");
     if (m_write_cycle[data_.rid] == 0) {
         manageSendDataTransaction(data_);
+        if (burstFromBeats()) {
+            // The transactional receiver reads whole bursts, so the beats of
+            // one burst must not interleave with another's.
+            for (size_t id = 0; id < m_write_cycle.size(); id++) {
+                Q_ASSERT(id == size_t(data_.rid) || m_write_cycle[id] == 0,
+                         std::format("R burst of id {} starts while the burst of id {} is open; a multicycle R "
+                                     "channel to a transactional receiver cannot interleave bursts", int(data_.rid), id));
+            }
+            // The cycle-based sender has no burst size of its own: queue it
+            // from the burst's AR.
+            m_data_in->push_context((m_active_write_transactions[data_.rid].len + 1) * sizeof(axiReadRespSt<D, RU, ID, IDW>));
+        }
     }
     bool last = (m_write_cycle[data_.rid] == m_active_write_transactions[data_.rid].len);
 

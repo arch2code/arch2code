@@ -478,6 +478,7 @@ public:
         }
         // A beat structure with no tracker field gives -1 as its tag.
         Q_ASSERT((int)m_write_tag >= 0, "no tracker field in the first beat, and no push_context");
+        Q_ASSERT((int)m_write_tag < tracker_->get_tracker_size(), "tag out of range");
         m_write_cycles_total = (tracker_->getLen(m_write_tag) + m_burst_size - 1) / m_burst_size; // round up
         m_write_cycles_current = 0;
     }

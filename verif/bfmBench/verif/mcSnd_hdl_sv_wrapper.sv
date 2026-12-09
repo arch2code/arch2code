@@ -44,17 +44,6 @@ module mcSnd_hdl_sv_wrapper
     output bit [3:0] outSL_tdest,
     output bit outSL_tuser,
 
-    // axi4_stream_if.src
-    output bit outSK_tvalid,
-    input bit outSK_tready,
-    output bit [63:0] outSK_tdata,
-    output bit [7:0] outSK_tstrb,
-    output bit [7:0] outSK_tkeep,
-    output bit outSK_tlast,
-    output bit [3:0] outSK_tid,
-    output bit [3:0] outSK_tdest,
-    output bit outSK_tuser,
-
     // axi_read_if.src
     output bit [31:0] outAF_araddr,
     output bit [3:0] outAF_arid,
@@ -181,19 +170,6 @@ module mcSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outSL_tdest = outSL.tdest;
     assign `A2C_HDL_BOUNDARY_DLY outSL_tuser = outSL.tuser;
 
-    // axi4_stream_if.src
-    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) outSK();
-
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tvalid = outSK.tvalid;
-    assign `A2C_HDL_BOUNDARY_DLY outSK.tready = outSK_tready;
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tdata = outSK.tdata;
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tstrb = outSK.tstrb;
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tkeep = outSK.tkeep;
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tlast = outSK.tlast;
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tid = outSK.tid;
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tdest = outSK.tdest;
-    assign `A2C_HDL_BOUNDARY_DLY outSK_tuser = outSK.tuser;
-
     // axi_read_if.src
     axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) outAF();
 
@@ -292,7 +268,6 @@ module mcSnd_hdl_sv_wrapper
         .outRK(outRK), // rdy_vld_if.src
         .outSF(outSF), // axi4_stream_if.src
         .outSL(outSL), // axi4_stream_if.src
-        .outSK(outSK), // axi4_stream_if.src
         .outAF(outAF), // axi_read_if.src
         .outAL(outAL), // axi_read_if.src
         .outWF(outWF), // axi_write_if.src
@@ -316,7 +291,6 @@ module mcSnd_hdl_sv_wrapper
     rdy_vld_xcheck outRK_xcheck (.clk(clk), .rst_n(rst_n), .intf(outRK));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) outSF_xcheck (.clk(clk), .rst_n(rst_n), .intf(outSF));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) outSL_xcheck (.clk(clk), .rst_n(rst_n), .intf(outSL));
-    axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) outSK_xcheck (.clk(clk), .rst_n(rst_n), .intf(outSK));
     axi_read_xcheck #(.CHECK_ARID(1'b0), .CHECK_ARUSER(1'b0), .CHECK_RID(1'b0), .CHECK_RUSER(1'b0)) outAF_xcheck (.clk(clk), .rst_n(rst_n), .intf(outAF));
     axi_read_xcheck #(.CHECK_ARID(1'b0), .CHECK_ARUSER(1'b0), .CHECK_RID(1'b0), .CHECK_RUSER(1'b0)) outAL_xcheck (.clk(clk), .rst_n(rst_n), .intf(outAL));
     axi_write_xcheck #(.CHECK_AWID(1'b0), .CHECK_AWUSER(1'b0), .CHECK_WID(1'b0), .CHECK_WUSER(1'b0), .CHECK_BID(1'b0), .CHECK_BUSER(1'b0)) outWF_xcheck (.clk(clk), .rst_n(rst_n), .intf(outWF));

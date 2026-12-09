@@ -293,7 +293,7 @@ EXPECTED_FAILURES = [
           "the assert below stops the run before every B is in"),
     XFail(('b',), 'src', (RESET_RETURN,), inReset, None, B_TAKE_IN_RESET),
     XFail(('b',), 'src', (SRC_RETURN,), inReset, 'edge', B_TAKE_IN_RESET),
-    XFail(('b',), 'src', (NO_ASSERT,), inReset, '[Q_ASSERT][p.dut.ch] transaction id not valid (axi_write_channel.h)',
+    XFail(('b',), 'src', (NO_ASSERT,), inReset, '[Q_ASSERT][p.dut.ch] B id matches no write burst waiting for a response (axi_write_channel.h)',
           f"{B_TAKE_IN_RESET}, so the second B finds no write waiting for its ID"),
     XFail(('w',), 'src', (ORDER,), lambda c: inReset(c) or resetLate(c), 'hs missing, model missing+duplicate',
           DUMMY_W),

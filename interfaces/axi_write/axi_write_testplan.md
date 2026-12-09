@@ -103,7 +103,7 @@ The model sender sends AWs from one thread and W bursts from another, at most 16
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
 | W8, MC | Function | W2, W8 | Lanes WF and WL: every W burst whole and in order, under each gap, stall and relay pattern | T0 to T5 | `g1`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
-| W8, MC5 | Oracle | W2, W8 | uSnd's model sender sends burst 128 of lane WL with 7 beats of its 8 (`+bad_wsize=uSnd`). In T0 the model completer reports `burst 128 has 7 beats, expected 8`. In T2 the RTL completer reports burst 129's first beat as burst 128's beat 7, and the run ends premature. In T3 the W channel after the RTL relay stops the run with `transaction id not valid`; `+no_sc_check` keeps the model completer's checks off, which the T0 row proves | T0, T2, T3 | `mc5_wsize` |
+| W8, MC5 | Oracle | W2, W8 | uSnd's model sender sends burst 128 of lane WL with 7 beats of its 8 (`+bad_wsize=uSnd`). In T0 the model completer reports `burst 128 has 7 beats, expected 8`. In T2 the RTL completer reports burst 129's first beat as burst 128's beat 7, and the run ends premature. In T3 the W channel after the RTL relay stops the run with `W burst id does not match the id of its AW`; `+no_sc_check` keeps the model completer's checks off, which the T0 row proves | T0, T2, T3 | `mc5_wsize` |
 
 Each control's fault-free twin is the `g1` row of the same topology, which passes.
 

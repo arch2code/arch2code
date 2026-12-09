@@ -46,8 +46,6 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > sndRelaySF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > sndRelaySL;
-    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > sndRelaySK;
     // Lane RL, 64-bit beats in bursts whose size the sender or the receiver gives
     rdy_vld_channel< pay64St > relayRcvRL;
     // Lane RK, 64-bit beats in bursts held in the mcTag tracker's buffers
@@ -56,8 +54,6 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > relayRcvSF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > relayRcvSL;
-    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > relayRcvSK;
     // Lane RL, 64-bit beats in bursts whose size the sender or the receiver gives
     rdy_vld_channel< pay64St > endsRelayRL;
     // Lane RK, 64-bit beats in bursts held in the mcTag tracker's buffers
@@ -66,8 +62,6 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > endsRelaySF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > endsRelaySL;
-    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > endsRelaySK;
     // Lane RL, 64-bit beats in bursts whose size the sender or the receiver gives
     rdy_vld_channel< pay64St > relayEndsRL;
     // Lane RK, 64-bit beats in bursts held in the mcTag tracker's buffers
@@ -76,8 +70,6 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > relayEndsSF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > relayEndsSL;
-    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
-    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > relayEndsSK;
     // Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_channel< axiAddrASt, axiDataASt > sndRelayAF;
     // Lane AL, read bursts of every length the axi_read bench uses
@@ -147,22 +139,18 @@ mcBench::mcBench(sc_module_name blockName, const char * variant, blockBaseMode b
         ,sndRelayRK("mcRelay_sndRelayRK", "mcSnd", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,sndRelaySF("mcRelay_sndRelaySF", "mcSnd", BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
         ,sndRelaySL("mcRelay_sndRelaySL", "mcSnd", BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
-        ,sndRelaySK("mcRelay_sndRelaySK", "mcSnd", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,relayRcvRL("mcRcv_relayRcvRL", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_size", MC_RV_BYTES, "")
         ,relayRcvRK("mcRcv_relayRcvRK", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,relayRcvSF("mcRcv_relayRcvSF", "mcRelay", BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
         ,relayRcvSL("mcRcv_relayRcvSL", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
-        ,relayRcvSK("mcRcv_relayRcvSK", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,endsRelayRL("mcRelay_endsRelayRL", "mcEnds", BACKPRESSURE_ALLOWED, "api_list_size", MC_RV_BYTES, "")
         ,endsRelayRK("mcRelay_endsRelayRK", "mcEnds", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,endsRelaySF("mcRelay_endsRelaySF", "mcEnds", BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
         ,endsRelaySL("mcRelay_endsRelaySL", "mcEnds", BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
-        ,endsRelaySK("mcRelay_endsRelaySK", "mcEnds", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,relayEndsRL("mcEnds_relayEndsRL", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_size", MC_RV_BYTES, "")
         ,relayEndsRK("mcEnds_relayEndsRK", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,relayEndsSF("mcEnds_relayEndsSF", "mcRelay", BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
         ,relayEndsSL("mcEnds_relayEndsSL", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
-        ,relayEndsSK("mcEnds_relayEndsSK", "mcRelay", BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
         ,sndRelayAF("mcRelay_sndRelayAF", "mcSnd", "fixed_size", MC_AX_BEATS, "")
         ,sndRelayAL("mcRelay_sndRelayAL", "mcSnd", "api_list_size", MC_AX_MAX_BEATS, "")
         ,sndRelayWF("mcRelay_sndRelayWF", "mcSnd", "fixed_size", MC_AX_BEATS, "")
@@ -201,8 +189,6 @@ mcBench::mcBench(sc_module_name blockName, const char * variant, blockBaseMode b
     uRelay->inSF(sndRelaySF);
     uSnd->outSL(sndRelaySL);
     uRelay->inSL(sndRelaySL);
-    uSnd->outSK(sndRelaySK);
-    uRelay->inSK(sndRelaySK);
     uRelay->outRL(relayRcvRL);
     uRcv->inRL(relayRcvRL);
     uRelay->outRK(relayRcvRK);
@@ -211,8 +197,6 @@ mcBench::mcBench(sc_module_name blockName, const char * variant, blockBaseMode b
     uRcv->inSF(relayRcvSF);
     uRelay->outSL(relayRcvSL);
     uRcv->inSL(relayRcvSL);
-    uRelay->outSK(relayRcvSK);
-    uRcv->inSK(relayRcvSK);
     uEnds->outRL(endsRelayRL);
     uRelay2->inRL(endsRelayRL);
     uEnds->outRK(endsRelayRK);
@@ -221,8 +205,6 @@ mcBench::mcBench(sc_module_name blockName, const char * variant, blockBaseMode b
     uRelay2->inSF(endsRelaySF);
     uEnds->outSL(endsRelaySL);
     uRelay2->inSL(endsRelaySL);
-    uEnds->outSK(endsRelaySK);
-    uRelay2->inSK(endsRelaySK);
     uRelay2->outRL(relayEndsRL);
     uEnds->inRL(relayEndsRL);
     uRelay2->outRK(relayEndsRK);
@@ -231,8 +213,6 @@ mcBench::mcBench(sc_module_name blockName, const char * variant, blockBaseMode b
     uEnds->inSF(relayEndsSF);
     uRelay2->outSL(relayEndsSL);
     uEnds->inSL(relayEndsSL);
-    uRelay2->outSK(relayEndsSK);
-    uEnds->inSK(relayEndsSK);
     uSnd->outAF(sndRelayAF);
     uRelay->inAF(sndRelayAF);
     uSnd->outAL(sndRelayAL);
