@@ -85,11 +85,10 @@ SC_MODULE( probe )
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n, std::string mode_ ) : sc_module( n ), clk( "clk", 10, SC_NS ),
         mCh( "mCh", "tb", BACKPRESSURE_ALLOWED ), mIn( "mIn" ), mOut( "mOut" ), mode( mode_ ),
-        // A burst channel carries four-beat transactions: the ping-pong
-        // buffer adds a beat less one byte to the size it is given.
+        // A burst channel carries four-beat transactions.
         bCh( mode_ == "burst"
              ? std::make_unique<rdy_vld_channel<wordSt>>( "bCh", "tb", BACKPRESSURE_ALLOWED, "fixed_size",
-                                                          3 * sizeof( wordSt ) + 1, "" )
+                                                          4 * sizeof( wordSt ), "" )
              : std::make_unique<rdy_vld_channel<wordSt>>( "bCh", "tb", BACKPRESSURE_ALLOWED ) ),
         bIn( "bIn" ), bfm( "bfm" )
     {

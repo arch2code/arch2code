@@ -41,9 +41,9 @@ public:
     rdy_vld_channel< pay37St > sndRelayN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > sndRelayM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > sndRelayM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > sndRelayM4;
     // Lane A, 1-bit payload
     rdy_vld_channel< pay1St > relayRcvA;
@@ -55,9 +55,9 @@ public:
     rdy_vld_channel< pay37St > relayRcvN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > relayRcvM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > relayRcvM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > relayRcvM4;
     // Lane A, 1-bit payload
     rdy_vld_channel< pay1St > endsRelayA;
@@ -69,9 +69,9 @@ public:
     rdy_vld_channel< pay37St > endsRelayN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > endsRelayM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > endsRelayM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > endsRelayM4;
     // Lane A, 1-bit payload
     rdy_vld_channel< pay1St > relayEndsA;
@@ -83,9 +83,9 @@ public:
     rdy_vld_channel< pay37St > relayEndsN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > relayEndsM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > relayEndsM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > relayEndsM4;
 
     //instances contained in block
@@ -124,30 +124,30 @@ rdyVldBench::rdyVldBench(sc_module_name blockName, const char * variant, blockBa
         ,sndRelayB("rdyVldRelay_sndRelayB", "rdyVldSnd", BACKPRESSURE_ALLOWED)
         ,sndRelayC("rdyVldRelay_sndRelayC", "rdyVldSnd", BACKPRESSURE_ALLOWED)
         ,sndRelayN("rdyVldRelay_sndRelayN", "rdyVldSnd", BACKPRESSURE_NONE)
-        ,sndRelayM1("rdyVldRelay_sndRelayM1", "rdyVldSnd", BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-        ,sndRelayM2("rdyVldRelay_sndRelayM2", "rdyVldSnd", BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-        ,sndRelayM4("rdyVldRelay_sndRelayM4", "rdyVldSnd", BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+        ,sndRelayM1("rdyVldRelay_sndRelayM1", "rdyVldSnd", BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+        ,sndRelayM2("rdyVldRelay_sndRelayM2", "rdyVldSnd", BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+        ,sndRelayM4("rdyVldRelay_sndRelayM4", "rdyVldSnd", BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
         ,relayRcvA("rdyVldRcv_relayRcvA", "rdyVldRelay", BACKPRESSURE_ALLOWED)
         ,relayRcvB("rdyVldRcv_relayRcvB", "rdyVldRelay", BACKPRESSURE_ALLOWED)
         ,relayRcvC("rdyVldRcv_relayRcvC", "rdyVldRelay", BACKPRESSURE_ALLOWED)
         ,relayRcvN("rdyVldRcv_relayRcvN", "rdyVldRelay", BACKPRESSURE_NONE)
-        ,relayRcvM1("rdyVldRcv_relayRcvM1", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-        ,relayRcvM2("rdyVldRcv_relayRcvM2", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-        ,relayRcvM4("rdyVldRcv_relayRcvM4", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+        ,relayRcvM1("rdyVldRcv_relayRcvM1", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+        ,relayRcvM2("rdyVldRcv_relayRcvM2", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+        ,relayRcvM4("rdyVldRcv_relayRcvM4", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
         ,endsRelayA("rdyVldRelay_endsRelayA", "rdyVldEnds", BACKPRESSURE_ALLOWED)
         ,endsRelayB("rdyVldRelay_endsRelayB", "rdyVldEnds", BACKPRESSURE_ALLOWED)
         ,endsRelayC("rdyVldRelay_endsRelayC", "rdyVldEnds", BACKPRESSURE_ALLOWED)
         ,endsRelayN("rdyVldRelay_endsRelayN", "rdyVldEnds", BACKPRESSURE_NONE)
-        ,endsRelayM1("rdyVldRelay_endsRelayM1", "rdyVldEnds", BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-        ,endsRelayM2("rdyVldRelay_endsRelayM2", "rdyVldEnds", BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-        ,endsRelayM4("rdyVldRelay_endsRelayM4", "rdyVldEnds", BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+        ,endsRelayM1("rdyVldRelay_endsRelayM1", "rdyVldEnds", BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+        ,endsRelayM2("rdyVldRelay_endsRelayM2", "rdyVldEnds", BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+        ,endsRelayM4("rdyVldRelay_endsRelayM4", "rdyVldEnds", BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
         ,relayEndsA("rdyVldEnds_relayEndsA", "rdyVldRelay", BACKPRESSURE_ALLOWED)
         ,relayEndsB("rdyVldEnds_relayEndsB", "rdyVldRelay", BACKPRESSURE_ALLOWED)
         ,relayEndsC("rdyVldEnds_relayEndsC", "rdyVldRelay", BACKPRESSURE_ALLOWED)
         ,relayEndsN("rdyVldEnds_relayEndsN", "rdyVldRelay", BACKPRESSURE_NONE)
-        ,relayEndsM1("rdyVldEnds_relayEndsM1", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-        ,relayEndsM2("rdyVldEnds_relayEndsM2", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-        ,relayEndsM4("rdyVldEnds_relayEndsM4", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+        ,relayEndsM1("rdyVldEnds_relayEndsM1", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+        ,relayEndsM2("rdyVldEnds_relayEndsM2", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+        ,relayEndsM4("rdyVldEnds_relayEndsM4", "rdyVldRelay", BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
         ,uSnd(std::dynamic_pointer_cast<rdyVldSndBase>(instanceFactory::createInstance(name(), "uSnd", "rdyVldSnd", "", "bfmBench")))
         ,uRelay(std::dynamic_pointer_cast<rdyVldRelayBase>(instanceFactory::createInstance(name(), "uRelay", "rdyVldRelay", "", "bfmBench")))
         ,uRcv(std::dynamic_pointer_cast<rdyVldRcvBase>(instanceFactory::createInstance(name(), "uRcv", "rdyVldRcv", "", "bfmBench")))

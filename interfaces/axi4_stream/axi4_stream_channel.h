@@ -140,6 +140,14 @@ public:
 
     // receiver interfaces
     virtual void receiveInfo( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& ) = 0;
+    // One beat of a burst, with tlast set on the burst's last beat.
+    virtual void receiveInfoCycle( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& ) = 0;
+    virtual uint8_t * getReadPtr( void ) = 0;
+    virtual uint32_t getReceiveBeatCount( void ) = 0;
+    // A burst's beat count (api_list_size) or tracker tag (api_list_tracker),
+    // queued before the burst arrives, and the one the last burst came with.
+    virtual void push_context( uint32_t context ) = 0;
+    virtual uint32_t get_context( void ) = 0;
     virtual bool isActive() = 0;
     virtual bool isNotActive() = 0;
     virtual void setExternalEvent( sc_event *event ) = 0;
@@ -163,6 +171,11 @@ class axi4_stream_out_if
 public:
     // sender interfaces
     virtual void sendInfo( const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>&, std::optional<std::string> str=std::nullopt ) = 0;
+    // A burst of the given beat count (api_list_size) or tracker tag
+    // (api_list_tracker).
+    virtual void sendInfo( const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>&, int context ) = 0;
+    virtual void sendInfoCycle( const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& ) = 0;
+    virtual uint8_t * getWritePtr( void ) = 0;
 
 protected:
     // constructor
@@ -203,18 +216,29 @@ public:
             m_tx_channel.setLogQueue(m_logQueue);
         }
 
+    // A multicycle channel carries each packet as one burst. maxTransferSize
+    // counts beats, as on AXI. On api_list_size a cycle-based sender's TLAST
+    // ends each burst, and the beats up to it give its size, so the reader
+    // queues no sizes.
     explicit axi4_stream_channel( const char* name_, std::string block_, channelBackpressure backpressure_, std::string multiCycleType_, int pingpong_size_, std::string trackerName_, INTERFACE_AUTO_MODE autoMode=INTERFACE_AUTO_OFF)
         : sc_prim_channel( name_ ),
-        m_tx_channel((std::string(name_) + "tx").c_str(), block_, backpressure_),
+        m_tx_channel((std::string(name_) + "tx").c_str(), block_, backpressure_, multiCycleType_, pingpong_size_ * sizeof(infoT), trackerName_),
         m_tx_out((std::string(name_) + "txOut").c_str()),
         m_tx_in((std::string(name_) + "txIn").c_str()),
         m_reader(nullptr),
         m_writer(nullptr),
-        m_logQueue(std::make_shared<stringPingPong>())
+        m_logQueue(std::make_shared<stringPingPong>()),
+        m_bursts(true),
+        m_context_is_tag(multiCycleType_ == "api_list_tracker"),
+        m_list_size(multiCycleType_ == "api_list_size"),
+        m_max_beats(uint32_t(pingpong_size_)),
+        m_fixed_beats(multiCycleType_ == "fixed_size" ? uint32_t(pingpong_size_) : 0)
         {
             m_tx_in( m_tx_channel );
             m_tx_out( m_tx_channel );
-            m_tx_channel.setLogQueue(m_logQueue);
+            if (m_tx_channel.getTracker() == nullptr) {
+                m_tx_channel.setLogQueue(m_logQueue);
+            }
         }
 
     // destructor
@@ -222,9 +246,43 @@ public:
 
     // out interface
     virtual void sendInfo(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>&, std::optional<std::string> str ) override;
+    virtual void sendInfo(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& info_, int context ) override
+    {
+        Q_ASSERT(m_bursts, "sendInfo(info, context) needs a multicycle axi4_stream channel; use sendInfo(info)");
+        m_tx_out->write(info_, toChannelContext(context));
+    }
+    virtual void sendInfoCycle( const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& info_ ) override;
+    virtual uint8_t * getWritePtr( void ) override { return m_tx_out->getWritePtr(); }
+    // True when TLAST from a cycle-based sender ends each burst.
+    bool burstEndsAtTlast() const { return m_list_size && m_tx_channel.isMultiCycle(); }
+    // The beats of every burst on fixed_size, else 0.
+    uint32_t fixedBurstBeats() const { return m_tx_channel.isMultiCycle() ? m_fixed_beats : 0; }
 
     // in interface
     virtual void receiveInfo( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& ) override;
+    virtual void receiveInfoCycle( axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& info_ ) override
+    {
+        m_tx_in->readClocked(info_);
+        if (m_tx_channel.isMultiCycle()) {
+            const bool last = m_tx_in->getReadCycle() == 0;
+            Q_ASSERT(info_.tlast == last, std::format("the writer set TLAST {} on {} beat of a burst; TLAST must be 1 on "
+                                                      "the last beat and 0 on the others", int(info_.tlast),
+                                                      last ? "the last" : "a middle"));
+        }
+    }
+    virtual uint8_t * getReadPtr( void ) override { return m_tx_in->getReadPtr(); }
+    virtual uint32_t getReceiveBeatCount( void ) override { return m_tx_channel.getReadBufferSize() / sizeof(infoT); }
+    virtual void push_context( uint32_t context ) override
+    {
+        Q_ASSERT(m_bursts, "push_context() needs a multicycle axi4_stream channel");
+        m_tx_in->push_context(toChannelContext(context));
+    }
+    virtual uint32_t get_context( void ) override
+    {
+        const uint32_t context = m_tx_in->get_context();
+        return m_context_is_tag ? context : context / sizeof(infoT);
+    }
+    virtual void setCycleTransaction(portType type_) override { m_tx_channel.setCycleTransaction(type_); }
     virtual bool isActive() override { return m_tx_in->isActive(); }
     virtual bool isNotActive() override { return m_tx_in->isNotActive(); }
     virtual void setExternalEvent( sc_event *event ) override { m_tx_in->setExternalEvent(event); }
@@ -241,6 +299,7 @@ public:
     virtual sc_prim_channel* getChannel(void) override { return this; }
 
 protected:
+    using infoT = axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>;
     rdy_vld_channel<axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>> m_tx_channel;
 public: // make these public for the tees/verif
     rdy_vld_out <axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>> m_tx_out;
@@ -255,6 +314,15 @@ private:
     axi4_stream_channel( const axi4_stream_channel<TDATA, TID, TDEST, TUSER>& );
     axi4_stream_channel& operator = ( const axi4_stream_channel<TDATA, TID, TDEST, TUSER>& );
     std::shared_ptr<stringPingPong> m_logQueue;
+    bool m_bursts = false;
+    // The beat channel takes a burst's size in bytes, or a tracker tag.
+    bool m_context_is_tag = false;
+    bool m_list_size = false;
+    uint32_t m_max_beats = 0;
+    uint32_t m_fixed_beats = 0;
+    // Beats a cycle-based sender has put in the current api_list_size burst.
+    uint32_t m_cycle_beats = 0;
+    uint32_t toChannelContext( uint32_t context ) const { return m_context_is_tag ? context : context * sizeof(infoT); }
 };
 
 // blocking transactional read
@@ -264,7 +332,31 @@ inline void axi4_stream_channel<TDATA, TID, TDEST, TUSER>::receiveInfo( axi4Stre
     m_tx_in->read(info_);
 }
 
-// blocking transactional read
+// One beat from a cycle-based sender. On api_list_size the beats collect in
+// the write buffer and the TLAST beat writes them as one burst of their
+// count; otherwise the channel's burst size ends the burst.
+template <class TDATA, class TID, class TDEST, class TUSER>
+inline void axi4_stream_channel<TDATA, TID, TDEST, TUSER>::sendInfoCycle(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER> &info_)
+{
+    if (!burstEndsAtTlast()) {
+        m_tx_out->writeClocked(info_);
+        return;
+    }
+    Q_ASSERT(m_cycle_beats < m_max_beats, std::format("a packet has more than maxTransferSize {} beats with no TLAST",
+                                                      m_max_beats));
+    memcpy(m_tx_out->getWritePtr() + m_cycle_beats * sizeof(infoT), &info_, sizeof(infoT));
+    m_cycle_beats++;
+    wait(SC_ZERO_TIME); // one beat per delta, as writeClocked()
+    if (info_.tlast) {
+        const uint32_t beats = m_cycle_beats;
+        m_cycle_beats = 0;
+        infoT first;
+        memcpy(&first, m_tx_out->getWritePtr(), sizeof(infoT));
+        m_tx_out->write(first, int(beats * sizeof(infoT)));
+    }
+}
+
+// blocking transactional write
 template <class TDATA, class TID, class TDEST, class TUSER>
 inline void axi4_stream_channel<TDATA, TID, TDEST, TUSER>::sendInfo(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER> &info_, std::optional<std::string> str )
 {

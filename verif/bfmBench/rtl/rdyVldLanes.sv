@@ -247,7 +247,9 @@ endmodule: rdyVldSndLane
 // BEATS is the lane's burst length. Under +rcv_store_bursts a model relay
 // upstream reads each burst from a src BFM, which hands it over once its last
 // beat has transferred, so the first beat is due BEATS-1 clocks later; with a
-// gap pattern as well the clocks of a burst lane are not followed.
+// gap pattern as well the clocks of a burst lane are not followed. BEATS 0 is
+// a burst length that changes from burst to burst, whose clocks are not
+// followed under +rcv_store_bursts.
 //
 // Faults: +bad_lower drops a FAULTS lane's ready after the sample point once,
 // at transfer n/2, from a falling-edge flop (RV7; it also breaks R1).
@@ -287,10 +289,11 @@ module rdyVldRcvLane
     initial begin
         cfg = benchConfig(BENCH);
         rdyMode = NO_BACKPRESSURE ? RV_RDY_REG : rvRdyModeOf(cfg.rdyMode);
-        storeWait = cfg.selected && $test$plusargs("rcv_store_bursts") ? benchCountT'(BEATS - 1) : '0;
+        storeWait = cfg.selected && $test$plusargs("rcv_store_bursts") && BEATS != 0 ? benchCountT'(BEATS - 1) : '0;
         clockExact = cfg.rateOn && cfg.relayStall == BENCH_MODE_NONE && rdyMode != RV_RDY_DATA
                      && (cfg.gap == BENCH_MODE_NONE || cfg.stall == BENCH_MODE_NONE || NO_BACKPRESSURE)
-                     && !(storeWait != '0 && cfg.gap != BENCH_MODE_NONE);
+                     && !(storeWait != '0 && cfg.gap != BENCH_MODE_NONE)
+                     && !(BEATS == 0 && cfg.selected && $test$plusargs("rcv_store_bursts"));
         checkR2  = cfg.stall != BENCH_MODE_NONE && rdyMode == RV_RDY_REG && !NO_BACKPRESSURE;
         badLower = cfg.selected && FAULTS && $test$plusargs("bad_lower");
         badStall = cfg.selected && NO_BACKPRESSURE && $test$plusargs("bad_stall");

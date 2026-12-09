@@ -33,9 +33,9 @@ public:
     rdy_vld_in< pay37St > inN;
     // uRelay->rvPay64Mc1If: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_in< pay64St > inM1;
-    // uRelay->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // uRelay->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_in< pay64St > inM2;
-    // uRelay->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // uRelay->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_in< pay64St > inM4;
 
 
@@ -91,9 +91,9 @@ public:
     rdy_vld_out< pay37St > inN;
     // uRelay->rvPay64Mc1If: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_out< pay64St > inM1;
-    // uRelay->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // uRelay->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_out< pay64St > inM2;
-    // uRelay->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // uRelay->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_out< pay64St > inM4;
 
 
@@ -149,9 +149,9 @@ public:
     rdy_vld_channel< pay37St > inN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > inM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > inM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > inM4;
 
 
@@ -161,9 +161,9 @@ public:
     ,inB(("inB"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,inC(("inC"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,inN(("inN"+name).c_str(), srcName, BACKPRESSURE_NONE)
-    ,inM1(("inM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-    ,inM2(("inM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-    ,inM4(("inM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+    ,inM1(("inM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+    ,inM2(("inM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+    ,inM4(("inM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
     {};
     void bind( rdyVldRcvBase *a, rdyVldRcvInverted *b)
     {

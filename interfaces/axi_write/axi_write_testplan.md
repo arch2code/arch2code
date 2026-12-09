@@ -13,6 +13,7 @@ This plan lists what the `axi_write` BFMs (`axi_write_src_bfm`, `axi_write_dst_b
 | W5 | Each BFM moves a beat on every clock the RTL allows on each channel, and completes each model send at the sample point before the edge that takes it. A ready lowered after that sample point fails the run with `HDL lowered ready after the sample point`. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | W6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | W7 | Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low from the second edge in reset, except an AW or W beat already on the pins when a later reset asserts (Departures, W7); on the first, the src BFM's `bvalid` may still be high, as a synchronous-reset slave's is. A model call made before or during a reset, the boot reset or a later one, reaches the pins one step after the first edge out of it. `axi_write_src_bfm` drops the B response of a burst in flight at reset. `axi_write_dst_bfm` keeps no burst state, so a B the RTL sends after the reset reaches the model once. | AMBA AXI4, ARM IHI 0022 section A3.1.2; BFM testbench proposal, rule R8 |
+| W8 | Every `multiCycleMode` that `axi_write_if.yaml` lists moves W bursts through both BFMs: `fixed_size` and `api_list_size`. `maxTransferSize` counts beats. A model sender sends a burst with `getSendDataPtr()` and `sendData(first, count)`, or `sendData(first)` on `fixed_size`. When the sender is a BFM and the completer a model, the channel's `sendAddr()` queues each burst's beat count from `awlen + 1`, so a model never pushes one. A model completer reads a burst with `getReceiveDataPtr()` and `getReceiveBeatCount()`. `make db` rejects `api_list_tracker`, which the type no longer lists. | `interfaces/axi_write/axi_write_if.yaml`; `interfaces/axi_write/axi_write_channel.h`; owner ruling for #218 |
 
 ## How the bench checks them
 
@@ -90,6 +91,22 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 The target is one beat per clock on W within and across bursts, and one address and one response per clock on AW and B with one-beat bursts. The exact-clock checks prove it. In T2 the RTL completer takes all 6,950 W beats of 256 bursts, one per clock. In T4 and T5 the RTL completers take them one per clock to clock 6,951, and the RTL senders take 256 Bs on clocks 4 to 6,953. With `+axi_single` the T1 sender takes 256 Bs on clocks 2 to 257 and the T2 completer 256 W beats by clock 256.
 
+## Multicycle lanes
+
+The multicycle bench (`+bench=multicycle`) and its topologies are described under "Multicycle lanes" in the rdy_vld plan. It has two axi_write lanes, each with 32-bit address and data, WSTRB, and ID and USER unbound:
+
+- WF, `fixed_size`: every burst an INCR of 4 beats (`MC_AX_BEATS`).
+- WL, `api_list_size`: the 12 burst shapes of `axiBurstOf()`, 1 to 256 beats, with a burst buffer of 256 beats. Burst 128 has 8 beats at every seed.
+
+The model sender sends AWs from one thread and W bursts from another, at most 16 bursts ahead of the Bs, so AWs run ahead of a stalled W burst as an RTL manager's do. The RTL lanes are this bench's `axiWrSndLane`, `axiWrRelayLane` and `axiWrRcvLane` with `FIXED_BEATS` set to 4 on lane WF and 0 on lane WL. A model completer checks each AW, then each burst's beat count and every beat's WID, WDATA, WSTRB and WLAST. The RTL completer checks every beat, WLAST included.
+
+| ID | Kind | Requirement | Case | Topologies | Tests |
+| --- | --- | --- | --- | --- | --- |
+| W8, MC | Function | W2, W8 | Lanes WF and WL: every W burst whole and in order, under each gap, stall and relay pattern | T0 to T5 | `g1`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
+| W8, MC5 | Oracle | W2, W8 | uSnd's model sender sends burst 128 of lane WL with 7 beats of its 8 (`+bad_wsize=uSnd`). In T0 the model completer reports `burst 128 has 7 beats, expected 8`. In T2 the RTL completer reports burst 129's first beat as burst 128's beat 7, and the run ends premature. In T3 the W channel after the RTL relay stops the run with `transaction id not valid`; `+no_sc_check` keeps the model completer's checks off, which the T0 row proves | T0, T2, T3 | `mc5_wsize` |
+
+Each control's fault-free twin is the `g1` row of the same topology, which passes.
+
 ## UVM rows
 
 These rows run the relay block `axiWriteRelay` as the DUT of its generated UVM bench (`verif/bfmBench/uvm/`) on Xcelium. They need a commercial simulator, so neither `make bfm-bench` nor `make regr` runs them. Run `make regr_uvm_xcelium` or `make regr_uvm_vcs` from `verif/bfmBench/rundir`, on a host with the simulator licences. `rundir/mkregr_uvm.py` writes the row files and the control file from one table (`make regr-json-uvm`); do not edit the JSON by hand. The run arguments and the DUTs are as in the rdy_vld plan's "UVM rows": `--uvmDut model`, `rtl` or `both`, `+bench=<type> +no_rate` on every row and their `+systemc_args++` copies on Xcelium.
@@ -126,9 +143,12 @@ Rows not built:
 
 - Fixed: `axi_write_dst_bfm`'s AW and W threads drove a model call made in reset onto the pins on the first edges, before reset was released (R8). Both now wait for the first edge out of reset, as `rdy_vld_dst_bfm` does (`axi_write_bfm.h`, `bfm_driver_aw_thread` and `bfm_driver_w_thread`). `unittest/test_axi_dst_bfm_reset_hold.py` failed before the fix and passes after it.
 - Fixed: the AW and W threads waited for reset only at start-up, so an AW or W beat the model sent during a later reset went on the pins at once, with its valid high in that reset. At its drive point each thread now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`). The second reset of `unittest/test_axi_dst_bfm_reset_hold.py` failed before the fix, with the AW and W driven at 90 ns, and passes after it.
+- W8: no defect. The W path already worked with a BFM at either end: `sendAddr()` queues the beat count. The bench had no multicycle rows, and they found no axi_write defect.
 
 ## Departures from the proposal
 
+- The multicycle T3 `g13_relay_stall_long` row first failed with `uLaneWL no AW met a clock the relay pattern refuses`. The model sender then sent each AW only after the previous W burst, so no AW was waiting while the 16-clock stall held W back. That was a bench limit, not a BFM defect. The sender now runs AWs from their own thread.
+- The multicycle T5 rows run `+no_rate`, as in the rdy_vld plan's departures.
 - AW4 checks each beat's strobes and data, not byte-lane storage: the completer keeps no memory.
 - The bench sends W before AW into the src BFM (`aw2_w_before` in T1) and checks every beat arrives, but no RTL check watches `wready` there. The `wready` part of AW2 runs in `unittest/test_axi_write_src_bfm_w_first.py`.
 - AW3 runs up to 16 bursts outstanding over two IDs, where the proposal names four.

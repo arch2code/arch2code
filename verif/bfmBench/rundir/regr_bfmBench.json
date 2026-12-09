@@ -1027,6 +1027,182 @@
             }
           }
         }
+      },
+      "multicycle": {
+        "labels+": [
+          "multicycle"
+        ],
+        "T0": {
+          "labels+": [
+            "T0"
+          ],
+          "args+": "+bench=multicycle",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 --scTimeLimit 8405",
+              "labels+": [
+                "function"
+              ]
+            },
+            "mc1_drop": {
+              "args+": "+bad_drop --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inRL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inSL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc2_size": {
+              "args+": "+bad_size --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inRL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inSL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc3_tag": {
+              "args+": "+bad_tag --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inRK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ d:0x0000000000000000,\\ expected\\ d:0x0e2a4b4889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ d:0x0000000000000000,\\ expected\\ d:0x0e2a4b4889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inSK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ tdata:d:0x0000000000000000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ tdata:d:0x0000000000000000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc4_rsize": {
+              "args+": "+bad_rsize=uRcv --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uSnd\\.outAL\\ burst\\ 128\\ has\\ 7\\ beats,\\ expected\\ 8",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mcSndDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc5_wsize": {
+              "args+": "+bad_wsize=uSnd --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inWL\\ burst\\ 128\\ has\\ 7\\ beats,\\ expected\\ 8",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mcRcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        }
       }
     },
     "hdl_tests": {
@@ -15726,6 +15902,598 @@
               "labels+": [
                 "function"
               ]
+            }
+          }
+        }
+      },
+      "multicycle": {
+        "labels+": [
+          "multicycle"
+        ],
+        "T1": {
+          "labels+": [
+            "T1"
+          ],
+          "args+": "+bench=multicycle --vlInst bfmBench.uMulticycle.uSnd",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +no_rate --scTimeLimit 8405",
+              "labels+": [
+                "function"
+              ]
+            },
+            "mc1_drop": {
+              "args+": "+bad_drop --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inRL\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ d:0xc6fc0f1c5344e8bb,\\ expected\\ d:0x78eeb3fa847e7419",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inSL\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ tdata:d:0xcbed9948b28baed5\\ tstrb:01111111\\ tkeep:01001101\\ tid:id:0x5\\ tlast:false\\ tdest:dest:0xb,\\ expected\\ tdata:d:0xf5f0fcb61b34737b\\ tstrb:11110010\\ tkeep:00101111\\ tid:id:0x4\\ tlast:false\\ tdest:dest:0xb",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mcEndsRcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc4_rsize": {
+              "args+": "+bad_rsize=uRcv +no_rate --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "\\[Q_ASSERT\\]\\[tb\\.bfmBench\\.uMulticycle\\.mcRelay_sndRelayAL\\]\\ last\\ set\\ incorrectly",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T2": {
+          "labels+": [
+            "T2"
+          ],
+          "args+": "+bench=multicycle --vlInst bfmBench.uMulticycle.uRcv",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +stall=rand +no_rate --scTimeLimit 8405",
+              "labels+": [
+                "function"
+              ]
+            },
+            "mc1_drop": {
+              "args+": "+bad_drop --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneRL\\ transfer\\ 128\\ is\\ c6fc0f1c5344e8bb,\\ expected\\ 78eeb3fa847e7419",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneSL\\ TLAST\\ 1\\ on\\ transfer\\ 128,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneSL\\.uLane\\ transfer\\ 128\\ is\\ 16b4d7fcbed9948b28baed5,\\ expected\\ 1692ff2f5f0fcb61b34737b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSL\\ burst\\ 51\\ has\\ 1\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "as5_size": {
+              "args+": "+bad_size --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneSL\\ TLAST\\ 0\\ on\\ transfer\\ 129,\\ expected\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneRL\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc3_tag": {
+              "args+": "+bad_tag --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneRK\\ transfer\\ 128\\ is\\ 0000000000000000,\\ expected\\ 0e2a4b4889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneSK\\.uLane\\ transfer\\ 128\\ is\\ 00100000000000000000000,\\ expected\\ 181163762f983dccd931ae3",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ d:0x0000000000000000,\\ expected\\ d:0x0e2a4b4889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ tdata:d:0x0000000000000000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc5_wsize": {
+              "args+": "+bad_wsize=uSnd --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.mcRcv_hdl_sv_wrapper\\.dut\\.uLaneWL\\ burst\\ 128\\ beat\\ 7\\ is\\ wid\\ 1\\ d0236dc6\\ strb\\ 1\\ last\\ 0,\\ expected\\ wid\\ 0\\ 041bbb15\\ strb\\ c\\ last\\ 1",
+                  "count": 1
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "as6_sc_tlast": {
+              "args+": "+bad_sc_tlast=uSnd +no_rate --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "\\[Q_ASSERT\\]\\[tb\\.bfmBench\\.uMulticycle\\.mcRcv_relayRcvSF\\]\\ the\\ writer\\ set\\ TLAST\\ 1\\ on\\ a\\ middle\\ beat\\ of\\ a\\ burst;\\ TLAST\\ must\\ be\\ 1\\ on\\ the\\ last\\ beat\\ and\\ 0\\ on\\ the\\ others",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T3": {
+          "labels+": [
+            "T3"
+          ],
+          "args+": "+bench=multicycle --vlInst bfmBench.uMulticycle.uRelay",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+relay_stall=alt --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+relay_stall=long --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+relay_stall=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +relay_stall=rand +no_rate --scTimeLimit 8405",
+              "labels+": [
+                "function"
+              ]
+            },
+            "as5_size": {
+              "args+": "+bad_size --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inSL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inRL\\ ",
+                  "count": 0
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inRL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSL\\ burst\\ 51\\ has\\ 3\\ beats,\\ expected\\ 2",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc4_rsize": {
+              "args+": "+bad_rsize=uRcv +no_sc_check --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "\\[Q_ASSERT\\]\\[tb\\.bfmBench\\.uMulticycle\\.mcRcv_relayRcvAL\\]\\ last\\ set\\ incorrectly",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "mc5_wsize": {
+              "args+": "+bad_wsize=uSnd +no_sc_check --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "\\[Q_ASSERT\\]\\[tb\\.bfmBench\\.uMulticycle\\.mcRcv_relayRcvWL\\]\\ transaction\\ id\\ not\\ valid",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T4": {
+          "labels+": [
+            "T4"
+          ],
+          "args+": "+bench=multicycle --vlInst bfmBench.uMulticycle +rcv_first=2",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_alt": {
+              "args+": "+gap=alt --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_long": {
+              "args+": "+gap=long --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_alt": {
+              "args+": "+stall=alt --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_long": {
+              "args+": "+stall=long --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_alt": {
+              "args+": "+relay_stall=alt --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_long": {
+              "args+": "+relay_stall=long --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g13_relay_stall_rand": {
+              "args+": "+relay_stall=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand +relay_stall=rand +no_rate --scTimeLimit 8405",
+              "labels+": [
+                "function"
+              ]
+            },
+            "as5_tlast": {
+              "args+": "+bad_tlast --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.dut_hdl\\.mcBench_hdl_sv_wrapper\\.dut\\.uRcv\\.uLaneSF\\ TLAST\\ 1\\ on\\ transfer\\ 128,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.dut_hdl\\.mcBench_hdl_sv_wrapper\\.dut\\.uEnds\\.uEndRcv\\.uLaneSF\\ TLAST\\ 1\\ on\\ transfer\\ 128,\\ expected\\ 0",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
+                  "count": 4
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            }
+          }
+        },
+        "T5": {
+          "labels+": [
+            "T5"
+          ],
+          "args+": "+bench=multicycle --vlInst bfmBench.uMulticycle.uEnds +rcv_first=2 +rcv_store_bursts +no_rate",
+          "test_group": {
+            "g1": {
+              "args+": "--scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g4_gap_rand": {
+              "args+": "+gap=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g3_stall_rand": {
+              "args+": "+stall=rand --scTimeLimit 220",
+              "labels+": [
+                "function"
+              ]
+            },
+            "g5_long": {
+              "args+": "+n=10000 +gap=rand +stall=rand --scTimeLimit 8405",
+              "labels+": [
+                "function"
+              ]
+            },
+            "as5_tlast": {
+              "args+": "+bad_tlast --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uMulticycle\\.uEnds\\.outSF_bfm_inst:HDL\\ drove\\ TLAST\\ off\\ the\\ end\\ of\\ a\\ burst\\ at\\ 1330\\ ns,\\ TLAST\\ 1\\ on\\ a\\ middle\\ beat",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uMulticycle\\.uEnds\\.outSF_bfm_inst:HDL\\ drove\\ TLAST\\ off\\ the\\ end\\ of\\ a\\ burst,\\ 1\\ beats\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "as5_tlast_end": {
+              "args+": "+bad_tlast_end --scTimeLimit 220",
+              "labels+": [
+                "oracle"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uMulticycle\\.uEnds\\.outSF_bfm_inst:HDL\\ drove\\ TLAST\\ off\\ the\\ end\\ of\\ a\\ burst\\ at\\ 1360\\ ns,\\ TLAST\\ 0\\ on\\ the\\ last\\ beat",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uMulticycle\\.uEnds\\.outSF_bfm_inst:HDL\\ drove\\ TLAST\\ off\\ the\\ end\\ of\\ a\\ burst,\\ 1\\ beats\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         }

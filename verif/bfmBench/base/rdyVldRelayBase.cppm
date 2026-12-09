@@ -28,9 +28,9 @@ public:
     rdy_vld_out< pay37St > outN;
     // rvPay64Mc1If->uRcv: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_out< pay64St > outM1;
-    // rvPay64Mc2If->uRcv: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc2If->uRcv: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_out< pay64St > outM2;
-    // rvPay64Mc4If->uRcv: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc4If->uRcv: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_out< pay64St > outM4;
 
     // dst ports
@@ -44,9 +44,9 @@ public:
     rdy_vld_in< pay37St > inN;
     // uSnd->rvPay64Mc1If: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_in< pay64St > inM1;
-    // uSnd->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // uSnd->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_in< pay64St > inM2;
-    // uSnd->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // uSnd->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_in< pay64St > inM4;
 
 
@@ -116,9 +116,9 @@ public:
     rdy_vld_in< pay37St > outN;
     // rvPay64Mc1If->uRcv: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_in< pay64St > outM1;
-    // rvPay64Mc2If->uRcv: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc2If->uRcv: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_in< pay64St > outM2;
-    // rvPay64Mc4If->uRcv: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc4If->uRcv: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_in< pay64St > outM4;
 
     // dst ports
@@ -132,9 +132,9 @@ public:
     rdy_vld_out< pay37St > inN;
     // uSnd->rvPay64Mc1If: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_out< pay64St > inM1;
-    // uSnd->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // uSnd->rvPay64Mc2If: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_out< pay64St > inM2;
-    // uSnd->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // uSnd->rvPay64Mc4If: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_out< pay64St > inM4;
 
 
@@ -204,9 +204,9 @@ public:
     rdy_vld_channel< pay37St > outN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > outM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > outM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > outM4;
 
     // dst ports
@@ -220,9 +220,9 @@ public:
     rdy_vld_channel< pay37St > inN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > inM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > inM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > inM4;
 
 
@@ -231,16 +231,16 @@ public:
     ,outB(("outB"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,outC(("outC"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,outN(("outN"+name).c_str(), srcName, BACKPRESSURE_NONE)
-    ,outM1(("outM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-    ,outM2(("outM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-    ,outM4(("outM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+    ,outM1(("outM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+    ,outM2(("outM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+    ,outM4(("outM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
     ,inA(("inA"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,inB(("inB"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,inC(("inC"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,inN(("inN"+name).c_str(), srcName, BACKPRESSURE_NONE)
-    ,inM1(("inM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-    ,inM2(("inM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-    ,inM4(("inM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+    ,inM1(("inM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+    ,inM2(("inM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+    ,inM4(("inM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
     {};
     void bind( rdyVldRelayBase *a, rdyVldRelayInverted *b)
     {

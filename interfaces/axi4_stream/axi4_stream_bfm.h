@@ -48,6 +48,7 @@ public:
     axi4_stream_src_bfm(sc_module_name modulename) :
         m_lostBeats(name(), "HDL transferred a beat the BFM did not sample", "beats"),
         m_scStalls(name(), "SystemC stalled a backpressure: false producer", "clock edges"),
+        m_tlast(name(), "HDL drove TLAST off the end of a burst", "beats", false, true),
         m_paced(name()) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
@@ -81,8 +82,14 @@ public:
         checkLostBeats(m_sampledBeats);
         m_lostBeats.report();
         m_scStalls.report();
+        m_tlast.report();
     }
 
+    // On a multicycle channel each burst is one packet. On api_list_size
+    // TLAST ends the burst; on fixed_size and api_list_tracker the HDL must
+    // drive TLAST on the burst's last beat and on no other. On fixed_size the
+    // BFM reports a TLAST out of place and passes the beat on with the TLAST
+    // the burst position gives.
     void bfm_driver_thread() {
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -95,7 +102,27 @@ public:
                 m_sampledBeats++;
                 m_lastSampleTime = sc_time_stamp();
             }
-            if_p->sendInfo(tinfo);
+            if (!m_tx->isMultiCycle()) {
+                if_p->sendInfo(tinfo);
+                return;
+            }
+            if (m_chnl->burstEndsAtTlast()) {
+                if_p->sendInfoCycle(tinfo);
+                return;
+            }
+            const bool tlast = tinfo.tlast;
+            const sc_time edge = sc_time_stamp();
+            // On fixed_size the beat goes on with TLAST where the burst ends,
+            // so a TLAST fault stops at the check below.
+            const uint32_t fixed = m_chnl->fixedBurstBeats();
+            if (fixed != 0) {
+                tinfo.tlast = uint32_t(m_tx->getWriteCycle()) + 1 == fixed;
+            }
+            if_p->sendInfoCycle(tinfo);
+            const bool burstEnd = m_tx->getWriteCycle() == 0;
+            if (tlast != burstEnd) {
+                m_tlast.fail(edge, std::format(", TLAST {} on {} beat", int(tlast), burstEnd ? "the last" : "a middle"));
+            }
         }, nullptr);
     }
 
@@ -142,6 +169,7 @@ private:
     sc_time m_lastEdge;
     bfmContractCheck m_lostBeats;
     bfmContractCheck m_scStalls;
+    bfmContractCheck m_tlast;
     bfmClockPaced m_paced;
 
 };
@@ -196,7 +224,9 @@ public:
     // it (bfmSameClockAnswer::waitTaken()), so the writer blocks as it would
     // on the RTL's output register and the BFM holds no beat of its own. A
     // beat whose tready falls after that read is held on the pins until the
-    // HDL takes it, as the writer's would have been.
+    // HDL takes it, as the writer's would have been. A multicycle channel's
+    // burst is read when its first beat goes on the pins, and TLAST marks
+    // the burst's last beat.
     void bfm_driver_thread() {
         axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T> tinfo;
         wait(SC_ZERO_TIME);
@@ -214,8 +244,13 @@ public:
             hdl_if_p->tid = VL_TID_T(0);
             hdl_if_p->tdest = VL_TDEST_T(0);
             if constexpr (hasOptionalPayload<TUSER_T>) { hdl_if_p->tuser = VL_TUSER_T(0); }
-            while (!m_tx->offered(tinfo)) {
-                wait(m_offer);
+            const bool bursts = m_tx->isMultiCycle();
+            if (bursts) {
+                if_p->receiveInfoCycle(tinfo);
+            } else {
+                while (!m_tx->offered(tinfo)) {
+                    wait(m_offer);
+                }
             }
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
@@ -227,6 +262,16 @@ public:
             hdl_if_p->tid = tinfo.tid.sc_pack();
             hdl_if_p->tdest = tinfo.tdest.sc_pack();
             if constexpr (hasOptionalPayload<TUSER_T>) { hdl_if_p->tuser = tinfo.tuser.sc_pack(); }
+            if (bursts) {
+                do {
+                    wait(clk.posedge_event());
+                    m_clock.rose();
+                    if (m_noBackpressure && rst_n && !hdl_if_p->tready) {
+                        m_stalls.fail(sc_time_stamp());
+                    }
+                } while (!hdl_if_p->tready);
+                continue;
+            }
             const sc_time writeTime = m_tx->writeEnteredTime();
             const sc_dt::uint64 writeDelta = m_tx->writeEnteredDelta();
             const sc_object *writer = m_tx->writeEnteredProcess();

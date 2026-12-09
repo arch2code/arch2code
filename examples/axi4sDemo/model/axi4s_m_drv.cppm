@@ -34,9 +34,8 @@ public:
 
     void axis4_t1_driver_thread();
 
-    typedef t1_info_t t1_frame_t [1024];
-
-    t1_frame_t frame;
+    // One frame is one burst, which is one AXI4-Stream packet.
+    static constexpr int frame_beats = 1024;
 };
 
 // GENERATED_CODE_BEGIN --template=constructor --section=init
@@ -68,7 +67,9 @@ void axi4s_m_drv::axis4_t1_driver_thread()
 {
     wait(10, SC_NS); // FIXME Force wait for 10 ns before starting
     while (true) {
-        for (int i = 0; i < 1024; i++) {
+        // Fill the frame in the channel's burst buffer and send it as one burst.
+        t1_info_t *frame = reinterpret_cast<t1_info_t *>(axis4_t1->getWritePtr());
+        for (int i = 0; i < frame_beats; i++) {
             // cast frame[i].tdata.data to uint8_t*
             uint8_t* data8b = reinterpret_cast<uint8_t*>(&frame[i].tdata.data);
             for(int n=0; n<32; n++) {
@@ -79,10 +80,8 @@ void axi4s_m_drv::axis4_t1_driver_thread()
             frame[i].tdest.tid = 0x3;
             frame[i].tid.tid = 0x4;
             frame[i].tuser.parity = calc_parity_t1(frame[i].tdata.data);
-            frame[i].tlast = (i==1023) ? true : false;
-            axis4_t1->sendInfo(frame[i]);
-            wait(SC_ZERO_TIME); // allow other threads to run
+            frame[i].tlast = (i == frame_beats - 1);
         }
+        axis4_t1->sendInfo(frame[0], frame_beats);
     }
 }
-

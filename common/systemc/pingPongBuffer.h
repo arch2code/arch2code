@@ -11,18 +11,22 @@
 class pingPongBuffer
 {
 public:
-    pingPongBuffer(const std::string name_ = "", uint32_t pingpong_size_ = 0) :
+    // Each buffer holds capacity_ bytes. A transfer is size_ bytes unless the
+    // writer sets another size.
+    pingPongBuffer(const std::string name_, uint32_t size_, uint32_t capacity_) :
         m_name(name_),
-        m_pingpong_buffer_size_max(pingpong_size_),
-        m_pingpong_buffer(2, std::vector<uint8_t>(pingpong_size_, 0))
+        m_pingpong_buffer_size_default(size_),
+        m_pingpong_buffer_size_max(capacity_),
+        m_pingpong_buffer(2, std::vector<uint8_t>(capacity_, 0))
     {
-        m_pingpong_buffer_size[0] = pingpong_size_;
+        m_pingpong_buffer_size[0] = size_;
     }
 
     // for use cases where its not practical to declare the pingpong in the constructor
     // this is intended only to be used during initialization
     void alloc(int size)
     {
+        m_pingpong_buffer_size_default = size;
         m_pingpong_buffer_size_max = size;
         m_pingpong_buffer[0] = std::vector<uint8_t>(size);
         m_pingpong_buffer[1] = std::vector<uint8_t>(size);
@@ -62,13 +66,14 @@ public:
     {
         m_read_buffer_index = m_write_buffer_index;
         m_write_buffer_index = (m_write_buffer_index + 1) & 1;
-        m_pingpong_buffer_size[m_write_buffer_index] = m_pingpong_buffer_size_max;
+        m_pingpong_buffer_size[m_write_buffer_index] = m_pingpong_buffer_size_default;
     }
 
 private:
     std::string m_name = "";
     int m_read_buffer_index = 0; // tracks current read buffer
     int m_write_buffer_index = 0; // tracks current write buffer
+    uint32_t m_pingpong_buffer_size_default = 0;
     uint32_t m_pingpong_buffer_size_max = 0;
     std::vector<std::vector<uint8_t> > m_pingpong_buffer; // actual buffer space
     uint32_t m_pingpong_buffer_size[2] = {0,0};
@@ -80,7 +85,8 @@ class multiCyclePingPong : public multiCycleBase
 public:
     multiCyclePingPong(std::string name, int burst_size, int pingpong_size)
      :  multiCycleBase(name, burst_size),
-        m_pingpong_buffer(name, pingpong_size+burst_size-1) // ensure we have enough space for the burst size
+        // A transfer that ends in a part beat still copies the whole beat.
+        m_pingpong_buffer(name, pingpong_size, pingpong_size+burst_size-1)
     {}
     // for ping pong implementation the tag is ignored
     uint8_t * getReadPtr(const int unused) override

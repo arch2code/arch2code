@@ -118,6 +118,14 @@ public:
     push_ack_out< doneSt > ahbEndsSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > ahbEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > mcSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > mcRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > mcEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_out< doneSt > mcEndsRcvDone;
 
 
     bfmBenchBase(std::string name, const char * variant) :
@@ -171,6 +179,10 @@ public:
         ,ahbRcvDone("ahbRcvDone")
         ,ahbEndsSndDone("ahbEndsSndDone")
         ,ahbEndsRcvDone("ahbEndsRcvDone")
+        ,mcSndDone("mcSndDone")
+        ,mcRcvDone("mcRcvDone")
+        ,mcEndsSndDone("mcEndsSndDone")
+        ,mcEndsRcvDone("mcEndsRcvDone")
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -224,6 +236,10 @@ public:
         ahbRcvDone->setTimed(nsec, mode);
         ahbEndsSndDone->setTimed(nsec, mode);
         ahbEndsRcvDone->setTimed(nsec, mode);
+        mcSndDone->setTimed(nsec, mode);
+        mcRcvDone->setTimed(nsec, mode);
+        mcEndsSndDone->setTimed(nsec, mode);
+        mcEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -278,6 +294,10 @@ public:
         ahbRcvDone->setLogging(verbosity);
         ahbEndsSndDone->setLogging(verbosity);
         ahbEndsRcvDone->setLogging(verbosity);
+        mcSndDone->setLogging(verbosity);
+        mcRcvDone->setLogging(verbosity);
+        mcEndsSndDone->setLogging(verbosity);
+        mcEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchInverted : public virtual blockPortBase
@@ -384,6 +404,14 @@ public:
     push_ack_in< doneSt > ahbEndsSndDone;
     // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > ahbEndsRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > mcSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > mcRcvDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > mcEndsSndDone;
+    // benchDoneIf->uVoter: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_in< doneSt > mcEndsRcvDone;
 
 
     bfmBenchInverted(std::string name) :
@@ -437,6 +465,10 @@ public:
         ,ahbRcvDone(("ahbRcvDone"+name).c_str())
         ,ahbEndsSndDone(("ahbEndsSndDone"+name).c_str())
         ,ahbEndsRcvDone(("ahbEndsRcvDone"+name).c_str())
+        ,mcSndDone(("mcSndDone"+name).c_str())
+        ,mcRcvDone(("mcRcvDone"+name).c_str())
+        ,mcEndsSndDone(("mcEndsSndDone"+name).c_str())
+        ,mcEndsRcvDone(("mcEndsRcvDone"+name).c_str())
     {};
     void setTimed(int nsec, timedDelayMode mode) override
     {
@@ -490,6 +522,10 @@ public:
         ahbRcvDone->setTimed(nsec, mode);
         ahbEndsSndDone->setTimed(nsec, mode);
         ahbEndsRcvDone->setTimed(nsec, mode);
+        mcSndDone->setTimed(nsec, mode);
+        mcRcvDone->setTimed(nsec, mode);
+        mcEndsSndDone->setTimed(nsec, mode);
+        mcEndsRcvDone->setTimed(nsec, mode);
         setTimedLocal(nsec, mode);
     };
     void setLogging(verbosity_e verbosity) override
@@ -544,6 +580,10 @@ public:
         ahbRcvDone->setLogging(verbosity);
         ahbEndsSndDone->setLogging(verbosity);
         ahbEndsRcvDone->setLogging(verbosity);
+        mcSndDone->setLogging(verbosity);
+        mcRcvDone->setLogging(verbosity);
+        mcEndsSndDone->setLogging(verbosity);
+        mcEndsRcvDone->setLogging(verbosity);
     };
 };
 export class bfmBenchChannels
@@ -650,6 +690,14 @@ public:
     push_ack_channel< doneSt > ahbEndsSndDone;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > ahbEndsRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > mcSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > mcRcvDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > mcEndsSndDone;
+    // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
+    push_ack_channel< doneSt > mcEndsRcvDone;
 
 
     bfmBenchChannels(std::string name, std::string srcName) :
@@ -703,6 +751,10 @@ public:
     ,ahbRcvDone(("ahbRcvDone"+name).c_str(), srcName)
     ,ahbEndsSndDone(("ahbEndsSndDone"+name).c_str(), srcName)
     ,ahbEndsRcvDone(("ahbEndsRcvDone"+name).c_str(), srcName)
+    ,mcSndDone(("mcSndDone"+name).c_str(), srcName)
+    ,mcRcvDone(("mcRcvDone"+name).c_str(), srcName)
+    ,mcEndsSndDone(("mcEndsSndDone"+name).c_str(), srcName)
+    ,mcEndsRcvDone(("mcEndsRcvDone"+name).c_str(), srcName)
     {};
     void bind( bfmBenchBase *a, bfmBenchInverted *b)
     {
@@ -806,6 +858,14 @@ public:
         b->ahbEndsSndDone( ahbEndsSndDone );
         a->ahbEndsRcvDone( ahbEndsRcvDone );
         b->ahbEndsRcvDone( ahbEndsRcvDone );
+        a->mcSndDone( mcSndDone );
+        b->mcSndDone( mcSndDone );
+        a->mcRcvDone( mcRcvDone );
+        b->mcRcvDone( mcRcvDone );
+        a->mcEndsSndDone( mcEndsSndDone );
+        b->mcEndsSndDone( mcEndsSndDone );
+        a->mcEndsRcvDone( mcEndsRcvDone );
+        b->mcEndsRcvDone( mcEndsRcvDone );
     };
 };
 

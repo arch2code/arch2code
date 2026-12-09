@@ -1232,6 +1232,24 @@ python3 test_multicycle_ctor_args.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: multiCycleMode must be one the interfaceType lists"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_mode_validation.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: multicycle channels move whole bursts of the size the design gives"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_bursts.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an api_list_tracker burst with no tag and no push_context stops the run"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_tracker_no_tag.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: A register-bus interface may not carry a parameterizable structure"
 echo "------------------------------------------------------------------------"
 python3 test_addressbus_not_parameterizable.py || FAILED=1

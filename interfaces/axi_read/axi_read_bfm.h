@@ -61,7 +61,9 @@ struct axi_read_hdl_if: public sc_interface {
 // the model offers on the pins from a point in the clock's high phase and
 // reads it at a sample point before the edge the HDL transfers it
 // (bfmSameClockAnswer::waitTaken()), so the model's send returns before that
-// edge. Either way the BFM holds no beat of its own.
+// edge. Either way the BFM holds no beat of its own, except that an R
+// channel carrying bursts to a cycle-mode BFM is read a burst at a time,
+// when the burst's first beat goes on the pins.
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T,
          typename VL_ARUSER_T = bool, typename VL_RUSER_T = bool, typename VL_ID_T = sc_bv<4>,
          typename ARU = std::monostate, typename RU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
@@ -133,11 +135,20 @@ public:
             hdl_if_p->rresp = 0;
             hdl_if_p->rlast = 0;
             if constexpr (hasOptionalPayload<RU>) { hdl_if_p->ruser = VL_RUSER_T(0); }
-            while (!m_r->offered(r_data)) {
-                wait(m_rOffer);
+            // A burst on a multicycle channel is read when its first beat
+            // goes on the pins.
+            const bool bursts = m_r->isMultiCycle();
+            if (bursts) {
+                if_p->receiveDataCycle(r_data);
+            } else {
+                while (!m_r->offered(r_data)) {
+                    wait(m_rOffer);
+                }
             }
             if (!rst_n.read()) {
-                if_p->receiveDataCycle(r_data);
+                if (!bursts) {
+                    if_p->receiveDataCycle(r_data);
+                }
                 continue;
             }
             m_clock.waitDrivePoint(clk);
@@ -148,6 +159,13 @@ public:
             hdl_if_p->rlast = r_data.rlast;
             if constexpr (hasOptionalPayload<RU>) { hdl_if_p->ruser = r_data.user.sc_pack(); }
             auto taken = [this] { return !rst_n.read() || hdl_if_p->rready.read(); };
+            if (bursts) {
+                do {
+                    wait(clk.posedge_event());
+                    m_clock.rose();
+                } while (!taken());
+                continue;
+            }
             sc_time sampled;
             const bool certain = m_clock.waitTaken(clk, taken, [] {}, sampled);
             if_p->receiveDataCycle(r_data);

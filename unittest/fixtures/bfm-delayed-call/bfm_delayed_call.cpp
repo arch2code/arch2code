@@ -995,13 +995,12 @@ lane axisLane( axisHdl &h )
 
 channelBackpressure backpressure( const runCfg &c ) { return c.noBp ? BACKPRESSURE_NONE : BACKPRESSURE_ALLOWED; }
 
-// rvmulti carries four-beat transactions. The ping-pong buffer adds a beat
-// less one byte to the size it is given, so 25 bytes become 32.
+// rvmulti carries four-beat transactions.
 std::unique_ptr<rdy_vld_channel<wordSt>> rvChannel( const runCfg &c )
 {
     if (c.family == "rvmulti") {
         return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", backpressure( c ), "fixed_size",
-                                                          3 * sizeof( wordSt ) + 1, "" );
+                                                          4 * sizeof( wordSt ), "" );
     }
     return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", backpressure( c ) );
 }

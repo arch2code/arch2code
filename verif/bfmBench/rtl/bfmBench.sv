@@ -57,6 +57,10 @@ import bfmBenchTypes_package::*;
     push_ack_if.src ahbRcvDone,
     push_ack_if.src ahbEndsSndDone,
     push_ack_if.src ahbEndsRcvDone,
+    push_ack_if.src mcSndDone,
+    push_ack_if.src mcRcvDone,
+    push_ack_if.src mcEndsSndDone,
+    push_ack_if.src mcEndsRcvDone,
     input clk, clk2, rst_n, rst2_n
 );
 
@@ -184,6 +188,15 @@ ahbBench uAhb (
     .rcvDone (ahbRcvDone),
     .endsSndDone (ahbEndsSndDone),
     .endsRcvDone (ahbEndsRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+mcBench uMulticycle (
+    .sndDone (mcSndDone),
+    .rcvDone (mcRcvDone),
+    .endsSndDone (mcEndsSndDone),
+    .endsRcvDone (mcEndsRcvDone),
     .clk (clk),
     .rst_n (rst_n)
 );

@@ -17,6 +17,7 @@ pushAck_package.sv
 axi4Stream_package.sv
 rdyVld_package.sv
 axiTypes_package.sv
+multicycle_package.sv
 rdyVldClk2_package.sv
 // GENERATED_CODE_END
 ../../bfmBenchCommon/rtl/bfmBenchShared.sv

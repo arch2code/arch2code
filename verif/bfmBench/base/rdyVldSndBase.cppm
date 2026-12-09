@@ -29,9 +29,9 @@ public:
     rdy_vld_out< pay37St > outN;
     // rvPay64Mc1If->uRelay: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_out< pay64St > outM1;
-    // rvPay64Mc2If->uRelay: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc2If->uRelay: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_out< pay64St > outM2;
-    // rvPay64Mc4If->uRelay: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc4If->uRelay: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_out< pay64St > outM4;
     // benchDoneIf->External: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_out< doneSt > done;
@@ -85,9 +85,9 @@ public:
     rdy_vld_in< pay37St > outN;
     // rvPay64Mc1If->uRelay: Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_in< pay64St > outM1;
-    // rvPay64Mc2If->uRelay: Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc2If->uRelay: Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_in< pay64St > outM2;
-    // rvPay64Mc4If->uRelay: Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // rvPay64Mc4If->uRelay: Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_in< pay64St > outM4;
     // benchDoneIf->External: An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_in< doneSt > done;
@@ -141,9 +141,9 @@ public:
     rdy_vld_channel< pay37St > outN;
     // Lane M1, 64-bit beats in fixed 1-beat bursts
     rdy_vld_channel< pay64St > outM1;
-    // Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M2, 64-bit beats in fixed 2-beat bursts
     rdy_vld_channel< pay64St > outM2;
-    // Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size
+    // Lane M4, 64-bit beats in fixed 4-beat bursts
     rdy_vld_channel< pay64St > outM4;
     // An endpoint's single report to the end-of-test voter, sent once its scripted transfers are done
     push_ack_channel< doneSt > done;
@@ -154,9 +154,9 @@ public:
     ,outB(("outB"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,outC(("outC"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     ,outN(("outN"+name).c_str(), srcName, BACKPRESSURE_NONE)
-    ,outM1(("outM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 1, "")
-    ,outM2(("outM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 9, "")
-    ,outM4(("outM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 25, "")
+    ,outM1(("outM1"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 8, "")
+    ,outM2(("outM2"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 16, "")
+    ,outM4(("outM4"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", 32, "")
     ,done(("done"+name).c_str(), srcName)
     {};
     void bind( rdyVldSndBase *a, rdyVldSndInverted *b)

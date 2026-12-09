@@ -20,6 +20,7 @@ include:
     - axiRead.yaml
     - axiWrite.yaml
     - ahb.yaml
+    - multicycle.yaml
 
 blocks:
     bfmBench:
@@ -48,6 +49,7 @@ instances:
     uAxiRead:    { container: bfmBench, instanceType: axiReadBench,    clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uAxiWrite:   { container: bfmBench, instanceType: axiWriteBench,   clocks: { clk: clk },   resets: { rst_n: rst_n } }
     uAhb:        { container: bfmBench, instanceType: ahbBench,        clocks: { clk: clk },   resets: { rst_n: rst_n } }
+    uMulticycle: { container: bfmBench, instanceType: mcBench,         clocks: { clk: clk },   resets: { rst_n: rst_n } }
 
 connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uRdyVld,     port: rdyVldSndDone,     instancePort: sndDone }
@@ -100,3 +102,7 @@ connectionMaps:
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAhb,        port: ahbRcvDone, instancePort: rcvDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAhb,        port: ahbEndsSndDone, instancePort: endsSndDone }
     - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uAhb,        port: ahbEndsRcvDone, instancePort: endsRcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uMulticycle, port: mcSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uMulticycle, port: mcRcvDone, instancePort: rcvDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uMulticycle, port: mcEndsSndDone, instancePort: endsSndDone }
+    - { interface: benchDoneIf, block: bfmBench, direction: src, instance: uMulticycle, port: mcEndsRcvDone, instancePort: endsRcvDone }

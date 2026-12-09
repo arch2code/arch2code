@@ -67,24 +67,22 @@ axi4s_s_drv::axi4s_s_drv(sc_module_name blockName, const char * variant, blockBa
 
 void axi4s_s_drv::axis4_t2_driver_thread()
 {
-    int unsigned num_frames = 0;
-    int unsigned num_data = 0;
+    // Each frame is one burst of 4096 beats with TLAST on the last. When RTL
+    // sends the frames, TLAST ends each burst.
+    constexpr uint32_t frame_beats = 4096;
+    constexpr unsigned frames = 4;
     m_eot.registerVoter();
-    while (true) {
-        // Pop from send fifo
-        t2_info_t info;
-        axis4_t2->receiveInfo(info);
-        Q_ASSERT(check_parity_t2(info.tdata.data, info.tuser.parity), "Parity mismatch");
-        num_data++;
-        if(info.tlast) {
-            num_frames++;
-            log_.logPrint(std::format("Frame {} received", num_frames), LOG_ALWAYS);
-            Q_ASSERT(num_data==4096, std::format("Frame length mismatch expected ({})", num_data));
-            num_data = 0;
+    for (unsigned num_frames = 1; num_frames <= frames; num_frames++) {
+        t2_info_t first;
+        axis4_t2->receiveInfo(first);
+        const uint32_t beats = axis4_t2->getReceiveBeatCount();
+        Q_ASSERT(beats == frame_beats, std::format("Frame length mismatch expected ({})", beats));
+        const t2_info_t *frame = reinterpret_cast<const t2_info_t *>(axis4_t2->getReadPtr());
+        for (uint32_t k = 0; k < beats; k++) {
+            Q_ASSERT(check_parity_t2(frame[k].tdata.data, frame[k].tuser.parity), "Parity mismatch");
+            Q_ASSERT(frame[k].tlast == (k == beats - 1), std::format("TLAST {} on beat {}", frame[k].tlast, k));
         }
-        wait(SC_ZERO_TIME); // allow other threads to run
-        if(num_frames==4) break;
+        log_.logPrint(std::format("Frame {} received", num_frames), LOG_ALWAYS);
     }
     m_eot.setEndOfTest(true);
 }
-

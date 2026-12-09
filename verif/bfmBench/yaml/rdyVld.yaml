@@ -45,21 +45,21 @@ interfaces:
         interfaceType: rdy_vld
         desc: "Lane M1, 64-bit beats in fixed 1-beat bursts"
         multiCycleMode: fixed_size
-        maxTransferSize: 1
+        maxTransferSize: 8
         structures:
             - { structure: pay64St, structureType: data_t }
     rvPay64Mc2If:
         interfaceType: rdy_vld
-        desc: "Lane M2, 64-bit beats in fixed 2-beat bursts; the channel adds a beat less one byte to the size"
+        desc: "Lane M2, 64-bit beats in fixed 2-beat bursts"
         multiCycleMode: fixed_size
-        maxTransferSize: 9
+        maxTransferSize: 16
         structures:
             - { structure: pay64St, structureType: data_t }
     rvPay64Mc4If:
         interfaceType: rdy_vld
-        desc: "Lane M4, 64-bit beats in fixed 4-beat bursts; the channel adds a beat less one byte to the size"
+        desc: "Lane M4, 64-bit beats in fixed 4-beat bursts"
         multiCycleMode: fixed_size
-        maxTransferSize: 25
+        maxTransferSize: 32
         structures:
             - { structure: pay64St, structureType: data_t }
 
