@@ -23,14 +23,15 @@ Tandem mode (A2C Pro) runs a leaf block's RTL and its SystemC model on the same 
 ### 1. Arch2code conventions
 
 *   **Generated regions.** Nothing between `// GENERATED_CODE_BEGIN` and `// GENERATED_CODE_END` is hand-edited.
-*   **Flops.** Every flop uses a macro from the `rtl-core.md` table, in its bare, `_CLK` or `_DOM` form. `always_ff` is allowed only on a reset supplier's assertion path, and (A2C Pro) in a simulation-only `` `ifdef VERILATOR `` block that holds no flop and only calls `synch_lock_arb`.
+*   **Flops.** Every flop uses a macro from the `rtl-core.md` table, in its bare, `_CLK` or `_DOM` form. `always_ff` is allowed only on a reset supplier's assertion path, and (A2C Pro) in a simulation-only `` `ifdef VERILATOR `` block that holds no flop and only calls `synch_lock_arb`. When the project rules set their own flop convention, check against that instead (`rtl-core.md` section 3). FAIL a file whose resettable flops mix that convention with the reset macros.
 *   **Flop clock and reset.** Check each flop's domain:
     *   A bare macro is correct for the default clock, whatever its port is called. The generated region aliases `clk` and `rst_n` onto it. Do not flag a bare macro because the clock port is not named `clk`.
     *   A flop on any other clock uses `_DOM` with that clock and its own reset. PASS.
     *   `_CLK` resets on `rst_n`. It is correct only on a clock that shares `rst_n`, where that reset is safe to use. FAIL `_CLK` on a clock that has its own reset.
     *   A library instance on a non-default clock binds `.clk` and `.rst_n` explicitly. FAIL one that relies on `.*` there.
+    *   Under a project flop convention, each raw flop uses the reset of its own clock.
     *   Check the cases in `rtl-core.md` where the aliases are missing or point elsewhere.
-*   **FSMs.** The state is a flop macro. Either the plain `case` form or the A2C Pro `fsmDefs.svh` macros with the YAML enum aliased as `statesT` passes. Several FSMs in one module are each scoped with `if (1) begin: gen_<fsm> ... end: gen_<fsm>`.
+*   **FSMs.** The state is a flop macro, or a flop in the project's convention. Either the plain `case` form or the A2C Pro `fsmDefs.svh` macros with the YAML enum aliased as `statesT` passes. Several FSMs in one module are each scoped with `if (1) begin: gen_<fsm> ... end: gen_<fsm>`.
 *   **Naming.** Do not flag names generated from YAML: modules, ports, instances, YAML types and constants. Hand-written names follow `rtl-core.md` and stay consistent within the module. Report naming as WARN.
 *   **Types.** Declare with `logic`, never `reg`. A value that needs a type, such as a counter, tag, index, address or state, uses a generated package type from YAML, including a value internal to the module. A state field uses a YAML enum. The model takes the same type, so the two designs stay in sync (design kernel 11 in `design-architecture.md`). FAIL a local `typedef` or a raw `logic [N:0]` for such a value, and ask for the type in YAML. The one exception is the alias the A2C Pro FSM macros need, `typedef <yamlEnum> statesT;`, where `<yamlEnum>` is a YAML enum type (`rtl-core.md` section 5). A width derived from package types or constants is fine for an arithmetic intermediate whose model counterpart is native scratch, such as an accumulator.
 *   **Parameterized types.** The generated region declares a parameterized block's parameterizable types inside the module, not in the package. Do not flag them as missing from the package or as local typedefs.
@@ -74,7 +75,7 @@ Tandem mode (A2C Pro) runs a leaf block's RTL and its SystemC model on the same 
 
 ### 3. Functional safety
 
-*   **Reset coverage.** Every flop resets, except where a no-reset macro (`DFFNR`, `DFFNR_INST` and their variants) is justified, such as datapath storage that a valid bit qualifies.
+*   **Reset coverage.** Every flop resets, except where a no-reset flop (`DFFNR`, `DFFNR_INST` and their variants, or the project convention's equivalent) is justified, such as datapath storage that a valid bit qualifies.
 *   **FSM default.** Every FSM `case` has a `default:` branch with `` `qAssertFatal(0, "...") ``. An illegal state otherwise hangs the simulation, or tandem (A2C Pro), without naming the cause.
 *   **Unreachable states.** Unused state encodings either do not exist or go to a known state.
 *   **Assertions.** Use `qAssertFatal`, `qAssertError` or `qAssertWarning` for internal invariants: illegal FSM states, FIFO pointer corruption, arbiter grant conflicts, and counters that control flow, such as credits. In A2C Pro, do not flag a missing assertion that tandem covers.
