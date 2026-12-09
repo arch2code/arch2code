@@ -6,7 +6,7 @@ This plan lists what the `status` BFMs (`status_src_bfm`, `status_dst_bfm`) must
 
 | ID | Requirement | Source |
 | --- | --- | --- |
-| S1 | The pins carry the channel's initial value out of reset, 0 in this bench. | `status_if.yaml` (`set_initial_value`) |
+| S1 | The pins carry the channel's initial value out of reset, 0 in this bench. The dst BFM drives it at time 0, before any write; `unittest/test_status_dst_bfm.py` checks a nonzero initial value. | `status_if.yaml` (`set_initial_value`); `status_bfm.h`, `status_dst_bfm` |
 | S2 | A value the RTL drives reaches a SystemC reader at the next edge, and a value SystemC writes reaches the RTL at the next edge. | `status_bfm.h` |
 | S3 | A SystemC reader wakes once per change. A value written again unchanged wakes no reader. Two writes in one delta wake readers once, with the last value. | `status_channel.h`, `write()` |
 | S4 | The dst BFM puts the last value of a timestep on the pins, and a write in a rising edge's timestep changes the pins one step after the edge. | `status_bfm.h`, `status_dst_bfm`; `bfmClockEdge.h` |

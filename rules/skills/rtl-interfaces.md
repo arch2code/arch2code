@@ -171,7 +171,7 @@ assign axiRd.araddr  = targetAddr;
 // address accepted in a cycle where axiRd.arvalid && axiRd.arready
 ```
 
-### 10. `ahb_if`
+### 11. `ahb_if`
 AHB-Lite between one manager (`.src`) and one subordinate (`.dst`). It is an address bus, so it can feed a generated `apbDecode` router and be a block's register bus (`design-register-decode` section 12).
 *   The subordinate drives `hreadyout`. `hready` is the bus's ready, which the subordinate samples. With one manager and one subordinate the manager drives `hready` from `hreadyout`.
 *   An address phase starts a transfer at a clock edge where `hsel`, `hready` and `htrans[1]` are high. `htrans[1]` is high for NONSEQ and SEQ.

@@ -204,7 +204,8 @@ template <class R, class A>
 inline void req_ack_channel<R, A>::reqReceive( R& req_ )
 {
     m_waiting = true;
-    if (!m_active)
+    // A shared external event can wake this thread for another port.
+    while (!m_active)
     {
         sc_core::wait(*m_channel_req_event_ptr);
     }

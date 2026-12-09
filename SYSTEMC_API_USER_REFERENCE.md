@@ -444,7 +444,7 @@ Simple streaming protocol with ready/valid handshaking. Most commonly used for d
 
 **API:**
 - `myPort->write(data)` - Blocking write. It returns when the reader takes the value. When the reader is RTL behind a BFM, that is the clock edge where the RTL takes the beat.
-- `myPort->writeClocked(data)` - Multi-cycle burst write (one beat per call). Against RTL, the call that ends a burst returns when the RTL takes the burst's first beat.
+- `myPort->writeClocked(data)` - Multi-cycle burst write (one beat per call). Against RTL, the call that ends a burst returns when the BFM starts the burst, before the RTL takes its first beat.
 - `myPort->write(data, size)` - Transactional write with size/tag
 - `myPort->getWritePtr()` - Get buffer pointer for multi-cycle writes
 - `myPort->get_rdy()` - Check if sink is ready (non-blocking)
@@ -472,6 +472,9 @@ void producer::producerOutRdyVld(void)
 - `myPort->readClocked(data)` - Multi-cycle burst read (one beat per call)
 - `myPort->push_context(size)` - Set transaction size for multi-cycle
 - `myPort->getReadPtr()` - Get buffer pointer for multi-cycle reads
+- `myPort->getReadBufferSize()` - Size in bytes of the burst `read()` last returned, on `fixed_size` and `api_list_size`
+- `myPort->get_context()` - Size or tag of the burst `read()` last returned, on `api_list_size` and `api_list_tracker`
+- `myPort->get_max_size()` - The channel's `maxTransferSize`
 - `myPort->peek(data)` - Blocks until a beat is offered and copies it without taking it. A later `read()` or `readClocked()` takes it, and a second `peek()` before then returns the same beat at once while the beat stays offered. Behind a src BFM the offer is withdrawn if reset asserts or the RTL lowers `vld` with no handshake, and then `peek()` waits for the next beat and `read()` takes that one, not the beat peeked first. On a burst channel `peek()` returns the burst's first beat, before any `readClocked()`; during a burst it returns the next beat `readClocked()` will give. Use it to look at a request before accepting it. Peeking does not signal ready: behind a src BFM the RTL keeps the beat until the model calls `read()`. The src BFM offers the RTL's held beat at the offer point, halfway through the clock's high phase, so `peek()` returns there and a `read()` made at once still raises ready for the next rising edge
 - `myPort->isActive()` / `myPort->isNotActive()` - Check whether a value is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` for multi-interface arbitration (see `rules/skills/systemc-synchronization.md` Section 1)
@@ -529,8 +532,9 @@ Request/response protocol for register and memory access. Supports single outsta
 - `myPort->request(isWrite, addr, data)` - Blocking request (write or read)
   - For writes: `data` contains write data
   - For reads: `data` receives read data on return
-  - A write is posted: it returns once the completer receives it, and any
-    `complete()` the completer issues for it is ignored.
+  - A write is posted: it returns at once, and the next `request()` blocks
+    until the completer takes this one. Any `complete()` the completer issues
+    for it is ignored.
 - `myPort->requestWithResponse(isWrite, addr, data)` - Wait for the APB response
   to a read or write and return `PSLVERR`; read data is returned through `data`.
 - `myPort->requestNonBlocking(isWrite, addr, data)` - Non-blocking request, for tee use only
@@ -578,9 +582,9 @@ void myModule::apbMaster() {
 
 ### 4.3 memory_channel - Memory Access Protocol
 
-1-cycle latency memory interface. Same API as APB but optimized for memory timing.
+1-cycle latency memory interface. The API is close to APB's, with two differences: `complete(data)` takes no `slverr` and is for reads only, and `memory_out_if` has no `requestWithResponse()`.
 
-**API:** Same as `apb_channel`
+**API:**
 - `request()` on requester side (`requestNonBlocking()` and `waitComplete()` are for tee use only)
 - `reqReceive()`, `complete()`, `isActive()`/`isNotActive()`, `setExternalEvent(event)` on completer side
 
@@ -614,8 +618,8 @@ General-purpose request/response with separate request and acknowledgement data 
 
 **API:**
 - `myPort->req(request, ack)` - Send request, wait for ack (blocking)
-- `myPort->reqNonBlocking(request)` - Send request (non-blocking)
-- `myPort->waitAck(ack)` - Wait for acknowledgement
+- `myPort->reqNonBlocking(request)` - Send request (non-blocking). For the Tandem tee only; models do not call it
+- `myPort->waitAck(ack)` - Wait for the acknowledgement of `reqNonBlocking()`. For the Tandem tee only
 
 **Example:**
 
@@ -768,19 +772,15 @@ Simple event notification with acknowledgement. No data transfer.
 
 **API:**
 - `myPort->notify()` - Send notification (blocking until ack)
-- `myPort->notifyNonBlocking()` - Send notification (non-blocking)
-- `myPort->waitAck()` - Wait for acknowledgement
+- `myPort->notifyNonBlocking()` - Send notification (non-blocking). For the Tandem tee only; models do not call it
+- `myPort->waitAck()` - Wait for the acknowledgement of `notifyNonBlocking()`. For the Tandem tee only
 
 **Example:**
 
 ```cpp
 void myModule::sendNotification() {
-    // Blocking notify
+    // Blocks until the receiver acks
     startDone->notify();
-    
-    // Non-blocking notify
-    event->notifyNonBlocking();
-    event->waitAck();  // Wait separately
 }
 ```
 
@@ -815,6 +815,9 @@ Broadcast read-only status information. Writer updates status, readers can poll.
 
 **API:**
 - `myPort->write(value)` - Update status (non-blocking). A `write()` that repeats the current value raises no event, except the first `write()`, which always does
+- `myPort->reg_write(value)` - Set the value with no event
+- `myPort->reg_write_cmd(value)` - Set the value and always raise an event. The generated register handler calls it for a firmware write of an `rw` register
+- `myPort->readNonBlocking()` - Return the current value
 
 **Example:**
 
@@ -1068,7 +1071,7 @@ void myBlock::ctrlThread(void)
 
 ### 4.14 ahb_channel - AHB-Lite
 
-AHB-Lite between one manager and one subordinate, with an address phase (`ahbAddrSt`: `haddr`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`), write data, and a response (`ahbRespSt`: `hrdata`, `hresp`). `hresp` true is ERROR. A write carries its data in the address call, since an AHB manager cannot stall its data phase. The address and the response each have a sub-channel, so a manager that sends addresses from one thread and takes responses from another overlaps the address of transfer N+1 with the data phase of transfer N. `rules/skills/systemc-interfaces.md` has a two-thread example. Behind `ahb_dst_bfm` the manager must have called `receiveResp()` for a response by the end of the time step of the sample point (one resolution step before the falling edge) that ended its data phase, a single-thread pipelined manager one delta late inside the `sendAddr()` that completed there. While the manager has a `sendAddr()` that the HDL has not yet taken, the deadline moves to the end of the time step in which the HDL takes it. Otherwise the BFM keeps the response and reports `SystemC was not waiting for a response when the HDL ended the data phase`, which fails the run. `--delay` delays the manager's `sendAddr()`, which the BFM shows on the pins as IDLE or BUSY; it never delays a response, since an AHB manager cannot stall one, so `setTimed()` on the response sub-channel is ignored with `setTimed(...) ignored: no backpressure`. Behind `ahb_src_bfm` `--delay` delays the subordinate's `sendResp()`, which the BFM shows as wait states. A reset abandons the transfers in flight. Behind `ahb_dst_bfm` the manager gets an ERROR response for the transfer in its data phase, and for one in its address phase whose `sendAddr()` has completed or that is a SEQ. If the reset ended a burst with beats left, each SEQ the manager sends after that, up to its next NONSEQ, also gets an ERROR. The manager cannot tell an abandoned call's ERROR from one the subordinate gave. A transfer whose data phase had `HREADYOUT` high at the last sample point before reset asserted gets OKAY, even though a subordinate with a synchronous reset drops it on the reset edge. Behind `ahb_src_bfm` the subordinate's call completes and the HDL gets no response for it. `SIMULATOR_INTEGRATION.md` section 9.11 has the pin behaviour.
+AHB-Lite between one manager and one subordinate, with an address phase (`ahbAddrSt`: `haddr`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`), write data, and a response (`ahbRespSt`: `hrdata`, `hresp`). `hresp` true is ERROR. A write carries its data in the address call, since an AHB manager cannot stall its data phase. The address and the response each have a sub-channel, so a manager that sends addresses from one thread and takes responses from another overlaps the address of transfer N+1 with the data phase of transfer N. `rules/skills/systemc-interfaces.md` has a two-thread example. Behind `ahb_dst_bfm` the manager must have called `receiveResp()` for a response by the end of the time step of the sample point (one resolution step before the falling edge) that ended its data phase, a single-thread pipelined manager one delta late inside the `sendAddr()` that completed there. While the manager has a `sendAddr()` that the HDL has not yet taken, the deadline moves to the end of the time step in which the HDL takes it. Otherwise the BFM keeps the response and reports `SystemC was not waiting for a response when the HDL ended the data phase`, which fails the run. Behind `ahb_dst_bfm`, `--delay` delays the manager's `sendAddr()`, which the BFM shows on the pins as IDLE or BUSY; it never delays a response, since an AHB manager cannot stall one, so `setTimed()` on the response sub-channel is ignored with `setTimed(...) ignored: no backpressure`. Between two models both sub-channels take the delay. Behind `ahb_src_bfm` `--delay` delays the subordinate's `sendResp()`, which the BFM shows as wait states. A reset abandons the transfers in flight. Behind `ahb_dst_bfm` the manager gets an ERROR response for the transfer in its data phase, and for one in its address phase whose `sendAddr()` has completed or that is a SEQ. If the reset ended a burst with beats left, each SEQ the manager sends after that, up to its next NONSEQ, also gets an ERROR. The manager cannot tell an abandoned call's ERROR from one the subordinate gave. A transfer whose data phase had `HREADYOUT` high at the last sample point before reset asserted gets OKAY, even though a subordinate with a synchronous reset drops it on the reset edge. Behind `ahb_src_bfm` the subordinate's call completes and the HDL gets no response for it. `SIMULATOR_INTEGRATION.md` section 9.11 has the pin behaviour.
 
 The interface has both HREADY and HREADYOUT. The subordinate drives HREADYOUT, and HREADY is the bus's ready that every subordinate samples. With one manager and one subordinate, the manager ties HREADY to HREADYOUT. `ahb_dst_bfm` drives HREADY from the HREADYOUT it reads, and `ahb_src_bfm` drives HREADYOUT and takes a transfer only when HREADY is high.
 
