@@ -150,7 +150,7 @@ Destination side, `rdy_vld_in`:
 | `isActive()`, `isNotActive()` | does not block | Whether a beat is offered. |
 | `get_rdy()` | does not block | True while a reader waits in `read()`. |
 | `setExternalEvent(&ev)` | does not block | Replaces the channel's own event with `ev`, so one thread can service several ports. Each write and each BFM offer notifies `ev`. |
-| `push_context(n)` | does not block | Queues the size in bytes, or the tag, of a coming burst. A reader whose writer is a BFM or a clocked writer must queue each burst before its first beat. |
+| `push_context(n)` | does not block | Queues the size in bytes, or the tag, of a coming burst, before its first beat. On `api_list_size` a model reader queues every size whatever its writer is, and the channel ignores the queue when the writer is a transactional model. On `api_list_tracker` only a reader whose writer is a BFM queues tags, see [Multicycle transfers](#multicycle-transfers). |
 | `getReadPtr()` | does not block | The data of the burst `read()` last returned. It asserts on a channel with a tracker. |
 | `getReadBufferSize()` | does not block | The size in bytes of the burst `read()` last returned, on `fixed_size` and `api_list_size`. |
 | `get_context()` | does not block | The size or tag of the burst `read()` last returned, on `api_list_size` and `api_list_tracker`. It asserts on any other channel. |
@@ -274,9 +274,9 @@ How each mode behaves:
 
 - A burst has `ceil(size / sizeof(data_t))` beats. A size that ends in a part beat still moves the whole last beat.
 - The value passed to `write()` and returned by `read()` is the burst's first beat. The rest of the burst is in the buffer.
-- On `api_list_size`, a reader whose writer is a BFM, or a model using `writeClocked()`, queues each burst's size with `push_context()` before the burst's first beat, because the pins carry no size. Without it the writer asserts `Write attempting to perform transaction without setting transaction size`.
-- On `api_list_tracker` the tag comes from the tracker field of the burst's first beat. A structure with no tracker field needs `push_context()` for each burst in the same way, and the channel asserts when the tag is missing.
-- A reader whose writer is a transactional model takes the size from the writer and queues nothing, as `mcReader` in `verif/bfmBench/model/mcLanes.h` does.
+- On `api_list_size` the pins carry no burst boundary, so a model reader queues each burst's size with `push_context()` before the burst's first beat. It queues them whatever its writer is. When the writer is a transactional model, the channel takes the size from `write()` and ignores the queue, so the reader does not ask what faces it. Without the queue a BFM writer or a `writeClocked()` writer asserts `Write attempting to perform transaction without setting transaction size`.
+- On `api_list_tracker` the tag comes from the tracker field of the burst's first beat. A structure with no tracker field needs `push_context()` for each burst, and the channel stops the run with `no tracker field in the first beat, and no push_context` when the tag is missing. The pins carry no tag, so a model reader whose writer is a BFM allocates each tag and queues it, and a model writer whose reader is a BFM frees each tag once the BFM has read it. This is the one case where a model asks whether a BFM faces it (see [Limits and known issues](#limits-and-known-issues)).
+- `mcReader` in `verif/bfmBench/model/mcLanes.h` queues every size on lane RL, and queues tags on lane RK only when a BFM faces it.
 - `getWritePtr()`, `getReadPtr()` and `getReadBufferSize()` assert on an `api_list_tracker` channel. Use the tracker's backdoor pointer for the tag.
 - A model that moves beats one at a time uses `writeClocked()` and `readClocked()`, and calls `setCycleTransaction()` on its port. Each BFM declares its own end the same way. A channel keeps its burst buffer while at least one end is transactional. When both ends are cycle-based it has no buffer, and each beat is a transaction of its own.
 - `rdy_vld_dst_bfm` reads a whole burst from the model with `readClocked()` when it starts the burst, then drives one beat per clock at the rate the RTL's `rdy` allows. The writer's `write()` therefore returns when the BFM starts the burst, before the RTL takes the first beat.
@@ -311,7 +311,7 @@ A transactional `api_list_size` writer, from `examples/nested/model/producer.cpp
         outPort->write(test, testSize); // passing in size to the write function to provide context in variable size case
 ```
 
-The matching reader, from `examples/nested/model/consumer.cppm`. It queues every size first, because its writer may be cycle-based:
+The matching reader, from `examples/nested/model/consumer.cppm`. It queues every size first. That is safe whatever the writer is, because the channel ignores the queue when the writer is transactional:
 
 ```cpp
     for( auto testSize : testSizes )
@@ -350,6 +350,7 @@ A cycle-based writer on the same kind of channel, from `examples/nested/model/pr
 - The model has no mid-run reset. `rdy_vld_dst_bfm` keeps a beat already on the pins, `vld` high, across a later reset until the HDL takes it. This departs from the reset rule R8 only for a reset after the boot reset. See the [test plan](rdy_vld_testplan.md), section "Departures".
 - A model that waits on the clock between port calls runs at one beat per two clocks. The BFM logs one notice per port and the run passes. See Q9 in the [test plan](rdy_vld_testplan.md).
 - A rdy_vld pin carries no burst boundary. RTL cannot check where a burst ends, and a burst that ends one beat late leaves the RTL stream correct. Only model receivers catch it. See "Multicycle lanes" in the [test plan](rdy_vld_testplan.md).
+- On `api_list_tracker` a model has to know whether a BFM faces it. A reader facing a BFM writer allocates and queues each tag, and a writer facing a BFM reader frees each tag after the BFM reads it. Queuing tags whatever the writer is would leak them, because a model writer allocates its own. See "Multicycle lanes" in the [test plan](rdy_vld_testplan.md) and `document/source/modules/ROOT/pages/trackersAndInterfaces.adoc`.
 - A src BFM hands a burst to the model only after its last beat, which delays a model relay's output and turns off the exact-clock checks in the multicycle T5 rows. See "Multicycle lanes" in the [test plan](rdy_vld_testplan.md).
 - A beat whose `vld` or `data` comes through a combinational path from an input of the same clock, or from another clock, is offered at the next clock's offer point instead, and that timing may differ by simulator. The data and order do not change. See [SYSTEMC_API_USER_REFERENCE.md](../../SYSTEMC_API_USER_REFERENCE.md) section 4.1, "BFM Side".
 - The UVM `random` row does not run in `both`. The bench's model relay holds one beat per lane and its RTL relay two, so paired mode raises `A2C_MODEL_THROTTLE`. See the [test plan](rdy_vld_testplan.md), section "Departures".

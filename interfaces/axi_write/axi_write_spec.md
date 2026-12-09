@@ -211,7 +211,7 @@ Subordinate side, `axi_write_in`:
 | `getReceiveDataPtr()`, `getReceiveBeatCount()` | | After `receiveData()` on a multicycle channel, the burst's beats and their count |
 | `sendResp(b)` | the manager's side takes it | |
 | `setCycleTransaction(PORTTYPE_IN)`, `receiveDataCycle(d)`, `sendRespCycle(b)` | the beat or response moves | Per-beat calls |
-| `push_burst(beats)` | does not block | A model never needs it: the channel queues the counts itself ([Multicycle transfers](#multicycle-transfers)) |
+| `push_burst(beats)` | does not block | A model never needs it: the channel queues the counts itself ([Multicycle transfers](#multicycle-transfers)). A call still queues a count, so against a per-beat sender each count is queued twice. Remove the call |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | Reflect the AW sub-channel |
 
 Set `wid` and `wlast` on every beat a manager sends. A channel without `multiCycleMode` counts each `sendData()` or `receiveData()` as one whole burst, so a multi-beat burst on such a channel uses the per-beat calls at both ends, as `verif/bfmBench/model/axiLanes.h` does.

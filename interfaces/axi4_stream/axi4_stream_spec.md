@@ -147,7 +147,6 @@ Source side, `axi4_stream_out`:
 | :--- | :--- | :--- |
 | `sendInfo(info)` | the sink's side takes it | One beat on a channel without `multiCycleMode`. One burst on `fixed_size` |
 | `getWritePtr()`, `sendInfo(first, context)` | the sink's side takes the burst | `api_list_size`: `context` is the burst's beat count. `api_list_tracker`: `context` is the tag that holds the burst |
-| `getSendBufferCapacity()` | | Beats the burst buffer holds |
 | `setCycleTransaction(PORTTYPE_OUT)`, `sendInfoCycle(info)` | the beat is taken | Per-beat sends on a multicycle channel |
 
 Sink side, `axi4_stream_in`:
@@ -156,8 +155,8 @@ Sink side, `axi4_stream_in`:
 | :--- | :--- | :--- |
 | `receiveInfo(info)` | a beat, or on a multicycle channel a burst, arrives | On a multicycle channel `info` is the burst's first beat |
 | `getReadPtr()`, `getReceiveBeatCount()` | | After `receiveInfo()` on a multicycle channel, the burst's beats and their count |
-| `push_context(context)` | does not block | A burst's beat count or tag, queued before the burst. Needed when the source is a BFM |
-| `setCycleTransaction(PORTTYPE_IN)`, `receiveInfoCycle(info)` | the next beat | Per-beat reads. On a multicycle channel it sets `tlast` on the burst's last beat |
+| `push_context(context)` | does not block | `api_list_tracker`: the tag of a burst from a per-beat source such as `axi4_stream_src_bfm`, queued before the burst. On `api_list_size` no sink queues counts, because `tlast` ends each burst |
+| `setCycleTransaction(PORTTYPE_IN)`, `receiveInfoCycle(info)` | the next beat | Per-beat reads. On a multicycle channel the channel checks the writer's `tlast` on each beat and stops the run when it is not high on the last beat and low on the others |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | A beat is pending; [`systemc-synchronization`](../../rules/skills/systemc-synchronization.md) gives the pattern |
 
 A multicycle source, from `examples/axi4sDemo/model/axi4s_m_drv.cppm`. It fills one frame in the burst buffer and sends it as one packet:
@@ -171,15 +170,9 @@ for (int i = 0; i < frame_beats; i++) {
 axis4_t1->sendInfo(frame[0], frame_beats);
 ```
 
-A multicycle sink, from `examples/axi4sDemo/model/axi4s_s_drv.cppm`. Facing a BFM it queues each frame's size ahead:
+A multicycle sink, from `examples/axi4sDemo/model/axi4s_s_drv.cppm`. It queues no sizes, because facing RTL the `tlast` beat ends each burst:
 
 ```cpp
-const bool facesBfm = bfmClocks::of(axis4_t2.get_interface()) != nullptr;
-...
-while (facesBfm && pushed < frames && pushed <= num_frames) {
-    axis4_t2->push_context(frame_beats);
-    pushed++;
-}
 t2_info_t first;
 axis4_t2->receiveInfo(first);
 const uint32_t beats = axis4_t2->getReceiveBeatCount();
@@ -272,10 +265,10 @@ Rules:
 
 - `maxTransferSize` counts beats. The channel sizes its burst buffer as `maxTransferSize` times the size of one `axi4StreamInfoSt`.
 - `fixed_size`: every burst has `maxTransferSize` beats. The source fills `getWritePtr()` and calls `sendInfo(first)`.
-- `api_list_size`: the source fills `getWritePtr()` and calls `sendInfo(first, beats)`. A sink facing `axi4_stream_src_bfm` queues each burst's beat count with `push_context()` ahead of the burst, because the pins carry no count.
-- `api_list_tracker`: the burst sits in a tag of the tracker that `trackerType:` names. The source sends `sendInfo(first, tag)`, and a sink facing a BFM queues the tag with `push_context()`.
-- `axi4_stream_dst_bfm` reads a burst when its first beat goes on the pins and drives `tlast` from the burst boundary: high on the last beat, low on every other, whatever the model's `tlast` field holds.
-- `axi4_stream_src_bfm` checks `tlast` against the burst the model sink expects. `tlast` high on a middle beat, or low on the last beat, fails the run with `HDL drove TLAST off the end of a burst`.
+- `api_list_size`: the source fills `getWritePtr()` and calls `sendInfo(first, beats)`. A per-beat source, `axi4_stream_src_bfm` or a model calling `sendInfoCycle()`, ends each burst with its `tlast` beat, and the channel sizes the burst from the beats up to it. No sink queues counts. A packet that runs past `maxTransferSize` beats with no `tlast` stops the run.
+- `api_list_tracker`: the burst sits in a tag of the tracker that `trackerType:` names. The source sends `sendInfo(first, tag)`. The pins carry no tag, so a sink facing `axi4_stream_src_bfm` allocates each tag and queues it with `push_context()` ahead of the burst. Lane SK in `verif/bfmBench/model/mcLanes.h` does this.
+- `axi4_stream_dst_bfm` reads a burst when its first beat goes on the pins and drives the model's `tlast`. The channel checks it and does not rewrite it: `tlast` high on a middle beat, or low on the last beat, stops the run with `the writer set TLAST`.
+- On `fixed_size` and `api_list_tracker`, `axi4_stream_src_bfm` checks the HDL's `tlast` against the burst's end. `tlast` high on a middle beat, or low on the last beat, fails the run with `HDL drove TLAST off the end of a burst`. On `fixed_size` the BFM passes the beat on with the `tlast` its burst position gives, so the BFM's check is the only one that reports the fault.
 - The channel keeps its burst buffer while one end is transactional. Each BFM declares its own side per beat.
 
 On a channel without `multiCycleMode`, `tlast` is a bit of each beat. The BFMs pass it through and build no packets.
@@ -295,7 +288,7 @@ The multicycle bench lanes SF, SL and SK in [the test plan's Multicycle lanes](a
 
 - `maxTransferSize` counts beats here, while `config/schema.yaml` describes it in bytes. The channel's multicycle constructor multiplies it by the size of one beat (`axi4_stream_channel.h`). The UVM agent has no `max_transfer_bytes`, so the value does not reach the UVM bench.
 - `tdata_t` must be a whole number of bytes. A width that is not a multiple of 8 fails to compile (`static_assert` in `axi4_stream_channel.h`).
-- `push_context()` queues at most 2,048 contexts ahead of the bursts that use them (`common/systemc/multiCycleBase.h`, `push_context`).
+- On `api_list_tracker`, `push_context()` queues at most 2,048 tags ahead of the bursts that use them, and stops the run past that (`common/systemc/multiCycleBase.h`, `push_context`).
 - On a channel without `multiCycleMode` the BFMs do not check `tlast`. A packet is only a run of beats that ends with `tlast` high ([test plan, Departures from the proposal](axi4_stream_testplan.md#departures-from-the-proposal)).
 - The bench has no `random` UVM row in `both`, because its model relay holds one beat per lane and the RTL relay two, and the run raises `A2C_MODEL_THROTTLE` ([test plan, Departures from the proposal](axi4_stream_testplan.md#departures-from-the-proposal)).
 - The bench builds no second-clock rows and no S4 lane-check rows for this type ([test plan, Departures from the proposal](axi4_stream_testplan.md#departures-from-the-proposal)).

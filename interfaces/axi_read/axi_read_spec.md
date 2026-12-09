@@ -197,7 +197,7 @@ Manager side, `axi_read_out`:
 | `receiveData(r)` | the next R arrives | On a channel without `multiCycleMode` one call is one beat, and the channel treats it as a whole burst. On a multicycle channel one call is one burst, and `r` is its first beat |
 | `getReadPtr()` | | After `receiveData()` on a multicycle channel, the burst's beats |
 | `getReceiveBeatCount()` | | After `receiveData()` on a multicycle channel, the beats in the burst |
-| `push_burst(beats)` | does not block | Before `sendAddr()` on an `api_list_size` channel whose R comes from a BFM: the burst's beat count. The channel stops the run past 2,048 counts queued |
+| `push_burst(beats)` | does not block | A model never needs it: `sendAddr()` queues each burst's count where the channel needs one ([Multicycle transfers](#multicycle-transfers)). Kept for models written before |
 | `setCycleTransaction(PORTTYPE_OUT)`, `receiveDataCycle(r)` | the next R beat | Per-beat reads. The channel checks each beat's `rlast` against `arlen` and stops the run with `last set incorrectly` |
 
 Subordinate side, `axi_read_in`:
@@ -213,11 +213,10 @@ Subordinate side, `axi_read_in`:
 
 Set `rid` and `rlast` on every beat a subordinate sends. A channel without `multiCycleMode` counts each `sendData()` or `receiveData()` as one whole burst, so a multi-beat burst on such a channel uses the per-beat calls at both ends, as `verif/bfmBench/model/axiLanes.h` does.
 
-A multicycle manager, from `examples/axiDemo/model/producer.cppm`:
+A multicycle manager, from `examples/axiDemo/model/producer.cppm` without its `push_burst(256)` line. That call predates `sendAddr()` queueing the count, and a new model leaves it out:
 
 ```cpp
 axiReadRespSt<axiDataSt> data;
-axiRd0->push_burst(256);
 axiRd0->sendAddr(addr);
 axiRd0->receiveData(data);
 axiReadRespSt<axiDataSt> *buff = reinterpret_cast<axiReadRespSt<axiDataSt> *>(axiRd0->getReadPtr());
@@ -244,8 +243,8 @@ sequenceDiagram
     participant C as axi_read channel
     participant B as axi_read_dst_bfm
     participant P as Pins
-    M->>C: push_burst
     M->>C: sendAddr
+    Note over C: queues arlen + 1 as the burst's beat count
     C->>B: offered AR
     B->>P: arvalid high
     P->>B: arready high at sample point
@@ -343,7 +342,7 @@ Rules:
 - `maxTransferSize` counts beats. The channel sizes its burst buffer as `maxTransferSize` times the size of one `axiReadRespSt`.
 - `fixed_size`: every burst has `maxTransferSize` beats. The subordinate fills `getWritePtr()` and calls `sendData(first)`.
 - `api_list_size`: bursts vary in length. The subordinate fills `getWritePtr()` and calls `sendData(first, beats)`. The manager calls `receiveData(first)`, then reads `getReadPtr()` and `getReceiveBeatCount()`.
-- A manager whose R comes from `axi_read_dst_bfm` calls `push_burst(arlen + 1)` before each `sendAddr()` on `api_list_size`, because the R pins carry no beat count. The bench's AXI lanes in `verif/bfmBench/model/mcLanes.h` do this, as does `examples/axiDemo`.
+- The R pins carry no beat count. When the R sender is per beat and the manager is transactional, `sendAddr()` queues `arlen + 1` as the burst's count, so a manager does the same thing whatever faces it. A per-beat sender is `axi_read_dst_bfm` or a model with `setCycleTransaction(PORTTYPE_IN)`. The counts form a queue in AR order, so R bursts from a per-beat sender must come back in AR order. `push_burst()` then queues nothing. Where the subordinate is a transactional model, the channel takes the size from `sendData(first, beats)` and no count is used. The bench's AXI lanes in `verif/bfmBench/model/mcLanes.h` call only `sendAddr()`.
 - `axi_read_src_bfm` reads a burst from the channel when its first beat goes on the pins, then drives its beats. `rlast` on the pins is the model's, and the channel stops the run with `last set incorrectly` when it does not close the burst.
 - The channel keeps its burst buffer while one end is transactional. A model end that calls `setCycleTransaction()` declares its own side per beat, and each BFM declares its own side.
 
@@ -362,7 +361,7 @@ The multicycle bench lanes AF and AL in [the test plan's Multicycle lanes](axi_r
 
 - On a multicycle port of a `hasUvm` block the one `maxTransferSize` value is read in two units. The channel counts beats, and the generated UVM env sets it as `max_transfer_bytes` in bytes (`templates/systemVerilog/uvmPkg.py`, `max_transfer_bytes`).
 - `IDW`, the ID width, is at most 16. The channel keeps vectors of 2^`IDW` entries and stops compilation with a `static_assert` above that (`axi_read_channel.h`).
-- `push_burst()` queues at most 2,048 counts ahead of the bursts that use them (`common/systemc/multiCycleBase.h`, `push_context`).
+- The channel queues at most 2,048 burst counts ahead of the bursts that use them, from `sendAddr()` or `push_burst()`, and stops the run past that (`common/systemc/multiCycleBase.h`, `push_context`).
 - Neither BFM checks the burst rules of protocol rule 6, or valid in reset. The UVM monitor checks the burst rules ([test plan, Departures from the proposal](axi_read_testplan.md#departures-from-the-proposal), "R8 has no BFM check").
 - The UVM rows run on Xcelium only. VCS failed in the common elaboration of `axiReadRelay`'s model snapshot, with the cause not found ([test plan, UVM rows](axi_read_testplan.md#uvm-rows)).
 - The bench has no `random` UVM row in `both`, because its model relay is shallower than its RTL relay and the run raises `A2C_MODEL_THROTTLE` ([test plan, Departures from the proposal](axi_read_testplan.md#departures-from-the-proposal)).
