@@ -758,6 +758,12 @@ python3 test_apb_reset_probe.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: ahb BFMs abandon a transfer a reset cuts and take the next afresh"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: apb src BFM drives PREADY in the clock the model answers"
 echo "------------------------------------------------------------------------"
 python3 test_apb_src_bfm_answer_point.py || FAILED=1

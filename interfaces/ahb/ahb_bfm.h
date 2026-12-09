@@ -80,6 +80,17 @@ public:
     // still gives zero wait states. hreadyout falls one time-resolution step after the edge
     // unless the model has answered by then, and rises as the model answers
     // while the clock is high, or one step after the next rising edge.
+    //
+    // A reset abandons the transfer the BFM is serving. A model call in
+    // progress completes, and the BFM gives the HDL no response for it. A
+    // write whose HWDATA the reset reaches first never goes to the model. From
+    // one step after each rising edge in reset the BFM drives HREADYOUT high
+    // and HRESP and HRDATA zero, the zero-wait OKAY an IDLE gets, since a
+    // manager in reset drives IDLE, and it releases a lock the HDL held. Out
+    // of reset IDLE and BUSY keep that zero-wait OKAY while the abandoned call
+    // runs. The BFM takes the first transfer the HDL raises at its edge, and
+    // wait states hold its data phase until the abandoned call returns. It
+    // then goes to the model.
     void bfm_driver_thread() {
         const sc_time step = sc_get_time_resolution();
         hdl_if_p->hreadyout = true;
@@ -95,7 +106,7 @@ public:
                                (htrans == AHBTRANS_NONSEQ || htrans == AHBTRANS_SEQ);
             const bool hmastlock = hdl_if_p->hmastlock;
             // hreadyout is high at every edge this loop starts on.
-            if (m_locked && !hmastlock) {
+            if (m_locked && (!hmastlock || !rst_n)) {
                 if_p->hmastUnlock();
                 m_locked = false;
             }
@@ -103,6 +114,8 @@ public:
                 if_p->hmastLock();
                 m_locked = true;
             }
+            // The abandoned call of a reset still runs.
+            const bool behind = taken && m_complete.busy_;
             if (taken) {
                 m_addr.haddr.sc_unpack(hdl_if_p->haddr);
                 m_addr.htrans = htrans;
@@ -110,7 +123,7 @@ public:
                 m_addr.hsize = (_ahbSizeT) hdl_if_p->hsize.read().to_uint();
                 m_addr.hburst = (_ahbBurstT) hdl_if_p->hburst.read().to_uint();
                 m_addr.hprot = (_ahbProtT) hdl_if_p->hprot.read().to_uint();
-                if (!m_addr.hwrite) {
+                if (!m_addr.hwrite && !behind) {
                     m_complete.start();
                 }
             }
@@ -118,6 +131,9 @@ public:
             hdl_if_p->hresp = false;
             hdl_if_p->hrdata = VL_DATA_T(0);
             if (taken) {
+                if (behind && !waitAbandoned()) {
+                    continue;
+                }
                 serve();
             } else {
                 wait(clk.posedge_event());
@@ -128,7 +144,10 @@ public:
 
     void request_monitor() {
         m_clock.rose();
-        if (rst_n && m_held.inCall_ && sc_time_stamp() > m_held.takeTime_) {
+        if (!rst_n) {
+            m_held.reset();
+            m_abandonEdge.notify(sc_get_time_resolution());
+        } else if (m_held.inCall_ && sc_time_stamp() > m_held.takeTime_) {
             pinsT now = pins();
             adopt(now);
             m_held.monitor(true, now);
@@ -141,6 +160,34 @@ public:
 
 private:
 
+    // The transfer is abandoned when an edge in reset has passed since the
+    // BFM took it, or reset is asserted now.
+    bool abandoned() const { return m_held.abandoned_ || !rst_n; }
+
+    // Returns at a rising edge with hreadyout high and reset released, where
+    // the driver takes the next transfer afresh. In reset the idle outputs go
+    // on the pins at once, so no edge in reset sees the abandoned response.
+    // A model call may still run there.
+    void leaveAbandoned() {
+        if (m_locked) {
+            if_p->hmastUnlock();
+            m_locked = false;
+        }
+        if (rst_n) {
+            m_clock.waitDrivePoint(clk);
+        } else {
+            m_clock.leaveRise(clk);
+            m_clock.driving();
+        }
+        hdl_if_p->hreadyout = true;
+        hdl_if_p->hresp = false;
+        hdl_if_p->hrdata = VL_DATA_T(0);
+        do {
+            wait(clk.posedge_event());
+            m_clock.rose();
+        } while (!rst_n);
+    }
+
     // One time-resolution step after the edge that took m_addr, up to the edge
     // that ends its data phase.
     void serve() {
@@ -150,6 +197,10 @@ private:
             // Until a high phase has been measured there is no sample point,
             // and hwdata is read here.
             m_clock.waitLastSamplePointInClock(clk);
+            if (!rst_n) {
+                leaveAbandoned();
+                return;
+            }
             m_held.take({false, VL_ADDR_T(0), 0, hdl_if_p->hwdata.read()});
             m_wdata.sc_unpack(hdl_if_p->hwdata);
             m_complete.start();
@@ -161,8 +212,20 @@ private:
             }
         }
         m_held.inCall_ = true;
-        m_complete.waitDone();
+        while (m_complete.busy_) {
+            wait(m_complete.done_ | m_abandonEdge);
+            if (m_complete.busy_) {
+                // An edge in reset: the call runs on without the driver.
+                m_held.inCall_ = false;
+                leaveAbandoned();
+                return;
+            }
+        }
         m_held.inCall_ = false;
+        if (abandoned()) {
+            leaveAbandoned();
+            return;
+        }
         // An answer while the clock is high goes on the pins at once, one step
         // after the edge in a rising edge's timestep. One made while it is low,
         // or in the timestep of a falling edge that is still to come, goes on
@@ -173,6 +236,10 @@ private:
         } else {
             m_edge.leaveRise();
         }
+        if (!rst_n) {
+            leaveAbandoned();
+            return;
+        }
         if (!m_addr.hwrite) {
             hdl_if_p->hrdata = VL_DATA_T(m_resp.hrdata.sc_pack());
         }
@@ -182,11 +249,36 @@ private:
             hdl_if_p->hreadyout = false;
             m_clock.driving();
             waitEdge(false);
+            if (!rst_n) {
+                leaveAbandoned();
+                return;
+            }
             wait(sc_get_time_resolution());
         }
         hdl_if_p->hreadyout = true;
         m_clock.driving();
         waitEdge(m_resp.hresp);
+    }
+
+    // One step after the edge that took m_addr while the abandoned call of a
+    // reset still runs: wait states hold the data phase until the call
+    // returns, and a read then goes to the model. Returns false if a rising
+    // edge in reset comes first; the transfer never reaches the model, and the
+    // driver returns at a rising edge out of reset as leaveAbandoned() does.
+    bool waitAbandoned() {
+        hdl_if_p->hreadyout = false;
+        m_clock.driving();
+        while (m_complete.busy_) {
+            wait(m_complete.done_ | m_abandonEdge);
+            if (m_complete.busy_) {
+                leaveAbandoned();
+                return false;
+            }
+        }
+        if (!m_addr.hwrite) {
+            m_complete.start();
+        }
+        return true;
     }
 
     // The channel's timed delay runs here, so the driver keeps hreadyout low
@@ -246,6 +338,7 @@ private:
     bfmSameClockAnswer m_clock;
     bfmHeldRequest<pinsT> m_held;
     bfmCompleter m_complete;
+    sc_event m_abandonEdge; // one step after each rising edge in reset
 
 };
 
@@ -334,6 +427,14 @@ public:
     // before, whose response the BFM reads at the same sample point. --delay
     // on sendAddr() shows on the pins as IDLE or BUSY, the stalls AHB lets a
     // manager make.
+    //
+    // A rising edge in reset abandons the transfer in its data phase, and the
+    // one in its address phase if the model's sendAddr() has completed or it
+    // is a SEQ. The model gets an ERROR response for each, and, if the burst
+    // has beats left, for every SEQ it sends after them, up to its next
+    // NONSEQ. The BFM drives IDLE with hsel and HMASTLOCK low until the first
+    // rising edge out of reset, and drives the next NONSEQ one step after that
+    // edge.
     void bfm_driver_thread() {
         driveAddr();
         hdl_if_p->hwdata = VL_DATA_T(0);
@@ -343,6 +444,10 @@ public:
         auto ready = [this] { return hdl_if_p->hreadyout.read(); };
         while (true) {
             // Every pass but a waitIdle() drive point starts at a rising edge.
+            if (!rst_n) {
+                resetAbandon();
+                continue;
+            }
             m_edge.leaveRise();
             if (!m_ap) {
                 takeOffered();
@@ -354,8 +459,12 @@ public:
                 waitIdle();
                 continue;
             }
-            const bool certain = waitReady();
-            resetCheck();
+            const readyAt at = waitReady();
+            if (at == READY_IN_RESET) {
+                resetAbandon();
+                continue;
+            }
+            const bool certain = at == READY_SAMPLED;
             const bool ended = m_dp.has_value();
             if (ended) {
                 pendingResp r;
@@ -364,8 +473,9 @@ public:
                     r.resp.hrdata.sc_unpack(hdl_if_p->hrdata);
                 }
                 r.endedAt = sc_time_stamp();
-                Q_ASSERT_CTX(m_resp.empty() || m_unwaited.count_ != 0, name(),
-                             "ahb_dst_bfm holds a second response with no unwaited-response break");
+                Q_ASSERT_CTX(std::none_of(m_resp.begin(), m_resp.end(), [](const pendingResp &p) { return !p.abandoned; }) ||
+                                 m_unwaited.count_ != 0,
+                             name(), "ahb_dst_bfm holds a second response with no unwaited-response break");
                 m_resp.push_back(r);
                 m_respAdded.notify();
                 m_readChanged.sample(readPins());
@@ -386,16 +496,20 @@ public:
                         m_readChanged.check(&m_clock, readPins());
                     }
                 } else {
-                    do {
+                    while (rst_n && !ready()) {
                         wait(clk.posedge_event());
                         m_clock.rose();
                         lockEdge();
-                    } while (!ready());
+                    }
                 }
-                resetCheck();
             }
             m_dp = m_ap;
             m_ap.reset();
+            // An edge in reset did not take the address phase whose
+            // sendAddr() completed at the sample point before it.
+            if (!rst_n) {
+                resetAbandon();
+            }
         }
     }
 
@@ -415,13 +529,16 @@ public:
             // sendAddr() outstanding: a single-thread pipelined manager under
             // --delay reaches receiveResp() only once the HDL takes its next
             // address, as an RTL manager holds the read data in a register
-            // through the IDLE cycles before it.
-            while (!waiting() && m_chnl->addrEntered() != m_chnl->addrTaken() &&
-                   m_chnl->addrTakenTime() != sc_time_stamp()) {
-                wait(m_chnl->addrTakenEvent() | m_chnl->respEnteredEvent());
-            }
-            if (!waitInTimeStep(m_chnl->respEnteredEvent(), waiting)) {
-                m_unwaited.fail(m_resp.front().endedAt);
+            // through the IDLE cycles before it. A response for a transfer a
+            // reset abandoned has no deadline.
+            if (!m_resp.front().abandoned) {
+                while (!waiting() && m_chnl->addrEntered() != m_chnl->addrTaken() &&
+                       m_chnl->addrTakenTime() != sc_time_stamp()) {
+                    wait(m_chnl->addrTakenEvent() | m_chnl->respEnteredEvent());
+                }
+                if (!waitInTimeStep(m_chnl->respEnteredEvent(), waiting)) {
+                    m_unwaited.fail(m_resp.front().endedAt);
+                }
             }
             if_p->sendResp(m_resp.front().resp);
             m_resp.pop_front();
@@ -448,7 +565,9 @@ private:
     struct pendingResp {
         ahbRespSt<DATA_T> resp;
         sc_time endedAt;
+        bool abandoned = false;
     };
+    enum readyAt { READY_SAMPLED, READY_AT_EDGE, READY_IN_RESET };
 
     // True once ready() holds in this time step, in any delta. A single-thread
     // pipelined manager without --delay is one delta late, inside the
@@ -465,8 +584,74 @@ private:
         return true;
     }
 
-    void resetCheck() {
-        Q_ASSERT(rst_n || (!m_ap && !m_dp), "ahb reset during a transfer is not supported");
+    // At a rising edge in reset. Abandons the transfer in its data phase, and
+    // the one in its address phase if it is a SEQ; a NONSEQ stays offered and
+    // goes on the pins after the reset. Drives IDLE to the first rising edge
+    // out of reset, where it returns.
+    void resetAbandon() {
+        if (m_dp) {
+            abandon();
+            m_dp.reset();
+        }
+        if (m_ap && m_ap->addr.htrans == AHBTRANS_SEQ) {
+            receiveAbandoned();
+        }
+        m_ap.reset();
+        if (m_beats_left != 0) {
+            m_abandonSeq = true;
+        }
+        m_beats_left = 0;
+        m_edge.leaveRise();
+        hdl_if_p->hsel = false;
+        hdl_if_p->haddr = VL_ADDR_T(0);
+        hdl_if_p->htrans = AHBTRANS_IDLE;
+        hdl_if_p->hwrite = false;
+        hdl_if_p->hsize = 0;
+        hdl_if_p->hburst = 0;
+        hdl_if_p->hprot = 0;
+        hdl_if_p->hmastlock = false;
+        hdl_if_p->hwdata = VL_DATA_T(0);
+        m_drivenLock = false;
+        m_clock.driving();
+        do {
+            dropAbandoned();
+            wait(clk.posedge_event());
+            m_clock.rose();
+            lockEdge();
+        } while (!rst_n);
+    }
+
+    // An ERROR response for a transfer a reset abandoned, in order behind the
+    // responses the HDL gave.
+    void abandon() {
+        pendingResp r;
+        r.resp.hresp = true;
+        r.endedAt = sc_time_stamp();
+        r.abandoned = true;
+        m_resp.push_back(r);
+        m_respAdded.notify();
+    }
+
+    // Completes the model's sendAddr() of the offered transfer and abandons it.
+    void receiveAbandoned() {
+        ahbAddrSt<ADDR_T> addr;
+        DATA_T wdata;
+        if_p->receiveAddr(addr, wdata);
+        abandon();
+    }
+
+    // The SEQ beats the model offers after an abandoned transfer belong to a
+    // burst the reset ended, so each is abandoned in turn; a NONSEQ starts
+    // afresh.
+    void dropAbandoned() {
+        transfer t;
+        while (m_abandonSeq && m_chnl->offered(t.addr, t.wdata, t.hmastlock)) {
+            if (t.addr.htrans != AHBTRANS_SEQ) {
+                m_abandonSeq = false;
+                return;
+            }
+            receiveAbandoned();
+        }
     }
 
     std::pair<VL_DATA_T, bool> readPins() const {
@@ -474,6 +659,7 @@ private:
     }
 
     void takeOffered() {
+        dropAbandoned();
         transfer t;
         if (m_chnl->offered(t.addr, t.wdata, t.hmastlock) && !unlockFirst(t)) {
             m_ap = t;
@@ -504,10 +690,17 @@ private:
     }
 
     // With nothing in an address or data phase. Returns at the drive point for
-    // a transfer to drive, or at the rising edge after a release, so the IDLE
-    // cycles from that edge on drop HMASTLOCK.
+    // a transfer to drive, at the rising edge after a release, so the IDLE
+    // cycles from that edge on drop HMASTLOCK, or at the first rising edge
+    // after reset asserts.
     void waitIdle() {
         while (true) {
+            if (!rst_n) {
+                wait(clk.posedge_event());
+                m_clock.rose();
+                lockEdge();
+                return;
+            }
             transfer t;
             const bool has = m_chnl->offered(t.addr, t.wdata, t.hmastlock);
             if (has && !unlockFirst(t)) {
@@ -526,7 +719,7 @@ private:
                 }
                 continue;
             }
-            wait(m_offer | m_chnl->hmastUnlockEvent());
+            wait(m_offer | m_chnl->hmastUnlockEvent() | rst_n.negedge_event());
         }
     }
 
@@ -548,10 +741,11 @@ private:
     }
 
     // From a point in a clock's high phase to the transfer of what the pins
-    // carry: true at a sample point with hreadyout high, false at a rising edge
-    // with hreadyout high that no sample point foresaw. A transfer the model
+    // carry: READY_SAMPLED at a sample point with hreadyout high,
+    // READY_AT_EDGE at a rising edge with hreadyout high that no sample point
+    // foresaw, READY_IN_RESET at a rising edge in reset. A transfer the model
     // offers by the sample point goes on an IDLE or BUSY address phase at once.
-    bool waitReady() {
+    readyAt waitReady() {
         while (true) {
             if (clk.read() && m_clock.measured()) {
                 const sc_time at = m_clock.lastSamplePoint();
@@ -564,16 +758,18 @@ private:
                     }
                 }
             }
-            if (m_clock.waitLastSamplePointInClock(clk) && hdl_if_p->hreadyout) {
+            if (m_clock.waitLastSamplePointInClock(clk) && hdl_if_p->hreadyout && rst_n) {
                 m_sampled = sc_time_stamp();
-                return true;
+                return READY_SAMPLED;
             }
             wait(clk.posedge_event());
             m_clock.rose();
             lockEdge();
-            resetCheck();
+            if (!rst_n) {
+                return READY_IN_RESET;
+            }
             if (hdl_if_p->hreadyout) {
-                return false;
+                return READY_AT_EDGE;
             }
             if (!m_ap) {
                 takeOffered();
@@ -685,6 +881,7 @@ private:
     std::deque<pendingResp> m_resp;
     sc_event m_respAdded;
     uint64_t m_respSent = 0;
+    bool m_abandonSeq = false; // a reset ended a burst whose SEQ beats the model may still send
 
     // The burst of the last transfer driven.
     ahbAddrSt<ADDR_T> m_burst;   // its control signals

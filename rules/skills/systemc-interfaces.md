@@ -158,7 +158,7 @@ void blk::subThread(void)
 }
 ```
 
-`ahb` has no Python socket. `ahb_dst_bfm`, which drives an RTL subordinate, does not support reset after start-up and asserts if `rst_n` is low at a clock edge while a transfer is in its address or data phase.
+`ahb` has no Python socket. A reset abandons the transfers in flight. Behind `ahb_dst_bfm` the model manager gets an ERROR response for each one, and for each SEQ of the burst the reset ended that it sends up to its next NONSEQ. The manager cannot tell that ERROR from one the subordinate gave. A transfer whose `HREADYOUT` was high at the last sample point before reset asserted gets OKAY, even though a subordinate with a synchronous reset drops it.
 
 Interfaces outside this table come from A2C Pro (`builder/pro/interfaces/`) or the user. Read their channel header for the calls.
 
