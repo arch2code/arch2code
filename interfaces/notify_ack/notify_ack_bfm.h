@@ -69,6 +69,7 @@ public:
             if (m_held.abandoned_ || !rst_n) {
                 continue;
             }
+            m_clock.driving();
             hdl_if_p->ack = true;
             wait(clk.posedge_event());
             if (rst_n) {
@@ -141,6 +142,7 @@ public:
             if_p->waitNotify();
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
             hdl_if_p->notify = true;
             sc_time sampled;
             const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);

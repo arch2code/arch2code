@@ -94,6 +94,7 @@ public:
                 wait(clk.posedge_event());
                 continue;
             }
+            m_clock.driving();
             hdl_if_p->pready = true;
             hdl_if_p->pslverr = slverr;
             if( !is_write ) {
@@ -202,6 +203,7 @@ public:
             }
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
             hdl_if_p->psel = true;
             hdl_if_p->paddr = m_addr.sc_pack();
             if ( m_isWrite ) {

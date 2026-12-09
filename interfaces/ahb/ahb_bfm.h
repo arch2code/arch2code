@@ -177,8 +177,8 @@ private:
             m_clock.waitDrivePoint(clk);
         } else {
             m_clock.leaveRise(clk);
-            m_clock.driving();
         }
+        m_clock.driving();
         hdl_if_p->hreadyout = true;
         hdl_if_p->hresp = false;
         hdl_if_p->hrdata = VL_DATA_T(0);

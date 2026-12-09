@@ -208,6 +208,7 @@ public:
                 continue;
             }
             m_clock.waitDrivePoint(clk);
+            m_clock.driving();
             hdl_if_p->bvalid = 1;
             hdl_if_p->bid = b_data.bid;
             hdl_if_p->bresp = b_data.bresp;
@@ -327,6 +328,7 @@ public:
             }
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
             hdl_if_p->awvalid = 1;
             hdl_if_p->awid = aw_data.awid;
             hdl_if_p->awaddr = aw_data.awaddr.sc_pack();
@@ -371,6 +373,7 @@ public:
             }
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
             hdl_if_p->wvalid = 1;
             hdl_if_p->wid = w_data.wid;
             hdl_if_p->wdata = w_data.wdata.sc_pack();

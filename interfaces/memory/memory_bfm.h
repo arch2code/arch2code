@@ -302,6 +302,7 @@ public:
                 waitOrder(stamp, is_write, addr);
             }
             m_clock.waitDrivePoint(clk);
+            m_clock.driving();
             hdl_if_p->enable = true;
             hdl_if_p->addr = addr.sc_pack();
             if (is_write) {

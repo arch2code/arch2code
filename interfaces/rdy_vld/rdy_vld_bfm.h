@@ -183,6 +183,7 @@ public:
                 if_p->readClocked(data);
                 m_clock.waitDrivePoint(clk);
                 bfmDriveOutOfReset(m_clock, clk, rst_n);
+                m_clock.driving();
                 hdl_if_p->vld = 1;
                 hdl_if_p->data = data.sc_pack();
                 do {
@@ -197,6 +198,7 @@ public:
             }
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
             hdl_if_p->vld = 1;
             hdl_if_p->data = data.sc_pack();
             const sc_time writeTime = m_chnl->writeEnteredTime();

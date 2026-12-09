@@ -73,6 +73,7 @@ public:
             if (m_held.abandoned_ || !rst_n) {
                 continue;
             }
+            m_clock.driving();
             hdl_if_p->ack = true;
             hdl_if_p->rdata = rdata.sc_pack();
             wait(clk.posedge_event());
@@ -147,6 +148,7 @@ public:
             if_p->reqReceive(data);
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
             hdl_if_p->req = true;
             hdl_if_p->data = data.sc_pack();
             sc_time sampled;

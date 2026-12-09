@@ -842,6 +842,12 @@ python3 test_bfm_pin_timing.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a src BFM whose request a reset abandoned is not named in a precondition break"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_abandoned_drive.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: axi_write src BFM delivers W beats an HDL master sends before AW"
 echo "------------------------------------------------------------------------"
 python3 test_axi_write_src_bfm_w_first.py || FAILED=1

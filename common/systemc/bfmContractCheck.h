@@ -325,7 +325,6 @@ struct bfmSameClockAnswer {
         } else {
             leaveRise(clk);
         }
-        driving();
     }
     // Before a BFM clears or drops a pin: waits out the timestep of a rising
     // edge, so the pin changes one step after it, at the same point as the
@@ -424,7 +423,6 @@ inline void bfmDriveOutOfReset(bfmSameClockAnswer &clock, const sc_in<bool> &clk
         clock.rose();
     } while (!rst_n.read());
     clock.leaveRise(clk);
-    clock.driving();
 }
 
 // Lets an ack-style, APB or LMMI dst BFM complete the model's call at the

@@ -152,6 +152,7 @@ public:
                 continue;
             }
             m_clock.waitDrivePoint(clk);
+            m_clock.driving();
             hdl_if_p->rvalid = 1;
             hdl_if_p->rid = r_data.rid;
             hdl_if_p->rdata = r_data.rdata.sc_pack();
@@ -270,6 +271,7 @@ public:
             }
             m_clock.waitDrivePoint(clk);
             bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
             hdl_if_p->arvalid = 1;
             hdl_if_p->arid = ar_data.arid;
             hdl_if_p->araddr = ar_data.araddr.sc_pack();
