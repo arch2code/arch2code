@@ -1,7 +1,7 @@
-import signal
 import subprocess
 import shlex
 import os
+import signal
 import json
 import re
 import datetime
@@ -70,6 +70,78 @@ class sessionExecStatus(object):
         else:
             return True
 
+STOP_GRACE_S = 5
+
+def _signal_group(pgid, sig):
+    try:
+        os.killpg(pgid, sig)
+    except ProcessLookupError:
+        pass
+
+def _stop_group(proc, sig):
+    ''' Send sig to the command's group, give it STOP_GRACE_S seconds to end, then SIGKILL whatever is left of the
+    group, such as a vsim that outlives its run script. '''
+    try:
+        _signal_group(proc.pid, sig)
+        try:
+            proc.wait(timeout=STOP_GRACE_S)
+        except subprocess.TimeoutExpired:
+            pass
+    finally:
+        _signal_group(proc.pid, signal.SIGKILL)
+        proc.wait()
+
+def run_process_group(args, fp, timeout, env):
+    ''' subprocess.run(args, check=True, stdout=fp, stderr=fp, timeout=timeout, env=env), with the command in a
+    process group (and session) of its own, so that a simulator the command starts under a pipeline (the Questa
+    run script, include/make/a2c-questa.mk) is stopped with it. In its own session the command no longer gets a
+    terminal's signals, so they are passed on here:
+      - a timeout and SIGTERM (Pool.terminate() sends it to a worker) send the group SIGTERM;
+      - SIGHUP (a terminal hangup) does the same, unless SIGHUP is ignored (nohup);
+      - SIGINT (KeyboardInterrupt) sends the group SIGINT, on which make deletes the target it was writing.
+    The group then has STOP_GRACE_S seconds before it gets SIGKILL. A signal that arrives while Popen is starting
+    the command is acted on once Popen returns. Must be called from the main thread. '''
+    started = False
+    pending = []
+    def on_signal(signum, frame):
+        if not started:
+            pending.append(signum)
+        elif signum == signal.SIGINT:
+            raise KeyboardInterrupt
+        else:
+            raise SystemExit(128 + signum)
+    def act_on_pending():
+        if pending:
+            if pending[0] == signal.SIGINT:
+                raise KeyboardInterrupt
+            raise SystemExit(128 + pending[0])
+    handled = [signal.SIGTERM]
+    if signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:
+        handled.append(signal.SIGHUP)
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+        handled.append(signal.SIGINT)
+    prev = {s: signal.signal(s, on_signal) for s in handled}
+    try:
+        try:
+            proc = subprocess.Popen(args, stdout=fp, stderr=fp, env=env, start_new_session=True)
+        except BaseException:
+            act_on_pending()
+            raise
+        with proc:
+            try:
+                started = True
+                act_on_pending()
+                rc = proc.wait(timeout=timeout)
+            except BaseException as e:
+                _stop_group(proc, signal.SIGINT if isinstance(e, KeyboardInterrupt) else signal.SIGTERM)
+                raise
+    finally:
+        for s, h in prev.items():
+            signal.signal(s, h)
+    if rc:
+        raise subprocess.CalledProcessError(rc, args)
+    return subprocess.CompletedProcess(args, rc)
+
 class sessionExecutorBase:
 
     def __init__(self, session_db):
@@ -77,23 +149,12 @@ class sessionExecutorBase:
         self.__session_done = False
         self.__init_ts = time.time()
 
-    # A step's own children, such as the simulator make starts, must not
-    # outlive it. The step runs in a session of its own, and a timeout or an
-    # interrupt kills that whole process group.
     def execute_command(self, command, fp, timeout, env):
         ts = time.time()
-        args = shlex.split(command)
         try:
-            proc = subprocess.Popen(args, shell=False, stdout=fp, stderr=fp, env=env, start_new_session=True)
-            try:
-                returncode = proc.wait(timeout=timeout)
-            except BaseException:
-                os.killpg(proc.pid, signal.SIGKILL)
-                proc.wait()
-                raise
-            if returncode:
-                raise subprocess.CalledProcessError(returncode, args)
-            stat = sessionExecStatus(subprocess.CompletedProcess(args, returncode))
+            stat = sessionExecStatus(
+                run_process_group(shlex.split(command), fp, timeout, env)
+            )
         except subprocess.CalledProcessError as e:
             stat = sessionExecStatus(e)
         except subprocess.TimeoutExpired as e:

@@ -149,7 +149,7 @@ Rules files parse each run's log. `examples/apbDecode/rundir/default.json` is a 
 
 *   A rules file has `name`, `filters` and `modifiers`. All three are required, and `modifiers` may be `{}`. Each filter has `re`, `msg`, `file` and `sev`.
 *   `sev` is `info`, `warning`, `error` or `fatal`. An `error` or `fatal` match fails the run even when the process exits 0. `info` and `warning` matches never fail it.
-*   A nonzero exit, a timeout at `run.timeout`, or a missing command always fails the run, whatever the filters say, unless the test sets `expect_exit` (next section). A run that hangs ends at its timeout and fails.
+*   A nonzero exit, a timeout at `run.timeout`, or a missing command always fails the run, whatever the filters say, unless the test sets `expect_exit` (next section). A run that hangs ends at its timeout and fails. The launcher then kills the run's whole process group, so a simulator its run script started, such as `vsim` under the Questa run script's log check, stops and frees its licence.
 *   `modifiers` rewrite failure messages so repeated failures group together.
 *   `"rules": []` is accepted. The run's result then comes from its exit status alone.
 *   A relative `rules` entry resolves against the directory of the regression file, not the directory the launcher runs from. The same holds for files given with `--attr run.rules=<file>` or `--attr run.rules+=<file>`.

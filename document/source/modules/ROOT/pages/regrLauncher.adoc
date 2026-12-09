@@ -114,14 +114,14 @@ All attributes are mandatory in their respective root container. Default for str
 The build step is executed only when --build flag is set on the command line
 |build.command+ |string, list of strings |Appended to build.command after a space. A list is joined with spaces, one entry per line for readability, for example one ``DUT_TOPOLOGIES+=<inst>:<cfg>,<cfg>...`` entry per block for the simulator snapshot flows. +
 ``--attr build.command+=<value>`` appends after the ``command+`` entries and ``--attr build.command=<value>`` replaces the resolved command, entries included. ``--attr`` splits its value on commas, so a comma-separated entry such as the topology example must be passed one configuration per ``--attr`` occurrence
-|build.timeout |integer |Build time timeout in seconds. The build job will be killed and the regression aborted if the duration of the build step, specified by the build.command attribute exceeds build.timeout seconds
+|build.timeout |integer |Build time timeout in seconds. The build command and the processes it started are stopped (see <<Stopping commands>>) and the regression aborted if the duration of the build step, specified by the build.command attribute exceeds build.timeout seconds
 |run.command |string |Command invoked by the session run executor, for each individual run job scheduled in the worker queue
 |run.args |string a|
 List of arguments added to the run.command attribute for each job executed by the runner
 
 The command executed by the worker pool is run.command + run.args
 
-|run.timeout |integer |Individual run job execution timeout in seconds. Each individual job executed by the worker pool on separate threads will be killed if the duration of the job, specified by the run.command + run.args attributes exceeds run.timeout seconds
+|run.timeout |integer |Individual run job execution timeout in seconds. Each individual job executed by the worker pool is stopped, with the processes it started (see <<Stopping commands>>), if the duration of the job, specified by the run.command + run.args attributes exceeds run.timeout seconds
 |run.rules |list of strings |List of rule files for post processing of the log files, for log failure analysis. The rule files in this list are specified relative to the current regression file location when relative paths are used. The format of the rules definition inside the rule file is described in a dedicated section of this document. +
 The rules files are loaded in the order they are declared in the list. Rules can be redefined or modified based on inclusion order in the run.rules list attribute
 |run.expect_exit |integer, string |``0``, the default, or ``"nonzero"``. With ``"nonzero"`` a non-zero exit passes the run and exit 0 fails it. A timeout or a missing command always fails. Use it for a negative control that must fail the simulation
@@ -306,6 +306,10 @@ In order to limit the accumulation of potentially large log files when running r
 |===
 
 The control of the log retention policy from the command line, to override the default setting from the command line is done by ``--attr session.lrp=<value>`` where ``<value>`` is any valid option from the table
+
+=== Stopping commands
+
+Each build and run command runs in a process group of its own. On a timeout, and when the launcher gets SIGTERM or SIGHUP (unless SIGHUP is ignored, as under ``nohup``), the group gets SIGTERM; on Ctrl-C (SIGINT) it gets SIGINT, on which ``make`` deletes the target it was writing. Whatever is left of the group 5 seconds later gets SIGKILL. A simulator that a run script starts under a pipeline, such as ``vsim`` in the Questa run script, therefore stops with the run and frees its licence.
 
 === Regression status reports
 

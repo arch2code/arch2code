@@ -650,6 +650,12 @@ python3 test_memory_dp_ports_sim.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: memory models with a parameter-sized address struct"
+echo "------------------------------------------------------------------------"
+python3 test_memory_param_addr.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: memory_dp lint"
 echo "------------------------------------------------------------------------"
 python3 test_memory_dp_lint.py || FAILED=1
@@ -1145,6 +1151,12 @@ echo ""
 echo "Test Suite ${idx}: each regression run finds its own run directory in RL_RUN_DIR"
 echo "------------------------------------------------------------------------"
 python3 test_regr_run_dir.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: regrLauncher stops a run's whole process group"
+echo "------------------------------------------------------------------------"
+python3 test_regr_timeout_group.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
