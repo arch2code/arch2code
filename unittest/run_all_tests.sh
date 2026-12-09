@@ -1262,6 +1262,12 @@ python3 test_registrar_two_dirs.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a reusing project reaching one of two assembler directories"
+echo "------------------------------------------------------------------------"
+python3 test_registrar_reuse.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: stale vl_wrap file cleanup"
 echo "------------------------------------------------------------------------"
 python3 test_stale_vl_wrap_cleanup.py || FAILED=1

@@ -1,0 +1,15 @@
+# Assembler of rtdLeaf in node a/.
+
+include:
+    - ../../leaf/yaml/rtdLeaf.yaml
+
+blocks:
+    rtdContA:
+        desc: "Container in node a/"
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+        hasVl: false
+
+instances:
+    uLeafA: { container: rtdContA, instanceType: rtdLeaf, instGroup: top }
