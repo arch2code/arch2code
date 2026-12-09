@@ -31,6 +31,8 @@ import a2c.endOfTest;
 #ifdef VL_COV
 // coveragep() needs the full VerilatedCovContext; verilated.h only forward declares it.
 #include "verilated_cov.h"
+#include <cstdlib>
+#include <unistd.h>
 #endif
 #endif
 
@@ -449,7 +451,18 @@ int sc_main(int argc, char* argv[])
 
 #if defined(VERILATOR) and defined(VL_COV)
     if (vlInst != "" ) {
-        Verilated::threadContextp()->coveragep()->write("build/coverage.dat");
+        // regrLauncher names each run's directory in RL_RUN_DIR, so the runs of a
+        // parallel regression do not share one file. A second Verilated binary in
+        // the same run writes coverage_<pid>.dat beside the first. Outside the
+        // launcher the file stays build/coverage.dat.
+        std::filesystem::path covFile = "build/coverage.dat";
+        if (const char* runDir = std::getenv("RL_RUN_DIR"); runDir != nullptr && *runDir != '\0') {
+            covFile = std::filesystem::path(runDir) / "coverage.dat";
+            if (std::filesystem::exists(covFile)) {
+                covFile.replace_filename("coverage_" + std::to_string(::getpid()) + ".dat");
+            }
+        }
+        Verilated::threadContextp()->coveragep()->write(covFile.string());
     }
 #endif
 
