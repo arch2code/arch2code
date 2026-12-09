@@ -9,10 +9,11 @@ block's generated RTL declares it. Questa 2026.3 stopped loading such a design
 when a model took $bits of the port member directly in a typedef (vsim-12078);
 the models now pass the width through a localparam.
 
-The bench always runs under Verilator. It also runs under Questa (vlog, vopt,
-vsim) when $QUESTA_HOME/bin/vsim exists, as for USE_QUESTA=1; otherwise that case
-is reported as skipped. A vsim found only on PATH is not used: it can be another
-release or a site wrapper. Each run must print TB_PASS and exit 0, and the Questa run
+Only Questa rejects the old form, so the suite needs it: it runs when
+$QUESTA_HOME/bin/vsim exists, as for USE_QUESTA=1, and is skipped otherwise,
+with the reason. A vsim found only on PATH is not used: it can be another
+release or a site wrapper. The bench then runs under Questa (vlog, vopt, vsim)
+and under Verilator; each run must print TB_PASS and exit 0, and the Questa run
 must report no "** Error" or "** Fatal" line.
 """
 
@@ -77,20 +78,20 @@ def main():
     print('=' * 72)
     print('memory models with a parameter-sized packed-struct address')
     print('=' * 72)
-    ok = True
-    cases = [('Verilator', verilator)]
     qbin = questa_bin()
-    if qbin:
-        cases.append(('Questa', lambda: questa(qbin)))
-    for name, fn in cases:
+    if not qbin:
+        print('SKIP: no $QUESTA_HOME/bin/vsim, and only Questa rejects the old form (vsim-12078). '
+              'Set QUESTA_HOME to a Questa install to run this suite.')
+        print('RESULT: skipped')
+        return 0
+    ok = True
+    for name, fn in (('Questa', lambda: questa(qbin)), ('Verilator', verilator)):
         try:
             fn()
             print(f'PASS: {name}')
         except Exception as exc:
             print(f'FAIL: {name}: {exc}')
             ok = False
-    if not qbin:
-        print('SKIP: Questa (no $QUESTA_HOME/bin/vsim)')
     print('RESULT: ' + ('all checks passed' if ok else 'failures above'))
     return 0 if ok else 1
 
