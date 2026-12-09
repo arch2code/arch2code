@@ -15,7 +15,9 @@ module memory_dp #(
 );
 
     // The widths go through localparams: Questa 2026.3 rejects $bits of an
-    // interface port member directly in these typedefs (vsim-12078).
+    // interface port member in these typedefs (vsim-12078) when the member's
+    // type is a packed struct sized by a parameter of the instantiating
+    // module.
     localparam int ADDR_A_W = $bits(mem_portA.addr);
     localparam int ADDR_B_W = $bits(mem_portB.addr);
     typedef logic [ADDR_A_W-1:0] _addrA_t;

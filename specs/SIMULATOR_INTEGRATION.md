@@ -447,6 +447,7 @@ The builder provides the snapshot targets and the dispatcher. It has no simulato
 - Take the configurations from each block's tests: `verif` for `--vlType verif`, `verif:tandem` for `--vlType verif --vlTandem`, `model:tandem` for `--vlType model --vlTandem`. Tests that run on `run_model` need no entry.
 - Set `session.jobs` to the runtime licence count and do not pass `-j` to the launcher, which overrides it. A `rundir/Makefile` target modelled on the examples' `regr` passes `-j$(REGR_JOBS)`. Drop it, or set `REGR_JOBS` to the licence count. A VCS run beyond the seat count waits in `Queuing for License` until its timeout.
 - Allow for snapshot build time in `build.timeout`.
+- A run or build that reaches its timeout, or a launcher that is interrupted, terminated or hung up, has its whole process group stopped (SIGINT or SIGTERM, then SIGKILL after 5 s; `regrLauncher/runner.py`): the Questa run script runs `vsim` under a pipeline, so killing only the script would leave `vsim` running and holding its licence.
 
 Sample rules files, kept in `rundir/` beside `default.json`. The regrLauncher matches each `re` in multiline mode over the whole log.
 
