@@ -9,6 +9,8 @@ import a2c.endOfTest;
 // GENERATED_CODE_END
 // user #includes and imports here
 // A plain translation unit, not a module: either may appear here in any order.
+#include "tracker.h"
+import bfmBench_multicycle;
 // GENERATED_CODE_BEGIN --template=tbConfig --section=class
 
 class bfmBenchConfig : public testBenchConfigBase
@@ -25,9 +27,14 @@ public:
 // GENERATED_CODE_END
 
     // The bench has no named tests. Plusargs pick the case, and the run ends
-    // when uVoter has every endpoint's done report.
+    // when uVoter has every endpoint's done report. The multicycle bench's
+    // tracker lanes look up the mcTag tracker as they are built.
     bool createTestBench(void) override
     {
+        using namespace bfmBench_multicycle_ns;
+        trackerCollection::GetInstance().addTracker("mcTag",
+            std::make_shared<tracker<simpleString>>(MC_TAGS, "mcTag", "M#", [](int tag) { return std::format(" tag:0x{:x}", tag); },
+                                                    MC_TAG_BYTES));
         std::shared_ptr<blockBase> tb = createTbTop();
         return true;
     }

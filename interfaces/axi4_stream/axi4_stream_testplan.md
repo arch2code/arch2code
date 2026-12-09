@@ -10,6 +10,7 @@ This plan lists what the `axi4_stream` BFMs (`axi4_stream_src_bfm`, `axi4_stream
 | X2 | TDATA, TSTRB, TKEEP, TLAST, TID, TDEST and TUSER pass through unchanged, whatever their values, the reserved TKEEP low, TSTRB high combination included. TLAST marks packet boundaries, so it must arrive on the beat that carried it. | ARM IHI 0051 sections 2.4 to 2.7; `axi4_stream_if.yaml` |
 | X3 | TUSER is optional. A port that binds no `tuser_t` has no TUSER, and one that binds it carries it. | `axi4_stream_if.yaml` |
 | X4 | Q2 to Q11 and Q13 of the rdy_vld plan hold with TVALID as `vld` and TREADY as `rdy`. A beat already on the pins when a reset asserts stays high until the HDL takes it, as under Q13. | `specs/SIMULATOR_INTEGRATION.md` sections 9.10 and 9.11 |
+| X5 | Every `multiCycleMode` that `axi4_stream_if.yaml` lists moves bursts through both BFMs: `fixed_size`, `api_list_size` and `api_list_tracker`. A burst is one packet, with TLAST on its last beat and on no other. A model writer sets TLAST; when the dst BFM reads a beat with TLAST anywhere else, the channel stops the run with `the writer set TLAST`. On `api_list_size` the src BFM ends each burst at TLAST and sizes it from the beats it saw, so no model reader queues sizes. On `fixed_size` and `api_list_tracker` the src BFM reports `HDL drove TLAST off the end of a burst` when TLAST does not close the burst; on `fixed_size` it then passes the beat on with the TLAST the burst position gives. A size context counts beats, in `push_context()` and `get_context()` alike. | `interfaces/axi4_stream/axi4_stream_if.yaml`; owner ruling for #218; Q12 and Q14 of the rdy_vld plan |
 
 ## How the bench checks them
 
@@ -29,7 +30,7 @@ This plan lists what the `axi4_stream` BFMs (`axi4_stream_src_bfm`, `axi4_stream
 | T4 | `bfmBench.uAxi4Stream` | `+rcv_first=2` |
 | T5 | `bfmBench.uAxi4Stream.uEnds` | `+rcv_first=2` |
 
-T5 needs no `+rcv_store_bursts`, because the channel has no burst mode.
+T5 needs no `+rcv_store_bursts`, because this bench's lanes move single beats. The multicycle lanes below run it.
 
 ## Test list
 
@@ -61,6 +62,28 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Functio
 | G9 | Function | X4 | Reset with a beat outstanding and stalled, with a beat the model sends in reset, with a reader away, and with a reader polling | unit test | `unittest/test_axi4_stream_reset_probe.py` |
 
 rdy_vld pairs lanes B and C. axi4_stream has no lane C, so `+sc_pair` pairs lanes B and A, and `+bad_comb` interlocks lane B's TREADY with lane A's TVALID.
+
+## Multicycle lanes
+
+The multicycle bench (`+bench=multicycle`) and its topologies are described under "Multicycle lanes" in the rdy_vld plan. These lanes close AS5. The multicycle constructor in `axi4_stream_channel.h` used to drop the mode, the burst size and the tracker name, so a multicycle axi4_stream moved single beats with no error. It now keeps them. The bench has three axi4_stream lanes, each with 64-bit TDATA, 4-bit TID and TDEST, and no TUSER:
+
+- SF, `fixed_size`, bursts of 4 beats.
+- SL, `api_list_size`, bursts of 3, 1, 4 and 2 beats in turn, at most 4. It carries the drop and size faults.
+- SK, `api_list_tracker`, the same bursts in tags of the `mcTag` tracker.
+
+Every beat's TLAST is set on the last beat of its burst and clear on the others, so TLAST is checked at every hop. A model receiver checks each burst's beat count and every beat, TLAST included. The RTL receiver checks every beat and its TLAST against the burst table (`asBurstLast` in `rtl/axi4StreamLanes.sv`). On lanes SF and SK the src BFM checks TLAST against the burst position; on lane SL TLAST sets the burst, so the model receiver's beat count checks it. The dst BFM's channel checks the TLAST a model writer set. Lane SF carries the TLAST faults (`TLAST_FAULT`), because on lane SL the src BFM has no TLAST check to prove.
+
+| ID | Kind | Requirement | Case | Topologies | Tests |
+| --- | --- | --- | --- | --- | --- |
+| AS5, MC | Function | X5 | Lanes SF, SL and SK: every burst whole, in order, at one beat per clock, with TLAST on its last beat, under each gap, stall and relay pattern | T0 to T5 | `g1`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
+| AS5, MC1 | Oracle | X5 | The sender leaves transfer 128 out of burst 51 on lane SL (`+bad_drop`). Model receivers behind a model sender report `burst 51 has 1 beats, expected 2`. In T1 the RTL sender drops it too; its TLAST still follows the burst table, so the model receiver reports transfer 129's beat in place of 128's. The T2 RTL receiver reports `TLAST 1 on transfer 128, expected 0` and the beat | T0, T1, T2 | `mc1_drop` |
+| AS5, MC2 | Oracle | X5 | The model sender ends burst 51 of lane SL one beat late (`+bad_size`). Model receivers report `burst 51 has 3 beats, expected 2`. The T2 RTL receiver reports `TLAST 0 on transfer 129, expected 1`. In T3 the src BFM after the RTL relay ends the burst at TLAST, so the model receiver there reports `burst 51 has 3 beats, expected 2` too | T0, T2, T3 | `mc2_size`, `as5_size` |
+| AS5, MC3 | Oracle | X5 | The model sender sends lane SK a spare tag that holds burst 0's data (`+bad_tag`). Model receivers report beat 0 of burst 51; the T2 RTL receiver reports transfer 128 | T0, T2 | `mc3_tag` |
+| AS5, MC5 | Oracle | X5 | The RTL sender of lane SF drives TLAST on transfer 128, a middle beat (`+bad_tlast`). In T5 the src BFM reports `HDL drove TLAST off the end of a burst`, `TLAST 1 on a middle beat`, at 1330 ns, and passes the beat on with TLAST clear, so no other check fires. In T4 both RTL receivers report `TLAST 1 on transfer 128, expected 0` | T4, T5 | `as5_tlast` |
+| AS5, MC5 | Oracle | X5 | The RTL sender of lane SF clears TLAST on transfer 131, the last beat of its burst (`+bad_tlast_end`). The src BFM reports `TLAST 0 on the last beat` at 1360 ns, and no other check fires | T5 | `as5_tlast_end` |
+| AS5, MC6 | Oracle | X5 | uSnd's model sender sets TLAST on transfer 128 of lane SF, a middle beat (`+bad_sc_tlast=uSnd`). The dst BFM's channel stops the run with `the writer set TLAST 1 on a middle beat of a burst` before the beat reaches the pins. `+no_rate` keeps the RTL receiver's clock check off for the beat that never comes | T2 | `as6_sc_tlast` |
+
+Each control's fault-free twin is the `g1` row of the same topology, which passes.
 
 ## UVM rows
 
@@ -94,13 +117,14 @@ Rows not built:
 
 - Fixed: the dst BFM waited for reset only at start-up, so a beat the model sent during a later reset went on the pins at once, with `tvalid` high in that reset. At its drive point the BFM now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`, in `axi4_stream_bfm.h`). dstCall in `unittest/test_axi4_stream_reset_probe.py` failed before the fix, with `tvalid` high at 90 ns, and passes after it.
 
-- AS5, multicycle. `axi4_stream_if.yaml` lists `multicycle_types` for the channel, but the multicycle constructor in `axi4_stream_channel.h` drops `multiCycleType_`, `pingpong_size_` and `trackerName_`. `make db` and `make gen` accept an axi4_stream interface with `multiCycleMode: fixed_size` and `maxTransferSize: 9`, and the generated model passes both values to that constructor. With lane B declared that way the bench builds, and its T0 and T1 runs pass as plain single-beat channels. A design that declares a multicycle axi4_stream gets no bursts and no error. The bench adds an AS5 multicycle row once the channel is fixed.
-
 ## Departures from the proposal
 
 - AS1 and AS2 use generated beats instead of fixed packets of 1, 2 and 17 beats and named strobe patterns. The BFMs treat TLAST as one bit of each beat and build no packets, so a packet is only a run of beats that ends with TLAST high. The walking-one prefix gives one long packet at every seed: 51 beats on lane A and 81 on lanes B and N. The random beats set TLAST on about half of them, so the other packets are mostly short, and no row is sure to carry a 17-beat packet. Each beat is checked whole, TLAST included.
 - AS4 runs one bench with a bound and an unbound lane instead of two bench instances. It covers both cases in every topology, T0 to T5, where the proposal asked for T1 and T2.
-- AS5 multicycle has no row. See BFM defects.
+- AS5 names two rows. The lane N `backpressure: false` row took the ID while the proposal's multicycle item had no row, and the multicycle rows under "Multicycle lanes" now carry it as the proposal numbers it. The `as5_*` test names belong to the multicycle rows.
+- The multicycle T5 rows run `+no_rate`, as in the rdy_vld plan's departures.
+- No TLAST row in T1. It would prove the same src BFM check as the T5 rows; T4 proves the RTL receiver's.
+- `api_list_tracker` (lane SK) has the tracker limit in the rdy_vld plan: a model reader whose writer is a BFM queues each tag, so lane SK's models ask whether a BFM faces them. Lane SL's models do not.
 - G12 (a second clock) is not built for axi4_stream. `rdy_vld_clk2` covers the shared clock handling, and the axi4_stream BFMs use the same clock helpers.
 - S4 (`+bad_r1`, `+bad_r2`, `+bad_r3`) is not built for axi4_stream. The rows would exercise the shared rdy_vld lane checks again with no new BFM behaviour.
 - Departs from verify-uvm: no `random` row in `both` because the bench's model relay is shallower than its RTL relay, as in the rdy_vld plan: the RTL relay holds two beats per lane and the model relay one. In paired mode the agents raise `A2C_MODEL_THROTTLE` within the first clocks of a stall (65 ns, lanes A and B, `rundir/regr/regr_bfmBench_uvm_xcelium.atomlin.2026-07-12-120159.2800868`, run_37). `smoke`, `rt` and the generated tests run in `both`.

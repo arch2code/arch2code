@@ -42,7 +42,7 @@ interfaces:
     interfaceType: axi4_stream
     desc: "AXI4 Stream Interface Type 1 (256 bits data)"
     multiCycleMode: api_list_size
-    maxTransferSize: 256
+    maxTransferSize: 1024
     structures:
       - {structure: data_t1_t, structureType: tdata_t}
       - {structure: tid_t1_t, structureType: tid_t}
@@ -52,7 +52,7 @@ interfaces:
     interfaceType: axi4_stream
     desc: "AXI4 Stream Interface Type 2 (64 bits data)"
     multiCycleMode: api_list_size
-    maxTransferSize: 64
+    maxTransferSize: 4096
     structures:
       - {structure: data_t2_t, structureType: tdata_t}
       - {structure: tid_t2_t, structureType: tid_t}

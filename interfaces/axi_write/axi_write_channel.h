@@ -527,7 +527,6 @@ public:
     virtual uint8_t * getReceiveDataPtr(void) override { return m_data_in->getReadPtr(); }
     virtual uint32_t getReceiveBeatCount(void) override
     {
-        // Fixed-size buffers include less than one beat of allocation padding.
         return m_data_channel.getReadBufferSize() / sizeof(axiWriteDataSt<D, S, WU, ID, IDW>);
     }
     virtual bool isActive() override { return m_addr_in->isActive(); }

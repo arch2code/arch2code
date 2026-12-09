@@ -198,12 +198,11 @@ SC_MODULE( rvDst )
 };
 
 // A multicycle channel of four-beat transactions delays only the beat that
-// completes a transaction. The ping-pong buffer adds a beat less one byte to
-// the size it is given, so 25 bytes become 32.
+// completes a transaction.
 std::unique_ptr<rdy_vld_channel<wordSt>> rvChannel( const srcCfg &cfg )
 {
     if (cfg.multiCycle) {
-        return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", cfg.bp, "fixed_size", 3 * sizeof( wordSt ) + 1, "" );
+        return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", cfg.bp, "fixed_size", 4 * sizeof( wordSt ), "" );
     }
     return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", cfg.bp );
 }
@@ -619,7 +618,7 @@ struct dstDepth : sc_module {
     dstDepth( sc_module_name n, bool multi_ ) : sc_module( n ), out( "out" ), bfm( "bfm" ), multi( multi_ )
     {
         if constexpr (std::is_same_v<F, rvFamily>) {
-            if (multi) { ch = std::make_unique<typename F::chan>( "ch", "tb", BACKPRESSURE_ALLOWED, "fixed_size", 3 * sizeof( wordSt ) + 1, "" ); }
+            if (multi) { ch = std::make_unique<typename F::chan>( "ch", "tb", BACKPRESSURE_ALLOWED, "fixed_size", 4 * sizeof( wordSt ), "" ); }
         }
         if (!ch) { ch = std::make_unique<typename F::chan>( "ch", "tb", BACKPRESSURE_ALLOWED ); }
         out( *ch ); bfm.if_p( *ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );

@@ -83,12 +83,11 @@ std::string join( const std::vector<std::uint64_t> &v )
     return s;
 }
 
-// A multicycle channel of four-beat bursts; the ping-pong buffer adds a beat
-// less one byte to the size it is given, so 25 bytes become 32.
+// A multicycle channel of four-beat bursts.
 std::unique_ptr<rdy_vld_channel<wordSt>> channel( bool burst )
 {
     if (burst) {
-        return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", BACKPRESSURE_ALLOWED, "fixed_size", 3 * sizeof( wordSt ) + 1, "" );
+        return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", BACKPRESSURE_ALLOWED, "fixed_size", 4 * sizeof( wordSt ), "" );
     }
     return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", BACKPRESSURE_ALLOWED );
 }

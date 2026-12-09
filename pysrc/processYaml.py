@@ -11086,6 +11086,14 @@ class projectCreate:
             self._validateBackpressureOverride(
                 f"interface '{itemkey}'", item, item['interfaceType'],
                 self.flatData['interface_defs'][item['interfaceTypeKey']], yamlFile)
+        if item['multiCycleMode'] != '' and 'interfaceTypeKey' in item:
+            # multicycle_types is optional, and an empty list is stored as absent.
+            supported = self.flatData['interface_defs'][item['interfaceTypeKey']]['sc_channel'].get('multicycle_types', [])
+            if item['multiCycleMode'] not in supported:
+                listed = ', '.join(supported) if supported else 'none'
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']}, but interfaceType "
+                              f"'{item['interfaceType']}' does not support it. Its multicycle_types are: {listed}.")
         return item
 
     def _post_validatePortBackpressure(self, itemkey, item, yamlFile):

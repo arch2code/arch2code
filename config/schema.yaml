@@ -259,8 +259,8 @@ interfaces:
       section: interface_defs
       field: interface_type
   desc: required
-  maxTransferSize: optionalConst(0) # for multiCycle operation, specifies the maximum transfer size in bytes.
-                                    # For a single transaction, num_cycles = roundup( datapath width / transfer size ), where transfer size <= maxTransferSize
+  maxTransferSize: optionalConst(0) # for multiCycle operation, the largest burst: bytes on rdy_vld, beats on axi4_stream, axi_read and axi_write.
+                                    # On rdy_vld a burst of N bytes takes roundup( N / beat width in bytes ) beats
                                     # optional field for tracker based multiCycle interfaces. Note that this field maybe overridden in the connection section
   multiCycleMode:
     _type: optional()

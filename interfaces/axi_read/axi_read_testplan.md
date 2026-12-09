@@ -13,6 +13,7 @@ This plan lists what the `axi_read` BFMs (`axi_read_src_bfm`, `axi_read_dst_bfm`
 | A5 | Each BFM moves a beat on every clock the RTL allows on each channel. A src BFM takes AR at the sample point of the clock whose edge transfers it; a dst BFM completes the model's send at the sample point before the edge that takes it. A ready lowered after that sample point fails the run with `HDL lowered ready after the sample point`. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | A6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | A7 | Nothing transfers on an edge in reset. `arvalid` and `rvalid` are low from the second edge in reset, except an AR already on the pins when a later reset asserts (Departures, A7); on the first, the src BFM's `rvalid` may still be high, as a synchronous-reset slave's is. A model call made before or during a reset, the boot reset or a later one, reaches the pins one step after the first edge out of it. A transaction in flight at reset is dropped, and traffic starts again after it. | AMBA AXI4, ARM IHI 0022 section A3.1.2; BFM testbench proposal, rule R8 |
+| A8 | Every `multiCycleMode` that `axi_read_if.yaml` lists moves R bursts through both BFMs: `fixed_size` and `api_list_size`. `maxTransferSize` counts beats. A model completer sends a burst with `sendData(first, count)`, or `sendData(first)` on `fixed_size`. When the completer is a BFM, whose R pins carry no count, the channel's `sendAddr()` queues `arlen + 1` as each burst's beat count, so a model manager pushes none and does not ask what faces it. These counts form one queue in AR order, so R bursts must come back in AR order. `push_burst()` queues nothing in that case, so a model that still calls it works. A model manager reads a burst with `receiveData()`, `getReadPtr()` and `getReceiveBeatCount()`. `make db` rejects `api_list_tracker`, which the type no longer lists. | `interfaces/axi_read/axi_read_if.yaml`; `interfaces/axi_read/axi_read_channel.h`; owner ruling for #218 |
 
 ## How the bench checks them
 
@@ -90,6 +91,22 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 The target is one beat per clock on R within and across bursts, and one address per clock on AR with one-beat bursts. The exact-clock checks prove it. In T1 the RTL sender takes 6,950 R beats on clocks 2 to 6,951. In T4 and T5 the RTL senders take them on clocks 5 to 6,954, and the RTL completers take 256 ARs on clocks 2 to 6,678. With `+axi_single` the T2 completer takes 256 ARs on clocks 1 to 256 and the T1 sender 256 R beats on clocks 2 to 257.
 
+## Multicycle lanes
+
+The multicycle bench (`+bench=multicycle`) and its topologies are described under "Multicycle lanes" in the rdy_vld plan. It has two axi_read lanes, each with 32-bit address and data, and ID and USER unbound:
+
+- AF, `fixed_size`: every burst an INCR of 4 beats (`MC_AX_BEATS`).
+- AL, `api_list_size`: the 12 burst shapes of `axiBurstOf()`, 1 to 256 beats, with a burst buffer of 256 beats. Burst 128 has 8 beats at every seed.
+
+The RTL lanes are this bench's `axiRdSndLane`, `axiRdRelayLane` and `axiRdRcvLane` with `FIXED_BEATS` set to 4 on lane AF and 0 on lane AL. A model manager checks each burst's beat count, then every beat's RDATA, RRESP and RLAST. A model completer checks each AR. The RTL manager checks every beat, RLAST included, and the clock it comes on.
+
+| ID | Kind | Requirement | Case | Topologies | Tests |
+| --- | --- | --- | --- | --- | --- |
+| A8, MC | Function | A2, A8 | Lanes AF and AL: every R burst whole and in order, under each gap, stall and relay pattern | T0 to T5 | `g1`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
+| A8, MC4 | Oracle | A2, A8 | uRcv's model completer sends burst 128 of lane AL with 7 beats of its 8 (`+bad_rsize=uRcv`). In T0 the model manager reports `burst 128 has 7 beats, expected 8`. In T1 the model relay forwards the short burst and the R channel at the RTL manager's BFM stops the run with `last set incorrectly`; `+no_rate` keeps the RTL manager's missing-beat clock check off. In T3 the R channel into the RTL relay stops the run with `last set incorrectly`; `+no_sc_check` keeps the model manager's checks off, which the T0 row proves | T0, T1, T3 | `mc4_rsize` |
+
+Each control's fault-free twin is the `g1` row of the same topology, which passes.
+
 ## UVM rows
 
 These rows run the relay block `axiReadRelay` as the DUT of its generated UVM bench (`verif/bfmBench/uvm/`) on Xcelium. They need a commercial simulator, so neither `make bfm-bench` nor `make regr` runs them. Run `make regr_uvm_xcelium` or `make regr_uvm_vcs` from `verif/bfmBench/rundir`, on a host with the simulator licences. `rundir/mkregr_uvm.py` writes the row files and the control file from one table (`make regr-json-uvm`); do not edit the JSON by hand. The run arguments and the DUTs are as in the rdy_vld plan's "UVM rows": `--uvmDut model`, `rtl` or `both`, `+bench=<type> +no_rate` on every row and their `+systemc_args++` copies on Xcelium.
@@ -126,9 +143,12 @@ Rows not built:
 
 - Fixed: `axi_read_dst_bfm`'s AR thread drove a model call made in reset onto the pins on the first edges, before reset was released, so T2 and T3 failed with `R8: ARVALID high in reset`. The thread now waits for the first edge out of reset, as `rdy_vld_dst_bfm` does (`axi_read_bfm.h`, `bfm_driver_ar_thread`). `unittest/test_axi_dst_bfm_reset_hold.py` failed before the fix and passes after it.
 - Fixed: the AR thread waited for reset only at start-up, so an AR the model sent during a later reset went on the pins at once, with `arvalid` high in that reset. At its drive point the thread now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`). The second reset of `unittest/test_axi_dst_bfm_reset_hold.py` failed before the fix, with the AR driven at 90 ns, and passes after it.
+- Fixed, A8: `axi_read_channel.h` used to put both ends of R on the cycle API when either end declared it, so a multicycle R channel facing one BFM lost its burst buffer, and a model's `sendData` or `receiveData` asserted. Each end now declares its own side, and the channel keeps the burst buffer while one end is transactional. `axi_read_src_bfm` called `offered()` on the R channel, which asserts on a multicycle channel. It now reads a burst when the burst's first beat goes on the pins. The manager side had no way to read a burst's beat count, so `getReceiveBeatCount()` was added, as on axi_write.
 
 ## Departures from the proposal
 
+- Lane AL's burst buffer holds 256 beats, the largest shape, so every `api_list_size` burst fits. AF sends INCR bursts only, because `fixed_size` gives every burst one length.
+- The multicycle T5 rows run `+no_rate`, as in the rdy_vld plan's departures.
 - AR10 checks the fields and payload of each beat, not byte-lane storage: the completer keeps no memory.
 - AR2 runs up to 16 bursts outstanding over two IDs, with a completer queue of four, where the proposal names four outstanding.
 - AR7 runs as two lanes of one bench, not two bench instances.

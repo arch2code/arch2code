@@ -5,8 +5,10 @@
 // a lane follows axiBurstOf(k): a fixed cycle of 12 shapes covering INCR of 1,
 // 2, 16 and 256 beats, FIXED of 1, 4 and 16, WRAP of 2, 4, 8 and 16, and a
 // narrow INCR of 4 that starts one byte past alignment (AR1, AR10, AW1). With
-// +axi_single every burst is one INCR beat instead (G2). IDs alternate 0 and
-// 1. The two top address bits give the response: 2 SLVERR on every seventh
+// +axi_single every burst is one INCR beat instead (G2). A lane with
+// FIXED_BEATS set, for a fixed_size multicycle channel, sends INCR bursts of
+// that many beats instead of either. IDs alternate 0 and 1. The two top
+// address bits give the response: 2 SLVERR on every seventh
 // burst from burst 3, 3 DECERR on every seventh from burst 5, otherwise OKAY.
 // Beat j of burst k carries payload (k << 9) | j; a write beat's strobes are
 // random within the burst's size. Lane B binds USER: AxUSER is k, RUSER and
@@ -45,7 +47,7 @@ typedef struct packed {
 localparam int unsigned AXI_BENCH_MAX_OUT = 16;
 
 function automatic axiBenchBurstT axiBurstOf(input bfmBenchTypes_package::benchCountT k, input int unsigned aw,
-                                             input int unsigned dw, input bit single);
+                                             input int unsigned dw, input bit single, input int unsigned fixed = 0);
     axiBenchBurstT b;
     logic [2:0] full;
     logic [31:0] beats, tbl, r7;
@@ -57,7 +59,9 @@ function automatic axiBenchBurstT axiBurstOf(input bfmBenchTypes_package::benchC
     b.burst = 2'd1;
     b.addr = {20'd0, k, 12'd0};
     beats = 32'd1;
-    if (!single) begin
+    if (fixed != 0) begin
+        beats = fixed;
+    end else if (!single) begin
         case (tbl)
             32'd1:   beats = 32'd2;
             32'd2:   beats = 32'd16;
@@ -76,7 +80,7 @@ function automatic axiBenchBurstT axiBurstOf(input bfmBenchTypes_package::benchC
     b.len = 8'(beats - 32'd1);
     if (b.burst == 2'd2) begin
         b.addr = b.addr + (64'd1 << full);
-    end else if (!single && tbl == 32'd10) begin
+    end else if (fixed == 0 && !single && tbl == 32'd10) begin
         b.addr = b.addr + 64'd1;
     end
     b.resp = r7 == 32'd3 ? 2'd2 : r7 == 32'd5 ? 2'd3 : 2'd0;
@@ -91,12 +95,12 @@ endfunction
 
 // Beats of the lane's first n bursts.
 function automatic bfmBenchTypes_package::benchCountT axiBeatsOf(input bfmBenchTypes_package::benchCountT n,
-                                                                input bit single);
+                                                                input bit single, input int unsigned fixed = 0);
     bfmBenchTypes_package::benchCountT total;
     axiBenchBurstT b;
     total = '0;
     for (bfmBenchTypes_package::benchCountT k = '0; k < n; k++) begin
-        b = axiBurstOf(k, 64, 128, single);
+        b = axiBurstOf(k, 64, 128, single, fixed);
         total = total + 32'(b.len) + 32'd1;
     end
     return total;
@@ -172,7 +176,8 @@ module axiRdSndLane
     parameter int unsigned DUW = 1,
     parameter bit HAS_USER = 1'b0,
     parameter bit FAULTS = 1'b0,
-    parameter bit RESET_FAULT = 1'b0
+    parameter bit RESET_FAULT = 1'b0,
+    parameter int unsigned FIXED_BEATS = 0
 ) (
     output logic arvalid,
     input logic arready,
@@ -223,7 +228,7 @@ module axiRdSndLane
         void'($value$plusargs("bad_idle=%s", s));
         badIdle     = cfg.selected && FAULTS && s == "ar";
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
-        totalBeats = axiBeatsOf(nSend, single);
+        totalBeats = axiBeatsOf(nSend, single, FIXED_BEATS);
         label = $sformatf("%m");
     end
 `else
@@ -233,7 +238,7 @@ module axiRdSndLane
     localparam bit clockExact = 1'b1;
     localparam bit badResetVld = 1'b0, badExtra = 1'b0, badLower = 1'b0, badAddr = 1'b0, badIdle = 1'b0;
     localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
-    localparam benchCountT totalBeats = axiBeatsOf(BENCH_CFG_SYNTH.n, 1'b0);
+    localparam benchCountT totalBeats = axiBeatsOf(BENCH_CFG_SYNTH.n, 1'b0, FIXED_BEATS);
 `endif
 
     `DFF_INST(logic, started)
@@ -251,7 +256,7 @@ module axiRdSndLane
     logic lowerNow, arOff;
 
     always_comb begin
-        arB = axiBurstOf(arIdx, AW, DW, single);
+        arB = axiBurstOf(arIdx, AW, DW, single, FIXED_BEATS);
         arvalid = (started && gapLeft == '0 && arIdx < nSend && arIdx - rDone < benchCountT'(AXI_BENCH_MAX_OUT) && !arOff)
                   || (badResetVld && !rst_n);
         arid    = IW'(arB.id);
@@ -266,7 +271,7 @@ module axiRdSndLane
         rready  = benchReady(rStall, cfg.seed, STREAM + 16, cyc) && !lowerNow;
         idOk    = rid < IW'(2);
         rK      = idOk ? nextK[rid[0]] : '0;
-        rB      = axiBurstOf(rK, AW, DW, single);
+        rB      = axiBurstOf(rK, AW, DW, single, FIXED_BEATS);
         finished = !cfg.selected || (started && rDone == nSend);
     end
 
@@ -455,7 +460,8 @@ module axiRdRcvLane
     parameter int unsigned AUW = 1,
     parameter int unsigned DUW = 1,
     parameter bit HAS_USER = 1'b0,
-    parameter bit FAULTS = 1'b0
+    parameter bit FAULTS = 1'b0,
+    parameter int unsigned FIXED_BEATS = 0
 ) (
     input logic arvalid,
     output logic arready,
@@ -561,7 +567,7 @@ module axiRdRcvLane
     endfunction
 
     always_comb begin
-        rB = axiBurstOf(rK, AW, DW, single);
+        rB = axiBurstOf(rK, AW, DW, single, FIXED_BEATS);
         arready = arReadyQ && !lowerNow;
         rvalid  = rActive && !rOff;
         rid     = IW'(rB.id);
@@ -674,7 +680,7 @@ module axiRdRcvLane
     logic errR1, errExtra, errAr, errFirst, errBubble, errStall;
 
     always_comb begin
-        expB = axiBurstOf(arCnt, AW, DW, single);
+        expB = axiBurstOf(arCnt, AW, DW, single, FIXED_BEATS);
         errR1 = fellLive && (arvalid != validAtFall || (arvalid && araddr != addrAtFall) || (cfg.delayed ? (readyAtFall && !rready) : (rready != readyAtFall)));
         errExtra = arXfer && arCnt >= cfg.n;
         errAr = arXfer && arCnt < cfg.n
@@ -984,7 +990,8 @@ module axiWrSndLane
     parameter int unsigned BUW = 1,
     parameter bit HAS_USER = 1'b0,
     parameter bit FAULTS = 1'b0,
-    parameter bit RESET_FAULT = 1'b0
+    parameter bit RESET_FAULT = 1'b0,
+    parameter int unsigned FIXED_BEATS = 0
 ) (
     output logic awvalid,
     input logic awready,
@@ -1076,8 +1083,8 @@ module axiWrSndLane
     logic lowerNow, awOff, wOff;
 
     always_comb begin
-        awB = axiBurstOf(awIdx, AW, DW, single);
-        wB  = axiBurstOf(wIdx, AW, DW, single);
+        awB = axiBurstOf(awIdx, AW, DW, single, FIXED_BEATS);
+        wB  = axiBurstOf(wIdx, AW, DW, single, FIXED_BEATS);
         awOrder  = wOrder != 1 || wIdx > awIdx;
         wOrderOk = wOrder != 2 || awIdx > wIdx;
         awvalid = (started && gapLeft == '0 && awIdx < nSend && awIdx - bDone < benchCountT'(AXI_BENCH_MAX_OUT) && awOrder
@@ -1105,7 +1112,7 @@ module axiWrSndLane
         bready  = benchReady(bStall, cfg.seed, STREAM + 16, cyc) && !lowerNow;
         idOk    = bid < IW'(2);
         bK      = idOk ? nextK[bid[0]] : '0;
-        bB      = axiBurstOf(bK, AW, DW, single);
+        bB      = axiBurstOf(bK, AW, DW, single, FIXED_BEATS);
         finished = !cfg.selected || (started && bDone == nSend);
     end
 
@@ -1290,7 +1297,8 @@ module axiWrRcvLane
     parameter int unsigned WUW = 1,
     parameter int unsigned BUW = 1,
     parameter bit HAS_USER = 1'b0,
-    parameter bit FAULTS = 1'b0
+    parameter bit FAULTS = 1'b0,
+    parameter int unsigned FIXED_BEATS = 0
 ) (
     input logic awvalid,
     output logic awready,
@@ -1387,7 +1395,7 @@ module axiWrRcvLane
     logic lowerNow, wLowerNow, bDrop;
 
     always_comb begin
-        bB = axiBurstOf(bK, AW, DW, single);
+        bB = axiBurstOf(bK, AW, DW, single, FIXED_BEATS);
         awready = awReadyQ && !lowerNow;
         wready  = wReadyQ && !wLowerNow;
         bvalid  = bvalidQ && !bDrop;
@@ -1491,14 +1499,14 @@ module axiWrRcvLane
     benchCountT totalBeats, wBeats;
 
     initial begin
-        totalBeats = axiBeatsOf(cfg.n, single);
+        totalBeats = axiBeatsOf(cfg.n, single, FIXED_BEATS);
     end
     `DFF_INST(benchCountT, wCount)
     assign n_wCount = wXfer ? wCount + 32'd1 : wCount;
 
     always_comb begin
-        awExp = axiBurstOf(awCnt, AW, DW, single);
-        wExp  = axiBurstOf(wK, AW, DW, single);
+        awExp = axiBurstOf(awCnt, AW, DW, single, FIXED_BEATS);
+        wExp  = axiBurstOf(wK, AW, DW, single, FIXED_BEATS);
         expData = DW'(benchPayload(cfg.seed, STREAM, 0, DW, axiBeatIdx(wK, wBeat)));
         strbRand = benchMix(cfg.seed ^ 64'h0000_0073_7472_6200 ^ (64'(STREAM) << 56) ^ (axiBeatIdx(wK, wBeat)));
         expStrb = wExp.size == 3'($clog2(SW)) ? SW'(strbRand) : SW'(strbRand) & SW'((1 << (1 << wExp.size)) - 1);

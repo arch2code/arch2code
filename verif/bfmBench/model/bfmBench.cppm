@@ -27,6 +27,7 @@ import bfmBench_rawBench.base;
 import bfmBench_apbBench.base;
 import bfmBench_axiReadBench.base;
 import bfmBench_axiWriteBench.base;
+import bfmBench_mcBench.base;
 import bfmBenchCommon_bfmBenchTypes;
 // GENERATED_CODE_END
 // user imports here (module preamble - imports FIRST, then purview #includes)
@@ -54,6 +55,7 @@ public:
     std::shared_ptr<apbBenchBase> uApb;
     std::shared_ptr<axiReadBenchBase> uAxiRead;
     std::shared_ptr<axiWriteBenchBase> uAxiWrite;
+    std::shared_ptr<mcBenchBase> uMulticycle;
 
     bfmBench(sc_module_name blockName, const char * variant, blockBaseMode bbMode);
     ~bfmBench() override = default;
@@ -94,6 +96,7 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
         ,uApb(std::dynamic_pointer_cast<apbBenchBase>(instanceFactory::createInstance(name(), "uApb", "apbBench", "", "bfmBench")))
         ,uAxiRead(std::dynamic_pointer_cast<axiReadBenchBase>(instanceFactory::createInstance(name(), "uAxiRead", "axiReadBench", "", "bfmBench")))
         ,uAxiWrite(std::dynamic_pointer_cast<axiWriteBenchBase>(instanceFactory::createInstance(name(), "uAxiWrite", "axiWriteBench", "", "bfmBench")))
+        ,uMulticycle(std::dynamic_pointer_cast<mcBenchBase>(instanceFactory::createInstance(name(), "uMulticycle", "mcBench", "", "bfmBench")))
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
@@ -144,6 +147,10 @@ bfmBench::bfmBench(sc_module_name blockName, const char * variant, blockBaseMode
     uAxiWrite->rcvDone(axiWriteRcvDone);
     uAxiWrite->endsSndDone(axiWriteEndsSndDone);
     uAxiWrite->endsRcvDone(axiWriteEndsRcvDone);
+    uMulticycle->sndDone(mcSndDone);
+    uMulticycle->rcvDone(mcRcvDone);
+    uMulticycle->endsSndDone(mcEndsSndDone);
+    uMulticycle->endsRcvDone(mcEndsRcvDone);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

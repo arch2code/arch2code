@@ -39,14 +39,16 @@ struct axiBurst {
 };
 
 // axiBurstOf() in rtl/axiLanes.sv.
-inline axiBurst axiBurstOf(uint64_t k, unsigned aw, unsigned dw, bool single)
+inline axiBurst axiBurstOf(uint64_t k, unsigned aw, unsigned dw, bool single, unsigned fixed = 0)
 {
     const unsigned full = std::countr_zero(dw / 8);
     const uint64_t tbl = k % 12;
     const uint64_t r7 = k % 7;
     axiBurst b{unsigned(k % 2), 0, full, AXIBURST_INCR, (k & 0xffffffffull) << 12, 0};
     unsigned beats = 1;
-    if (!single) {
+    if (fixed != 0) {
+        beats = fixed;
+    } else if (!single) {
         switch (tbl) {
         case 1: beats = 2; break;
         case 2: beats = 16; break;
@@ -65,7 +67,7 @@ inline axiBurst axiBurstOf(uint64_t k, unsigned aw, unsigned dw, bool single)
     b.len = beats - 1;
     if (b.burst == AXIBURST_WRAP) {
         b.addr += 1ull << full;
-    } else if (!single && tbl == 10) {
+    } else if (fixed == 0 && !single && tbl == 10) {
         b.addr += 1;
     }
     b.resp = r7 == 3 ? AXIRESP_SLVERR : r7 == 5 ? AXIRESP_DECERR : AXIRESP_OKAY;

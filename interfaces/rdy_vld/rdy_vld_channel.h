@@ -37,6 +37,9 @@ public:
     // before it accepts it.
     virtual void peek( T& ) = 0;
     virtual uint8_t * getReadPtr(void) = 0;
+    // The size in bytes of the burst read() last returned (fixed_size and
+    // api_list_size).
+    virtual uint32_t getReadBufferSize(void) = 0;
     virtual int getReadCycle(void) = 0;
     virtual bool get_rdy() const = 0;
     virtual void push_context(uint32_t) = 0;
@@ -160,7 +163,7 @@ public:
         return m_multicycle->getReadCycle();
     }
     virtual uint8_t * getReadPtr( void ) override;
-    uint32_t getReadBufferSize(void)
+    virtual uint32_t getReadBufferSize(void) override
     {
         Q_ASSERT(m_multicycle != nullptr, "getReadBufferSize requires a burst buffer");
         Q_ASSERT(tracker_==nullptr, "getReadBufferSize not supported with tracker");

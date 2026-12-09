@@ -21,6 +21,7 @@ Each requirement names its source. A BFM requirement holds with a zero-time Syst
 | Q11 | Under `--delay` the design still works, with no throughput requirement. A `backpressure: false` channel ignores the delay. | `systemc-interfaces` skill, "Timed delays"; `verify-cosimulation` skill, "Build and run" |
 | Q12 | Multicycle channels move whole bursts in order at one beat per clock. The dst BFM takes a burst from the model when its first beat goes on the pins; the src BFM hands a burst to the model once its last beat has transferred. | `interfaces/rdy_vld/rdy_vld_if.yaml`; `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | Q13 | In reset, valid-side outputs are low and nothing transfers. The model, its channels and its BFMs have no mid-run reset. | BFM testbench proposal, rule R8; `specs/SIMULATOR_INTEGRATION.md` section 10.1 |
+| Q14 | Every `multiCycleMode` that `rdy_vld_if.yaml` lists moves bursts through both BFMs: `fixed_size`, `api_list_size` and `api_list_tracker`. On `api_list_size` the writer gives each burst's size in bytes with its `write()`. A model reader queues each burst's size with `push_context()` before the burst's first beat, because the pins carry no size; the channel ignores the queue when the writer is a model, so the reader does not ask what faces it. On `api_list_tracker` a model reader whose writer is a BFM allocates and queues each tag, which is the one case a model asks whether a BFM faces it (limit, below). On `api_list_tracker` each burst travels as a tag of the tracker the interface names. `make db` rejects a mode the type does not list, so `header_size` and `header_tracker` are refused. | `interfaces/rdy_vld/rdy_vld_if.yaml`; `pysrc/processYaml.py`; `document/source/modules/ROOT/pages/trackersAndInterfaces.adoc` |
 
 ## How the bench checks them
 
@@ -95,6 +96,36 @@ Test names are regression paths under `/hdl_tests/<bench>/<topology>/`, `/model_
 
 `drop` and `reorder` both deliver payload 129 at transfer 128. Their rows still differ: a drop leaves the relays waiting at clock 256 and the run ends premature, and a reorder finishes with failed done reports.
 
+## Multicycle lanes
+
+`+bench=multicycle` runs one lane per multicycle mode that a type lists, for rdy_vld, axi4_stream, axi_read and axi_write. The files are `yaml/multicycle.yaml`, `model/mcLanes.h`, `model/mcSnd.cppm`, `model/mcRelay.cppm`, `model/mcRcv.cppm`, `rtl/mcSnd.sv`, `rtl/mcRelay.sv` and `rtl/mcRcv.sv`. The lanes run in two chains, `uSnd` to `uRelay` to `uRcv`, and `uEnds` to `uRelay2` and back to `uEnds`. The second chain puts a src and a dst BFM face to face around a model relay when `uEnds` runs as RTL. This plan covers the shared part and the rdy_vld lanes. The axi4_stream, axi_read and axi_write plans give their own lanes and rows.
+
+- rdy_vld lanes: RL is `api_list_size` with 64-bit beats and bursts of up to 32 bytes. RK is `api_list_tracker`, its bursts held in the `mcTag` tracker (256 tags of 1024 bytes, registered in `tb/bfmBench/bfmBenchConfig.cpp`). `fixed_size` is the rdy_vld bench's lanes M1, M2 and M4 (RV2).
+- Bursts follow `mcBursts()`: 3, 1, 4 and 2 beats in turn, the last burst cut to the lane's n beats. Beat k is the generator's payload for transfer k, so the RTL needs no burst table to check the data. Transfer 128 opens burst 51, of 2 beats, at every seed.
+- Every model lane moves whole bursts with the transactional API. A model reader on lane RL pushes each burst's size one burst ahead, whatever its writer is. A model that fills a tag allocates it from its own range of 8 tags, and the last model to read the tag frees it.
+- Limit, `api_list_tracker`: the pins carry no tag, so a model reader whose writer is a BFM allocates and queues each tag, and a model writer whose reader is a BFM frees each tag after the BFM reads it. Lane RK's models ask `bfmClocks::of()` whether a BFM faces them for this alone. Queuing tags whatever the writer is would leak them, because a model writer allocates its own. `trackersAndInterfaces.adoc` gives the same limit.
+- A model receiver checks each burst's beat count, then every beat in order, and fails on a burst beyond the n-th beat. An RTL receiver checks every beat in order. A rdy_vld pin carries no burst boundary, so the RTL cannot check one there.
+- Each fault row proves one checker. A model fault takes `+<fault>=<instance>` to reach one model only, and `+no_rate` or `+no_sc_check` (the AXI model checks) turns off a second checker the fault would reach; the row that proves that checker is named in the type's plan. Where one fault reaches the same checker in both chains, as `mc1_drop` to `mc3_tag` do, the row pins both instances and both voter ports.
+- Every multicycle row runs all nine lanes, so each row covers every type. Rows take the AXI time limit, n x 840 ns + 5 us, because the AXI lanes are the slowest.
+
+| Topology | `--vlInst` | Extra arguments |
+| --- | --- | --- |
+| T0 | none | none |
+| T1 | `bfmBench.uMulticycle.uSnd` | none |
+| T2 | `bfmBench.uMulticycle.uRcv` | none |
+| T3 | `bfmBench.uMulticycle.uRelay` | none |
+| T4 | `bfmBench.uMulticycle` | `+rcv_first=2` |
+| T5 | `bfmBench.uMulticycle.uEnds` | `+rcv_first=2 +rcv_store_bursts +no_rate` |
+
+The rows are under `/model_tests/multicycle/T0/` and `/hdl_tests/multicycle/`, label `multicycle`. Each control row's fault-free twin is the `g1` row of the same topology, which passes.
+
+| ID | Kind | Requirement | Case | Topologies | Tests |
+| --- | --- | --- | --- | --- | --- |
+| MC | Function | Q12, Q14 | Lanes RL and RK: every burst whole, in order, at one beat per clock, under each gap, stall and relay pattern | T0 to T5 | `g1`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
+| MC1 | Oracle | Q14 | The sender leaves transfer 128 out of burst 51 (`+bad_drop`). Model receivers behind a model sender report `burst 51 has 1 beats, expected 2`. In T1 the RTL sender drops the transfer too, and the model receiver reports transfer 128's payload. The T2 RTL receiver reports transfer 128's payload | T0, T1, T2 | `mc1_drop` |
+| MC2 | Oracle | Q14 | The model sender ends burst 51 one beat late (`+bad_size`). Model receivers report `burst 51 has 3 beats, expected 2`; the T2 row pins no RL line from the RTL receiver, which sees a correct stream | T0, T2, T3 | `mc2_size`, `as5_size` |
+| MC3 | Oracle | Q14 | The model sender sends a spare tag that holds burst 0's data (`+bad_tag`). Model receivers report beat 0 of burst 51; the T2 RTL receiver reports transfer 128's payload | T0, T2 | `mc3_tag` |
+
 ## UVM rows
 
 These rows run the relay block `rdyVldRelay` as the DUT of its generated UVM bench (`verif/bfmBench/uvm/`) on Xcelium or VCS. They need a commercial simulator, so neither `make bfm-bench` nor `make regr` runs them. Run `make regr_uvm_xcelium` or `make regr_uvm_vcs` from `verif/bfmBench/rundir`, on a host with the simulator licences. The files are `regr_bfmBench_uvm_xcelium.json` and `regr_bfmBench_uvm_vcs.json`, written by hand. A VCS build needs the site's patched `systemc_user.h` ahead of VCS's own, through `EXTRA_CPP_INCLUDES=-I$A2C_TOOLS_LOCAL/include/vcs`, as Pro's `a2cProEnv.mk` sets it.
@@ -131,6 +162,14 @@ Rows not built:
 - The RTL relay's `+rdy_mode=data` ready follows its data and its `held` flop, not its `vld`. The `+bad_r2` sender's `vld` follows `rdy`, so a `vld` term would make a loop.
 - Departs from verify-uvm: no `random` row in `both` because the bench's model relay is shallower than its RTL relay. The RTL relay holds two beats per lane and the model relay one, since the model reads and writes in one thread (Q7). In paired mode each agent waits for the model lane, so the RTL relay never fills, and the agents raise `A2C_MODEL_THROTTLE` within the first clocks of a stall. A model relay as deep as the RTL would drop the one-thread relay that Q7 covers. `random` runs in `model` and `rtl`, and `smoke` and `rt` run in `both`.
 - Q13 and the dst BFM. With no mid-run reset, the dst BFM keeps an outstanding beat on the pins, so `vld` stays high on both edges of a mid-run reset. The reset probe checks this (`vldInReset == [1, 1]` in `dstStalled` and `dstBurst`). It departs from R8 only for a reset after the boot reset, which the co-simulation wrapper never asserts.
+
+- The multicycle T5 rows run `+no_rate`. The model relay there stores each burst before it sends it, and bursts of changing length make it hold off the RTL sender, which then misses its exact-clock checks (`transfer 4 at clock 7, expected clock 5`). Data, burst counts and completion are still checked.
+- MC2 has no RTL check on lane RL. A rdy_vld pin carries no burst boundary, so a burst that ends one beat late leaves the RTL stream correct. The model receivers catch it.
+
+## Fixed
+
+- Fixed, Q14: a `fixed_size` burst whose `maxTransferSize` is a whole number of beats moved one beat too many. The ping-pong buffer took its default transfer size from its capacity, which has one beat less a byte of spare room for a part beat, so 16 bytes of 8-byte beats moved 3 beats. `pingPongBuffer` now keeps the size and the capacity apart (`common/systemc/pingPongBuffer.h`). `unittest/test_multicycle_bursts.py` (`fixed`) checks 8, 16, 25 and 32 bytes.
+- Fixed: on `api_list_tracker` a cycle-based writer whose beat structure has no tracker field, with no `push_context()` from the reader, took -1 as the tag, and the tracker read `valid_[-1]`. The channel now stops the run with `no tracker field in the first beat, and no push_context` (`common/systemc/tracker.h`, `multiCycleTracker::initWrite`). `unittest/test_multicycle_tracker_no_tag.py` failed before the fix with `Attempted to use unallocated tag 0x-1` and passes after it.
 
 ## Seeds, run time and limits
 

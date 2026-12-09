@@ -53,6 +53,10 @@ import bfmBenchTypes_package::*;
     push_ack_if.src axiWriteRcvDone,
     push_ack_if.src axiWriteEndsSndDone,
     push_ack_if.src axiWriteEndsRcvDone,
+    push_ack_if.src mcSndDone,
+    push_ack_if.src mcRcvDone,
+    push_ack_if.src mcEndsSndDone,
+    push_ack_if.src mcEndsRcvDone,
     input clk, clk2, rst_n, rst2_n
 );
 
@@ -171,6 +175,15 @@ axiWriteBench uAxiWrite (
     .rcvDone (axiWriteRcvDone),
     .endsSndDone (axiWriteEndsSndDone),
     .endsRcvDone (axiWriteEndsRcvDone),
+    .clk (clk),
+    .rst_n (rst_n)
+);
+
+mcBench uMulticycle (
+    .sndDone (mcSndDone),
+    .rcvDone (mcRcvDone),
+    .endsSndDone (mcEndsSndDone),
+    .endsRcvDone (mcEndsRcvDone),
     .clk (clk),
     .rst_n (rst_n)
 );

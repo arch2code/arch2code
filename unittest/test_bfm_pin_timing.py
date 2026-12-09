@@ -180,7 +180,7 @@ SC_MODULE( bursts )
     std::vector<std::uint64_t> rvRise, axRise, rvSend, axSend, rvVals, axVals;
     SC_HAS_PROCESS( bursts );
     bursts( sc_module_name n ) : sc_module( n ),
-        rvCh( "rvCh", "blk", BACKPRESSURE_ALLOWED, "fixed_size", 3 * sizeof( wordSt ) + 1, "" ), rvOut( "rvOut" ), rvBfm( "rvBfm" ),
+        rvCh( "rvCh", "blk", BACKPRESSURE_ALLOWED, "fixed_size", 4 * sizeof( wordSt ), "" ), rvOut( "rvOut" ), rvBfm( "rvBfm" ),
         axCh( "axCh", "blk", "api_list_size", 4, "" ), axOut( "axOut" ), axBfm( "axBfm" )
     {
         rvOut( rvCh ); rvBfm.if_p( rvCh ); rvBfm.hdl_if_p( rvHdl ); rvBfm.clk( clk ); rvBfm.rst_n( rst_n );
