@@ -237,11 +237,13 @@ def main():
     print(f"Execute run session in {session_db['session']['dir']}")
 
     rx = sessionRunExecutor(session_db)
+    interrupted = False
 
     with multiprocessing.get_context("spawn").Pool(session_db['session']['jobs']) as p:
         try:
             rx.tests_status += p.imap_unordered(rx, job_queuer.run_command_gen())
         except KeyboardInterrupt:
+            interrupted = True
             p.close()
             p.terminate()
             p.join()
@@ -261,7 +263,10 @@ def main():
     # Session run summary
     run_status_s = fmt_postrun_stats(session_db)
 
-    # Exit Status
+    # Exit Status: an interrupted session fails whatever the runs that finished did (128 + SIGINT, as a shell reports)
+    if interrupted:
+        print(cstr(f'Run session interrupted ({run_status_s}) [{exec_time}]', RED))
+        exit(130)
     if not rx.check_status():
         print(cstr(f'Run session completed with failures ({run_status_s}) [{exec_time}]', RED))
         exit(1)
