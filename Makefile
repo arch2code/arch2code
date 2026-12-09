@@ -27,6 +27,7 @@ AXI4SDEMO_DIR = examples/axi4sDemo
 HIER_VL_DEMO_DIR = examples/hierVlDemo
 
 IP_TEST_DIR = examples/ip_test
+SIMPLE_DIR = examples/simple
 SIMPLE_IP_DIR = examples/simple_ip
 XPROJ_PARAM_DIR = examples/xprojParam
 XIF_DIR = examples/xif
@@ -143,6 +144,12 @@ ip-test:
 	$(RUN_LIMIT) make -C $(IP_TEST_DIR)/ip/rundir -j run-vl
 	$(RUN_LIMIT) make -C $(IP_TEST_DIR)/bridge/rundir -j run
 	$(RUN_LIMIT) make -C $(IP_TEST_DIR)/bridge/rundir -j run-vl
+
+.PHONY : simple
+simple:
+	make -C $(SIMPLE_DIR) gen
+	$(RUN_LIMIT) make -C $(SIMPLE_DIR)/rundir -j run
+	$(RUN_LIMIT) make -C $(SIMPLE_DIR)/rundir -j run-vl
 
 .PHONY : simple-ip
 simple-ip:
@@ -732,7 +739,7 @@ PIPELINE_JOBS ?= 8
 # then leave the simulation running.
 PIPELINE_RUN_TIMEOUT ?=
 RUN_LIMIT = $(if $(PIPELINE_RUN_TIMEOUT),timeout -k 30s $(PIPELINE_RUN_TIMEOUT))
-PIPELINE_TARGETS = diagram-and-doc nested hello-world mixed pySocket axiSocketMaster axiSocketSlave in-and-out lint-axi lint-hier apbDecode ahbDecode axiDemo axi4sDemo hierVlDemo ip-test simple-ip xproj-param xproj-matrix xproj-reuse xproj-const xproj-depth xproj-twoctx xproj-inherit xproj-container-layout xproj-inherit-layout xproj-inferred-port xproj-nested-router xproj-variant-unique xproj-socket xif two-clk clk-gen uvm-mem uvm-regs uvm-reuse
+PIPELINE_TARGETS = diagram-and-doc nested hello-world mixed pySocket axiSocketMaster axiSocketSlave in-and-out lint-axi lint-hier apbDecode ahbDecode axiDemo axi4sDemo hierVlDemo ip-test simple simple-ip xproj-param xproj-matrix xproj-reuse xproj-const xproj-depth xproj-twoctx xproj-inherit xproj-container-layout xproj-inherit-layout xproj-inferred-port xproj-nested-router xproj-variant-unique xproj-socket xif two-clk clk-gen uvm-mem uvm-regs uvm-reuse
 pipeline-test:
 	$(MAKE) -j$(PIPELINE_JOBS) $(PIPELINE_TARGETS)
 push-test: clean unittest pipeline-test
