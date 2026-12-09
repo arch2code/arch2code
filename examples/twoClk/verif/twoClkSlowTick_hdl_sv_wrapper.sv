@@ -41,7 +41,9 @@ module twoClkSlowTick_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     push_ack_xcheck out_xcheck (.clk(clkTick), .rst_n(rstTick_n), .intf(out));
+    `endif
     `endif
 
 endmodule : twoClkSlowTick_hdl_sv_wrapper

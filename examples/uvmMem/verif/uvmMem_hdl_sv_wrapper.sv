@@ -88,10 +88,12 @@ module uvmMem_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck cmd_xcheck (.clk(clk), .rst_n(rst_n), .intf(cmd));
     rdy_vld_xcheck out_xcheck (.clk(clk), .rst_n(rst_n), .intf(out));
     memory_xcheck wr_xcheck (.clk(clk), .rst_n(rst_n), .intf(wr));
     memory_xcheck rd_xcheck (.clk(clk), .rst_n(rst_n), .intf(rd));
+    `endif
     `endif
 
 endmodule : uvmMem_hdl_sv_wrapper

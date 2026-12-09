@@ -223,6 +223,7 @@ module dut_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     req_ack_xcheck test_req_ack_xcheck (.clk(clk), .rst_n(rst_n), .intf(test_req_ack));
     req_ack_xcheck test2Python_req_ack_xcheck (.clk(clk), .rst_n(rst_n), .intf(test2Python_req_ack));
     req_ack_xcheck dut2Python_req_ack_xcheck (.clk(clk), .rst_n(rst_n), .intf(dut2Python_req_ack));
@@ -236,6 +237,7 @@ module dut_hdl_sv_wrapper
     rdy_vld_xcheck dut2Python_rdy_vld_xcheck (.clk(clk), .rst_n(rst_n), .intf(dut2Python_rdy_vld));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) test_axi4_stream_xcheck (.clk(clk), .rst_n(rst_n), .intf(test_axi4_stream));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) dut2Python_axi4_stream_xcheck (.clk(clk), .rst_n(rst_n), .intf(dut2Python_axi4_stream));
+    `endif
     `endif
 
 endmodule : dut_hdl_sv_wrapper

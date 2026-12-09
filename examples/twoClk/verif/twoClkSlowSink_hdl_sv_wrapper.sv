@@ -41,7 +41,9 @@ module twoClkSlowSink_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     push_ack_xcheck in_xcheck (.clk(clkSlow), .rst_n(rstSlow_n), .intf(in));
+    `endif
     `endif
 
 endmodule : twoClkSlowSink_hdl_sv_wrapper
