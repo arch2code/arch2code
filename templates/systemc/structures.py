@@ -843,9 +843,12 @@ def registerFeatures(vars, indent, prj, useConfig):
     out.append(f"{indent}}}")
     return out
 
-# The 32-bit sc_digit words of an sc_bv<_bitWidth>, as a constant inside a
-# struct member. common/scmain/main.cpp checks the digit size.
-SC_DIGIT_COUNT = "(_bitWidth + 31) / 32"
+# Bits in an sc_digit, the word sc_bv stores. sc_dt::SC_DIGIT_SIZE is not a
+# constant expression, so generated code uses this value;
+# common/scmain/main.cpp checks it.
+SC_DIGIT_BITS = 32
+# The sc_digit words of an sc_bv<_bitWidth>, as a constant inside a struct member.
+SC_DIGIT_COUNT = f"(_bitWidth + {SC_DIGIT_BITS - 1}) / {SC_DIGIT_BITS}"
 
 # _packedSt is a uint64_t array exactly when the packed width exceeds 64 bits.
 def packedStIsArray(vars):
@@ -887,7 +890,8 @@ def sc_pack(handle, args, vars, indent, prj=None):
         out.extend(_scPackDatapathLines(vars, indent, prj))
     else:
         # sc_bv stores 32-bit sc_digit words, two per _packedSt word.
-        word = '_packed[i >> 1] >> ((i & 1) * 32)' if packedStIsArray(vars) else '(uint64_t)_packed >> (i * 32)'
+        word = (f'_packed[i >> 1] >> ((i & 1) * {SC_DIGIT_BITS})' if packedStIsArray(vars)
+                else f'(uint64_t)_packed >> (i * {SC_DIGIT_BITS})')
         out.append(f"{indent}_packedSt _packed;")
         out.append(f"{indent}pack(_packed);")
         out.append(f"{indent}for (int i = 0; i < {SC_DIGIT_COUNT}; i++) {{")
@@ -897,7 +901,7 @@ def sc_pack(handle, args, vars, indent, prj=None):
         # fast. The assert catches the bits it sets past _bitWidth in the last
         # digit, which sc_bv requires to be zero.
         out.append(f"{indent}constexpr int _last = {SC_DIGIT_COUNT} - 1;")
-        out.append(f"{indent}Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,")
+        out.append(f"{indent}Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * {SC_DIGIT_BITS}))) == 0,")
         out.append(f'{indent}             "{structName}", "a field holds more bits than its type");')
     out.append(f"{indent}return packed_data;")
     indent = indent[:-4]
@@ -933,13 +937,13 @@ def sc_unpack(handle, args, structType, vars, indent, prj=None, useConfig=False)
         # has words past _bitWidth, and those stay zero.
         out.append(f"{indent}_packedSt _words{{}};")
         out.append(f"{indent}for (int i = 0; i < {SC_DIGIT_COUNT}; i++) {{")
-        out.append(f"{indent}    _words[i >> 1] |= (uint64_t)packed_data.get_word(i) << ((i & 1) * 32);")
+        out.append(f"{indent}    _words[i >> 1] |= (uint64_t)packed_data.get_word(i) << ((i & 1) * {SC_DIGIT_BITS});")
         out.append(f"{indent}}}")
         out.append(f"{indent}unpack(_words);")
     else:
         out.append(f"{indent}uint64_t _word{{0}};")
         out.append(f"{indent}for (int i = 0; i < {SC_DIGIT_COUNT}; i++) {{")
-        out.append(f"{indent}    _word |= (uint64_t)packed_data.get_word(i) << (i * 32);")
+        out.append(f"{indent}    _word |= (uint64_t)packed_data.get_word(i) << (i * {SC_DIGIT_BITS});")
         out.append(f"{indent}}}")
         out.append(f"{indent}unpack((_packedSt)_word);")
     indent = indent[:-4]
