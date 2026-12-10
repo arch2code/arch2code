@@ -572,6 +572,12 @@ python3 test_error_instance_count.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a block's timeouts: rows are checked and reach the model view"
+echo "------------------------------------------------------------------------"
+python3 test_error_block_timeouts.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: a register handler follows the Config of the block that owns its registers"
 echo "------------------------------------------------------------------------"
 python3 test_regs_handler_container_config.py || FAILED=1
