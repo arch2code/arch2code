@@ -49,6 +49,7 @@ import sys
 import time
 
 from test_file_prefix import copy_simple_ip, make, run
+from _make_helpers import with_scripts
 from _tmp_helpers import remove_tree
 
 QUESTA_HOME = '/hook/questa'
@@ -70,8 +71,10 @@ def env():
 
 
 def dryRun(directory, *args):
-    return subprocess.run(['make', '-C', directory, '--no-print-directory', '-n', *args],
-                          capture_output=True, text=True, timeout=3600, env=env())
+    result = subprocess.run(['make', '-C', directory, '--no-print-directory', '-n', *args],
+                            capture_output=True, text=True, timeout=3600, env=env())
+    result.stdout = with_scripts(result.stdout)
+    return result
 
 
 def tool(output, name):

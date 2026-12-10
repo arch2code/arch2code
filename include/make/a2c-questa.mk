@@ -100,11 +100,17 @@ endif
 # link does too, keeping the first occurrence.
 questa_uniq = $(if $(1),$(firstword $(1)) $(call questa_uniq,$(filter-out $(firstword $(1)),$(1))))
 QUESTA_LINK_OBJ := $(call questa_uniq,$(OBJ))
+# The link names every object by its absolute path, so, as a2c-xrun.mk's
+# snapshot command, it is written to a script the shell reads from disk: a
+# recipe line is one /bin/sh -c argument, capped at 128 KiB (MAX_ARG_STRLEN).
 QUESTA_SCLINK_STAMP = $(QUESTA_STAMP_DIR)/sclink
+QUESTA_SCLINK_SH = $(QUESTA_STAMP_DIR)/sclink.sh
 $(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_SCLINK_OPTS_STAMP)
-	cd $(QUESTA_RUNDIR) && rm -rf $(QUESTA_SC_LIB) && $(VLIB) $(QUESTA_SC_LIB) && \
+	$(file >$(QUESTA_SCLINK_SH),cd $(QUESTA_RUNDIR) && rm -rf $(QUESTA_SC_LIB) && $(VLIB) $(QUESTA_SC_LIB) && \
 	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) $(QUESTA_SC_MAIN) && \
-	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) -link $(QUESTA_LINK_OBJ) $(QUESTA_LD_LIBS)
+	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) -link $(QUESTA_LINK_OBJ) $(QUESTA_LD_LIBS))
+	@echo "sccom -link: $(QUESTA_SCLINK_SH) ($$(wc -c < $(QUESTA_SCLINK_SH)) bytes)"
+	/bin/sh $(QUESTA_SCLINK_SH)
 	touch $@
 
 # One optimized design per DUT topology, in its own library so the vopt runs of
