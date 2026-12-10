@@ -21,8 +21,6 @@ namespace {
 using clkConsumer_hdl_sv_wrapper_dut_t = VclkConsumer_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using clkConsumer_hdl_sv_wrapper_dut_t = clkConsumer_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using clkConsumer_hdl_sv_wrapper_dut_t = clkConsumer_hdl_sv_wrapper;
 #else
 using clkConsumer_hdl_sv_wrapper_dut_t = clkConsumer_hdl_sv_wrapper;
 #endif

@@ -21,8 +21,6 @@ namespace {
 using dataGen_hdl_sv_wrapper_dut_t = VdataGen_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using dataGen_hdl_sv_wrapper_dut_t = dataGen_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using dataGen_hdl_sv_wrapper_dut_t = dataGen_hdl_sv_wrapper;
 #else
 using dataGen_hdl_sv_wrapper_dut_t = dataGen_hdl_sv_wrapper;
 #endif

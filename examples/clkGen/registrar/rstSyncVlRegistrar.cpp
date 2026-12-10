@@ -21,8 +21,6 @@ namespace {
 using rstSync_hdl_sv_wrapper_dut_t = VrstSync_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using rstSync_hdl_sv_wrapper_dut_t = rstSync_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using rstSync_hdl_sv_wrapper_dut_t = rstSync_hdl_sv_wrapper;
 #else
 using rstSync_hdl_sv_wrapper_dut_t = rstSync_hdl_sv_wrapper;
 #endif

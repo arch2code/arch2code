@@ -21,8 +21,6 @@ namespace {
 using uvmRegs_hdl_sv_wrapper_dut_t = VuvmRegs_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using uvmRegs_hdl_sv_wrapper_dut_t = uvmRegs_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using uvmRegs_hdl_sv_wrapper_dut_t = uvmRegs_hdl_sv_wrapper;
 #else
 using uvmRegs_hdl_sv_wrapper_dut_t = uvmRegs_hdl_sv_wrapper;
 #endif

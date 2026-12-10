@@ -21,8 +21,6 @@ namespace {
 using hierVlDemo_hdl_sv_wrapper_dut_t = VhierVlDemo_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using hierVlDemo_hdl_sv_wrapper_dut_t = hierVlDemo_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using hierVlDemo_hdl_sv_wrapper_dut_t = hierVlDemo_hdl_sv_wrapper;
 #else
 using hierVlDemo_hdl_sv_wrapper_dut_t = hierVlDemo_hdl_sv_wrapper;
 #endif

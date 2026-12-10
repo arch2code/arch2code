@@ -22,8 +22,6 @@ namespace {
 using src_variantSrc0_hdl_sv_wrapper_dut_t = Vsrc_variantSrc0_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using src_variantSrc0_hdl_sv_wrapper_dut_t = src_variantSrc0_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using src_variantSrc0_hdl_sv_wrapper_dut_t = src_variantSrc0_hdl_sv_wrapper;
 #else
 using src_variantSrc0_hdl_sv_wrapper_dut_t = src_variantSrc0_hdl_sv_wrapper;
 #endif

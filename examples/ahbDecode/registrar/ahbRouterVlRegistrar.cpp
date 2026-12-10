@@ -21,8 +21,6 @@ namespace {
 using ahbRouter_hdl_sv_wrapper_dut_t = VahbRouter_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using ahbRouter_hdl_sv_wrapper_dut_t = ahbRouter_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using ahbRouter_hdl_sv_wrapper_dut_t = ahbRouter_hdl_sv_wrapper;
 #else
 using ahbRouter_hdl_sv_wrapper_dut_t = ahbRouter_hdl_sv_wrapper;
 #endif

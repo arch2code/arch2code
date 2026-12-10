@@ -21,8 +21,6 @@ namespace {
 using ipBridge_hdl_sv_wrapper_dut_t = VipBridge_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using ipBridge_hdl_sv_wrapper_dut_t = ipBridge_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using ipBridge_hdl_sv_wrapper_dut_t = ipBridge_hdl_sv_wrapper;
 #else
 using ipBridge_hdl_sv_wrapper_dut_t = ipBridge_hdl_sv_wrapper;
 #endif
