@@ -1196,6 +1196,12 @@ python3 test_questa_flow.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: another Questa or Xcelium release reruns every build step that uses it"
+echo "------------------------------------------------------------------------"
+python3 test_sim_release_records.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: Unit tests for the langDomain migration phase (pysrc/migrateLangDomain.py)"
 echo "------------------------------------------------------------------------"
 python3 test_migrate_langdomain.py || FAILED=1

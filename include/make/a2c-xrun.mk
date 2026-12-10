@@ -84,10 +84,10 @@ XRUN_SNAPSHOT_DIR = xcelium_$(DUT_TOPOLOGY).d
 XRUN_STAMP_DIR = $(BUILD_DIR)/xrun/$(XRUN_SNAPSHOT_DIR)
 
 XRUN_STAMP = $(XRUN_STAMP_DIR)/snapshot
-# Options, elaboration arguments, link libraries, and the HDL compile command
-# (include dirs and source lists) shape the snapshot; record them so a change
-# rebuilds it even when no named file's mtime moves.
-XRUN_SNAPSHOT_OPTS = $(XRUN_OPTS) $(EXTRA_XRUN_OPTS) $(DUT_ELAB_ARGS) $(XRUN_LD_LIBS) $(XRUN_HDL)
+# The xrun command, options, elaboration arguments, link libraries, and the HDL
+# compile command (include dirs and source lists) shape the snapshot; record
+# them so a change rebuilds it even when no named file's mtime moves.
+XRUN_SNAPSHOT_OPTS = $(XRUN) $(XRUN_OPTS) $(EXTRA_XRUN_OPTS) $(DUT_ELAB_ARGS) $(XRUN_LD_LIBS) $(XRUN_HDL)
 XRUN_OPTS_STAMP = $(XRUN_STAMP_DIR)/opts
 $(shell mkdir -p $(XRUN_STAMP_DIR); [ "$$(cat $(XRUN_OPTS_STAMP) 2>/dev/null)" = "$(XRUN_SNAPSHOT_OPTS)" ] || printf '%s\n' "$(XRUN_SNAPSHOT_OPTS)" > $(XRUN_OPTS_STAMP))
 
@@ -104,7 +104,7 @@ $(XRUN_STAMP): $(OBJ) $(XRUN_HDL_DEPS) $(XRUN_OPTS_STAMP)
 # waves.shm in the directory it starts from, A2C_WAVES_DIR. The build's
 # licence setting goes in too, so a test launched outside make finds the same
 # servers. What the script holds is recorded so a change rewrites it.
-XRUN_R_OPTS_TEXT = $(XRUN_R_OPTS) $(EXTRA_XRUN_R_OPTS) $(LM_LICENSE_FILE) $(UVM_TEST) $(UVM_COV)
+XRUN_R_OPTS_TEXT = $(XRUN) $(XRUN_R_OPTS) $(EXTRA_XRUN_R_OPTS) $(LM_LICENSE_FILE) $(UVM_TEST) $(UVM_COV)
 XRUN_R_OPTS_STAMP = $(XRUN_STAMP_DIR)/r_opts
 $(shell [ "$$(cat $(XRUN_R_OPTS_STAMP) 2>/dev/null)" = "$(XRUN_R_OPTS_TEXT)" ] || printf '%s\n' "$(XRUN_R_OPTS_TEXT)" > $(XRUN_R_OPTS_STAMP))
 
