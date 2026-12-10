@@ -26,8 +26,8 @@ QUESTA_HOME, so they need no Questa install. Checks:
   it compiles against the install;
 - vopt elaborates a2c_sc.sc_main into the topology's own library with the
   testbench arguments as -sc_arg, the topology's dots spelled __;
-- the run script exports SALT_LICENSE_SERVER, passes each argument as -sc_arg
-  and runs the topology's design with vsim, whose -do script quits with code 1
+- the run script exports SALT_LICENSE_SERVER, passes each + argument to vsim
+  as a plusarg and every other argument as -sc_arg, and runs the topology's design with vsim, whose -do script quits with code 1
   on an error or break before run -all, searching the libraries vopt did;
 - the run script, written by the dry run's own command around a stub vsim,
   passes the output, the arguments and a non-zero exit code through, also
@@ -181,13 +181,19 @@ def checkRunScript(rundir, work, binary):
     for mode, rc in want.items():
         e = env()
         e['A2C_STUB'] = mode
-        r = subprocess.run([script, 'simple_ip', 'a b'], capture_output=True, text=True, env=e, timeout=60)
+        r = subprocess.run([script, 'simple_ip', 'a b', '+a2c_hook=1'], capture_output=True, text=True, env=e,
+                           timeout=60)
         if r.returncode != rc:
             problems.append(f"run script with a vsim that reports {mode!r} exits {r.returncode}, "
                             f"not {rc}:\n{r.stdout}{r.stderr}")
-        if 'arg[a b]' not in r.stdout or 'arg[-sc_arg]' not in r.stdout or 'a2c_vsim_rc=' in r.stdout:
+        args = [line for line in r.stdout.splitlines() if line.startswith('arg[')]
+        if 'arg[a b]' not in args or 'arg[-sc_arg]' not in args or 'a2c_vsim_rc=' in r.stdout:
             problems.append(f"run script ({mode}) does not pass vsim's output and arguments "
                             f"through as given:\n{r.stdout}")
+        # A plusarg goes to vsim itself, where $test$plusargs reads it.
+        plus = args.index('arg[+a2c_hook=1]') if 'arg[+a2c_hook=1]' in args else -1
+        if plus < 1 or args[plus - 1] == 'arg[-sc_arg]':
+            problems.append(f"run script ({mode}) does not pass +a2c_hook=1 to vsim as a plusarg: {args}")
     return problems
 
 

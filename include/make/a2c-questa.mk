@@ -2,8 +2,8 @@
 # SystemC objects into the SystemC library beside a small sccom-compiled sc_main
 # (common/systemc/questa/questa_sc_main.cpp), vopt elaborates one optimized
 # design per DUT topology, and build/run_<topology> is a script that runs it
-# with vsim, the test's arguments passed through as -sc_arg; the command line
-# matches the other flows. The libraries and the ini file live in
+# with vsim, the test's + arguments passed to vsim as plusargs and the rest as
+# -sc_arg, as the Xcelium script does; the command line matches the other flows. The libraries and the ini file live in
 # QUESTA_RUNDIR; every topology of a build shares the two libraries, so only
 # vopt runs per topology. a2c-systemc.mk checks QUESTA_HOME.
 
@@ -150,7 +150,7 @@ $(BIN_DIR)/$(BIN): $(QUESTA_STAMP) $(QUESTA_R_OPTS_STAMP)
 	mkdir -p $(@D)
 	printf '%s\n' '#!/bin/sh' \
 		$(if $(SALT_LICENSE_SERVER),'export SALT_LICENSE_SERVER="$(SALT_LICENSE_SERVER)"') \
-		'for a; do set -- "$$@" -sc_arg "$$a"; shift; done' \
+		'for a; do case "$$a" in +*) set -- "$$@" "$$a" ;; *) set -- "$$@" -sc_arg "$$a" ;; esac; shift; done' \
 		'cd $(QUESTA_RUNDIR) || exit 1' \
 		'{ $(VSIM) -ini $(QUESTA_INI) $(QUESTA_RUN_ARGS) -lib $(QUESTA_OPT_LIB) $(QUESTA_VOPT_LIBS) $(QUESTA_SNAPSHOT) "$$@" -do "$(QUESTA_VSIM_DO)" 2>&1; rc=$$?; echo; echo "a2c_vsim_rc=$$rc"; } | $(QUESTA_LOG_CHECK)' > $@
 	chmod +x $@
