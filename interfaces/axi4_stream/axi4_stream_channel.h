@@ -244,6 +244,11 @@ public:
     // destructor
     virtual ~axi4_stream_channel() { }
 
+    void end_of_simulation() override
+    {
+        Q_ASSERT_NODUMP(m_packet_api_used || m_last_packet_beats <= 1, unreadPacketMessage("last"));
+    }
+
     // out interface
     virtual void sendInfo(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>&, std::optional<std::string> str ) override;
     virtual void sendInfo(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER>& info_, int context ) override
@@ -285,21 +290,24 @@ public:
     }
     virtual uint8_t * getReadPtr( void ) override
     {
-        m_unread_beats = 0;
+        m_packet_api_used = true;
         return m_tx_in->getReadPtr();
     }
-    virtual uint32_t getReceiveBeatCount( void ) override { return m_tx_channel.getReadBufferSize() / sizeof(infoT); }
+    virtual uint32_t getReceiveBeatCount( void ) override
+    {
+        m_packet_api_used = true;
+        return m_tx_channel.getReadBufferSize() / sizeof(infoT);
+    }
     virtual void push_context( uint32_t context ) override
     {
+        m_packet_api_used = true;
         Q_ASSERT(isMultiCycle(), "push_context() needs a multicycle axi4_stream channel");
         Q_ASSERT(m_fixed_beats == 0, "push_context() on a fixed_size axi4_stream channel; every burst has maxTransferSize beats");
         m_tx_in->push_context(toChannelContext(context));
     }
     virtual uint32_t get_context( void ) override
     {
-        if (m_context_is_tag) {
-            m_unread_beats = 0;
-        }
+        m_packet_api_used = true;
         const uint32_t context = m_tx_in->get_context();
         return m_context_is_tag ? context : context / sizeof(infoT);
     }
@@ -342,11 +350,13 @@ private:
     uint32_t m_fixed_beats = 0;
     // Beats a cycle-based sender has put in the current api_list_size burst.
     uint32_t m_cycle_beats = 0;
-    // Whether the sender called getWritePtr() since its last packet, and the
-    // beats of the last packet received that the receiver has not reached
-    // through getReadPtr(), or on api_list_tracker through get_context().
+    // Whether the sender called getWritePtr() since its last packet. On the
+    // receive side, whether the receiver has ever called a packet call that
+    // a receiver written for one beat per call never makes, and the beat
+    // count of the last packet receiveInfo() took.
     bool m_write_ptr_taken = false;
-    uint32_t m_unread_beats = 0;
+    bool m_packet_api_used = false;
+    uint32_t m_last_packet_beats = 0;
     uint32_t toChannelContext( uint32_t context ) const { return m_context_is_tag ? context : context * sizeof(infoT); }
     void takeWrittenPacket()
     {
@@ -356,6 +366,16 @@ private:
                  "setCycleTransaction(PORTTYPE_OUT) and send one beat at a time with sendInfoCycle(), TLAST on the "
                  "last; or remove multiCycleMode from the interface to move one beat per sendInfo()");
         m_write_ptr_taken = false;
+    }
+    std::string unreadPacketMessage( const char *which ) const
+    {
+        return std::format("on a channel with multiCycleMode, receiveInfo() receives one whole packet and gives its "
+                           "first beat. The {} packet had {} beats, and the receiver never called getReadPtr(), "
+                           "getReceiveBeatCount(), get_context() or push_context(), so it lost every beat after the "
+                           "first. Read each packet's beats through getReadPtr() and getReceiveBeatCount(), or on "
+                           "api_list_tracker from the tracker tag; or call setCycleTransaction(PORTTYPE_IN) and read "
+                           "one beat at a time with receiveInfoCycle(); or remove multiCycleMode from the interface "
+                           "to move one beat per receiveInfo()", which, m_last_packet_beats);
     }
 };
 
@@ -367,18 +387,11 @@ inline void axi4_stream_channel<TDATA, TID, TDEST, TUSER>::receiveInfo( axi4Stre
         m_tx_in->read(info_);
         return;
     }
-    Q_ASSERT(m_unread_beats <= 1, std::format(
-        "on a channel with multiCycleMode, receiveInfo() receives one whole packet and gives its first beat, and the "
-        "previous packet's {} beats were not read: {} was not called for it. Read each packet's beats {}; or call "
-        "setCycleTransaction(PORTTYPE_IN) and read one beat at a time with receiveInfoCycle(); or remove "
-        "multiCycleMode from the interface to move one beat per receiveInfo()", m_unread_beats,
-        m_context_is_tag ? "get_context()" : "getReadPtr()",
-        m_context_is_tag ? "from the tracker tag that get_context() gives"
-                         : "through getReadPtr() and getReceiveBeatCount()"));
+    Q_ASSERT(m_packet_api_used || m_last_packet_beats <= 1, unreadPacketMessage("previous"));
     m_tx_in->read(info_);
-    m_unread_beats = m_context_is_tag
-                         ? uint32_t((m_tx_in->getTracker()->getLen(m_tx_in->get_context()) + sizeof(infoT) - 1) / sizeof(infoT))
-                         : getReceiveBeatCount();
+    m_last_packet_beats = m_context_is_tag
+        ? uint32_t((m_tx_in->getTracker()->getLen(m_tx_in->get_context()) + sizeof(infoT) - 1) / sizeof(infoT))
+        : m_tx_channel.getReadBufferSize() / sizeof(infoT);
 }
 
 // One beat from a cycle-based sender. On api_list_size the beats collect in

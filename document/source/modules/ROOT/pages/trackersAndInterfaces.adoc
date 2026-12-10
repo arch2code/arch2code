@@ -60,6 +60,8 @@ instead, because generation ignores the setting there.
 | `header_size` | no | no | no
 |===
 
+On `axi4_stream`, earlier releases ignored `multiCycleMode`, so each `sendInfo()` and `receiveInfo()` moved one beat. With a mode set, each call now moves one packet, and the channel stops a model written for one beat per call. "Models written for one beat per call" in `interfaces/axi4_stream/axi4_stream_spec.md` lists the checks and the three ways to fix such a model.
+
 `maxTransferSize` counts bytes on `rdy_vld`, and beats on `axi4_stream`, `axi_read` and `axi_write`. A size given through
 `write()`, `push_context()`, `get_context()`, `push_burst()` or `sendData()` uses the same unit as `maxTransferSize`.
 

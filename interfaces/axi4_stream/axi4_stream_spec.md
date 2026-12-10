@@ -273,23 +273,23 @@ Rules:
 
 On a channel without `multiCycleMode`, `tlast` is a bit of each beat. The BFMs pass it through and build no packets.
 
+The multicycle bench lanes SF, SL and SK in [the test plan's Multicycle lanes](axi4_stream_testplan.md#multicycle-lanes) run all three modes in every topology, with faults that drop a beat, end a burst late, send a wrong tag, drive `tlast` on a middle beat, clear it on the last beat, and run a packet past `maxTransferSize`.
+
 ### Models written for one beat per call
 
 Earlier releases ignored `multiCycleMode` on this type, so `sendInfo()` and `receiveInfo()` moved one beat whatever the interface set. With a mode set they now move one packet. A model written for one beat per call would send stale buffer contents, or lose every beat of a packet after the first, and the run would pass. The channel stops the run on the calls such a model makes:
 
 - `sendInfo(info)` and `sendInfo(first, beats)` on `fixed_size` or `api_list_size` stop the run unless the model called `getWritePtr()` since the previous packet.
 - `sendInfo(info)` on `api_list_tracker` stops the run, because it carries no tag.
-- `receiveInfo()` stops the run when the previous packet had more than one beat and the model did not call `getReadPtr()` for it, or `get_context()` on `api_list_tracker`. A 1-beat packet needs neither call, because `info` is its only beat.
+- `receiveInfo()` stops the run when the previous packet had more than one beat and the receiver has never called `getReadPtr()`, `getReceiveBeatCount()`, `get_context()` or `push_context()`. A channel without `multiCycleMode` offered none of these, so a receiver that has called one of them reads packets. At the end of the simulation the channel reports the same loss for the last packet. A 1-beat packet loses nothing, because `info` is its only beat.
 
 The message names three ways to fix the model:
 
-1. Move whole packets. Fill `getWritePtr()` and send each packet with one `sendInfo()`, and read each packet's beats through `getReadPtr()` and `getReceiveBeatCount()`. On `api_list_tracker` the packet sits in the tracker tag that `sendInfo(first, tag)` names and `get_context()` gives.
+1. Move whole packets. Fill `getWritePtr()` and send each packet with one `sendInfo()`, and read each packet's beats through `getReadPtr()` and `getReceiveBeatCount()`. On `api_list_tracker` the packet sits in a tracker tag: the sender names it in `sendInfo(first, tag)`, and the receiver reads it from `get_context()`, or from the tag it queued with `push_context()` when the sender is per-beat.
 2. Keep one beat per call. Call `setCycleTransaction(PORTTYPE_OUT)` on the src port or `setCycleTransaction(PORTTYPE_IN)` on the dst port before the run starts, as in `end_of_elaboration()`, and use `sendInfoCycle()` and `receiveInfoCycle()`. The sender sets `tlast` on each packet's last beat.
 3. Remove `multiCycleMode` from the interface. Each `sendInfo()` and `receiveInfo()` then moves one beat, as before.
 
-`unittest/test_axi4_stream_packet_calls.py` runs each check, and a packet sender and receiver on each mode.
-
-The multicycle bench lanes SF, SL and SK in [the test plan's Multicycle lanes](axi4_stream_testplan.md#multicycle-lanes) run all three modes in every topology, with faults that drop a beat, end a burst late, send a wrong tag, drive `tlast` on a middle beat, clear it on the last beat, and run a packet past `maxTransferSize`.
+`unittest/test_axi4_stream_packet_calls.py` runs each check, a packet sender and receiver on each mode, a tracker receiver that reads the tags it queued, and a receiver that reads only `getReceiveBeatCount()`.
 
 ## Verification support
 
