@@ -32,7 +32,8 @@ QUESTA_VOPT_OPTS ?= -64 -noscmainscopename -suppress 10003 -enablescstdout
 QUESTA_VSIM_OPTS ?= -64 -batch -nolog -t 1ps -noscmainscopename -suppress 10003 -scasyncupdate
 # The Tcl the simulation runs. A project replaces it to wrap the run, e.g.
 # QUESTA_VSIM_DO = do $(REPO_ROOT)/include/make/my.tcl, with a script that ends
-# in run -all. onerror/onbreak: under -batch, an error that stops the run (a
+# in run -all. The run script passes it in double quotes, so its shell expands
+# a $ and removes " and ': quote Tcl with braces, or use a do file. onerror/onbreak: under -batch, an error that stops the run (a
 # Fatal SystemC error, an HDL $fatal) would otherwise end vsim with code 0.
 QUESTA_VSIM_DO ?= onerror {quit -code 1}; onbreak {quit -code 1}; run -all
 
