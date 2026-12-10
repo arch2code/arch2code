@@ -11,7 +11,9 @@ QUESTA_HOME, so they need no Questa install. Checks:
   and -DQUESTA_DUT under VL_DUT only, never -DVERILATOR or the Xcelium
   defines; it reads Questa's SystemC, with the builder's systemc.h shim
   directory ahead of Questa's include directory, and maps each sysc/<dir>/
-  that holds a copy of a top-level Questa header to the top for __FILE__;
+  that holds a copy of a top-level Questa header to the top for __FILE__,
+  for a Clang older than 18 or an unrecognised compiler only, with no
+  variable that overrides the choice;
 - there is no native link and no verilator command, and the build tree is
   build_questa;
 - gen writes the boundary files (--vlBoundary);
@@ -331,18 +333,23 @@ def main():
         for rel in ('sc_event.h', 'sysc/kernel/sc_event.h', 'sysc/utils/only_here.h'):
             os.makedirs(os.path.dirname(os.path.join(inc, rel)), exist_ok=True)
             open(os.path.join(inc, rel), 'w').close()
+        clang17 = os.path.join(work, 'fakeClang17', 'clang++')
+        os.makedirs(os.path.dirname(clang17), exist_ok=True)
+        with open(clang17, 'w') as f:
+            f.write('#!/bin/sh\necho "clang version 17.0.6"\n')
+        os.chmod(clang17, 0o755)
         mapped = dryRun(rundir, 'all', *[a for a in QUESTA_ARGS if not a.startswith('QUESTA_HOME=')],
-                        f'QUESTA_HOME={fake}', 'QUESTA_MACRO_PREFIX_MAP=1')
+                        f'QUESTA_HOME={fake}', f'A2C_CLANG={clang17}')
         maps = {w for c in compiles(mapped.stdout) for w in c if w.startswith('-fmacro-prefix-map=')}
         if maps != {f'-fmacro-prefix-map={inc}/sysc/kernel/={inc}/'}:
             failures.append(f"Questa header maps are {sorted(maps)}")
 
-        # The maps by default only for a Clang older than 18 (or an
-        # unrecognised version): Clang 18 skips the global-module-fragment
-        # ODR check they work around. QUESTA_MACRO_PREFIX_MAP forces it.
+        # The maps only for a Clang older than 18 (or an unrecognised
+        # version): Clang 18 skips the global-module-fragment ODR check they
+        # work around. QUESTA_PTRARRAY_COPY=1 is checked in checkPtrarrayCopy.
+        # No variable of its own overrides the choice.
         for version, extra, want in (('17.0.6', (), True), ('18.1.8', (), False), ('20.1.8', (), False),
-                                     ('', (), True), ('18.1.8', ('QUESTA_MACRO_PREFIX_MAP=1',), True),
-                                     ('17.0.6', ('QUESTA_MACRO_PREFIX_MAP=0',), False)):
+                                     ('', (), True), ('17.0.6', ('QUESTA_MACRO_PREFIX_MAP=0',), True)):
             cc = os.path.join(work, f'fakeClang{version or "None"}', 'clang++')
             os.makedirs(os.path.dirname(cc), exist_ok=True)
             with open(cc, 'w') as f:
