@@ -52,6 +52,8 @@ QUESTA_LD_LIBS = $(BOOST_LIBS) -ldl -lrt -lpthread $(A2C_LAYER_LD_FLAGS) $(EXTRA
 
 QUESTA_STAMP_DIR = $(BUILD_DIR)/questa
 QUESTA_SC_MAIN = $(A2C_ROOT)/common/systemc/questa/questa_sc_main.cpp
+# The ptrarray specializations the stub defines (and systemc.h declares extern).
+QUESTA_PTRARRAY_DEF = $(A2C_ROOT)/common/systemc/questa/a2c_questa_ptrarray.def
 
 # The HDL: the arguments of a2c-xrun.mk's DUT library. vlog compiles in
 # command-line order, the HDL hooks and EXTRA_QUESTA_VLOG_OPTS after a2c.f.
@@ -102,7 +104,7 @@ endif
 # recipe line is one /bin/sh -c argument, capped at 128 KiB (MAX_ARG_STRLEN).
 QUESTA_SCLINK_STAMP = $(QUESTA_STAMP_DIR)/sclink
 QUESTA_SCLINK_SH = $(QUESTA_STAMP_DIR)/sclink.sh
-$(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_SCLINK_OPTS_STAMP)
+$(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_PTRARRAY_DEF) $(QUESTA_SCLINK_OPTS_STAMP)
 	$(file >$(QUESTA_SCLINK_SH),cd $(QUESTA_RUNDIR) && rm -rf a2c_sc && $(VLIB) a2c_sc && \
 	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work a2c_sc $(QUESTA_SC_MAIN) && \
 	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work a2c_sc -link $(filter %.o,$^) $(QUESTA_LD_LIBS))

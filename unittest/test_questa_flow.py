@@ -20,6 +20,7 @@ QUESTA_HOME, so they need no Questa install. Checks:
 - vlog compiles a2c.f and the project's rtl.f into a2c_dut; sccom compiles the
   sc_main stub and links every object, each once, with the Boost link inputs
   into a2c_sc;
+- the sccom link depends on a2c_questa_ptrarray.def, which the stub includes;
 - the parse-time records of the vlog, sccom -link, vopt and vsim arguments do
   not change when a hook holds only blanks;
 - QUESTA_PTRARRAY_COPY=1 compiles against a copy of Questa's include
@@ -163,6 +164,31 @@ def checkPtrarrayCopy(rundir, work):
     bad = dryRun(rundir, 'all', *args, 'QUESTA_PTRARRAY_COPY=1')
     if bad.returncode == 0 or 'could not be written' not in bad.stderr or os.path.exists(copy):
         problems.append(f"an unexpected ptrarray.h does not stop QUESTA_PTRARRAY_COPY=1:\n{bad.stderr}")
+    return problems
+
+
+def prerequisites(rundir, target, *args):
+    """The prerequisites make's database (make -p) lists for target."""
+    db = subprocess.run(['make', '-C', rundir, '--no-print-directory', '-n', '-p', 'all', *args],
+                        capture_output=True, text=True, timeout=3600, env=env()).stdout
+    for line in db.splitlines():
+        if line.startswith(target + ':') and not line.startswith(target + '::'):
+            words = line[len(target) + 1:].split()
+            # A target-specific variable prints as `target: NAME := value`.
+            if not any(w in ('=', ':=', '::=', '+=', '?=') for w in words):
+                return words
+    return None
+
+
+def checkPrerequisites(rundir, a2c):
+    """A change to a file a step reads reruns the step: the ptrarray list the
+    sc_main stub includes is a prerequisite of the sccom link."""
+    problems = []
+    stamps = os.path.join(rundir, 'build_questa', 'simple_ip.build', 'questa')
+    link = prerequisites(rundir, os.path.join(stamps, 'sclink'), *QUESTA_ARGS)
+    ptrDef = os.path.join(a2c, 'common', 'systemc', 'questa', 'a2c_questa_ptrarray.def')
+    if link is None or ptrDef not in link:
+        problems.append(f"the sccom link does not depend on {ptrDef}: {link}")
     return problems
 
 
@@ -364,6 +390,7 @@ def main():
                                 f"expected {'present' if want else 'absent'} (exit {got.returncode})")
 
         failures += checkPtrarrayCopy(rundir, work)
+        failures += checkPrerequisites(rundir, a2c)
 
         dotted = dryRun(rundir, 'all', *QUESTA_ARGS, 'VL_INST=a.b')
         if 'opt_a__b_verif' not in dotted.stdout or 'a2c_opt_a__b_verif' not in dotted.stdout:
