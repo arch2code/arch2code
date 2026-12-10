@@ -11089,11 +11089,24 @@ class projectCreate:
         if item['multiCycleMode'] != '' and 'interfaceTypeKey' in item:
             # multicycle_types is optional, and an empty list is stored as absent.
             supported = self.flatData['interface_defs'][item['interfaceTypeKey']]['sc_channel'].get('multicycle_types', [])
-            if item['multiCycleMode'] not in supported:
-                listed = ', '.join(supported) if supported else 'none'
+            if not supported:
+                # The channel of a type with no modes takes no mode argument,
+                # so generation drops the setting.
+                self.logWarning(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                                f"sets multiCycleMode: {item['multiCycleMode']}, which has no effect on "
+                                f"interfaceType '{item['interfaceType']}', because it has no multi-cycle modes. "
+                                f"Remove the setting.")
+            elif item['multiCycleMode'] not in supported:
                 self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
                               f"sets multiCycleMode: {item['multiCycleMode']}, but interfaceType "
-                              f"'{item['interfaceType']}' does not support it. Its multicycle_types are: {listed}.")
+                              f"'{item['interfaceType']}' does not support it. "
+                              f"Its multicycle_types are: {', '.join(supported)}.")
+            elif item['multiCycleMode'] == 'api_list_tracker' and item['trackerType'] == '':
+                # An api_list_tracker channel finds the tracker that holds
+                # each burst only through trackerType.
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']} with no trackerType. This mode "
+                              f"keeps each burst in a tracker's buffers, so it needs trackerType to name the tracker.")
         return item
 
     def _post_validatePortBackpressure(self, itemkey, item, yamlFile):

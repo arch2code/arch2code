@@ -109,9 +109,9 @@ The type-specific keys of an `interfaces:` entry:
 | Key | Where | Effect |
 | :--- | :--- | :--- |
 | `backpressure: false` | `interfaces:` entry, or a `ports:` row for one port | The stream is valid only. The destination must hold `rdy` high, and the channel ignores `--delay`. The default is `true`. A `ports:` row overrides the entry for its port. |
-| `multiCycleMode` | `interfaces:` entry | `fixed_size`, `api_list_size` or `api_list_tracker`. See [Multicycle transfers](#multicycle-transfers). |
+| `multiCycleMode` | `interfaces:` entry | `fixed_size`, `api_list_size`, `api_list_tracker` or `header_tracker`. See [Multicycle transfers](#multicycle-transfers). |
 | `maxTransferSize` | `interfaces:` entry; a `connections:` row overrides it | The burst size in bytes for `fixed_size`, and the largest burst for `api_list_size`. A literal or a constant. |
-| `trackerType` | `interfaces:` entry | The tracker whose buffers hold the bursts of an `api_list_tracker` channel. |
+| `trackerType` | `interfaces:` entry | The tracker whose buffers hold the bursts of an `api_list_tracker` or `header_tracker` channel. Required on `api_list_tracker`. On `header_tracker` it defaults to the tracker the beat structure's tracker field names. |
 
 A valid-only stream, from `verif/bfmBench/yaml/rdyVld.yaml`:
 
@@ -262,13 +262,14 @@ Rules the RTL follows:
 
 ## Multicycle transfers
 
-[rdy_vld_if.yaml](rdy_vld_if.yaml) lists `multicycle_types: ['fixed_size', 'api_list_tracker', 'api_list_size']`. A multicycle channel moves a burst of several beats as one transaction between models. A model fills or reads the burst in a buffer, and the BFM moves it beat by beat on the pins.
+[rdy_vld_if.yaml](rdy_vld_if.yaml) lists `multicycle_types: ['fixed_size', 'api_list_tracker', 'api_list_size', 'header_tracker']`. A multicycle channel moves a burst of several beats as one transaction between models. A model fills or reads the burst in a buffer, and the BFM moves it beat by beat on the pins.
 
 | Mode | Burst size comes from | Burst data lives in | Writer call | Reader call |
 | :--- | :--- | :--- | :--- | :--- |
 | `fixed_size` | `maxTransferSize`, in bytes, the same for every burst | the channel's ping-pong buffer | fill `getWritePtr()`, then `write(first)` | `read(first)`, then `getReadPtr()` |
 | `api_list_size` | the writer's `write(first, bytes)`, or the reader's `push_context(bytes)` | the channel's ping-pong buffer, `maxTransferSize` bytes long | fill `getWritePtr()`, then `write(first, bytes)` | `read(first)`, then `getReadPtr()` and `getReadBufferSize()` |
 | `api_list_tracker` | the length of the tracker tag, set with the tracker's `setLen()` | the backdoor buffer of tag `t` in the `trackerType` tracker | fill the tag's buffer, then `write(first, t)` | `read(first)`, then `get_context()` for the tag |
+| `header_tracker` | the length of the tag in the tracker field of every beat, set with the tracker's `setLen()` | the backdoor buffer of that tag in the `trackerType` tracker | fill the tag's buffer, then `write(first)` | `read(first)`, then the tag from its tracker field |
 
 How each mode behaves:
 
@@ -277,11 +278,13 @@ How each mode behaves:
 - On `api_list_size` the pins carry no burst boundary, so a model reader queues each burst's size with `push_context()` before the burst's first beat. It queues them whatever its writer is. When the writer is a transactional model, the channel takes the size from `write()` and ignores the queue, so the reader does not ask what faces it. Without the queue a BFM writer or a `writeClocked()` writer asserts `Write attempting to perform transaction without setting transaction size`.
 - On `api_list_tracker` the tag comes from the tracker field of the burst's first beat. A structure with no tracker field needs `push_context()` for each burst, and the channel stops the run with `no tracker field in the first beat, and no push_context` when the tag is missing. The pins carry no tag, so a model reader whose writer is a BFM allocates each tag and queues it, and a model writer whose reader is a BFM frees each tag once the BFM has read it. This is the one case where a model asks whether a BFM faces it (see [Limits and known issues](#limits-and-known-issues)).
 - `mcReader` in `verif/bfmBench/model/mcLanes.h` queues every size on lane RL, and queues tags on lane RK only when a BFM faces it.
-- `getWritePtr()`, `getReadPtr()` and `getReadBufferSize()` assert on an `api_list_tracker` channel. Use the tracker's backdoor pointer for the tag.
+- `getWritePtr()`, `getReadPtr()` and `getReadBufferSize()` assert on an `api_list_tracker` or `header_tracker` channel. Use the tracker's backdoor pointer for the tag.
 - A model that moves beats one at a time uses `writeClocked()` and `readClocked()`, and calls `setCycleTransaction()` on its port. Each BFM declares its own end the same way. A channel keeps its burst buffer while at least one end is transactional. When both ends are cycle-based it has no buffer, and each beat is a transaction of its own.
 - `rdy_vld_dst_bfm` reads a whole burst from the model with `readClocked()` when it starts the burst, then drives one beat per clock at the rate the RTL's `rdy` allows. The writer's `write()` therefore returns when the BFM starts the burst, before the RTL takes the first beat.
 - `rdy_vld_src_bfm` hands a burst to the model once the burst's last beat has transferred. A model relay that reads from a src BFM sees each burst later than the RTL would: 1 clock later for a 2-beat burst and 3 clocks later for a 4-beat burst. After that the lanes move a beat per clock.
-- `make db` rejects a `multiCycleMode` that the type does not list, so `header_size` and `header_tracker` are refused on `rdy_vld` (`pysrc/processYaml.py`).
+- On `header_tracker` every beat carries its burst's tag in a tracker field, so the pins carry it too, and neither end queues tags. The channel keeps each burst in the tracker that `trackerType` names, or, with no `trackerType`, in the one the beat structure's tracker field names. `unittest/test_multicycle_header_tracker.py` moves bursts between models on both APIs and through both BFMs.
+- `make db` rejects `api_list_tracker` on an interface with no `trackerType`, because the channel has no other way to find the tracker.
+- `make db` rejects a `multiCycleMode` that the type does not list, so `header_size` is refused on `rdy_vld` (`pysrc/processYaml.py`). A transactional `write()` does not read the header's length field, so a `header_size` burst would take `maxTransferSize` bytes whatever the header says.
 
 An `api_list_size` and an `api_list_tracker` interface, from `verif/bfmBench/yaml/multicycle.yaml`:
 

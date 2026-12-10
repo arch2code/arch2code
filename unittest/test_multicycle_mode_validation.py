@@ -3,7 +3,12 @@
 
 Each interface definition lists the multi-cycle modes its channel implements
 in sc_channel.multicycle_types. An interface that names any other mode fails
-make db, and the message names the supported modes."""
+make db, and the message names the supported modes. A type that lists no
+modes ignores the setting, so make db warns and goes on. An api_list_tracker
+channel finds the tracker that holds its bursts only through trackerType, so
+make db rejects that mode with no trackerType. header_tracker without one
+builds, because the channel then uses the tracker the beat's tracker field
+names."""
 
 import os
 import shutil
@@ -34,6 +39,7 @@ interfaces:
     interfaceType: rdy_vld
     desc: "Stream"
     multiCycleMode: MODE_STREAM
+    trackerType: TRACKER
     maxTransferSize: 4
     structures:
       - {structure: data_st, structureType: data_t}
@@ -87,13 +93,14 @@ def check(condition, message):
         FAILURES.append(message)
 
 
-def build(stream, rd, ctrl, axis=''):
-    """Run projectCreate with the four interfaces' modes. Returns the result."""
-    archText = (ARCH_YAML.replace('MODE_STREAM', stream)
+def build(stream, rd, ctrl, axis='', tracker='tagT'):
+    """Run projectCreate with the four interfaces' modes and the stream
+    interface's trackerType. Returns the result."""
+    archText = (ARCH_YAML.replace('MODE_STREAM', stream).replace('TRACKER', tracker)
                 .replace('MODE_RD', rd).replace('MODE_CTRL', ctrl).replace('MODE_AXIS', axis))
-    # An empty mode means the interface leaves multiCycleMode out.
+    # An empty mode or tracker means the interface leaves the key out.
     archText = '\n'.join(line for line in archText.splitlines()
-                         if line.strip() != 'multiCycleMode:') + '\n'
+                         if line.strip() not in ('multiCycleMode:', 'trackerType:')) + '\n'
     tmpdir = tempfile.mkdtemp(prefix='multicycle_mode_')
     try:
         with open(os.path.join(tmpdir, 'arch.yaml'), 'w') as f:
@@ -116,12 +123,16 @@ def main():
     result = build('api_list_tracker', 'api_list_size', '', 'api_list_size')
     check(result.returncode == 0, f"rdy_vld api_list_tracker, axi_read and axi4_stream api_list_size build\n"
                                   f"{result.stdout}{result.stderr}")
+    result = build('header_tracker', '', '')
+    check(result.returncode == 0, f"rdy_vld header_tracker builds\n{result.stdout}{result.stderr}")
+    result = build('header_tracker', '', '', tracker='')
+    check(result.returncode == 0, f"rdy_vld header_tracker with no trackerType builds\n{result.stdout}{result.stderr}")
 
     print("\n[reject] a mode the interfaceType does not list")
     cases = [
         (('header_size', '', ''),
          "interface 'stream' sets multiCycleMode: header_size, but interfaceType 'rdy_vld' does not support it. "
-         "Its multicycle_types are: fixed_size, api_list_tracker, api_list_size.",
+         "Its multicycle_types are: fixed_size, api_list_tracker, api_list_size, header_tracker.",
          "rdy_vld header_size is reported with the supported modes"),
         (('', 'api_list_tracker', ''),
          "interface 'rd' sets multiCycleMode: api_list_tracker, but interfaceType 'axi_read' does not support it. "
@@ -131,15 +142,25 @@ def main():
          "interface 'axis' sets multiCycleMode: api_list_tracker, but interfaceType 'axi4_stream' does not support it. "
          "Its multicycle_types are: fixed_size, api_list_size.",
          "axi4_stream api_list_tracker is reported"),
-        (('', '', 'fixed_size'),
-         "interface 'ctrl' sets multiCycleMode: fixed_size, but interfaceType 'push_ack' does not support it. "
-         "Its multicycle_types are: none.",
-         "push_ack, which lists no modes, is reported"),
     ]
     for modes, message, label in cases:
         result = build(*modes)
         out = result.stdout + result.stderr
         check(result.returncode != 0 and message in out, f"{label}\n{out}")
+
+    print("\n[warn] a mode on a type that lists no modes")
+    result = build('', '', 'fixed_size')
+    out = result.stdout + result.stderr
+    check(result.returncode == 0 and "interface 'ctrl' sets multiCycleMode: fixed_size, which has no effect on "
+          "interfaceType 'push_ack', because it has no multi-cycle modes." in out,
+          f"push_ack, which lists no modes, builds with a warning\n{out}")
+
+    print("\n[reject] api_list_tracker with no trackerType")
+    result = build('api_list_tracker', '', '', tracker='')
+    out = result.stdout + result.stderr
+    check(result.returncode != 0 and "interface 'stream' sets multiCycleMode: api_list_tracker with no trackerType. "
+          "This mode keeps each burst in a tracker's buffers, so it needs trackerType to name the tracker." in out,
+          f"rdy_vld api_list_tracker with no trackerType is reported\n{out}")
 
     if FAILURES:
         print(f"\n{len(FAILURES)} check(s) failed")

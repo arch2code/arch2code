@@ -103,23 +103,39 @@ struct bfmClocks {
     static std::vector<std::string> droveSince(const sc_time &from);
 };
 
-// The tail of a break of the sample-point precondition, found at the rising
-// edge: the port, what was sampled when, and the BFM ports that drove a pin
-// from then to the edge, the candidates for the combinational path. The
-// port's own BFM is one when another of its channels drove, as an AXI BFM's
-// W channel can after its AW channel's read.
-inline std::string bfmPreconditionBreak(const bfmSameClockAnswer *self, const std::string &sampledWhat, const sc_time &sampled) {
+// The BFM ports that drove a pin from sampled to the rising edge, the
+// candidates for a combinational path. The port's own BFM is one when another
+// of its channels drove, as an AXI BFM's W channel can after its AW channel's
+// read.
+inline std::string bfmDroveSince(const sc_time &sampled) {
     const std::vector<std::string> drove = bfmClocks::droveSince(sampled);
     std::string ports;
     for (const std::string &p : drove) {
         ports += (ports.empty() ? "" : ", ") + p;
     }
+    return drove.empty() ? std::string("no tracked BFM port drove a pin from then to the edge")
+                         : "BFM ports that drove a pin from then to the edge: " + ports;
+}
+
+// The tail of a break of the sample-point precondition, found at the rising
+// edge: the port, what was sampled when, and bfmDroveSince().
+inline std::string bfmPreconditionBreak(const bfmSameClockAnswer *self, const std::string &sampledWhat, const sc_time &sampled) {
     return std::format(
         " ({}, {} at {}). The RTL breaks the precondition that on BFM ports an HDL ready, ack "
         "or read data does not depend combinationally on a pin another BFM drives; {}",
-        bfmClocks::portOf(self), sampledWhat, sampled.to_string(),
-        drove.empty() ? std::string("no tracked BFM port drove a pin from then to the edge")
-                      : "BFM ports that drove a pin from then to the edge: " + ports);
+        bfmClocks::portOf(self), sampledWhat, sampled.to_string(), bfmDroveSince(sampled));
+}
+
+// The tail for a ready read high at or after the offer point and low at the
+// last sample point. RTL whose outputs settle after the offer point gives
+// this on Xcelium or VCS, as does a combinational path from another BFM's
+// pin.
+inline std::string bfmLateReadyBreak(const bfmSameClockAnswer *self, const sc_time &sampled, const sc_time &low) {
+    return std::format(
+        " ({}, ready sampled high at {}, low at the last sample point {}). Ready changed after the offer point. "
+        "RTL outputs on BFM ports must settle by the offer point, halfway through the clock's high phase, and an "
+        "HDL ready, ack or read data must not depend combinationally on a pin another BFM drives; {}",
+        bfmClocks::portOf(self), sampled.to_string(), low.to_string(), bfmDroveSince(sampled));
 }
 
 // A dst BFM completes the model's call at a sample point where ready is
@@ -135,6 +151,9 @@ struct bfmReadyLowered : bfmContractCheck {
                            false, true) {}
     void fail(const bfmSameClockAnswer *self, const sc_time &sampled) {
         bfmContractCheck::fail(sc_time_stamp(), bfmPreconditionBreak(self, "ready sampled high", sampled));
+    }
+    void failLate(const bfmSameClockAnswer *self, const sc_time &sampled, const sc_time &low) {
+        bfmContractCheck::fail(sc_time_stamp(), bfmLateReadyBreak(self, sampled, low));
     }
 };
 
@@ -376,17 +395,36 @@ struct bfmSameClockAnswer {
     }
     // The rising edge after waitTaken() returned true. False when ready fell
     // before it, so the HDL did not take the beat; outside reset lowered
-    // fails the run.
+    // fails the run. Ready sampled before the last sample point is read
+    // again there, only to name a late-settling ready in the message. The
+    // thread then waits for the same rising edge as before; a rising edge
+    // that comes before the last sample point ends the wait early.
     template <typename READY>
     bool waitTakenEdge(const sc_in<bool> &clk, const sc_in<bool> &rst_n, READY ready, const sc_time &sampled,
                        bfmReadyLowered &lowered) {
-        wait(clk.posedge_event());
+        const sc_time last = lastSamplePoint();
+        bool lowAtLast = false;
+        bool edgeSeen = false;
+        if (clk.read() && sampled < last && sc_time_stamp() <= last) {
+            if (sc_time_stamp() < last) {
+                wait(last - sc_time_stamp(), clk.posedge_event());
+            }
+            edgeSeen = clk.posedge();
+            lowAtLast = !edgeSeen && !ready();
+        }
+        if (!edgeSeen) {
+            wait(clk.posedge_event());
+        }
         rose();
         if (ready()) {
             return true;
         }
         if (rst_n.read()) {
-            lowered.fail(this, sampled);
+            if (lowAtLast) {
+                lowered.failLate(this, sampled, last);
+            } else {
+                lowered.fail(this, sampled);
+            }
         }
         return false;
     }

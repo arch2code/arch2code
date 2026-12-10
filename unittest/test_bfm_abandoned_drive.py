@@ -2,7 +2,7 @@
 """A src BFM that gives the HDL no answer for a request a reset abandoned
 is not named as a BFM port that drove a pin.
 
-A precondition break (bfmPreconditionBreak() in bfmContractCheck.h) lists
+A precondition break (bfmDroveSince() in bfmContractCheck.h) lists
 the BFM ports that drove a pin from the sample point to the edge. A src
 BFM whose model completes an abandoned request returns from the model's
 call, reaches its drive point and drives nothing. The probe puts that
@@ -263,7 +263,8 @@ def test_bfm_abandoned_drive():
                 first = breaks[0] if breaks else ''
                 named = f"BFM ports that drove a pin from then to the edge: p.{mod}.bS on p.{mod}.chS"
                 check(len(breaks) == 2 and f'at {t0 + 60} ns' in first
-                      and f'(p.{mod}.bV on p.{mod}.chV, ready sampled high at {t0 * 1000 + 52500} ps)' in first,
+                      and f'(p.{mod}.bV on p.{mod}.chV, ready sampled high at {t0 * 1000 + 52500} ps, '
+                          f'low at the last sample point {t0 * 1000 + 54999} ps). Ready changed after the offer point.' in first,
                       f"{mod}: rdy lowered after the sample point logs the break at the {t0 + 60} ns edge and its "
                       f"total at the end (got {breaks})")
                 if resets:

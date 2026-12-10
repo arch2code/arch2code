@@ -10,7 +10,10 @@ std::unique_ptr<multiCycleBase> multiCycleFactory::createMultiCycle(std::string 
     if (type == "fixed_size")
         return std::make_unique<multiCyclePingPong>(name, burst_size, size);
     else if (type == "header_tracker")
+    {
+        Q_ASSERT_CTX(!trackerName.empty(), name, "header_tracker needs a trackerType or a tracker field in the beat structure");
         return std::make_unique<multiCycleTracker>(burst_size, trackerName);
+    }
     else if (type == "header_size")
     {
         std::unique_ptr<multiCyclePingPong> temp = std::make_unique<multiCyclePingPong>(name, burst_size, size);

@@ -130,7 +130,7 @@ Per-type options:
 
 - Register bus. The definition sets `addressBus: true` and `svRegBusFrontEnd: apb`, so an `apb` port can be an `addressBlock:` router's `upstreamPort` and `registerDecoderPort`, as `uAPBDecode` is in `apbDecode`, and a leaf's `registerPorts:` row. [`design-register-decode`](../../rules/skills/design-register-decode.md) covers the decode hierarchy.
 - Backpressure. `backpressure: { default: true, overridable: false }`. `make db` rejects a `backpressure:` key on an `apb` interface or port (`_validateBackpressureOverride` in `pysrc/processYaml.py`).
-- Multicycle. The type lists no `multicycle_types`, so `make db` rejects `multiCycleMode` on an `apb` interface.
+- Multicycle. The type lists no `multicycle_types`, so `make db` warns on a `multiCycleMode` on an `apb` interface and ignores it, because generation passes none to its channel.
 
 ## SystemC model API
 

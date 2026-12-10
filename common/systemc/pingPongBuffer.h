@@ -21,6 +21,10 @@ public:
     {
         m_pingpong_buffer_size[0] = size_;
     }
+    // Each buffer holds one transfer of size_ bytes.
+    pingPongBuffer(const std::string name_ = "", uint32_t size_ = 0) :
+        pingPongBuffer(name_, size_, size_)
+    {}
 
     // for use cases where its not practical to declare the pingpong in the constructor
     // this is intended only to be used during initialization

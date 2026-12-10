@@ -47,7 +47,8 @@ A multicycle interface moves one burst of several beats per transaction. The mod
 backdoor buffers. Beats appear only where a BFM faces RTL, or where a model uses the clocked API.
 
 Each interface type lists the modes it supports under `multicycle_types` in its `interfaces/<type>/<type>_if.yaml`. `make db`
-rejects an `interfaces:` entry whose `multiCycleMode` the type does not list.
+rejects an `interfaces:` entry whose `multiCycleMode` is missing from a non-empty list. On a type that lists no modes it warns
+instead, because generation ignores the setting there.
 
 [cols="1,1,1,1",options="header"]
 |===
@@ -55,7 +56,8 @@ rejects an `interfaces:` entry whose `multiCycleMode` the type does not list.
 | `fixed_size` | yes | yes | yes
 | `api_list_size` | yes | yes | yes
 | `api_list_tracker` | yes | no | no
-| `header_tracker`, `header_size` | no | no | no
+| `header_tracker` | yes | no | no
+| `header_size` | no | no | no
 |===
 
 `maxTransferSize` counts bytes on `rdy_vld`, and beats on `axi4_stream`, `axi_read` and `axi_write`. A size given through
@@ -99,9 +101,14 @@ whose `isMultiCycle()` is true.
 
 On `axi_read` and `axi_write` the R and W channels carry the bursts, and AR and AW carry one beat each.
 
-The factory still builds `header_tracker` and `header_size` channels, but no interface type lists them. A transactional
-`write()` of a header ignores the header's length field, so `header_size` does not work, and nothing exercises
-`header_tracker`. A cycle-based writer on `api_list_tracker` needs a tag from a tracker field in the beat's structure or
+On `rdy_vld` `header_tracker` every beat carries its burst's tag in a tracker field, so the pins carry the tag and neither
+end queues tags. The channel keeps each burst in the tracker that `trackerType` names, or, with no `trackerType`, in the one
+the beat structure's tracker field names. `make db` rejects `api_list_tracker` on an interface with no `trackerType`, because
+the channel has no other way to find the tracker. `unittest/test_multicycle_header_tracker.py` moves bursts between models
+and through both BFMs.
+
+The factory still builds `header_size` channels, but no interface type lists the mode. A transactional `write()` of a header
+ignores the header's length field, so `header_size` does not work. A cycle-based writer on `api_list_tracker` needs a tag from a tracker field in the beat's structure or
 from `push_context()`; with neither, the channel stops the run with `no tracker field in the first beat, and no push_context`.
 
 == Transactional Interface Modes
@@ -126,7 +133,7 @@ For transactions that are always the same size, this can be specified in the int
 field. The value can be a number of a constant from the constants: section. Every burst has that size, so the writer and the
 reader give none.
 
-=== Variable Size based on tracker context in header (`header_tracker`, not listed by any interface)
+=== Variable Size based on tracker context in header (`header_tracker`, `rdy_vld` only)
 
 The data transfer size based on the tracker context. The field in the header should be specified with generator: tracker(xxx). 
 The interface will then query the context to establish the size of the transfer.

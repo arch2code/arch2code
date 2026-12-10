@@ -252,7 +252,7 @@ Rules the RTL follows:
 
 ## Multicycle transfers
 
-Not applicable: [push_ack_if.yaml](push_ack_if.yaml) lists `multicycle_types: []`. Each transfer moves one `data_t`. `make db` rejects a `multiCycleMode` on a `push_ack` interface.
+Not applicable: [push_ack_if.yaml](push_ack_if.yaml) lists `multicycle_types: []`. Each transfer moves one `data_t`. `make db` warns on a `multiCycleMode` on a `push_ack` interface and ignores it, because the type lists no modes and generation passes none to its channel.
 
 ## Verification support
 

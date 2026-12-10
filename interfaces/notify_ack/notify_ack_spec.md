@@ -223,7 +223,7 @@ Rules the RTL follows:
 
 ## Multicycle transfers
 
-Not applicable: [notify_ack_if.yaml](notify_ack_if.yaml) lists `multicycle_types: []`, and an event carries no data. `make db` rejects a `multiCycleMode` on a `notify_ack` interface.
+Not applicable: [notify_ack_if.yaml](notify_ack_if.yaml) lists `multicycle_types: []`, and an event carries no data. `make db` warns on a `multiCycleMode` on a `notify_ack` interface and ignores it, because the type lists no modes and generation passes none to its channel.
 
 ## Verification support
 

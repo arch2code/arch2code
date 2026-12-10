@@ -125,7 +125,11 @@ public:
         m_writer(nullptr),
         m_burst_size(sizeof(T)),
         m_pingpong_size(pingpong_size_),
-        m_multicycle(multiCycleFactory::createMultiCycle(std::string(name_), multiCycleType_, sizeof(T), pingpong_size_, trackerName_))
+        // A header_tracker interface with no trackerType keeps its bursts in
+        // the tracker its beat structure's tracker field names.
+        m_multicycle(multiCycleFactory::createMultiCycle(std::string(name_), multiCycleType_, sizeof(T), pingpong_size_,
+                                                         multiCycleType_ == "header_tracker" && trackerName_.empty()
+                                                             ? std::string(T::getValueType()) : trackerName_))
         {
             std::string trackerString(T::getValueType());
             if (trackerString == "") {

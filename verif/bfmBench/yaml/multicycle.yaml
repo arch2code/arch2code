@@ -1,7 +1,8 @@
 # multicycle bench, selected with +bench=multicycle. One lane per
-# multiCycleMode that an interface type lists, so every listed mode moves
-# bursts through each BFM. uSnd -> uRelay -> uRcv carries the lanes, and so
-# does uEnds -> uRelay2 -> uEnds, which puts both BFMs face to face around a
+# multiCycleMode that an interface type lists, except rdy_vld header_tracker,
+# which unittest/test_multicycle_header_tracker.py moves through both BFMs.
+# uSnd -> uRelay -> uRcv carries the lanes, and so does
+# uEnds -> uRelay2 -> uEnds, which puts both BFMs face to face around a
 # model relay when uEnds runs as RTL (T5). The models move whole bursts with
 # the transactional API, so a channel keeps its burst buffer whenever a BFM
 # serves one end.

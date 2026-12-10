@@ -39,6 +39,13 @@ The probe checks each case on its own channel:
   id 2 burst as 2 beats, then the id 1 burst as 3.
 - axiRdInterleave: as axiRdOoo, with the id 2 burst starting while the id 1
   burst is open. The channel stops the run and names both ids.
+- axiRdAny: an api_list_size axi_read channel where only the master calls
+  setCycleTransaction() with no argument. That declares both R sides, so the
+  slave sends beats with sendDataCycle() and the master reads them with
+  receiveDataCycle().
+- pingPong: a pingPongBuffer built with a name and a size starts with
+  transfers of that size and holds one, and a default-built one takes its
+  size from alloc().
 """
 
 import os
@@ -436,6 +443,55 @@ SC_MODULE( axiRdOooProbe )
     }
 };
 
+// axiRdAny: setCycleTransaction() with no argument declares both R sides.
+SC_MODULE( axiRdAnyProbe )
+{
+    rdChan ch;
+    axi_read_out<wordSt, wordSt> m;
+    axi_read_in<wordSt, wordSt> s;
+    SC_HAS_PROCESS( axiRdAnyProbe );
+    axiRdAnyProbe( sc_module_name n ) : sc_module( n ), ch( "ch", "tb", "api_list_size", 4, "" ), m( "m" ), s( "s" )
+    {
+        m( ch ); s( ch );
+        SC_THREAD( master ); SC_THREAD( slave );
+    }
+    void end_of_elaboration() override { m->setCycleTransaction(); }
+    void master()
+    {
+        std::string got;
+        m->sendAddr( axiRdProbe::ar( 1 ), std::nullopt );
+        for (int b = 0; b < 3; b++) {
+            rT r;
+            m->receiveDataCycle( r );
+            got += std::format( "{}{},", r.rdata.w, r.rlast ? "L" : "" );
+        }
+        std::printf( "axiRdAny master %s\\n", got.c_str() );
+        wait( 10, SC_NS );
+        sc_stop();
+    }
+    void slave()
+    {
+        axiReadAddressSt<wordSt> a;
+        s->receiveAddr( a );
+        for (int b = 0; b < 3; b++) {
+            rT r;
+            r.rid = 0; r.rdata.w = a.araddr.w + b; r.rlast = b == 2;
+            s->sendDataCycle( r );
+        }
+    }
+};
+
+void pingPongCheck()
+{
+    pingPongBuffer sized( "sized", 16 );
+    const std::uint32_t size = sized.getWriteBufferSize();
+    // setBufferSize() asserts on a size above the capacity.
+    sized.setBufferSize( 16 );
+    pingPongBuffer unsized;
+    unsized.alloc( 8 );
+    std::printf( "pingPong sized %u then %u, unsized %u\\n", size, sized.getWriteBufferSize(), unsized.getWriteBufferSize() );
+}
+
 int sc_main( int, char *argv[] )
 {
     mode = argv[1];
@@ -451,6 +507,12 @@ int sc_main( int, char *argv[] )
         top = std::make_unique<axiRdProbe>( "p" );
     } else if (mode == "axiRdOoo" || mode == "axiRdInterleave") {
         top = std::make_unique<axiRdOooProbe>( "p" );
+    } else if (mode == "axiRdAny") {
+        top = std::make_unique<axiRdAnyProbe>( "p" );
+    } else if (mode == "pingPong") {
+        pingPongCheck();
+        std::printf( "probe done\\n" );
+        return 0;
     } else {
         top = std::make_unique<axisProbe>( "p" );
     }
@@ -481,10 +543,10 @@ def main():
         binPath = buildProbe(tmpdir, PROBE_SRC)
         if not os.path.isfile(binPath):
             check(False, f"the probe builds and links: {binPath}")
-            return
+            sys.exit(1)
         runs = {}
         for mode in ['fixed', 'axis', 'axisBadTlast', 'axisModelTlast', 'fixedBadTlast', 'axisReset', 'axisThunker', 'axiRd', 'axiRdOoo',
-                     'axiRdInterleave']:
+                     'axiRdInterleave', 'axiRdAny', 'pingPong']:
             run = subprocess.run([binPath, mode], capture_output=True, text=True, timeout=60,
                                  env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
             runs[mode] = (run.returncode, run.stdout + run.stderr)
@@ -567,6 +629,19 @@ def main():
                                         r'a multicycle R channel to a transactional receiver cannot interleave bursts',
                                         out, re.M),
               f"the channel stops the run and names both ids (status {status})\n{out}")
+
+        status, out = runs['axiRdAny']
+        print("\n[axiRdAny] setCycleTransaction() with no argument declares both R sides")
+        check(status == 0 and 'probe done' in out, f"the axiRdAny probe runs clean (status {status})\n{out}")
+        check(line(out, 'axiRdAny master') == '256,257,258L,',
+              f"sendDataCycle() beats reach receiveDataCycle() one at a time "
+              f"(got {line(out, 'axiRdAny master')})")
+
+        status, out = runs['pingPong']
+        print("\n[pingPong] the name-and-size pingPongBuffer constructor")
+        check(status == 0 and line(out, 'pingPong sized') == '16 then 16, unsized 8',
+              f"a transfer starts at the given size, a capacity of that size takes it without an assert, and "
+              f"alloc() sizes a default-built buffer (status {status})\n{out}")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 

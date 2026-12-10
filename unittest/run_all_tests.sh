@@ -1262,6 +1262,12 @@ python3 test_multicycle_bursts.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a header_tracker channel moves each burst its first beat's tag names"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_header_tracker.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: an api_list_tracker burst with no tag and no push_context stops the run"
 echo "------------------------------------------------------------------------"
 python3 test_multicycle_tracker_no_tag.py || FAILED=1

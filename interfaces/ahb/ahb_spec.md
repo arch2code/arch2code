@@ -169,7 +169,7 @@ Per-type options:
 
 - Register bus. The definition sets `addressBus: true` and `svRegBusFrontEnd: ahb`. In `ahbDecode` the router `ahbRouter` names `ahbReg` as its `upstreamPort` and `registerDecoderPort`. [`design-register-decode`](../../rules/skills/design-register-decode.md) covers the decode hierarchy.
 - Backpressure. `backpressure: { default: true, overridable: false }`. `make db` rejects a `backpressure:` key on an `ahb` interface or port.
-- Multicycle. The type lists no `multicycle_types`, so `make db` rejects `multiCycleMode`. A burst is a sequence of single-transfer calls, described below.
+- Multicycle. The type lists no `multicycle_types`, so `make db` warns on a `multiCycleMode` and ignores it, because generation passes none to its channel. A burst is a sequence of single-transfer calls, described below.
 
 ## SystemC model API
 

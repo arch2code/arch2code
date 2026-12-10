@@ -13,11 +13,13 @@ standing in for the RTL, outside UVM, and expects:
   rises, with B's push raised at A's sample point, fails the run once with
   `HDL lowered ready after the sample point`, naming A's BFM and channel
   and B's as the BFM port that drove a pin from then to the edge, and not
-  the BFM on port C, which drove its pins earlier;
+  the BFM on port C, which drove its pins earlier. The ack is low at the
+  last sample point, so the message says it changed after the offer point;
 - a rdy_vld dst BFM whose rdy falls when another rdy_vld dst BFM raises vld
   at the last sample point names that other BFM, though the other drives
   its next beat one step after the rising edge where the break is found,
-  with either BFM constructed first;
+  with either BFM constructed first. Its rdy is still high at the last
+  sample point, so the message has no late-ready text;
 - a rdy_vld dst BFM on a multicycle channel and an axi_write dst BFM
   carrying W bursts, behind model writers that send each burst in the
   clock's low phase, raise vld and wvalid only in the high phase, where a
@@ -689,9 +691,13 @@ def test_bfm_pin_timing():
 
         lowered = [line for line in output.splitlines() if line.startswith('p.arb.bA:') and LOWERED in line]
         first = lowered[0] if lowered else ''
-        check(len(lowered) == 2 and 'at 50 ns' in first and '(p.arb.bA on p.arb.chA, ready sampled high at 42500 ps)' in first,
+        check(len(lowered) == 2 and 'at 50 ns' in first
+              and '(p.arb.bA on p.arb.chA, ready sampled high at 42500 ps, low at the last sample point 44999 ps). '
+                  'Ready changed after the offer point. RTL outputs on BFM ports must settle by the offer point, '
+                  "halfway through the clock's high phase" in first,
               f"arbiter: ack on A lowered by B's push logs the break on A at the 50 ns edge, naming A's BFM, its "
-              f"channel and its sample point, and its total at the end (got {lowered})")
+              f"channel, its sample point and the last sample point where ack was low, and its total at the end "
+              f"(got {lowered})")
         check(first.endswith("BFM ports that drove a pin from then to the edge: p.arb.bB on p.arb.chB")
               and 'depend combinationally on a pin another BFM drives' in first,
               f"arbiter: the break names the precondition and lists B, which drove its push then, and not C "
@@ -707,11 +713,13 @@ def test_bfm_pin_timing():
                       f"BFM ports that drove a pin from then to the edge: p.{mod}.{culpritBfm} on p.{mod}.ch{culpritBfm[1]}"),
                   f"{mod}: a culprit that drove at the last sample point and drives again one step after the next rising edge is "
                   f"named, whichever BFM thread runs first there (got {line[-200:]})")
+            check('Ready changed after the offer point' not in line,
+                  f"{mod}: rdy, still high at the last sample point, gets no late-ready text (got {line[:300]})")
 
         lanes = [line for line in output.splitlines() if line.startswith('p.axl.bfm:') and LOWERED in line]
         first = lanes[0] if lanes else ''
         check(len(lanes) == 2 and 'at 490 ns' in first
-              and '(p.axl.bfm on p.axl.ch, ready sampled high at 482500 ps)' in first
+              and '(p.axl.bfm on p.axl.ch, ready sampled high at 482500 ps, low at the last sample point 484999 ps)' in first
               and first.endswith("BFM ports that drove a pin from then to the edge: p.axl.bfm on p.axl.ch"),
               f"axiLanes: awready lowered by the W channel's wvalid logs the break at the 490 ns edge with the AW "
               f"read's time, not the W read's at 482501 ps, and names the BFM, whose W channel drove then "
@@ -782,7 +790,7 @@ def test_bfm_pin_timing():
         apa = [line for line in output.splitlines() if line.startswith('p.apa.bV:') and LOWERED in line]
         first = apa[0] if apa else ''
         check(len(apa) == 2 and 'at 510 ns' in first
-              and '(p.apa.bV on p.apa.chV, ready sampled high at 502500 ps)' in first
+              and '(p.apa.bV on p.apa.chV, ready sampled high at 502500 ps, low at the last sample point 504999 ps)' in first
               and first.endswith("BFM ports that drove a pin from then to the edge: p.apa.bA on p.apa.chA"),
               f"apbAnswer: rdy lowered by the apb src BFM's pready logs the break at the 510 ns edge and names the "
               f"apb src BFM, which drove pready at 503 ns (got {apa})")

@@ -271,7 +271,7 @@ interfaces:
         - header_size       # for rdyVldBurst size comes from field in the header (based on field with "generator: tracker(length)"" in structures)
         - api_list_tracker  # tracker tag comes from write api and push_context
         - api_list_size     # size comes from write api and push_context
-  trackerType: optional() # must specify a valid tracker name in the design. For cases where the tracker value is coming from the header, this field is optional
+  trackerType: optional() # the tracker that holds each burst, named in the design. Required with multiCycleMode api_list_tracker. With header_tracker it is optional, and without it the channel uses the tracker the beat structure's tracker field names
   # Overrides the interface_defs backpressure default; unstated means the default
   backpressure:
     _type: optional()

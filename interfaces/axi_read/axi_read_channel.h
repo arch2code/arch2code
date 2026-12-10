@@ -451,9 +451,14 @@ public:
     // such side the R channel keeps its burst buffer; with both it has none.
     // A channel with no burst buffer moves one beat per transaction, so there
     // either side's declaration puts both sides on the cycle API.
+    // PORTTYPE_ANY, the default argument, declares both sides.
     virtual void setCycleTransaction(portType type_) override
     {
-        Q_ASSERT(type_ != PORTTYPE_ANY, "For AXI read, PORTTYPE_IN or PORTTYPE_OUT must be specified");
+        if (type_ == PORTTYPE_ANY) {
+            setCycleTransaction(PORTTYPE_IN);
+            setCycleTransaction(PORTTYPE_OUT);
+            return;
+        }
         // axi in sends R, axi out receives it
         if (type_ == PORTTYPE_IN) {
             m_sender_cycle_transaction = true;
