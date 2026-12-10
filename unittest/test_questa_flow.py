@@ -21,6 +21,8 @@ QUESTA_HOME, so they need no Questa install. Checks:
   sc_main stub and links every object, each once, with the Boost link inputs
   into a2c_sc;
 - the sccom link depends on a2c_questa_ptrarray.def, which the stub includes;
+- the vlog stamp depends on every interfaces/*/*_xcheck.sv and on
+  a2c_xcheck.svh, which vlog reaches through a2c.f;
 - the parse-time records of the vlog, sccom -link, vopt and vsim arguments do
   not change when a hook holds only blanks;
 - QUESTA_PTRARRAY_COPY=1 compiles against a copy of Questa's include
@@ -43,6 +45,7 @@ QUESTA_HOME, so they need no Questa install. Checks:
 - questa_snapshots builds run_model, then one sub-make per topology.
 """
 
+import glob
 import os
 import re
 import shlex
@@ -182,9 +185,17 @@ def prerequisites(rundir, target, *args):
 
 def checkPrerequisites(rundir, a2c):
     """A change to a file a step reads reruns the step: the ptrarray list the
-    sc_main stub includes is a prerequisite of the sccom link."""
+    sc_main stub includes is a prerequisite of the sccom link, and the X/Z
+    checkers and a2c_xcheck.svh, which vlog reaches through a2c.f, are
+    prerequisites of the vlog stamp."""
     problems = []
     stamps = os.path.join(rundir, 'build_questa', 'simple_ip.build', 'questa')
+    vlog = prerequisites(rundir, os.path.join(stamps, 'vlog'), *QUESTA_ARGS)
+    xcheck = sorted(glob.glob(os.path.join(a2c, 'interfaces', '*', '*_xcheck.sv'))) \
+        + [os.path.join(a2c, 'common', 'systemVerilog', 'a2c_xcheck.svh')]
+    missing = [f for f in xcheck if vlog is None or f not in vlog]
+    if len(xcheck) < 2 or missing:
+        problems.append(f"the vlog stamp does not depend on {missing} ({len(xcheck)} X/Z check files)")
     link = prerequisites(rundir, os.path.join(stamps, 'sclink'), *QUESTA_ARGS)
     ptrDef = os.path.join(a2c, 'common', 'systemc', 'questa', 'a2c_questa_ptrarray.def')
     if link is None or ptrDef not in link:
