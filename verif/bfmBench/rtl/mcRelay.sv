@@ -13,10 +13,12 @@ import bfmBenchTypes_package::*;
     rdy_vld_if.dst inRK,
     axi4_stream_if.dst inSF,
     axi4_stream_if.dst inSL,
+    axi4_stream_if.dst inSK,
     rdy_vld_if.src outRL,
     rdy_vld_if.src outRK,
     axi4_stream_if.src outSF,
     axi4_stream_if.src outSL,
+    axi4_stream_if.src outSK,
     axi_read_if.dst inAF,
     axi_read_if.dst inAL,
     axi_write_if.dst inWF,
@@ -47,6 +49,7 @@ import bfmBenchTypes_package::*;
     rdyVldRelayLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_RK)) uLaneRK (.in(inRK), .out(outRK), .cyc, .interlock(1'b0), .clk, .rst_n);
     axi4StreamRelayLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SF)) uLaneSF (.in(inSF), .out(outSF), .cyc, .interlock(1'b0), .clk, .rst_n);
     axi4StreamRelayLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SL)) uLaneSL (.in(inSL), .out(outSL), .cyc, .interlock(1'b0), .clk, .rst_n);
+    axi4StreamRelayLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SK)) uLaneSK (.in(inSK), .out(outSK), .cyc, .interlock(1'b0), .clk, .rst_n);
 
     // AXI lanes.
     axiRdRelayLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_AF),

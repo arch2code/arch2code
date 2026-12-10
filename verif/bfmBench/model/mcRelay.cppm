@@ -75,6 +75,13 @@ private:
         }
         bfmBench::mcRelayLane<bfmBench::mcAsBeat>(m_cfg, inSL, outSL, MC_LANE_SL, bfmBench::mcMode::list);
     }
+    void laneSK(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::mcRelayLane<bfmBench::mcAsBeat>(m_cfg, inSK, outSK, MC_LANE_SK, bfmBench::mcMode::tag);
+    }
     void laneAF(void)
     {
         if (!m_cfg.selected) {
@@ -136,6 +143,7 @@ mcRelay::mcRelay(sc_module_name blockName, const char * variant, blockBaseMode b
     SC_THREAD(laneRK);
     SC_THREAD(laneSF);
     SC_THREAD(laneSL);
+    SC_THREAD(laneSK);
     SC_THREAD(laneAF);
     SC_THREAD(laneAL);
     SC_THREAD(laneWF);

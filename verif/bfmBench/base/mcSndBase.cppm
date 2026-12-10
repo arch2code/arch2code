@@ -34,6 +34,8 @@ public:
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > outSF;
     // mcAsListIf->uRelay: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > outSL;
+    // mcAsTagIf->uRelay: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
+    axi4_stream_out< pay64St, mcIdSt, mcDestSt > outSK;
     // mcAxRdFixedIf->uRelay: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_out< axiAddrASt, axiDataASt > outAF;
     // mcAxRdListIf->uRelay: Lane AL, read bursts of every length the axi_read bench uses
@@ -51,6 +53,7 @@ public:
         ,outRK("outRK")
         ,outSF("outSF")
         ,outSL("outSL")
+        ,outSK("outSK")
         ,outAF("outAF")
         ,outAL("outAL")
         ,outWF("outWF")
@@ -63,6 +66,7 @@ public:
         outRK->setTimed(nsec, mode);
         outSF->setTimed(nsec, mode);
         outSL->setTimed(nsec, mode);
+        outSK->setTimed(nsec, mode);
         outAF->setTimed(nsec, mode);
         outAL->setTimed(nsec, mode);
         outWF->setTimed(nsec, mode);
@@ -76,6 +80,7 @@ public:
         outRK->setLogging(verbosity);
         outSF->setLogging(verbosity);
         outSL->setLogging(verbosity);
+        outSK->setLogging(verbosity);
         outAF->setLogging(verbosity);
         outAL->setLogging(verbosity);
         outWF->setLogging(verbosity);
@@ -95,6 +100,8 @@ public:
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > outSF;
     // mcAsListIf->uRelay: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > outSL;
+    // mcAsTagIf->uRelay: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
+    axi4_stream_in< pay64St, mcIdSt, mcDestSt > outSK;
     // mcAxRdFixedIf->uRelay: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_in< axiAddrASt, axiDataASt > outAF;
     // mcAxRdListIf->uRelay: Lane AL, read bursts of every length the axi_read bench uses
@@ -112,6 +119,7 @@ public:
         ,outRK(("outRK"+name).c_str())
         ,outSF(("outSF"+name).c_str())
         ,outSL(("outSL"+name).c_str())
+        ,outSK(("outSK"+name).c_str())
         ,outAF(("outAF"+name).c_str())
         ,outAL(("outAL"+name).c_str())
         ,outWF(("outWF"+name).c_str())
@@ -124,6 +132,7 @@ public:
         outRK->setTimed(nsec, mode);
         outSF->setTimed(nsec, mode);
         outSL->setTimed(nsec, mode);
+        outSK->setTimed(nsec, mode);
         outAF->setTimed(nsec, mode);
         outAL->setTimed(nsec, mode);
         outWF->setTimed(nsec, mode);
@@ -137,6 +146,7 @@ public:
         outRK->setLogging(verbosity);
         outSF->setLogging(verbosity);
         outSL->setLogging(verbosity);
+        outSK->setLogging(verbosity);
         outAF->setLogging(verbosity);
         outAL->setLogging(verbosity);
         outWF->setLogging(verbosity);
@@ -156,6 +166,8 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > outSF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > outSL;
+    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
+    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > outSK;
     // Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_channel< axiAddrASt, axiDataASt > outAF;
     // Lane AL, read bursts of every length the axi_read bench uses
@@ -173,6 +185,7 @@ public:
     ,outRK(("outRK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,outSF(("outSF"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
     ,outSL(("outSL"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
+    ,outSK(("outSK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,outAF(("outAF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
     ,outAL(("outAL"+name).c_str(), srcName, "api_list_size", MC_AX_MAX_BEATS, "")
     ,outWF(("outWF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
@@ -189,6 +202,8 @@ public:
         b->outSF( outSF );
         a->outSL( outSL );
         b->outSL( outSL );
+        a->outSK( outSK );
+        b->outSK( outSK );
         a->outAF( outAF );
         b->outAF( outAF );
         a->outAL( outAL );

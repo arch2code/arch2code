@@ -55,6 +55,7 @@ interfaces:
     interfaceType: axi4_stream
     desc: "AXI4-Stream"
     multiCycleMode: MODE_AXIS
+    trackerType: TRACKER
     maxTransferSize: 4
     structures:
       - {structure: data_st, structureType: tdata_t}
@@ -94,8 +95,8 @@ def check(condition, message):
 
 
 def build(stream, rd, ctrl, axis='', tracker='tagT'):
-    """Run projectCreate with the four interfaces' modes and the stream
-    interface's trackerType. Returns the result."""
+    """Run projectCreate with the four interfaces' modes and the stream and
+    axis interfaces' trackerType. Returns the result."""
     archText = (ARCH_YAML.replace('MODE_STREAM', stream).replace('TRACKER', tracker)
                 .replace('MODE_RD', rd).replace('MODE_CTRL', ctrl).replace('MODE_AXIS', axis))
     # An empty mode or tracker means the interface leaves the key out.
@@ -127,6 +128,8 @@ def main():
     check(result.returncode == 0, f"rdy_vld header_tracker builds\n{result.stdout}{result.stderr}")
     result = build('header_tracker', '', '', tracker='')
     check(result.returncode == 0, f"rdy_vld header_tracker with no trackerType builds\n{result.stdout}{result.stderr}")
+    result = build('', '', '', 'api_list_tracker')
+    check(result.returncode == 0, f"axi4_stream api_list_tracker builds\n{result.stdout}{result.stderr}")
 
     print("\n[reject] a mode the interfaceType does not list")
     cases = [
@@ -138,10 +141,10 @@ def main():
          "interface 'rd' sets multiCycleMode: api_list_tracker, but interfaceType 'axi_read' does not support it. "
          "Its multicycle_types are: fixed_size, api_list_size.",
          "axi_read api_list_tracker is reported"),
-        (('', '', '', 'api_list_tracker'),
-         "interface 'axis' sets multiCycleMode: api_list_tracker, but interfaceType 'axi4_stream' does not support it. "
-         "Its multicycle_types are: fixed_size, api_list_size.",
-         "axi4_stream api_list_tracker is reported"),
+        (('', '', '', 'header_tracker'),
+         "interface 'axis' sets multiCycleMode: header_tracker, but interfaceType 'axi4_stream' does not support it. "
+         "Its multicycle_types are: fixed_size, api_list_tracker, api_list_size.",
+         "axi4_stream header_tracker is reported with the supported modes"),
     ]
     for modes, message, label in cases:
         result = build(*modes)

@@ -1013,13 +1013,13 @@ axiWr0->sendResp(resp);
 
 One data channel carrying `axi4StreamInfoSt` (`tdata`, `tstrb`, `tkeep`, `tid`, `tlast`, `tdest`, and `tuser` when the interface has one). `tstrb` and `tkeep` hold one qualifier per byte, indexed with `[]` and set to `Q_TRUE` or `Q_FALSE`.
 
-With `multiCycleMode` set on the interface, each transfer is one packet, a burst of beats with `tlast` set on the last beat and clear on the others. `maxTransferSize` counts beats. The modes are `fixed_size` and `api_list_size`; `make db` rejects `api_list_tracker` on this type. On `api_list_size` an RTL sender's `tlast` ends each packet, so a model receiver queues no sizes.
+With `multiCycleMode` set on the interface, each transfer is one packet, a burst of beats with `tlast` set on the last beat and clear on the others. `maxTransferSize` counts beats. The modes are `fixed_size`, `api_list_size` and `api_list_tracker`. On `api_list_size` an RTL sender's `tlast` ends each packet, so a model receiver queues no sizes. On `api_list_tracker` the pins carry no tag, so a model receiver whose sender is a BFM allocates each packet's tag and queues it with `push_context()`, and a model sender whose receiver is a BFM frees each tag once the BFM has read it. A model on a tracker channel therefore has to know whether a BFM faces it. This is the limit `rdy_vld` has on the same mode.
 
 #### Source side
 
 **API:**
 - `myPort->sendInfo(info)` - Blocking send of one transfer, or on `fixed_size` of one packet of `maxTransferSize` beats from the buffer that `getWritePtr()` returns
-- `myPort->sendInfo(first, context)` - On `api_list_size`, send a packet of `context` beats from the `getWritePtr()` buffer. `first` is its first beat
+- `myPort->sendInfo(first, context)` - On `api_list_size`, send a packet of `context` beats from the `getWritePtr()` buffer; on `api_list_tracker`, send the packet in tracker tag `context`. `first` is its first beat
 - `myPort->getWritePtr()` - The send buffer, to fill before a packet send
 - `myPort->sendInfoCycle(info)` - Send one beat of a packet. BFMs use it
 
@@ -1029,8 +1029,8 @@ With `multiCycleMode` set on the interface, each transfer is one packet, a burst
 - `myPort->receiveInfo(info)` - Blocking receive of one transfer, or of one packet whose first beat is `info`
 - `myPort->getReadPtr()` - After `receiveInfo` of a packet, the received beats
 - `myPort->getReceiveBeatCount()` - After `receiveInfo` of a packet, its beat count
-- `myPort->push_context(context)` - Not needed: `tlast` ends each `api_list_size` packet. The run stops if it is called on `fixed_size` or on a channel without `multiCycleMode`
-- `myPort->get_context()` - After `receiveInfo` of a packet, its beat count
+- `myPort->push_context(context)` - On `api_list_tracker`, before the packet arrives from a BFM sender, queue its tag. Not needed on `api_list_size`, where `tlast` ends each packet. The run stops if it is called on `fixed_size` or on a channel without `multiCycleMode`
+- `myPort->get_context()` - After `receiveInfo` of a packet, its beat count, or on `api_list_tracker` its tag
 - `myPort->receiveInfoCycle(info)` - Receive one beat of a packet. BFMs use it. The run stops if the writer set `tlast` anywhere but on the packet's last beat
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether a transfer is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` for multi-interface arbitration

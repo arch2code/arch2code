@@ -55,7 +55,7 @@ instead, because generation ignores the setting there.
 | Mode | `rdy_vld` | `axi4_stream` | `axi_read` (R) and `axi_write` (W)
 | `fixed_size` | yes | yes | yes
 | `api_list_size` | yes | yes | yes
-| `api_list_tracker` | yes | no | no
+| `api_list_tracker` | yes | yes | no
 | `header_tracker` | yes | no | no
 | `header_size` | no | no | no
 |===
@@ -77,11 +77,11 @@ queue.
 * `axi4_stream` `api_list_size`: TLAST ends each burst. A src BFM collects the beats up to TLAST and writes them as one burst
 of that many beats, so a model reader queues no sizes. A packet longer than `maxTransferSize` with no TLAST stops the run,
 and a reset ends the packet in progress.
-* `rdy_vld` `api_list_tracker`: the pins carry no tag. A model reader whose writer is a BFM allocates
+* `api_list_tracker`, on `rdy_vld` and `axi4_stream`: the pins carry no tag. A model reader whose writer is a BFM allocates
 each tag and queues it with `push_context()`, and a model writer whose reader is a BFM frees each tag once the BFM has read
 it. A model therefore has to know whether a BFM faces it on a tracker lane. This is a limit of the mode: queuing tags
-whatever the writer is would leak them, because a model writer allocates its own. `axi4_stream` no longer lists the
-mode: TLAST already ends a variable burst, so `api_list_size` covers it without the limit.
+whatever the writer is would leak them, because a model writer allocates its own. On `axi4_stream`, `api_list_size` moves
+variable bursts without this limit, because TLAST ends each one.
 * `axi_read` and `axi_write`: when the R or W sender is cycle based, a BFM or a model on the per-beat API, the channel queues
 the burst's beat count, `arlen + 1` or `awlen + 1`, so a model pushes nothing. On `axi_read` the count is queued on each R
 burst's first beat from the AR of its `rid`, so bursts of different IDs may come back out of order, but a burst that starts
@@ -92,7 +92,7 @@ On `axi4_stream` a burst is one packet. TLAST is high on the burst's last beat a
 
 * A model writer sets TLAST in each beat it sends. When a dst BFM reads a beat whose TLAST is anywhere else, the channel stops
 the run with `the writer set TLAST <v> on <a middle|the last> beat of a burst`.
-* On `fixed_size` a src BFM that receives TLAST anywhere else reports `HDL drove TLAST off the end of a
+* On `fixed_size` and `api_list_tracker` a src BFM that receives TLAST anywhere else reports `HDL drove TLAST off the end of a
 burst`. On `fixed_size` it then passes the beat on with the TLAST the burst position gives, so the fault goes no further.
 * On `api_list_size` TLAST is the boundary, so a src BFM has nothing to check.
 

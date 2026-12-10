@@ -1203,6 +1203,14 @@
                   "count": 1
                 },
                 {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uRcv\\.inSK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ tdata:d:0x0000000000000000",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMulticycle\\.uEnds\\.uEndRcv\\.inSK\\ burst\\ 51\\ beat\\ 0\\ \\(transfer\\ 128\\)\\ is\\ tdata:d:0x0000000000000000",
+                  "count": 1
+                },
+                {
                   "regex": "BENCH_ERROR\\ tb\\.external\\.uVoter\\.mc(Ends)?RcvDone\\ reported\\ a\\ failed\\ check",
                   "count": 4
                 },
@@ -16071,6 +16079,10 @@
               "expect_lines": [
                 {
                   "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.dut\\.uLaneRK\\ transfer\\ 128\\ is\\ 0000000000000000,\\ expected\\ 0e2a4b4889338698",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ sc_main\\.tb\\.bfmBench\\.uMulticycle\\.uRcv\\.dut_hdl\\.dut\\.uLaneSK\\.uLane\\ transfer\\ 128\\ is\\ 00100000000000000000000,\\ expected\\ 061906b49c893938be9c027",
                   "count": 1
                 },
                 {

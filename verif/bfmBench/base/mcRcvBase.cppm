@@ -38,6 +38,8 @@ public:
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > inSF;
     // uRelay->mcAsListIf: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_in< pay64St, mcIdSt, mcDestSt > inSL;
+    // uRelay->mcAsTagIf: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
+    axi4_stream_in< pay64St, mcIdSt, mcDestSt > inSK;
     // uRelay->mcAxRdFixedIf: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_in< axiAddrASt, axiDataASt > inAF;
     // uRelay->mcAxRdListIf: Lane AL, read bursts of every length the axi_read bench uses
@@ -54,6 +56,7 @@ public:
         ,inRK("inRK")
         ,inSF("inSF")
         ,inSL("inSL")
+        ,inSK("inSK")
         ,inAF("inAF")
         ,inAL("inAL")
         ,inWF("inWF")
@@ -66,6 +69,7 @@ public:
         inRK->setTimed(nsec, mode);
         inSF->setTimed(nsec, mode);
         inSL->setTimed(nsec, mode);
+        inSK->setTimed(nsec, mode);
         inAF->setTimed(nsec, mode);
         inAL->setTimed(nsec, mode);
         inWF->setTimed(nsec, mode);
@@ -79,6 +83,7 @@ public:
         inRK->setLogging(verbosity);
         inSF->setLogging(verbosity);
         inSL->setLogging(verbosity);
+        inSK->setLogging(verbosity);
         inAF->setLogging(verbosity);
         inAL->setLogging(verbosity);
         inWF->setLogging(verbosity);
@@ -101,6 +106,8 @@ public:
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > inSF;
     // uRelay->mcAsListIf: Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_out< pay64St, mcIdSt, mcDestSt > inSL;
+    // uRelay->mcAsTagIf: Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
+    axi4_stream_out< pay64St, mcIdSt, mcDestSt > inSK;
     // uRelay->mcAxRdFixedIf: Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_out< axiAddrASt, axiDataASt > inAF;
     // uRelay->mcAxRdListIf: Lane AL, read bursts of every length the axi_read bench uses
@@ -117,6 +124,7 @@ public:
         ,inRK(("inRK"+name).c_str())
         ,inSF(("inSF"+name).c_str())
         ,inSL(("inSL"+name).c_str())
+        ,inSK(("inSK"+name).c_str())
         ,inAF(("inAF"+name).c_str())
         ,inAL(("inAL"+name).c_str())
         ,inWF(("inWF"+name).c_str())
@@ -129,6 +137,7 @@ public:
         inRK->setTimed(nsec, mode);
         inSF->setTimed(nsec, mode);
         inSL->setTimed(nsec, mode);
+        inSK->setTimed(nsec, mode);
         inAF->setTimed(nsec, mode);
         inAL->setTimed(nsec, mode);
         inWF->setTimed(nsec, mode);
@@ -142,6 +151,7 @@ public:
         inRK->setLogging(verbosity);
         inSF->setLogging(verbosity);
         inSL->setLogging(verbosity);
+        inSK->setLogging(verbosity);
         inAF->setLogging(verbosity);
         inAL->setLogging(verbosity);
         inWF->setLogging(verbosity);
@@ -164,6 +174,8 @@ public:
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > inSF;
     // Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives
     axi4_stream_channel< pay64St, mcIdSt, mcDestSt > inSL;
+    // Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers
+    axi4_stream_channel< pay64St, mcIdSt, mcDestSt > inSK;
     // Lane AF, read bursts of MC_AX_BEATS beats
     axi_read_channel< axiAddrASt, axiDataASt > inAF;
     // Lane AL, read bursts of every length the axi_read bench uses
@@ -180,6 +192,7 @@ public:
     ,inRK(("inRK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,inSF(("inSF"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "fixed_size", MC_AS_BEATS, "")
     ,inSL(("inSL"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_size", MC_AS_BEATS, "")
+    ,inSK(("inSK"+name).c_str(), srcName, BACKPRESSURE_ALLOWED, "api_list_tracker", 0, "tracker:mcTag")
     ,inAF(("inAF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
     ,inAL(("inAL"+name).c_str(), srcName, "api_list_size", MC_AX_MAX_BEATS, "")
     ,inWF(("inWF"+name).c_str(), srcName, "fixed_size", MC_AX_BEATS, "")
@@ -197,6 +210,8 @@ public:
         b->inSF( inSF );
         a->inSL( inSL );
         b->inSL( inSL );
+        a->inSK( inSK );
+        b->inSK( inSK );
         a->inAF( inAF );
         b->inAF( inAF );
         a->inAL( inAL );

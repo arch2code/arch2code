@@ -31,7 +31,8 @@ constants:
     MC_LANE_AL:  { value: 5, desc: "Lane AL, axi_read api_list_size" }
     MC_LANE_WF:  { value: 6, desc: "Lane WF, axi_write fixed_size" }
     MC_LANE_WL:  { value: 7, desc: "Lane WL, axi_write api_list_size" }
-    MC_LANES:    { value: 8, desc: "Lanes in each multicycle chain" }
+    MC_LANE_SK:  { value: 8, desc: "Lane SK, axi4_stream api_list_tracker" }
+    MC_LANES:    { value: 9, desc: "Lanes in each multicycle chain" }
     MC_RV_BYTES: { value: 32, desc: "Largest rdy_vld burst in bytes, four 8-byte beats" }
     MC_AS_BEATS: { value: 4, desc: "Largest axi4_stream burst in beats, and every fixed_size burst" }
     MC_AX_BEATS: { value: 4, desc: "Beats in every burst of an AXI fixed_size lane" }
@@ -80,6 +81,15 @@ interfaces:
         desc: "Lane SL, 64-bit TDATA in packets whose size the sender or the receiver gives"
         multiCycleMode: api_list_size
         maxTransferSize: MC_AS_BEATS
+        structures:
+            - { structure: pay64St,  structureType: tdata_t }
+            - { structure: mcIdSt,   structureType: tid_t }
+            - { structure: mcDestSt, structureType: tdest_t }
+    mcAsTagIf:
+        interfaceType: axi4_stream
+        desc: "Lane SK, 64-bit TDATA in packets held in the mcTag tracker's buffers"
+        multiCycleMode: api_list_tracker
+        trackerType: mcTag
         structures:
             - { structure: pay64St,  structureType: tdata_t }
             - { structure: mcIdSt,   structureType: tid_t }
@@ -151,18 +161,22 @@ connections:
     - { interface: mcRvTagIf,   src: uSnd,    srcport: outRK, dst: uRelay,  dstport: inRK, interfaceName: sndRelayRK }
     - { interface: mcAsFixedIf, src: uSnd,    srcport: outSF, dst: uRelay,  dstport: inSF, interfaceName: sndRelaySF }
     - { interface: mcAsListIf,  src: uSnd,    srcport: outSL, dst: uRelay,  dstport: inSL, interfaceName: sndRelaySL }
+    - { interface: mcAsTagIf,   src: uSnd,    srcport: outSK, dst: uRelay,  dstport: inSK, interfaceName: sndRelaySK }
     - { interface: mcRvListIf,  src: uRelay,  srcport: outRL, dst: uRcv,    dstport: inRL, interfaceName: relayRcvRL }
     - { interface: mcRvTagIf,   src: uRelay,  srcport: outRK, dst: uRcv,    dstport: inRK, interfaceName: relayRcvRK }
     - { interface: mcAsFixedIf, src: uRelay,  srcport: outSF, dst: uRcv,    dstport: inSF, interfaceName: relayRcvSF }
     - { interface: mcAsListIf,  src: uRelay,  srcport: outSL, dst: uRcv,    dstport: inSL, interfaceName: relayRcvSL }
+    - { interface: mcAsTagIf,   src: uRelay,  srcport: outSK, dst: uRcv,    dstport: inSK, interfaceName: relayRcvSK }
     - { interface: mcRvListIf,  src: uEnds,   srcport: outRL, dst: uRelay2, dstport: inRL, interfaceName: endsRelayRL }
     - { interface: mcRvTagIf,   src: uEnds,   srcport: outRK, dst: uRelay2, dstport: inRK, interfaceName: endsRelayRK }
     - { interface: mcAsFixedIf, src: uEnds,   srcport: outSF, dst: uRelay2, dstport: inSF, interfaceName: endsRelaySF }
     - { interface: mcAsListIf,  src: uEnds,   srcport: outSL, dst: uRelay2, dstport: inSL, interfaceName: endsRelaySL }
+    - { interface: mcAsTagIf,   src: uEnds,   srcport: outSK, dst: uRelay2, dstport: inSK, interfaceName: endsRelaySK }
     - { interface: mcRvListIf,  src: uRelay2, srcport: outRL, dst: uEnds,   dstport: inRL, interfaceName: relayEndsRL }
     - { interface: mcRvTagIf,   src: uRelay2, srcport: outRK, dst: uEnds,   dstport: inRK, interfaceName: relayEndsRK }
     - { interface: mcAsFixedIf, src: uRelay2, srcport: outSF, dst: uEnds,   dstport: inSF, interfaceName: relayEndsSF }
     - { interface: mcAsListIf,  src: uRelay2, srcport: outSL, dst: uEnds,   dstport: inSL, interfaceName: relayEndsSL }
+    - { interface: mcAsTagIf,   src: uRelay2, srcport: outSK, dst: uEnds,   dstport: inSK, interfaceName: relayEndsSK }
     - { interface: mcAxRdFixedIf, src: uSnd, srcport: outAF, dst: uRelay, dstport: inAF, interfaceName: sndRelayAF }
     - { interface: mcAxRdListIf, src: uSnd, srcport: outAL, dst: uRelay, dstport: inAL, interfaceName: sndRelayAL }
     - { interface: mcAxWrFixedIf, src: uSnd, srcport: outWF, dst: uRelay, dstport: inWF, interfaceName: sndRelayWF }
@@ -185,10 +199,12 @@ connectionMaps:
     - { interface: mcRvTagIf,   block: mcEnds,  direction: src, instance: uEndSnd, port: outRK, instancePort: outRK }
     - { interface: mcAsFixedIf, block: mcEnds,  direction: src, instance: uEndSnd, port: outSF, instancePort: outSF }
     - { interface: mcAsListIf,  block: mcEnds,  direction: src, instance: uEndSnd, port: outSL, instancePort: outSL }
+    - { interface: mcAsTagIf,   block: mcEnds,  direction: src, instance: uEndSnd, port: outSK, instancePort: outSK }
     - { interface: mcRvListIf,  block: mcEnds,  direction: dst, instance: uEndRcv, port: inRL,  instancePort: inRL }
     - { interface: mcRvTagIf,   block: mcEnds,  direction: dst, instance: uEndRcv, port: inRK,  instancePort: inRK }
     - { interface: mcAsFixedIf, block: mcEnds,  direction: dst, instance: uEndRcv, port: inSF,  instancePort: inSF }
     - { interface: mcAsListIf,  block: mcEnds,  direction: dst, instance: uEndRcv, port: inSL,  instancePort: inSL }
+    - { interface: mcAsTagIf,   block: mcEnds,  direction: dst, instance: uEndRcv, port: inSK,  instancePort: inSK }
     - { interface: mcAxRdFixedIf, block: mcEnds,  direction: src, instance: uEndSnd, port: outAF, instancePort: outAF }
     - { interface: mcAxRdListIf, block: mcEnds,  direction: src, instance: uEndSnd, port: outAL, instancePort: outAL }
     - { interface: mcAxWrFixedIf, block: mcEnds,  direction: src, instance: uEndSnd, port: outWF, instancePort: outWF }

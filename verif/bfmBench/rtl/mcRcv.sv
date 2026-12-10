@@ -13,6 +13,7 @@ import bfmBenchTypes_package::*;
     rdy_vld_if.dst inRK,
     axi4_stream_if.dst inSF,
     axi4_stream_if.dst inSL,
+    axi4_stream_if.dst inSK,
     axi_read_if.dst inAF,
     axi_read_if.dst inAL,
     axi_write_if.dst inWF,
@@ -47,6 +48,8 @@ import bfmBenchTypes_package::*;
         .in(inSF), .cyc, .interlock(1'b0), .finished(finished[MC_LANE_SF]), .pass(pass[MC_LANE_SF]), .clk, .rst_n);
     axi4StreamRcvLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SL), .MC(MC_AS_CYCLE), .BEATS(0)) uLaneSL (
         .in(inSL), .cyc, .interlock(1'b0), .finished(finished[MC_LANE_SL]), .pass(pass[MC_LANE_SL]), .clk, .rst_n);
+    axi4StreamRcvLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_SK), .MC(MC_AS_CYCLE), .BEATS(0)) uLaneSK (
+        .in(inSK), .cyc, .interlock(1'b0), .finished(finished[MC_LANE_SK]), .pass(pass[MC_LANE_SK]), .clk, .rst_n);
 
     // AXI lanes: FIXED_BEATS gives a fixed_size lane's burst length.
     axiRdRcvLane #(`BENCH_NAME(BENCH) .STREAM(MC_LANE_AF), .AW($bits(inAF.araddr)), .DW($bits(inAF.rdata)),

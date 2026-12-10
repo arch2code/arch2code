@@ -2232,8 +2232,8 @@ AH_T5 = {
 
 
 # Multicycle bench: lanes RL and RK (rdy_vld api_list_size and
-# api_list_tracker), SF and SL (axi4_stream fixed_size and api_list_size),
-# AF and AL (axi_read R fixed_size and api_list_size)
+# api_list_tracker), SF, SL and SK (axi4_stream fixed_size, api_list_size
+# and api_list_tracker), AF and AL (axi_read R fixed_size and api_list_size)
 # and WF and WL (axi_write W fixed_size and api_list_size). At seed 1
 # transfer 128 opens burst 51, of 2 beats. The AXI lanes set the run time, so
 # every row takes the AXI limit. In T5 a model relay stores each burst, and
@@ -2259,7 +2259,8 @@ def mc_model_chain(text, lanes, rcvs=("uEnds.uEndRcv",)):
 
 
 def mc_tag(rcvs):
-    return mc_model_chain("beat 0 (transfer 128) is d:0x0000000000000000, expected d:0x0e2a4b4889338698", ["RK"], rcvs)
+    return (mc_model_chain("beat 0 (transfer 128) is d:0x0000000000000000, expected d:0x0e2a4b4889338698", ["RK"], rcvs)
+            + mc_model_chain("beat 0 (transfer 128) is tdata:d:0x0000000000000000", ["SK"], rcvs))
 
 
 def mc_short(path, port):
@@ -2334,6 +2335,7 @@ MC_T2 = {
         *mc_ends_clean(), mc_voter("mcRcvDone", 3), EXIT1]),
     "mc3_tag": mc_oracle("+bad_tag=uSnd", [
         line(q(f"BENCH_ERROR {MC_H2}.uLaneRK transfer 128 is 0000000000000000, expected 0e2a4b4889338698"), 1),
+        line(q(f"BENCH_ERROR {MC_H2}.uLaneSK.uLane transfer 128 is 00100000000000000000000, expected 061906b49c893938be9c027"), 1),
         *mc_ends_clean(), mc_voter("mcRcvDone", 3), EXIT1]),
     # uSnd's model WL sender ends burst 128 a beat early; the RTL completer
     # takes burst 129's first W beat as burst 128's last.

@@ -21,18 +21,22 @@ import bfmBenchTypes_package::*;
     rdy_vld_if #(.data_t(pay64St)) sndRelayRK();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySF();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySK();
     rdy_vld_if #(.data_t(pay64St)) relayRcvRL();
     rdy_vld_if #(.data_t(pay64St)) relayRcvRK();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSF();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSK();
     rdy_vld_if #(.data_t(pay64St)) endsRelayRL();
     rdy_vld_if #(.data_t(pay64St)) endsRelayRK();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySF();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySK();
     rdy_vld_if #(.data_t(pay64St)) relayEndsRL();
     rdy_vld_if #(.data_t(pay64St)) relayEndsRK();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSF();
     axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSK();
     axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayAF();
     axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayAL();
     axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) sndRelayWF();
@@ -57,6 +61,7 @@ mcSnd uSnd (
     .outRK (sndRelayRK),
     .outSF (sndRelaySF),
     .outSL (sndRelaySL),
+    .outSK (sndRelaySK),
     .outAF (sndRelayAF),
     .outAL (sndRelayAL),
     .outWF (sndRelayWF),
@@ -70,10 +75,12 @@ mcRelay uRelay (
     .inRK (sndRelayRK),
     .inSF (sndRelaySF),
     .inSL (sndRelaySL),
+    .inSK (sndRelaySK),
     .outRL (relayRcvRL),
     .outRK (relayRcvRK),
     .outSF (relayRcvSF),
     .outSL (relayRcvSL),
+    .outSK (relayRcvSK),
     .inAF (sndRelayAF),
     .inAL (sndRelayAL),
     .inWF (sndRelayWF),
@@ -92,6 +99,7 @@ mcRcv uRcv (
     .inRK (relayRcvRK),
     .inSF (relayRcvSF),
     .inSL (relayRcvSL),
+    .inSK (relayRcvSK),
     .inAF (relayRcvAF),
     .inAL (relayRcvAL),
     .inWF (relayRcvWF),
@@ -107,10 +115,12 @@ mcEnds uEnds (
     .outRK (endsRelayRK),
     .outSF (endsRelaySF),
     .outSL (endsRelaySL),
+    .outSK (endsRelaySK),
     .inRL (relayEndsRL),
     .inRK (relayEndsRK),
     .inSF (relayEndsSF),
     .inSL (relayEndsSL),
+    .inSK (relayEndsSK),
     .outAF (endsRelayAF),
     .outAL (endsRelayAL),
     .outWF (endsRelayWF),
@@ -128,10 +138,12 @@ mcRelay uRelay2 (
     .inRK (endsRelayRK),
     .inSF (endsRelaySF),
     .inSL (endsRelaySL),
+    .inSK (endsRelaySK),
     .outRL (relayEndsRL),
     .outRK (relayEndsRK),
     .outSF (relayEndsSF),
     .outSL (relayEndsSL),
+    .outSK (relayEndsSK),
     .inAF (endsRelayAF),
     .inAL (endsRelayAL),
     .inWF (endsRelayWF),

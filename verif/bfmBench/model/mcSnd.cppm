@@ -80,6 +80,14 @@ private:
         bfmBench::mcSendLane<bfmBench::mcAsBeat>(m_cfg, outSL, MC_LANE_SL, bfmBench::mcMode::list);
         m_done.finish(1, true);
     }
+    void laneSK(void)
+    {
+        if (!m_cfg.selected) {
+            return;
+        }
+        bfmBench::mcSendLane<bfmBench::mcAsBeat>(m_cfg, outSK, MC_LANE_SK, bfmBench::mcMode::tag);
+        m_done.finish(1, true);
+    }
     void laneAF(void)
     {
         if (!m_cfg.selected) {
@@ -144,6 +152,7 @@ mcSnd::mcSnd(sc_module_name blockName, const char * variant, blockBaseMode bbMod
     SC_THREAD(laneRK);
     SC_THREAD(laneSF);
     SC_THREAD(laneSL);
+    SC_THREAD(laneSK);
     SC_THREAD(laneAF);
     SC_THREAD(laneAL);
     SC_THREAD(laneWF);

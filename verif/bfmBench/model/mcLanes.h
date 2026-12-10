@@ -30,7 +30,7 @@
 //   +bad_drop  lanes RL and SL leave that transfer out of its burst
 //   +bad_size  lanes RL and SL end the first burst from there with fewer than
 //              MC_AS_BEATS beats one beat late, taking it from the next burst
-//   +bad_tag   lane RK sends a spare tag that holds burst 0's data
+//   +bad_tag   lanes RK and SK send a spare tag that holds burst 0's data
 //   +bad_sc_tlast  lane SF sets TLAST on that transfer, a middle beat
 //   +bad_sc_tlast_end  lane SF clears TLAST on the last beat of that burst
 // and on the AXI api_list_size lanes, at burst n/2:
@@ -125,8 +125,8 @@ struct mcPort<mcAsBeat> {
 // The range is 8 * (role * 4 + i): role 0 for a sender, 1 for a relay and 2
 // for a receiver, and i the order of the model's tracker lanes, counted over
 // every model of that role in the bench. Six senders, relays and receivers
-// of one tracker lane each (uSnd, uRelay, uRcv, uEndSnd, uRelay2, uEndRcv)
-// take i = 0 and 1 of each role, so the ranges run from tag 0 to tag 79,
+// of two tracker lanes each (uSnd, uRelay, uRcv, uEndSnd, uRelay2, uEndRcv)
+// take i = 0 to 3 of each role, so the ranges run from tag 0 to tag 95,
 // inside MC_TAGS.
 struct mcTags {
     std::shared_ptr<trackerBase> tracker_ = trackerCollection::GetInstance().getTracker("mcTag");
@@ -249,7 +249,7 @@ void mcSendLane(const config &cfg, typename mcPort<B>::out_t &out, unsigned lane
 {
     using P = mcPort<B>;
     const bool sizeLane = lane == MC_LANE_RL || lane == MC_LANE_SL;
-    const bool tagLane = lane == MC_LANE_RK;
+    const bool tagLane = lane == MC_LANE_RK || lane == MC_LANE_SK;
     const bool drop = sizeLane && mcFault("bad_drop", out.name());
     bool late = sizeLane && mcFault("bad_size", out.name());
     const bool badTag = tagLane && mcFault("bad_tag", out.name());
