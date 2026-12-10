@@ -96,10 +96,8 @@ endif
 # sccom -link needs at least one object sccom compiled itself, which the
 # sc_main stub is; the Clang objects then join it in the library's systemc.so.
 # $(OBJ) names an object twice when its source is both in a source directory
-# and on EXTRA_CPP_SRC; the native link takes $^, which lists it once, so this
-# link does too, keeping the first occurrence.
-questa_uniq = $(if $(1),$(firstword $(1)) $(call questa_uniq,$(filter-out $(firstword $(1)),$(1))))
-QUESTA_LINK_OBJ := $(call questa_uniq,$(OBJ))
+# and on EXTRA_CPP_SRC; the link takes the objects from $^, which lists each
+# prerequisite once, as the native link does.
 # The link names every object by its absolute path, so, as a2c-xrun.mk's
 # snapshot command, it is written to a script the shell reads from disk: a
 # recipe line is one /bin/sh -c argument, capped at 128 KiB (MAX_ARG_STRLEN).
@@ -108,7 +106,7 @@ QUESTA_SCLINK_SH = $(QUESTA_STAMP_DIR)/sclink.sh
 $(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_SCLINK_OPTS_STAMP)
 	$(file >$(QUESTA_SCLINK_SH),cd $(QUESTA_RUNDIR) && rm -rf $(QUESTA_SC_LIB) && $(VLIB) $(QUESTA_SC_LIB) && \
 	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) $(QUESTA_SC_MAIN) && \
-	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) -link $(QUESTA_LINK_OBJ) $(QUESTA_LD_LIBS))
+	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) -link $(filter %.o,$^) $(QUESTA_LD_LIBS))
 	@echo "sccom -link: $(QUESTA_SCLINK_SH) ($$(wc -c < $(QUESTA_SCLINK_SH)) bytes)"
 	/bin/sh $(QUESTA_SCLINK_SH)
 	touch $@
