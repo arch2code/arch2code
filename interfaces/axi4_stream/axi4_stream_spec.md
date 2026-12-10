@@ -145,18 +145,18 @@ Source side, `axi4_stream_out`:
 
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
-| `sendInfo(info)` | the sink's side takes it | One beat on a channel without `multiCycleMode`. One burst on `fixed_size` |
+| `sendInfo(info)` | the sink's side takes it | One beat on a channel without `multiCycleMode`. One burst on `fixed_size`, from `getWritePtr()` |
 | `getWritePtr()`, `sendInfo(first, context)` | the sink's side takes the burst | `api_list_size`: `context` is the burst's beat count. `api_list_tracker`: `context` is the tag that holds the burst |
-| `setCycleTransaction(PORTTYPE_OUT)`, `sendInfoCycle(info)` | the beat is taken | Per-beat sends on a multicycle channel |
+| `setCycleTransaction(PORTTYPE_OUT)`, `sendInfoCycle(info)` | the beat is taken | Per-beat sends on a multicycle channel, from a BFM or a model written for one beat per call |
 
 Sink side, `axi4_stream_in`:
 
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
-| `receiveInfo(info)` | a beat, or on a multicycle channel a burst, arrives | On a multicycle channel `info` is the burst's first beat |
+| `receiveInfo(info)` | a beat, or on a multicycle channel a burst, arrives | On a multicycle channel `info` is the burst's first beat, and the other beats are behind `getReadPtr()` |
 | `getReadPtr()`, `getReceiveBeatCount()` | | After `receiveInfo()` on a multicycle channel, the burst's beats and their count |
 | `push_context(context)` | does not block | `api_list_tracker`: the tag of a burst from a per-beat source such as `axi4_stream_src_bfm`, queued before the burst. On `api_list_size` no sink queues counts, because `tlast` ends each burst. On `fixed_size`, or on a channel without `multiCycleMode`, the call stops the run |
-| `setCycleTransaction(PORTTYPE_IN)`, `receiveInfoCycle(info)` | the next beat | Per-beat reads. On a multicycle channel the channel checks the writer's `tlast` on each beat and stops the run when it is not high on the last beat and low on the others |
+| `setCycleTransaction(PORTTYPE_IN)`, `receiveInfoCycle(info)` | the next beat | Per-beat reads, by a BFM or a model written for one beat per call. On a multicycle channel the channel checks the writer's `tlast` on each beat and stops the run when it is not high on the last beat and low on the others |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | A beat is pending; [`systemc-synchronization`](../../rules/skills/systemc-synchronization.md) gives the pattern |
 
 A multicycle source, from `examples/axi4sDemo/model/axi4s_m_drv.cppm`. It fills one frame in the burst buffer and sends it as one packet:
@@ -272,6 +272,22 @@ Rules:
 - The channel keeps its burst buffer while one end is transactional, and `isMultiCycle()` says whether it does. Each BFM declares its own side per beat. The port thunker, the port socket and the A2C Pro tees move single beats, and stop the run on a channel that keeps a burst buffer.
 
 On a channel without `multiCycleMode`, `tlast` is a bit of each beat. The BFMs pass it through and build no packets.
+
+### Models written for one beat per call
+
+Earlier releases ignored `multiCycleMode` on this type, so `sendInfo()` and `receiveInfo()` moved one beat whatever the interface set. With a mode set they now move one packet. A model written for one beat per call would send stale buffer contents, or lose every beat of a packet after the first, and the run would pass. The channel stops the run on the calls such a model makes:
+
+- `sendInfo(info)` and `sendInfo(first, beats)` on `fixed_size` or `api_list_size` stop the run unless the model called `getWritePtr()` since the previous packet.
+- `sendInfo(info)` on `api_list_tracker` stops the run, because it carries no tag.
+- `receiveInfo()` stops the run when the previous packet had more than one beat and the model did not call `getReadPtr()` for it, or `get_context()` on `api_list_tracker`. A 1-beat packet needs neither call, because `info` is its only beat.
+
+The message names three ways to fix the model:
+
+1. Move whole packets. Fill `getWritePtr()` and send each packet with one `sendInfo()`, and read each packet's beats through `getReadPtr()` and `getReceiveBeatCount()`. On `api_list_tracker` the packet sits in the tracker tag that `sendInfo(first, tag)` names and `get_context()` gives.
+2. Keep one beat per call. Call `setCycleTransaction(PORTTYPE_OUT)` on the src port or `setCycleTransaction(PORTTYPE_IN)` on the dst port before the run starts, as in `end_of_elaboration()`, and use `sendInfoCycle()` and `receiveInfoCycle()`. The sender sets `tlast` on each packet's last beat.
+3. Remove `multiCycleMode` from the interface. Each `sendInfo()` and `receiveInfo()` then moves one beat, as before.
+
+`unittest/test_axi4_stream_packet_calls.py` runs each check, and a packet sender and receiver on each mode.
 
 The multicycle bench lanes SF, SL and SK in [the test plan's Multicycle lanes](axi4_stream_testplan.md#multicycle-lanes) run all three modes in every topology, with faults that drop a beat, end a burst late, send a wrong tag, drive `tlast` on a middle beat, clear it on the last beat, and run a packet past `maxTransferSize`.
 

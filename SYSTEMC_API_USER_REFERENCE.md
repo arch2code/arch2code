@@ -1015,23 +1015,25 @@ One data channel carrying `axi4StreamInfoSt` (`tdata`, `tstrb`, `tkeep`, `tid`, 
 
 With `multiCycleMode` set on the interface, each transfer is one packet, a burst of beats with `tlast` set on the last beat and clear on the others. `maxTransferSize` counts beats. The modes are `fixed_size`, `api_list_size` and `api_list_tracker`. On `api_list_size` an RTL sender's `tlast` ends each packet, so a model receiver queues no sizes. On `api_list_tracker` the pins carry no tag, so a model receiver whose sender is a BFM allocates each packet's tag and queues it with `push_context()`, and a model sender whose receiver is a BFM frees each tag once the BFM has read it. A model on a tracker channel therefore has to know whether a BFM faces it. This is the limit `rdy_vld` has on the same mode.
 
+Earlier releases ignored `multiCycleMode` on axi4_stream, so every `sendInfo()` and `receiveInfo()` moved one beat. A model written that way stops the run on a multicycle channel: `sendInfo()` without a `getWritePtr()` call since the previous packet, `sendInfo(info)` on `api_list_tracker`, and `receiveInfo()` after a packet of more than one beat whose beats it did not read. The fixes are in "Models written for one beat per call" in `interfaces/axi4_stream/axi4_stream_spec.md`.
+
 #### Source side
 
 **API:**
-- `myPort->sendInfo(info)` - Blocking send of one transfer, or on `fixed_size` of one packet of `maxTransferSize` beats from the buffer that `getWritePtr()` returns
-- `myPort->sendInfo(first, context)` - On `api_list_size`, send a packet of `context` beats from the `getWritePtr()` buffer; on `api_list_tracker`, send the packet in tracker tag `context`. `first` is its first beat
+- `myPort->sendInfo(info)` - Blocking send of one transfer, or on `fixed_size` of one packet of `maxTransferSize` beats from the buffer that `getWritePtr()` returns. On `fixed_size` the run stops if `getWritePtr()` was not called since the previous packet, and on `api_list_tracker` it always stops
+- `myPort->sendInfo(first, context)` - On `api_list_size`, send a packet of `context` beats from the `getWritePtr()` buffer; on `api_list_tracker`, send the packet in tracker tag `context`. `first` is its first beat. On `api_list_size` the run stops if `getWritePtr()` was not called since the previous packet
 - `myPort->getWritePtr()` - The send buffer, to fill before a packet send
-- `myPort->sendInfoCycle(info)` - Send one beat of a packet. BFMs use it
+- `myPort->sendInfoCycle(info)` - Send one beat of a packet. BFMs use it, and so does a model written for one beat per call, after `setCycleTransaction(PORTTYPE_OUT)`
 
 #### Sink side
 
 **API:**
-- `myPort->receiveInfo(info)` - Blocking receive of one transfer, or of one packet whose first beat is `info`
+- `myPort->receiveInfo(info)` - Blocking receive of one transfer, or of one packet whose first beat is `info`. On a multicycle channel the run stops if the previous packet had more than one beat and `getReadPtr()`, or `get_context()` on `api_list_tracker`, was not called for it
 - `myPort->getReadPtr()` - After `receiveInfo` of a packet, the received beats
 - `myPort->getReceiveBeatCount()` - After `receiveInfo` of a packet, its beat count
 - `myPort->push_context(context)` - On `api_list_tracker`, before the packet arrives from a BFM sender, queue its tag. Not needed on `api_list_size`, where `tlast` ends each packet. The run stops if it is called on `fixed_size` or on a channel without `multiCycleMode`
 - `myPort->get_context()` - After `receiveInfo` of a packet, its beat count, or on `api_list_tracker` its tag
-- `myPort->receiveInfoCycle(info)` - Receive one beat of a packet. BFMs use it. The run stops if the writer set `tlast` anywhere but on the packet's last beat
+- `myPort->receiveInfoCycle(info)` - Receive one beat of a packet. BFMs use it, and so does a model written for one beat per call, after `setCycleTransaction(PORTTYPE_IN)`. The run stops if the writer set `tlast` anywhere but on the packet's last beat
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether a transfer is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` for multi-interface arbitration
 

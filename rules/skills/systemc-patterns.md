@@ -25,6 +25,7 @@ A burst moves one large structure over a narrow interface as several beats.
 *   The interface's YAML entry must set `multiCycleMode`, plus `maxTransferSize` where the mode needs it. Without it, `writeClocked` sends each beat as a full transaction.
 *   On `rdy_vld`, the writer loops on `writeClocked(beat)` and the reader on `readClocked(beat)`.
 *   On AXI, the side sending data loops on `sendDataCycle(beat)` and the receiving side on `receiveDataCycle(beat)`.
+*   On `axi4_stream` each burst is one packet. `sendInfo()` sends a whole packet from `getWritePtr()`, and `receiveInfo()` receives one, with its beats behind `getReadPtr()`. A model that moves one beat per call uses `sendInfoCycle(beat)` and `receiveInfoCycle(beat)` after `setCycleTransaction()`. The channel stops the run on a `sendInfo()` with no `getWritePtr()` call since the previous packet, and on a `receiveInfo()` after a packet of more than one beat whose beats the model did not read.
 *   Do not mix beat calls and whole-transaction calls on one interface.
 *   On `rdy_vld`, `getWritePtr()` and `getReadPtr()` give zero-copy access to the burst buffer. They assert when the interface has a tracker.
 
