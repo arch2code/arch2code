@@ -142,12 +142,14 @@ always_comb begin
         DONE: begin
             n_state = RDY;
         end
-        default: `qAssertFatal(0, "Default clause should not be reached")
+        default: `qAssertFatalRst(rst_n, 0, "Default clause should not be reached")
     endcase
 end
 ```
 
-For an FSM on a non-default clock, declare the state with `DFFR_INST_DOM`.
+For an FSM on a non-default clock, declare the state with `DFFR_INST_DOM`, and pass that clock's reset to `qAssertFatalRst`.
+
+The `default:` branch uses `qAssertFatalRst` with the state flop's reset, not `qAssertFatal`. A 4-state simulator runs the `always_comb` at time 0, while the state is still X, and the plain macro would end the run there (section 7).
 
 **A2C Pro FSM macros.** `fsmDefs.svh` ships only with A2C Pro (`builder/pro/common/systemVerilog`, on the Verilator path through `a2cPro.f`). It runs on the default domain only.
 *   Name the enum `statesT`. The include derives `stateT`, declares `state` and `nState`, and adds the state flop, reset to the first enum value. Do not declare `state` or `nState` yourself.
@@ -176,7 +178,7 @@ always_comb begin
         `fsmState(DONE) begin
             `nxtState(RDY)
         end
-        default: `qAssertFatal(0, "Default clause should not be reached")
+        default: `qAssertFatalRst(rst_n, 0, "Default clause should not be reached")
     `fsmEndCase
 end
 ```
@@ -194,8 +196,9 @@ For several FSMs in one module, scope each one in `if (1) begin: gen_<fsm> ... e
 
 ### 7. Assertions
 
-`asserts.svh` defines three macros:
+`asserts.svh` defines four macros:
 *   `` `qAssertFatal(cond, "msg") `` stops the simulation.
+*   `` `qAssertFatalRst(rst_n, cond, "msg") `` stops the simulation, and checks only while the active-low reset is released.
 *   `` `qAssertError(cond, "msg") `` reports an error. The simulator decides whether to stop.
 *   `` `qAssertWarning(cond, "msg") `` reports a warning.
 
@@ -204,6 +207,14 @@ The macros expand to immediate assertions, so place them inside a procedural blo
 ```systemverilog
 always_comb begin
     `qAssertError(count <= MAX_COUNT, "Counter overflow")
+end
+```
+
+A flop is X until reset loads it, and Xcelium and VCS run each `always_comb` once at time 0. A check that reads a flop, such as an FSM's `default:` branch or a counter bound, therefore fails at time 0 under `qAssertFatal`. Use `qAssertFatalRst` with the flop's reset for such a check. It skips the check while the reset is asserted, and it is a deferred assertion, so a failure from a time-0 pass that runs before the reset driver acts is dropped. Its first argument is the reset of the flop's clock, `rst_n` on the default domain. Do not add `-xminitialize` or a similar simulator option to hide the time-0 failure.
+
+```systemverilog
+always_comb begin
+    `qAssertFatalRst(rst_n, credits <= MAX_CREDITS, "Credit overflow")
 end
 ```
 

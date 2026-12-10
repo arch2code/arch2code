@@ -63,7 +63,7 @@ Tandem mode (A2C Pro) runs a leaf block's RTL and its SystemC model on the same 
 ### 3. Functional safety
 
 *   **Reset coverage.** Every flop resets, except where a no-reset macro (`DFFNR`, `DFFNR_INST` and their variants) is justified, such as datapath storage that a valid bit qualifies.
-*   **FSM default.** Every FSM `case` has a `default:` branch with `` `qAssertFatal(0, "...") ``. An illegal state otherwise hangs tandem without naming the cause.
+*   **FSM default.** Every FSM `case` has a `default:` branch with `` `qAssertFatalRst(<reset>, 0, "...") ``, where `<reset>` is the state flop's reset. An illegal state otherwise hangs tandem without naming the cause. FAIL a plain `qAssertFatal` there, because it fails at time 0 in Xcelium and VCS (`rtl-core.md`, section 7).
 *   **Unreachable states.** Unused state encodings either do not exist or go to a known state.
 *   **Assertions.** Use `qAssertFatal`, `qAssertError` or `qAssertWarning` for the internal invariants listed under "How tandem changes the review". Do not flag a missing assertion that tandem covers.
 *   **Error propagation.** Error signals from sub-blocks reach an output or are handled.

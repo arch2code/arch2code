@@ -264,7 +264,7 @@ if (1) begin: gen_memReadFsm
                 mem.enable = 1'b1;
                 `nxtState(RD0)
             end
-            default: `qAssertFatal(0, "Default clause should not be reached")
+            default: `qAssertFatalRst(rst_n, 0, "Default clause should not be reached")
         `fsmEndCase
     end
 end: gen_memReadFsm
@@ -287,7 +287,7 @@ if (1) begin: gen_computeFsm
                 `nxtState(CALC2)
             end
             // ... CALC2, CALC3 follow same pattern
-            default: `qAssertFatal(0, "Default clause should not be reached")
+            default: `qAssertFatalRst(rst_n, 0, "Default clause should not be reached")
         `fsmEndCase
     end
 end: gen_computeFsm
