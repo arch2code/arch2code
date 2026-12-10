@@ -36,9 +36,8 @@ QUESTA_VSIM_OPTS ?= -64 -batch -nolog -t 1ps -noscmainscopename -suppress 10003 
 # Fatal SystemC error, an HDL $fatal) would otherwise end vsim with code 0.
 QUESTA_VSIM_DO ?= onerror {quit -code 1}; onbreak {quit -code 1}; run -all
 
-# Library names, also their directories in QUESTA_RUNDIR.
-QUESTA_DUT_LIB ?= a2c_dut
-QUESTA_SC_LIB  ?= a2c_sc
+# The HDL library is a2c_dut and the SystemC library a2c_sc, each a directory in
+# QUESTA_RUNDIR (clean and .gitignore name them).
 # a2c's instance names join with '.', and Questa's SystemC names follow
 # PathSeparator, so the flow reads its own ini; it takes everything else,
 # library mappings included, from the install's.
@@ -59,7 +58,7 @@ QUESTA_SC_MAIN = $(A2C_ROOT)/common/systemc/questa/questa_sc_main.cpp
 QUESTA_INCDIRS = $(addprefix +incdir+,$(A2C_VL_WRAP_DIRS))
 QUESTA_TOP_SV = $(sort $(foreach t,$(A2C_VL_TOPS),$(A2C_VL_SV_$(t))))
 ifdef VL_DUT
-QUESTA_VLOG_ARGS = $(strip $(QUESTA_VLOG_OPTS) -work $(QUESTA_DUT_LIB) -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
+QUESTA_VLOG_ARGS = $(strip $(QUESTA_VLOG_OPTS) -work a2c_dut -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
 	$(A2C_HDL_ARGS) $(EXTRA_QUESTA_VLOG_OPTS) \
 	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(QUESTA_INCDIRS) $(QUESTA_TOP_SV))
 # vlog reaches the X/Z checkers and a builder layer's -y units through the same
@@ -68,12 +67,12 @@ QUESTA_HDL_DEPS = $(wildcard $(A2C_SV_DEP_FILES) $(EXTRA_SV_GEN_FILES)) $(A2C_RT
 	$(wildcard $(A2C_ROOT)/interfaces/*/*_xcheck.sv) $(A2C_ROOT)/common/systemVerilog/a2c_xcheck.svh \
 	$(A2C_LAYER_VCS_LIB_SV_FILES)
 QUESTA_VLOG_STAMP = $(QUESTA_STAMP_DIR)/vlog
-QUESTA_VOPT_LIBS = -L $(QUESTA_DUT_LIB) -L $(QUESTA_SC_LIB)
+QUESTA_VOPT_LIBS = -L a2c_dut -L a2c_sc
 # The foreign-module shells the registrars include are generated under .gen/vl.
 $(A2C_VL_REGISTRAR_SRC:%.cpp=$(BUILD_DIR)/%.o): $(VL_BOUNDARY_STAMP)
 else
 QUESTA_VLOG_STAMP =
-QUESTA_VOPT_LIBS = -L $(QUESTA_SC_LIB)
+QUESTA_VOPT_LIBS = -L a2c_sc
 endif
 
 # Each tool command's arguments are recorded at parse time, so a change reruns
@@ -89,7 +88,7 @@ $(shell mkdir -p $(QUESTA_STAMP_DIR); \
 
 ifdef VL_DUT
 $(QUESTA_VLOG_STAMP): $(QUESTA_HDL_DEPS) $(QUESTA_VLOG_OPTS_STAMP)
-	cd $(QUESTA_RUNDIR) && rm -rf $(QUESTA_DUT_LIB) && $(VLIB) $(QUESTA_DUT_LIB) && $(VLOG) $(QUESTA_VLOG_ARGS)
+	cd $(QUESTA_RUNDIR) && rm -rf a2c_dut && $(VLIB) a2c_dut && $(VLOG) $(QUESTA_VLOG_ARGS)
 	touch $@
 endif
 
@@ -104,9 +103,9 @@ endif
 QUESTA_SCLINK_STAMP = $(QUESTA_STAMP_DIR)/sclink
 QUESTA_SCLINK_SH = $(QUESTA_STAMP_DIR)/sclink.sh
 $(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_SCLINK_OPTS_STAMP)
-	$(file >$(QUESTA_SCLINK_SH),cd $(QUESTA_RUNDIR) && rm -rf $(QUESTA_SC_LIB) && $(VLIB) $(QUESTA_SC_LIB) && \
-	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) $(QUESTA_SC_MAIN) && \
-	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) -link $(filter %.o,$^) $(QUESTA_LD_LIBS))
+	$(file >$(QUESTA_SCLINK_SH),cd $(QUESTA_RUNDIR) && rm -rf a2c_sc && $(VLIB) a2c_sc && \
+	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work a2c_sc $(QUESTA_SC_MAIN) && \
+	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work a2c_sc -link $(filter %.o,$^) $(QUESTA_LD_LIBS))
 	@echo "sccom -link: $(QUESTA_SCLINK_SH) ($$(wc -c < $(QUESTA_SCLINK_SH)) bytes)"
 	/bin/sh $(QUESTA_SCLINK_SH)
 	touch $@
@@ -120,7 +119,7 @@ $(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_SCLINK_OPTS_STAMP)
 QUESTA_SNAPSHOT = opt_$(subst .,__,$(DUT_TOPOLOGY))
 QUESTA_OPT_LIB = a2c_opt_$(subst .,__,$(DUT_TOPOLOGY))
 QUESTA_SNAP_STAMP_DIR = $(QUESTA_STAMP_DIR)/$(QUESTA_OPT_LIB)
-QUESTA_VOPT_ARGS = $(strip $(QUESTA_VOPT_OPTS) $(EXTRA_QUESTA_VOPT_OPTS) $(QUESTA_VOPT_LIBS) $(QUESTA_SC_LIB).sc_main \
+QUESTA_VOPT_ARGS = $(strip $(QUESTA_VOPT_OPTS) $(EXTRA_QUESTA_VOPT_OPTS) $(QUESTA_VOPT_LIBS) a2c_sc.sc_main \
 	$(addprefix -sc_arg ,$(DUT_ELAB_ARGS)))
 QUESTA_VOPT_OPTS_STAMP = $(QUESTA_SNAP_STAMP_DIR)/opts
 $(shell mkdir -p $(QUESTA_SNAP_STAMP_DIR); [ "$$(cat $(QUESTA_VOPT_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VOPT_ARGS)" ] || printf '%s\n' "$(QUESTA_VOPT_ARGS)" > $(QUESTA_VOPT_OPTS_STAMP))
