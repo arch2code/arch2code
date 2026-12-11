@@ -1,0 +1,9 @@
+# The Verilated leaf, without params: it gets a VlRegistrar and no Registrar.
+
+blocks:
+    rtdLeaf:
+        desc: "Verilated leaf, assembled in node a/ and in node b/"
+        hasMdl: true
+        hasTb: false
+        hasRtl: true
+        hasVl: true

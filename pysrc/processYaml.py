@@ -5758,6 +5758,20 @@ class projectCreate:
         self.config.setConfig('VARIANTCONFIGDESCRIPTORS', descriptors, bin=True)
         self.config.setConfig('DEFAULTCONFIGDESCRIPTORS', defaultDescriptors, bin=True)
 
+    def registrarNode(self, block, owner):
+        """The registrar directory of an assembler, as a module-name token path.
+
+        `artifactRows` places a registrar at the assembler's directory: its node
+        (hierarchical layout) or its decomposition path (functional). The path
+        is taken relative to the owning project's root, so the spelling does not
+        depend on where the checkout sits."""
+        node = block['dir'] or ''
+        if os.path.isabs(node):
+            node = os.path.relpath(node, self.projectLayout[owner]['root'])
+        parts = [part for part in node.replace(os.sep, '/').split('/') if part not in ('', '.')]
+        return '.'.join('up' if part == '..' else sanitizeIdentifierToken(part)
+                        for part in parts) or 'root'
+
     def calcRegistrarPairs(self):
         """Persist the complete registration and VL-top contract per block pair."""
         blocks = {row['blockKey']: row for row in self.flatData['blocks'].values()}
@@ -5824,10 +5838,16 @@ class projectCreate:
         # outside this build's tree too, and a build composing one of them
         # registers the pair under this same domain.
         factoryProjects = dict()
+        # The registrar directories of each (owning project, child), over every
+        # instance (reachable here or not), so whether a registrar's module name
+        # carries its directory does not depend on the top being built.
+        registrarNodes = dict()
         for inst in self.flatData['instances'].values():
             if inst['containerKey'] not in blocks:
                 continue
             owner = self.contextOwningProject[blocks[inst['containerKey']]['_context']]
+            registrarNodes.setdefault((owner, inst['instanceTypeKey']), set()).add(
+                self.registrarNode(blocks[inst['containerKey']], owner))
             factoryProjects[(inst['containerKey'], inst['instanceTypeKey'])] = (
                 f"{owner}.{self.blockModuleName[inst['containerKey']]}."
                 f"{self.blockModuleName[inst['instanceTypeKey']]}")
@@ -6020,6 +6040,13 @@ class projectCreate:
                 for entry in pairs.values()
                 if entry['childKey'] == pair['childKey']
                 and entry['ownerProject'] == pair['ownerProject'])
+            # One registrar per assembler directory. When the project's
+            # assemblers of the child sit in more than one directory, each
+            # directory's module name carries the directory (blockRegistrar.py).
+            pair['registrarNode'] = self.registrarNode(blocks[pair['parentKey']],
+                                                       pair['ownerProject'])
+            pair['registrarNodeQualified'] = len(
+                registrarNodes.get((pair['ownerProject'], pair['childKey']), ())) > 1
         topOwners = dict()
         for pairKey, pair in pairs.items():
             for registration in pair['verifRegistrations']:

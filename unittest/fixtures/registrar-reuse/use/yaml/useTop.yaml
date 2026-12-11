@@ -1,0 +1,23 @@
+# DUT top holding only rtd's container in b/.
+
+include:
+    - ../../rtd/b/yaml/rtdContB.yaml
+
+blocks:
+    useTop:
+        desc: "DUT top reusing rtdContB"
+        hasMdl: true
+        hasTb: true
+        hasRtl: false
+        hasVl: false
+    useTop_tb:
+        desc: "Testbench container for useTop"
+        hasMdl: false
+        hasTb: false
+        hasRtl: false
+        hasVl: false
+
+instances:
+    useTop_tb: { container: useTop_tb, instanceType: useTop_tb, instGroup: top }
+    u_useTop:  { container: useTop_tb, instanceType: useTop,    instGroup: top }
+    uContB:    { container: useTop,    instanceType: rtdContB,  instGroup: top }
