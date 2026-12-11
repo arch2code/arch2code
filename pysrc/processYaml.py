@@ -22,6 +22,7 @@ import pysrc.evalExpr as evalExpr
 import pysrc.yamlReadCache as yamlReadCache
 import pysrc.clockTree as clockTree
 from pysrc.memoryPortAccess import memoryRegisterPort
+from pysrc.regAccessTypes import ACCESS_TYPES
 
 # Current user-YAML authoring format. A migrated project carries a single
 # top-level `yamlFormat:` field in its project.yaml equal to this value; its
@@ -1231,7 +1232,8 @@ class projectOpen:
                     continue
                 reset = self.getConst(row['defaultValue'], require_int=True, context_msg="a register defaultValue")
                 registers.append({
-                    'name': row['register'], 'regType': row['regType'], 'desc': row['desc'],
+                    'name': row['register'], 'regType': row['regType'], 'accessType': row['accessType'],
+                    'desc': row['desc'],
                     'define': self.regAddrDefine(blockRow['block'], row['register']),
                     'strideDefine': self.regAddrDefine(blockRow['block'], row['register'] + '_STRIDE'),
                     'offset': int(row['offset']), 'decodeSize': int(row['decodeSize']), 'stride': int(row['stride']),
@@ -7323,19 +7325,20 @@ class projectCreate:
             return
         flat = self.flatData
         for row in flat['registerConnections'].values():
-            if flat['registers'][row['registerBlockKey']]['regType'] != 'ext':
+            register = flat['registers'][row['registerBlockKey']]
+            if register['regType'] != 'ext':
                 continue
             owner = flat['instances'][row['instanceKey']]
             ownerBlock = flat['blocks'][owner['instanceTypeKey']]
             if not ownerBlock['hasVl']:
                 continue
             self.logError(
-                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, ext register "
+                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, {register['accessType']} register "
                 f"'{row['register']}' of block '{row['block']}' goes to instance "
                 f"'{row['instance']}' of hasVl block '{ownerBlock['block']}', whose model/RTL "
                 f"wrapper does not carry pslverr yet. Set fileGeneration.regBusErrorResponses: "
                 f"false, clear hasVl on '{ownerBlock['block']}', or remove the registerConnections "
-                f"row so that '{row['block']}' owns the register itself.")
+                f"row so that '{row['block']}' owns the register itself.{self._builtAs(register)}")
 
     # Keys in hierarchicalDirs that locate project-scope artifacts rather than a
     # fileMap basePath segment: the authored-YAML subdir of a node (yaml), the
@@ -10966,7 +10969,7 @@ class projectCreate:
                 if 'values' in validator:
                     # the validator can be a simple list of valid options
                     if ret[field] not in validator['values']:
-                        self.logError(f"In file {self.diagnosticLocation(yamlFile, ret.get('lc'))}, section {section}, key:{anchor} field {field}, {item[field]} is not in the allowed values, check schema for valid valued")
+                        self.logError(f"In file {self.diagnosticLocation(yamlFile, ret.get('lc'))}, section {section}, key:{anchor} field {field}, {item[field]} is not in the allowed values: {', '.join(str(v).lower() if isinstance(v, bool) else str(v) for v in validator['values'])}")
                 else:
                     # more complex validation necessary
                     # however we do have to avoid some special cases (for example _topInstance) which will by definition fail validation
@@ -12132,6 +12135,22 @@ class projectCreate:
         wlIsParam = bool(wlConst and wlConst['isParameterizable'])
         return structIsParam or wlIsParam
 
+    def _auto_regAccessType(self, section, itemkey, item, field, yamlFile, processed):
+        if 'accessType' in item:
+            self.logError(f"In {self.diagnosticLocation(yamlFile, processed.get('lc'))}, register "
+                          f"'{processed['register']}' sets accessType. accessType is derived from regType and "
+                          f"must not be written; remove it and give the access type in regType.")
+        authored = processed['regType']
+        return {'accessType': authored, 'regType': ACCESS_TYPES[authored].regType}
+
+    @staticmethod
+    def _builtAs(register):
+        """A sentence naming the type a register is built as when it differs
+        from the regType written, else ''."""
+        if register['accessType'] == register['regType']:
+            return ''
+        return f" The generators build {register['accessType']} registers as {register['regType']}."
+
     def _auto_regIsParameterizable(self, section, itemkey, item, field, yamlFile, processed):
         # Register is parameterizable iff its structure is parameterizable,
         # plus (for memory-type registers) its wordLines constant.
@@ -12218,18 +12237,19 @@ class projectCreate:
             width = self._regWorstWidth(item['structureKey'])
             limit = REG_BUS_WIDTH_BYTES * 8
             if width > limit:
-                where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, ext register "
+                where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, {item['accessType']} register "
                          f"'{registerName}' of block '{item['block']}'")
                 if item['isParameterizable']:
                     self.logError(f"{where} can be up to {width} bits wide, the width of structure "
                                   f"'{item['structure']}' with its parameterizable fields at their maximum, wider "
                                   f"than the {limit}-bit register bus. Narrow its fixed fields, or lower the "
                                   f"maxBitwidth of its field types and the maxValue of any parameterizable "
-                                  f"constant that sets their width, so the structure fits in {limit} bits.")
+                                  f"constant that sets their width, so the structure fits in {limit} bits."
+                                  f"{self._builtAs(item)}")
                 else:
                     self.logError(f"{where} is {width} bits wide, wider than the {limit}-bit register bus. "
                                   f"An ext register must fit one bus access, so narrow it to {limit} bits or "
-                                  f"split it into several ext registers.")
+                                  f"split it into several ext registers.{self._builtAs(item)}")
                 return item
 
         if regType == 'memory':
@@ -12490,28 +12510,31 @@ class projectCreate:
         if register['regType'] not in ('ro', 'ext'):
             return
         owner = "drives" if register['regType'] == 'ro' else "answers"
+        written = register['accessType']
+        article = 'An' if written[0] in 'aefhilmnorsx' else 'A'
+        builtAs = self._builtAs(register)
         if register['count'] == '':
             if len(rows) > 1:
                 self.logError(
                     f"{where(rows[1])}: instances {', '.join(row['instance'] for row in rows)} "
-                    f"each take the {register['regType']} register. An {register['regType']} "
-                    f"register has one consumer, which {owner} it. Connect it to one instance.")
+                    f"each take the {written} register. {article} {written} "
+                    f"register has one consumer, which {owner} it. Connect it to one instance.{builtAs}")
             return
         whole = [row for row in rows if row['index'] == '']
         indexed = [row for row in rows if row['index'] != '']
         if whole and indexed:
             self.logError(
                 f"{where(whole[0])}: instance '{whole[0]['instance']}' takes the whole "
-                f"{register['regType']} array and instance '{indexed[0]['instance']}' takes an "
-                f"element of it. Each element of an {register['regType']} register has one "
+                f"{written} array and instance '{indexed[0]['instance']}' takes an "
+                f"element of it. Each element of {article.lower()} {written} register has one "
                 f"consumer, which {owner} it. Connect the whole array to one instance, or "
-                f"give each element its own index row.")
+                f"give each element its own index row.{builtAs}")
         if len(whole) > 1:
             self.logError(
                 f"{where(whole[1])}: instances {', '.join(row['instance'] for row in whole)} "
-                f"each take the whole {register['regType']} array. Each element of an "
-                f"{register['regType']} register has one consumer, which {owner} it. Connect "
-                f"the array to one instance, or give each instance its own elements with index.")
+                f"each take the whole {written} array. Each element of "
+                f"{article.lower()} {written} register has one consumer, which {owner} it. Connect "
+                f"the array to one instance, or give each instance its own elements with index.{builtAs}")
         if not indexed:
             return
         count = self._registerArrayConst(register, 'count')['value']
@@ -12522,16 +12545,16 @@ class projectCreate:
             if len(indexRows) > 1:
                 self.logError(
                     f"{where(indexRows[1])}: element {index} goes to instances "
-                    f"{', '.join(row['instance'] for row in indexRows)}. Each element of an "
-                    f"{register['regType']} register has one consumer, which {owner} it. Give "
-                    f"element {index} to one instance.")
+                    f"{', '.join(row['instance'] for row in indexRows)}. Each element of "
+                    f"{article.lower()} {written} register has one consumer, which {owner} it. Give "
+                    f"element {index} to one instance.{builtAs}")
         uncovered = [str(index) for index in range(count) if index not in byIndex]
         if uncovered:
             self.logError(
                 f"{where(indexed[0])}: element(s) {', '.join(uncovered)} of the "
-                f"{register['regType']} array have no index row. Each element of an "
-                f"{register['regType']} register has one consumer, which {owner} it. Give each "
-                f"of them an index row, or connect the whole array to one instance.")
+                f"{written} array have no index row. Each element of "
+                f"{article.lower()} {written} register has one consumer, which {owner} it. Give each "
+                f"of them an index row, or connect the whole array to one instance.{builtAs}")
 
     def _validateRegisterArrayNames(self, register, rows):
         """The firmware header spells an array's stride and count as

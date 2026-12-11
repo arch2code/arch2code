@@ -28,6 +28,8 @@ Write the RTL a routed leaf needs behind its registers. The generator writes the
 | `rw` | `status_if` | reads `<reg>.data` |
 | `ext` | `external_reg_if` | reads `<reg>.write` and `<reg>.wdata`, drives `<reg>.rdata`, and with `regBusErrorResponses` drives `<reg>.pslverr` |
 
+The generators build a register of any other access type, such as `w1c`, as `ext` until they support it natively, so its RTL follows the `ext` row. `rc`, `rs`, `wrc` and `wrs` do not clear or set on read yet, because of the missing read strobe described next.
+
 `external_reg_if` has no read strobe, so reading an `ext` register cannot trigger logic such as clear-on-read.
 
 An array register (`count:` in YAML) is an interface array with one instance per element. The block that owns it declares `status_if #(.data_t(arrRegSt)) rwArr [REGARR_N]();`, and the handler takes it as the port `status_if.src rwArr [REGARR_N]`. A child that takes the whole array gets the port `status_if.dst rwArr [REGARR_N]`. A child that takes one element with `index:` gets a scalar `status_if.dst rwArr`, and the container binds it to `rwArr[k]`. `ext` arrays use `external_reg_if` the same way.

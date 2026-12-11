@@ -75,6 +75,7 @@ EXAMPLE_READERS=(
     test_sv_string_select.py                  # reads every examples/ tree
     test_uvm_sv_parse.py                      # reads examples/uvmMem, uvmRegs, uvmReuse
     test_uvm_reuse.py                         # reads examples/uvmReuse (copytree)
+    test_register_access_types.py             # reads examples/uvmRegs (copytree)
 )
 
 # Sole in-place WRITER of all examples/ trees. Runs exclusive of the readers.

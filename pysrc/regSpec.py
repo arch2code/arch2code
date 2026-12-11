@@ -11,6 +11,7 @@ import shutil
 
 import pysrc.arch2codeGlobals as a2cGlobals
 from pysrc.arch2codeHelper import printError, warningAndErrorReport
+from pysrc.regAccessTypes import ACCESS_TYPES
 
 A2C_BASE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 UI_BUNDLE = os.path.join(A2C_BASE, 'antora', 'ui-bundle.zip')
@@ -22,14 +23,7 @@ UI_DIR = os.path.join(A2C_BASE, 'templates', 'doc', 'regspec', 'supplemental-ui'
 MARKER = '.a2c-regspec'
 
 BUS_BITS = 32
-ACCESS_LABEL = {'rw': 'RW', 'ro': 'RO', 'ext': 'EXT', 'memory': 'MEM'}
-ACCESS_LEGEND = (
-    ('rw', 'storage in the generated register handler, reset to the register defaultValue'),
-    ('ro', 'read only, driven by the owning block; the reset shown is the register defaultValue'),
-    ('ext', 'storage in the owning block, which handles every read and write; the reset shown is the register defaultValue'),
-    ('memory', 'a memory-decoded register or a memory with regAccess, read and written through the memory port'),
-)
-REGISTERS_LABEL = 'RW/RO/EXT registers'
+REGISTERS_LABEL = 'Registers'
 MEMORIES_LABEL = 'Memories and MEM registers'
 MONO_CHAR_PX = 6.7
 SANS_CHAR_PX = 6.6
@@ -94,8 +88,21 @@ def arraySuffix(reg):
     return f"[{reg['count']}]" if reg['count'] is not None else ''
 
 
-def badge(access):
-    return f'<span class="rs-acc rs-acc-{access}">{ACCESS_LABEL[access]}</span>'
+def badge(access, regType):
+    """The authored type, colored as the type the generators build it as."""
+    label = 'MEM' if access == 'memory' else access.upper()
+    return f'<span class="rs-acc rs-acc-{regType}">{label}</span>'
+
+
+def legendText(access):
+    accessType = ACCESS_TYPES[access]
+    if accessType.regType == access:
+        return accessType.behavior
+    if accessType.changesOnRead:
+        return (f"{accessType.behavior}. Reads do not reach the owning block yet, so the clear or set on read "
+                f"does not happen; the block implements the rest as {accessType.regType}")
+    return (f"{accessType.behavior}. The owning block implements it as {accessType.regType} until the "
+            f"generators support it natively")
 
 
 def memBadge(mode):
@@ -382,7 +389,11 @@ class RegSpecSite:
                      for b in blocks]
         btable = table('rs-blocks', [('Block', 'rs-name'), ('Instances', 'rs-num'), (REGISTERS_LABEL, 'rs-num'),
                                      (MEMORIES_LABEL, 'rs-num'), ('Description', 'rs-desc')], blockRows)
-        legend = ''.join(f'<dt>{badge(access)}</dt><dd>{esc(text)}</dd>' for access, text in ACCESS_LEGEND)
+        used = {r['accessType'] for b in blocks for r in b['registers']}
+        if any(b['memories'] for b in blocks):
+            used.add('memory')
+        legend = ''.join(f'<dt>{badge(access, ACCESS_TYPES[access].regType)}</dt><dd>{esc(legendText(access))}</dd>'
+                         for access in ACCESS_TYPES if access in used)
         return (f"= {adoc(v['project'] + ' register specification')}\n:page-role: rs-page\n\n"
                 + passBlock(f'<div class="rs-head is-before-toc">{lead}<div class="rs-stats">{tiles}</div>'
                             f'<dl class="rs-legend">{legend}</dl></div>')
@@ -401,7 +412,7 @@ class RegSpecSite:
                             f'<code>{self.addr(w["base"] + o["offset"])}</code>',
                             f'<a href="{page}.html#{anchors[(kind, o["name"])]}"><code>'
                             f'{esc(o["name"] + (arraySuffix(o) if kind == "reg" else ""))}</code></a>',
-                            badge(o['regType']) if kind == 'reg' else memBadge(o['access']),
+                            badge(o['accessType'], o['regType']) if kind == 'reg' else memBadge(o['access']),
                             f'<code title="{attr(".".join(w["path"]))}">{esc(instanceLabel(w))}</code>',
                             self.blockLink(block), esc(o['desc'])]))
         rows.sort(key=lambda r: r[0])
@@ -423,7 +434,7 @@ class RegSpecSite:
         nRegs, nMems = counts(block)
         sizes = sorted({w['size'] for w in block['windows']})
         chips = [f"{len(block['windows'])} instance{'s' if len(block['windows']) != 1 else ''}",
-                 f"{nRegs} {REGISTERS_LABEL}", f"{nMems} {MEMORIES_LABEL[0].lower()}{MEMORIES_LABEL[1:]}",
+                 f"{nRegs} {REGISTERS_LABEL.lower()}", f"{nMems} {MEMORIES_LABEL[0].lower()}{MEMORIES_LABEL[1:]}",
                  f"{hexAddr(sizes[0], 1)} byte window" if len(sizes) == 1 else
                  f"{hexAddr(sizes[0], 1)} to {hexAddr(sizes[-1], 1)} byte windows"]
         if block['block'] in self.shared:
@@ -442,7 +453,7 @@ class RegSpecSite:
                             [[f'<code>{hexAddr(r["offset"], digits)}</code>',
                               f'<a href="#{anchors[("reg", r["name"])]}"><code>{esc(r["name"])}'
                               f'{arraySuffix(r)}</code></a>',
-                              badge(r['regType']), distinct(str(l['width']) for l in r['layouts']),
+                              badge(r['accessType'], r['regType']), distinct(str(l['width']) for l in r['layouts']),
                               '<code>' + distinct(resetValue(l['reset'], l['width']) for l in r['layouts']) + '</code>',
                               esc(r['desc'])] for r in regs])
             parts += ["\n[#register-summary]\n== Register summary\n\n", passBlock(summary)]
@@ -520,7 +531,7 @@ class RegSpecSite:
     def registerSection(self, block, r, digits):
         anchor = self.anchors[block['blockKey']][('reg', r['name'])]
         single = len(r['layouts']) == 1
-        items = [badge(r['regType'])] + (self.registerChips(r, r['layouts'][0]) if single else []) + [
+        items = [badge(r['accessType'], r['regType'])] + (self.registerChips(r, r['layouts'][0]) if single else []) + [
             metaChip('Structure', f'<code>{esc(r["structure"])}</code>')]
         if r['count'] is not None:
             items += [metaChip('Count', f"{r['count']}" + (f' <code>{esc(r["countName"])}</code>'
