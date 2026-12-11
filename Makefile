@@ -608,10 +608,10 @@ lint-axi: axiDemo-gen
 .PHONY : doc-build
 # last line; antora must be run at repo root so bypassing the aboslute path(s)
 doc-build :
-	make -C $(MIXED_DIR)/arch
-	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --diagram --depth 1 --instance uTop --diagramOutFilename uTopDepth1 --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
-	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --diagram --depth 2 --instance uTop --diagramOutFilename uTopDepth2 --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
-	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --diagram --depth 3 --instance uTop --diagramOutFilename uTopDepth3 --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
+	make -C $(MIXED_DIR) db
+	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --diagram --depth 1 --instance mixed_tb --diagramOutFilename uTopDepth1 --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
+	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --diagram --depth 2 --instance mixed_tb --diagramOutFilename uTopDepth2 --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
+	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --diagram --depth 3 --instance mixed_tb --diagramOutFilename uTopDepth3 --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
 	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --drawStructure nestedSt/mixed.yaml --diagramOutFilename nestedSt --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
 	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --drawStructure aSt/mixed.yaml --diagramOutFilename aSt --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
 	$(REPO_ROOT)/arch2code.py --db $(MIXED_DB_FILE) -r --drawStructure nestedSt/mixed.yaml --diagramOutFilename nestedStWhite --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV --colors white
@@ -623,7 +623,6 @@ doc-build :
 	$(REPO_ROOT)/arch2code.py --db $(HELLO_DB_FILE) -r --diagram --depth 2 --instance helloWorld_tb --diagramOutFilename uHelloWorld --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
 	make -C $(APBDECODE_DIR) db
 	$(REPO_ROOT)/arch2code.py --db $(APBDECODE_DB_FILE) -r --diagram --depth 4 --instance top --diagramOutFilename uapbDecode --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
-	$(REPO_ROOT)/arch2code.py --db $(APBDECODE_DB_FILE) -r --docgen --file $(APBDECODE_DIR)/doc/top_memories.txt --diagramOutDirectory $(DOC_IMAGES_DIR)
 	make -C $(IN_OUT_DIR)/arch
 	$(REPO_ROOT)/arch2code.py --db $(IN_OUT_DB_FILE) -r --diagram --depth 2 --instance uTop --diagramOutFilename uinAndOut --diagramOutDirectory $(DOC_IMAGES_DIR) --diagramDeleteGV
 	make -C $(AXI_DIR) db
