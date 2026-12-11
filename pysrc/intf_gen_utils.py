@@ -852,6 +852,8 @@ def sc_class_dependency_includes(prj, data):
                 out.append(('import', line))
     if data['addressDecode']['isRegBusRouter']:
         out.append(('include', '#include "regBusDecode.h"'))
+    if data['timeouts']:
+        out.append(('include', '#include "a2cTimeout.h"'))
     return out
 
 def sc_class_module_usings(prj, data):

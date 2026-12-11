@@ -165,7 +165,13 @@ def existsLoad(myFile):
     # Read via the shared byte cache so a closure file the scan-all pre-pass
     # already read parses from memory instead of a second disk read; the parse
     # is identical to reading from disk.
-    return yaml.load(io.BytesIO(yamlReadCache.read(modFile)))
+    try:
+        return yaml.load(io.BytesIO(yamlReadCache.read(modFile)))
+    except YAMLRAW.constructor.DuplicateKeyError as e:
+        printError(f"In file {modFile}:{e.problem_mark.line + 1}, {e.problem}, in the mapping that "
+                   f"starts at line {e.context_mark.line + 1}. A key appears once in a mapping; rename "
+                   f"or remove one of the two.")
+        exit(warningAndErrorReport())
 
 dirMacros = None
 # Normalized layout-keyed directory representation (fileGeneration.layout). Built
@@ -1652,6 +1658,8 @@ class projectOpen:
         # so the include computation can pull in contexts transitively referenced
         # by the emitted decl set.
         self.getBDParameterizedDecls(ret)
+        # Before getBDIncludes, which imports the context of each count constant.
+        self.getBDTimeouts(ret)
         # figure out includes
         self.getBDIncludes(ret)
         # collect interface definitions for all interface types used in the block
@@ -4063,6 +4071,12 @@ class projectOpen:
                 ret['addressDecode']['registerBusChannelType'] = intfDef['sc_channel']['type']
                 ret['addressDecode']['registerBusSvFrontEnd'] = intfDef['svRegBusFrontEnd']
 
+    def getBDTimeouts(self, ret):
+        # The block's timeouts: rows, in declaration order. A count that names
+        # a constant or exceeds 1 makes the row an array of timers.
+        ret['timeouts'] = [dict(row, isArray=row['count'] != '' and (bool(row['countKey']) or row['count'] > 1))
+                           for row in (ret['blockInfo']['timeouts'] or {}).values()]
+
     def getBDIncludes(self, ret):
         sourceContexts = self.extractContext(ret['temp']['structs'], ret['temp']['consts'])
         sourceContexts.update(ret['temp']['typeContexts'])
@@ -4134,6 +4148,9 @@ class projectOpen:
         for memData in ret.get('memoryConnections', {}).values():
             addStructKey(memData.get('structureKey'))
             addStructKey(memData.get('addressStructKey'))
+
+        for timeout in ret['timeouts']:
+            addConstKey(timeout['countKey'])
 
         for channelGroup in ret.get('connectDouble', {}).values():
             for connData in channelGroup.values():
@@ -5278,6 +5295,7 @@ class projectCreate:
         self.validateParameterizedSocketHasModel()
         # reject a hasUvm block the UVM testbench cannot drive
         self.validateUvmBlocks(tree)
+        self.validateBlockTimeouts(tree)
         self.calcForeignConfigHeaders()
         self.deriveSvWrapperNames()
         self.deriveUvmNames()
@@ -6184,6 +6202,58 @@ class projectCreate:
                 f"generated for blocks with a model, so this shell would never be "
                 f"registered. Set hasMdl: true on '{blockRow['block']}' or clear hasSkt.")
             exit(warningAndErrorReport())
+
+    def validateBlockTimeouts(self, tree):
+        """Checks each timeouts: row of a block. The model declares count
+        timers, so count is one integer of at least 1 in every variant. value,
+        when given, is a positive integer: a literal, a constant, an enum
+        member or one of the block's params, which an ipParameters constant
+        backs. A wait counted in cycles names the block clock that counts it,
+        and only such a wait names a clock. tree is the project's clockTree: it holds every block's
+        clocks, the implicit clk included, and the names the block's generated
+        class already declares.
+        """
+        resolver = ValueResolver(self)
+        for blockKey, blockRow in self.flatData['blocks'].items():
+            if 'timeouts' not in blockRow:
+                continue
+            domain = tree.blocks[blockKey]
+            for name, row in blockRow['timeouts'].items():
+                where = (f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, timeout "
+                         f"'{name}' of block '{blockRow['block']}'")
+                if name == 'timeoutLocks':
+                    self.logError(f"{where} takes the name of the a2cTimeoutLocks member the "
+                                  f"generated class declares for the block's timeouts. Rename the timeout.")
+                if name in domain.names:
+                    self.logError(f"{where} takes the name of the block's {domain.names[name]} "
+                                  f"'{name}', which the generated class also declares. Rename the timeout.")
+                if row['count'] != '':
+                    self._validateFixedCount(where, blockRow['block'], row, row['_context'],
+                                             "The model declares the same number of timers in every variant",
+                                             "remove count for one timer")
+                value = row['value']
+                if value != '':
+                    valueKey = resolver.qualifyKey(value, row['_context'], fatal=False)
+                    if valueKey is None:
+                        self.logError(f"{where} sets value: {value}, which is not a number, a parameter of "
+                                      f"block '{blockRow['block']}', or a constant or enum declared in "
+                                      f"'{row['_context']}' or any file it includes.")
+                    resolved = resolver.lookupNamedRow(valueKey, 'value')['value'] if valueKey else value
+                    if isinstance(resolved, bool) or not isinstance(resolved, int) or resolved < 1:
+                        self.logError(f"{where} sets value: {value}, which resolves to {resolved!r}. value "
+                                      f"must be a positive integer; give a fraction in a smaller timeUnit.")
+                clock = row['clock']
+                if row['timeUnit'] == 'cycles' and clock == '':
+                    self.logError(f"{where} sets timeUnit: cycles but no clock. A wait counted in "
+                                  f"cycles names the block clock that counts it; add clock:.")
+                if row['timeUnit'] != 'cycles' and clock != '':
+                    self.logError(f"{where} sets clock: {clock} with timeUnit: {row['timeUnit']}. Only "
+                                  f"a wait counted in cycles names a clock; remove clock:, or set "
+                                  f"timeUnit: cycles.")
+                if clock != '' and clock not in domain.clocks:
+                    self.logError(f"{where} sets clock: {clock}, which is not a clock of block "
+                                  f"'{blockRow['block']}'. Its clocks are: "
+                                  f"{', '.join(domain.clocks) or 'none'}.")
 
     def validateUvmBlocks(self, tree):
         """Rejects a hasUvm block whose boundary the UVM testbench cannot drive.
@@ -12031,24 +12101,30 @@ class projectCreate:
     def _validateRegisterCount(self, item, yamlFile):
         where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, register "
                  f"'{item['register']}' of block '{item['block']}'")
-        count = item['count']
         if item['regType'] == 'memory':
             self.logError(f"{where} is a regType: memory register and sets count. A memory register "
                           f"already spans wordLines rows; remove count, or use a regType rw, ro or "
                           f"ext register for an array.")
-        if self.checkIsParam(item['block'], count, yamlFile):
-            self.logError(f"{where} sets count: {count}, a parameter of block '{item['block']}'. "
-                          f"An array register has one size in every variant, so count must be an "
-                          f"integer or a constant that is not parameterizable.")
-        countConst = self._registerArrayConst(item, 'count')
+        self._validateFixedCount(where, item['block'], item, yamlFile,
+                                 "An array register has one size in every variant",
+                                 "remove count for a scalar register")
+
+    def _validateFixedCount(self, where, block, row, yamlFile, sizeRule, scalarFix):
+        """A count that sizes an array the generated code declares: an integer
+        of at least 1, the same in every variant."""
+        count = row['count']
+        if self.checkIsParam(block, count, yamlFile):
+            self.logError(f"{where} sets count: {count}, a parameter of block '{block}'. "
+                          f"{sizeRule}, so count must be an integer or a constant that is not "
+                          f"parameterizable.")
+        countConst = self._registerArrayConst(row, 'count')
         if countConst['isParameterizable']:
-            self.logError(f"{where} sets count: {count}, a parameterizable constant. An array "
-                          f"register has one size in every variant, so count must be an integer or "
-                          f"a constant that is not parameterizable.")
+            self.logError(f"{where} sets count: {count}, a parameterizable constant. {sizeRule}, so "
+                          f"count must be an integer or a constant that is not parameterizable.")
         value = countConst['value']
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             self.logError(f"{where} sets count: {count}, which resolves to {value!r}. count must "
-                          f"resolve to an integer of at least 1; remove count for a scalar register.")
+                          f"resolve to an integer of at least 1; {scalarFix}.")
 
     def _post_validateRegisterConnection(self, itemkey, item, yamlFile):
         where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, registerConnections "
