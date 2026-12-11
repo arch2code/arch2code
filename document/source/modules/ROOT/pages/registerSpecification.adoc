@@ -1,0 +1,80 @@
+= Register specification
+
+`make regspec` writes a register specification site for a design. The site holds an overview page with the address map, a register index of every register and memory in address order, and one page per block. Every value on the site comes from the project database, and the site makes no network request when it is opened.
+
+== Targets
+
+Run both targets from the project directory, the one that holds the project `Makefile`.
+
+[source, bash]
+----
+make regspec
+make regspec-site
+----
+
+`regspec` writes the site source, an Antora component, into `REGSPEC_DIR`. `regspec-site` runs `regspec` and then builds the site with Antora into `REGSPEC_DIR/site`. `regspec` runs:
+
+[source, bash]
+----
+arch2code.py --db <project>.db -r --regspec \
+    --regspecOut $(REGSPEC_DIR) $(EXTRA_GEN_OPTS)
+----
+
+`regspec-site` needs `antora` on `PATH`. Antora reads a local content source only from a folder with a `.git` directory, so the target runs `git init` and one empty commit in `REGSPEC_DIR` the first time. It stops with an error if `REGSPEC_DIR/.git` exists and is not a directory. It then runs Antora with `--log-failure-level=warn`, so a warning fails the build, and prints the path of `site/index.html`.
+
+== Options
+
+[cols="1,3"]
+|===
+| Variable | Meaning
+
+| `REGSPEC_DIR`
+| Output folder. The default is `.gen/regspec`. `make clean` removes `.gen`, so it removes a `REGSPEC_DIR` inside `.gen` and leaves one outside it in place.
+
+| `EXTRA_GEN_OPTS`
+| Extra `arch2code.py` options, passed to `regspec` as to the database build, `gen` and `newmodule`.
+|===
+
+== Output folder
+
+`--regspec` writes a `.a2c-regspec` marker file into the output folder. It refuses a folder that holds files and no marker, so it never writes over a folder it did not create. It also refuses an output path that is a file, and a `docs/` or `supplemental-ui/` that is a link or a file. On a later run it deletes and rewrites only `docs/` and `supplemental-ui/`. The playbook sets `output.clean: true`, so Antora replaces `site/` on each build.
+
+[cols="1,3"]
+|===
+| Path | Content
+
+| `.a2c-regspec` | Marker file
+| `antora-playbook.yml` | Antora playbook
+| `docs/` | Antora component: `antora.yml`, `modules/ROOT/nav.adoc`, `pages/index.adoc`, `pages/register-index.adoc`, `pages/blocks/<block>.adoc`
+| `supplemental-ui/` | Styles, scripts and partials, copied from `templates/doc/regspec/supplemental-ui` in the builder
+| `site/` | The built site, written by `regspec-site`
+|===
+
+== What the site shows
+
+* The address map is the design tree from the top instance named by `topInstance` in the project file. A definitions-only project has no `topInstance`, so `--regspec` stops with an error.
+* Each register shows its bit fields as a diagram and a table, with the reset value of each field. A register wider than 32 bits gets one diagram row per 32-bit word, labeled with the word offset (`+0x0`, `+0x4`, and so on), and its field table gets a Word column.
+* A parameterizable block gets one diagram and field table per distinct layout, labeled with the instances that have it and their parameter values. Memories show rows and row width per layout. Addresses and decode ranges are the worst case over all variants, as the firmware header gives them.
+* Each register and memory lists its absolute address in every instance, with the firmware header expression for it.
+
+The `apbDecode` example builds its site as part of `make doc-build`. The generated site is not checked in.
+
+== Example pages
+
+These pages come from the `apbDecode` and `ip_test` examples.
+
+The overview page shows the design counts, the access legend and the address map:
+
+image::regspec-overview.png[Overview page of the apbDecode register specification]
+
+A 48-bit register gets two 32-bit diagram rows, with the word offset of each row and the reset value of each field:
+
+image::regspec-wide-register.png[The rwUn0A register of apbDecode]
+
+A parameterizable block gets one diagram and field table per variant, labeled with the instances and parameter values that have it:
+
+image::regspec-variants.png[The ipCfg register of ip_test at two parameter variants]
+
+The register index lists every register and memory in address order. The filter box keeps the rows that contain every word typed:
+
+image::regspec-register-index.png[Register index of apbDecode filtered by roA]

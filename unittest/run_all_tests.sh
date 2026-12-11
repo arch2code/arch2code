@@ -397,6 +397,7 @@ ADDRCTL_TESTS=(
     "unresolved address group reference"        "test_error_addrgroup_unresolved_reference.py"
     "registerPorts independent of ports"        "test_register_ports_independent_of_ports.py"
     "migrated ip_test view"                     "test_addrctl_ip_test_view.py"
+    "register specification site"               "test_regspec.py"
     "zero-instance exported leaf ports"         "test_zero_instance_ported_block.py"
     "socket catalog view"                       "test_socket_catalog_view.py"
 )

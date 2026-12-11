@@ -1,52 +1,263 @@
 // GENERATED_CODE_PARAM --block=blockB
 // GENERATED_CODE_BEGIN --template=blockSpecification
-## Block Diagram for blockB
+== Interfaces for blockB
 
-jira issue: https://arch2code.atlassian.net/browse/A2C-288[A2C-288], _todo_.
-
-## Interfaces for blockB
-
-[cols="1, 1, 1, 1, 1, 1"]
+.Interfaces for blockB
+[cols="2, 2, 2, 1, 2, 3"]
 |===
 |Interface Name |Interface Type |Direction |Structure Type |Structure Name |Description
 
-|btod |req_ack |blockB is Destination| data_t |xref:#aSt[aSt]| An interface for A
-|||| rdata_t |xref:#aASt[aASt]|
-|startDone |notify_ack |blockB is Destination| None| None| A start done interface
-|apbReg |apb |blockB is Destination| addr_t |xref:#apbAddrSt[apbAddrSt]| CPU access to SoC registers in the design
-|||| data_t |xref:#apbDataSt[apbDataSt]|
+|btod
+|req_ack
+|blockB is Destination
+|data_t
+
+rdata_t
+|xref:#aSt[aSt]
+
+xref:#aASt[aASt]
+|An interface for A
+|startDone
+|notify_ack
+|blockB is Destination
+|None
+|None
+|A start done interface
+|dupIf
+|rdy_vld
+|blockB is Destination
+|data_t
+|xref:#seeSt[seeSt]
+|Duplicate interface def
+|apbReg
+|apb
+|blockB is Destination
+|addr_t
+
+data_t
+|xref:#apbAddrSt[apbAddrSt]
+
+xref:#apbDataSt[apbDataSt]
+|CPU access to SoC registers in the design
+|===
+
+== Registers in blockB
+
+No registers declared in this block.
+
+== Memories in blockB
+
+.Memories in blockB
+[cols="2, 2, 1, 2, 2, 1, 1, 3"]
+|===
+|Memory Name |Block |Word Lines |Address Structure |Data Structure |Count |Reg Access |Description
+
+|blockBTable0
+|blockB
+|BSIZE (10)
+|xref:#bSizeSt[bSizeSt]
+|xref:#seeSt[seeSt]
+|1
+|No
+|Dual Port with no connections, local mem array
+|blockBTable1
+|blockB
+|BSIZE (10)
+|xref:#bSizeSt[bSizeSt]
+|xref:#bigSt[bigSt]
+|1
+|Yes
+|Dual Port with one connection
+|blockBTable2
+|blockB
+|BSIZE (10)
+|xref:#bSizeSt[bSizeSt]
+|xref:#seeSt[seeSt]
+|1
+|No
+|Dual Port with two connections native to blockB
+|blockBTable3
+|blockB
+|BSIZE (10)
+|xref:#bSizeSt[bSizeSt]
+|xref:#seeSt[seeSt]
+|1
+|No
+|Dual Port with two connections native to blockB, explicitly connected
+|blockBTableSP0
+|blockB
+|BSIZE (10)
+|xref:#bSizeSt[bSizeSt]
+|xref:#seeSt[seeSt]
+|1
+|No
+|Single Port with no connections
+|blockBTableSP
+|blockB
+|BSIZE (10)
+|xref:#bSizeSt[bSizeSt]
+|xref:#nestedSt[nestedSt]
+|ASIZE (1)
+|No
+|Single Port with connection
+|===
+
+== Structures referenced by blockB
+
+=== aASt (1 bits)
+
+[#aASt]
+.Structure: aASt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|variablea
+|aSizeT
+|[0](1)
+|One bit of A
 |===
 
 
-## Memories Instances in blockB
+=== aSt (4 bits)
 
-jira issue: https://arch2code.atlassian.net/browse/A2C-289[A2C-289], _todo_.
-
-## Registers Delcared in blockB
-
-jira issue: https://arch2code.atlassian.net/browse/A2C-290[A2C-290], _todo_.
-
-## Module Instances in blockB
-
-jira issue: https://arch2code.atlassian.net/browse/A2C-291[A2C-291], _todo_.
-
-## Packages included in blockB
-
-jira issue: https://arch2code.atlassian.net/browse/A2C-292[A2C-292], _todo_.
-
-## Structures througout blockB
-
-.aSt
 [#aSt]
-image::aSt.svg[width=auto,opts=interactive]
-.aASt
-[#aASt]
-image::aASt.svg[width=auto,opts=interactive]
-.apbAddrSt
+.Structure: aSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|variablea2
+|twoBitT
+|[1:0](2)
+|this is a 2 bit type
+|variablea[2]
+|aSizeT
+|[3:2](2)
+|One bit of A
+|===
+
+
+=== apbAddrSt (32 bits)
+
 [#apbAddrSt]
-image::apbAddrSt.svg[width=auto,opts=interactive]
-.apbDataSt
+.Structure: apbAddrSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|address
+|apbAddrT
+|[31:0](32)
+|for addressing register via APB
+|===
+
+
+=== apbDataSt (32 bits)
+
 [#apbDataSt]
-image::apbDataSt.svg[width=auto,opts=interactive]
+.Structure: apbDataSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|data
+|apbDataT
+|[31:0](32)
+|for the data sent or received via APB
+|===
+
+
+=== bSizeSt (4 bits)
+
+[#bSizeSt]
+.Structure: bSizeSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|index
+|bSizeT
+|[3:0](4)
+|for addressing memory
+|===
+
+
+=== bigSt (64 bits)
+
+[#bigSt]
+.Structure: bigSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|big
+|bigT
+|[63:0](64)
+|64-bit type for mixed testing
+|===
+
+
+=== dSt (7 bits)
+
+[#dSt]
+.Structure: dSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|variabled2
+|fourBitT
+|[3:0](4)
+|Four bits of D
+|variabled
+|threeBitT
+|[6:4](3)
+|Three bits of D
+|===
+
+
+=== nestedSt (18 bits)
+
+[#nestedSt]
+.Structure: nestedSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|joe[2]
+|xref:#seeSt[seeSt]
+|[9:0](10)
+|Embedded structure (see below)
+|bob
+|xref:#dSt[dSt]
+|[16:10](7)
+|Embedded structure (see below)
+|variablea
+|aSizeT
+|[17](1)
+|One bit of A
+|===
+
+
+=== seeSt (5 bits)
+
+[#seeSt]
+.Structure: seeSt
+[cols="2, 2, 2, 7"]
+|===
+|Field Name |Type/Structure |Bits (width) |Description
+
+|variablec2
+|cSizePlusT
+|[2:0](3)
+|Three bits of C
+|variablec
+|cSizeT
+|[4:3](2)
+|Two bits of C
+|===
+
+
 
 // GENERATED_CODE_END

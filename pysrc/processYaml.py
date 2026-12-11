@@ -1166,6 +1166,103 @@ class projectOpen:
         return [dict(row, countValue=self.registerArrayValue(row, 'count'))
                 for row in self.data['registers'].values()]
 
+    @staticmethod
+    def baseAddrDefine(instance):
+        """The firmware header define of an instance's base address."""
+        return f"BASE_ADDR_{instance.upper()}"
+
+    @staticmethod
+    def regAddrDefine(block, name):
+        """The firmware header define of a register's or memory's offset in
+        its block, or of a register array's _STRIDE or _COUNT."""
+        return f"REG_{block.upper()}_{name.upper()}"
+
+    def getRegSpecView(self):
+        """The firmware-visible registers and memories of the design and the
+        windows that hold them, for the register specification, from the
+        address map and layouts projectCreate stores (calcRegisterSpec). A
+        register or memory carries one layout per distinct result over its
+        block's windows, with the instances that have it, and each field its
+        share of the register's defaultValue. Every row keeps declaration
+        order.
+        """
+        spec = self.config.getConfig('REGISTERSPEC')
+        if spec is None:
+            printError(f"Project '{self.config.getConfig('PROJECTNAME')}' has no topInstance (a definitions-only "
+                       f"project), so it has no design tree and no address map.")
+            exit(warningAndErrorReport())
+        top = self.data['instances'][spec['top']]
+        windows = [dict(w, block=self.data['blocks'][w['blockKey']]['block'],
+                        baseDefines=[self.baseAddrDefine(name) for name in w['headerPath']])
+                   for w in spec['windows']]
+
+        def fieldRow(field, reset):
+            typeRow = self.data['types'][field['typeKey']] if field['typeKey'] else None
+            return {'name': field['name'], 'base': field['base'], 'index': field['index'], 'msb': field['msb'],
+                    'lsb': field['lsb'], 'width': field['width'],
+                    'desc': field['desc'] or (typeRow['desc'] if typeRow else ''),
+                    'type': typeRow['type'] if typeRow else '',
+                    'enum': [{'name': item['enumName'], 'value': item['value'], 'desc': item['desc']}
+                             for item in (typeRow['enum'] if typeRow else None) or []],
+                    'reset': (reset >> field['lsb']) & ((1 << field['width']) - 1)}
+
+        def layouts(blockWindows, objKey, reset):
+            # One entry per distinct resolved layout, with the instances at it
+            # in window order.
+            found = dict()
+            for w in blockWindows:
+                obj = w['objects'][objKey]
+                signature = (obj['width'], obj['depth'], tuple((f['name'], f['msb'], f['lsb']) for f in obj['fields']))
+                entry = found.setdefault(signature, {
+                    'width': obj['width'], 'depth': obj['depth'], 'reset': reset & ((1 << obj['width']) - 1),
+                    'fields': [fieldRow(f, reset) for f in obj['fields']], 'instances': []})
+                entry['instances'].append({'instance': w['instance'], 'path': w['path'], 'values': w['values']})
+            return list(found.values())
+
+        blocks = list()
+        for blockKey, blockRow in self.data['blocks'].items():
+            # A block outside this build's design tree has no window.
+            blockWindows = [w for w in windows if w['blockKey'] == blockKey]
+            if not blockWindows:
+                continue
+            registers = list()
+            for key, row in self.data['registers'].items():
+                if row['blockKey'] != blockKey:
+                    continue
+                reset = self.getConst(row['defaultValue'], require_int=True, context_msg="a register defaultValue")
+                registers.append({
+                    'name': row['register'], 'regType': row['regType'], 'desc': row['desc'],
+                    'define': self.regAddrDefine(blockRow['block'], row['register']),
+                    'strideDefine': self.regAddrDefine(blockRow['block'], row['register'] + '_STRIDE'),
+                    'offset': int(row['offset']), 'decodeSize': int(row['decodeSize']), 'stride': int(row['stride']),
+                    'count': self.registerArrayValue(row, 'count'), 'countName': row['count'],
+                    'structure': self.data['structures'][row['structureKey']]['structure'],
+                    'isParameterizable': bool(row['isParameterizable']), 'depthName': row['wordLines'],
+                    'layouts': layouts(blockWindows, key, reset),
+                })
+            memories = list()
+            for key, row in self.data['memories'].items():
+                if row['blockKey'] != blockKey or not row['regAccess']:
+                    continue
+                struct = self.data['structures'][row['structureKey']]
+                memories.append({
+                    'name': row['memory'], 'access': row['regAccess'], 'desc': row['desc'],
+                    'define': self.regAddrDefine(blockRow['block'], row['memory']),
+                    'offset': int(row['offset']), 'size': int(row['decodeSize']),
+                    'rowBytes': memoryRowBytes(struct), 'structure': struct['structure'], 'depthName': row['wordLines'],
+                    'isParameterizable': bool(row['isParameterizable']),
+                    'layouts': layouts(blockWindows, key, 0),
+                })
+            blocks.append({'blockKey': blockKey, 'block': blockRow['block'], 'desc': blockRow['desc'],
+                           'context': blockRow['_context'], 'registers': registers, 'memories': memories,
+                           'windows': blockWindows})
+
+        return {'project': self.config.getConfig('PROJECTNAME'),
+                'top': {'instance': top['instance'], 'block': top['instanceType'],
+                        'desc': self.data['blocks'][top['instanceTypeKey']]['desc']},
+                'baseDefinePattern': self.baseAddrDefine('<instance>'),
+                'windows': windows, 'blocks': blocks}
+
     def registerArrayValue(self, row, field):
         """The integer a register's count or a registerConnections row's index
         resolves to, or None when the row leaves the field out."""
@@ -5292,6 +5389,7 @@ class projectCreate:
         self.validateParameterizedSocketHasModel()
         # reject a hasUvm block the UVM testbench cannot drive
         self.validateUvmBlocks(tree)
+        self.calcRegisterSpec()
         self.validateBlockTimeouts(tree)
         self.calcForeignConfigHeaders()
         self.deriveSvWrapperNames()
@@ -6937,6 +7035,19 @@ class projectCreate:
             }
         self.config.setConfig('UVMNAMES', self.uvmNames, bin=True)
 
+    def resolvedMembers(self, resolver, structKey):
+        """Each member of a structure, in declaration order, with its element
+        width and array count at the resolver's parameter values."""
+        members = dict()
+        for name, varRow in self.flatData['structures'][structKey]['vars'].items():
+            count = resolver.arraySize(varRow, field_name=f"field '{name}' arraySize")
+            members[name] = {'width': resolver.varWidth(varRow, field_name=name) // count, 'count': count}
+        return members
+
+    @staticmethod
+    def resolvedWordLines(resolver, key, objRow):
+        return resolver.value(objRow['wordLinesKey'] or objRow['wordLines'], label=f"wordLines of '{key}'")
+
     def resolveUvmRegisterWidths(self, blockKey, resolver):
         # A parameter can size a register field or a memory depth, and only
         # the create-time resolver evaluates one at a variant's values. Per
@@ -6950,18 +7061,96 @@ class projectCreate:
             for key, objRow in self.flatData[section].items():
                 if objRow['blockKey'] != blockKey or (section == 'memories' and not objRow['regAccess']):
                     continue
-                structVars = self.flatData['structures'][objRow['structureKey']]['vars']
                 # A bare block param name resolves through the block's own
                 # include chain, which is where its backing constant lives.
                 isMemory = section == 'memories' or objRow['regType'] == 'memory'
-                fields = [{'name': name, 'width': resolver.varWidth(varRow, field_name=name)}
-                          for name, varRow in structVars.items()]
+                fields = [{'name': name, 'width': member['width'] * member['count']}
+                          for name, member in self.resolvedMembers(resolver, objRow['structureKey']).items()]
                 rows[key] = {
                     'fields': fields,
-                    'wordLines': resolver.value(objRow['wordLinesKey'] or objRow['wordLines'],
-                                                label=f"wordLines of '{key}'") if isMemory else None,
+                    'wordLines': self.resolvedWordLines(resolver, key, objRow) if isMemory else None,
                 }
         return widths
+
+    def calcRegisterSpec(self):
+        # The register specification's address map, from this build's top
+        # instance: one window per instance of a block with registers or
+        # regAccess memories, with its base (the sum of the instance offsets on
+        # its path), its size (set by the routed instance nearest it) and, per
+        # register and memory, the fields at the instance's parameter values.
+        # flatData holds the padding a specialStructures entry adds. A
+        # definitions-only project has no top instance and stores None.
+        instances = self.flatData['instances']
+        top = next((row for row in instances.values() if row['container'] == '_topInstance'), None)
+        if top is None:
+            self.config.setConfig('REGISTERSPEC', None, bin=True)
+            return
+        reachable = self.config.getConfig('REACHABLEINSTANCES')
+        blocks = self.flatData['blocks']
+        routers = {(self.contextOwningProject[row['_context']], row['addressBlock']['addressGroup']): row['addressBlock']
+                   for row in blocks.values() if row.get('addressBlock')}
+        owned = dict()
+        for section in ('registers', 'memories'):
+            for key, row in self.flatData[section].items():
+                if section == 'registers' or row['regAccess']:
+                    owned.setdefault(row['blockKey'], []).append((section, key, row))
+        paramsByBlock, childrenOf, instanceValues = self.uvmInstanceTree()
+        windows = list()
+
+        def fields(resolver, structKey, msb, prefix):
+            rows = list()
+            members = self.resolvedMembers(resolver, structKey)
+            for name, var in self.flatData['structures'][structKey]['vars'].items():
+                width, count = members[name]['width'], members[name]['count']
+                isArray = bool(var['arraySizeKey']) or var['arraySize'] not in (0, '0')
+                for index in (range(count - 1, -1, -1) if isArray else [None]):
+                    base = prefix + name
+                    fullName = base if index is None else f"{base}[{index}]"
+                    if var['entryType'] == 'NamedStruct':
+                        rows += fields(resolver, var['subStructKey'], msb, fullName + '.')
+                    else:
+                        rows.append({'name': fullName, 'base': base, 'index': index, 'msb': msb,
+                                     'lsb': msb - width + 1, 'width': width, 'desc': var['desc'],
+                                     'typeKey': var['varTypeKey']})
+                    msb -= width
+            return rows
+
+        def visit(inst, path, base, slot, containerValues):
+            values = instanceValues(inst, containerValues)
+            blockKey = inst['instanceTypeKey']
+            base += int(inst['offset'])
+            path = path + [inst['instance']]
+            if inst['addressGroup']:
+                router = routers[(self.contextOwningProject[inst['_context']], inst['addressGroup'])]
+                slot = {'size': router['addressIncrement'] * inst['addressMultiples'],
+                        'headerPath': slot['headerPath'] + [inst['instance']] if slot else [inst['instance']]}
+            if blockKey in owned:
+                resolver = ValueResolver(self, values={p['paramSourceKey']: values[p['param']]
+                                                       for p in paramsByBlock.get(blockKey, [])},
+                                         context=blocks[blockKey]['_context'])
+                objects = dict()
+                for section, key, row in owned[blockKey]:
+                    members = self.resolvedMembers(resolver, row['structureKey'])
+                    width = sum(m['width'] * m['count'] for m in members.values())
+                    objFields = fields(resolver, row['structureKey'], width - 1, '')
+                    if objFields[-1]['lsb'] != 0:
+                        printError(f"Internal error: the fields of structure '{row['structureKey']}' end at bit "
+                                   f"{objFields[-1]['lsb']}, not 0.")
+                        exit(warningAndErrorReport())
+                    isMemory = section == 'memories' or row['regType'] == 'memory'
+                    objects[key] = {'width': width, 'fields': objFields,
+                                    'depth': self.resolvedWordLines(resolver, key, row) if isMemory else None}
+                windows.append({'instance': inst['instance'], 'instanceKey': inst['instanceKey'], 'path': path,
+                                'blockKey': blockKey, 'base': base, 'size': slot['size'],
+                                'headerPath': slot['headerPath'], 'values': values, 'objects': objects})
+            for child in childrenOf.get(blockKey, []):
+                # A composed child's own root declaration is kept as an
+                # instance its block contains; it is not part of the tree.
+                if child['instanceKey'] in reachable and child['instanceTypeKey'] != blockKey:
+                    visit(child, path, base, slot, values)
+
+        visit(top, [], 0, None, dict())
+        self.config.setConfig('REGISTERSPEC', {'top': top['instanceKey'], 'windows': windows}, bin=True)
 
     def validateSvDesignUnitNames(self):
         # Every SV module and package a build emits. Verilator keeps modules

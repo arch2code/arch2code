@@ -46,6 +46,7 @@ EXAMPLE_READERS=(
     test_eval_cpp_emit.py             # reads examples/ip_test
     test_eval_sv_emit.py              # reads examples/ip_test (copytree)
     test_addrctl_ip_test_view.py      # reads examples/ip_test
+    test_regspec.py                   # reads examples/apbDecode, mixed, ip_test (db to a temp dir)
     test_boundary_signals.py          # reads examples/ip_test
     test_layout_nested.py             # reads examples/nested (copytree)
     test_migrate_layout.py            # reads examples/simple + examples/hierInclude
