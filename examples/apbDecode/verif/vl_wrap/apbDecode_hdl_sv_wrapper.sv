@@ -97,9 +97,11 @@ module apbDecode_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     apb_xcheck apbReg_uBlockA_xcheck (.clk(clk), .rst_n(rst_n), .intf(apbReg_uBlockA));
     apb_xcheck apbReg_uBlockB_xcheck (.clk(clk), .rst_n(rst_n), .intf(apbReg_uBlockB));
     apb_xcheck apbReg_xcheck (.clk(clk), .rst_n(rst_n), .intf(apbReg));
+    `endif
     `endif
 
 endmodule : apbDecode_hdl_sv_wrapper

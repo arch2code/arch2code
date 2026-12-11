@@ -77,9 +77,11 @@ module uvmRegs_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck in_xcheck (.clk(clk), .rst_n(rst_n), .intf(in));
     rdy_vld_xcheck out_xcheck (.clk(clk), .rst_n(rst_n), .intf(out));
     apb_xcheck apbReg_xcheck (.clk(clk), .rst_n(rst_n), .intf(apbReg));
+    `endif
     `endif
 
 endmodule : uvmRegs_hdl_sv_wrapper

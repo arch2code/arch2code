@@ -61,7 +61,9 @@ module leafB_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     ahb_xcheck ahbReg_xcheck (.clk(clk), .rst_n(rst_n), .intf(ahbReg));
+    `endif
     `endif
 
 endmodule : leafB_hdl_sv_wrapper

@@ -74,8 +74,10 @@ module apbDecode_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     apb_xcheck apbReg_uIp_xcheck (.clk(clk), .rst_n(rst_n), .intf(apbReg_uIp));
     apb_xcheck cpu_main_xcheck (.clk(clk), .rst_n(rst_n), .intf(cpu_main));
+    `endif
     `endif
 
 endmodule : apbDecode_hdl_sv_wrapper

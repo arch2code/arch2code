@@ -393,11 +393,14 @@ four-state interfaces it rebuilds from the pins. The template function is
   `axi_write`'s `awid`, `wid`, `bid`, `awuser`, `wuser` and `buser`.
   `examples/axi4sDemo` and `examples/hierVlDemo` bind `tuser` and pass
   `1'b1`, and `examples/pySocket` does not and passes `1'b0`.
-- All instances of one wrapper sit in one `` `ifndef VERILATOR `` block after
-  the DUT instance and its `VCS_DEBUG` block. That is the `.svh` body of a
-  parameterized block, or the single `.sv` of a block without params. A
-  wrapper with no checked port has no block.
-- Verilator is two-state and never compiles the instances. VCS analyses the
+- All instances of one wrapper sit in one `` `ifndef VERILATOR `` /
+  `` `ifndef SYNTHESIS `` block after the DUT instance and its `VCS_DEBUG`
+  block. That is the `.svh` body of a parameterized block, or the single `.sv`
+  of a block without params. A wrapper with no checked port has no block.
+- Verilator is two-state and never compiles the instances. Synthesis and the
+  static tools (CDC, RDC), which define `SYNTHESIS`, leave them out too: the
+  checkers are simulation-only (a DPI import, `string` variables, `initial`
+  blocks in `common/systemVerilog/a2c_xcheck.svh`). VCS analyses the
   checkers through the `interfaces/*/*_xcheck.sv` wildcard in
   `VCS_LIB_SV_FILES` (`include/make/a2c-vcs.mk`), and Xcelium finds them
   through the `-y` directories in `common/systemVerilog/a2c.f`. A Pro checker

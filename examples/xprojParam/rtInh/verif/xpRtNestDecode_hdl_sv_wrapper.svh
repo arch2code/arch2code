@@ -82,8 +82,10 @@ module xpRtNestDecode_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     apb_xcheck apbReg_uLeaf_xcheck (.clk(clk), .rst_n(rst_n), .intf(apbReg_uLeaf));
     apb_xcheck apbReg_xcheck (.clk(clk), .rst_n(rst_n), .intf(apbReg));
+    `endif
     `endif
 
 endmodule : xpRtNestDecode_hdl_sv_wrapper
