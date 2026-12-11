@@ -21,8 +21,6 @@ namespace {
 using axiDemo_hdl_sv_wrapper_dut_t = VaxiDemo_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using axiDemo_hdl_sv_wrapper_dut_t = axiDemo_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using axiDemo_hdl_sv_wrapper_dut_t = axiDemo_hdl_sv_wrapper;
 #else
 using axiDemo_hdl_sv_wrapper_dut_t = axiDemo_hdl_sv_wrapper;
 #endif

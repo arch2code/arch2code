@@ -22,8 +22,6 @@ namespace {
 using uvmReuseChain_v8_hdl_sv_wrapper_dut_t = VuvmReuseChain_v8_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using uvmReuseChain_v8_hdl_sv_wrapper_dut_t = uvmReuseChain_v8_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using uvmReuseChain_v8_hdl_sv_wrapper_dut_t = uvmReuseChain_v8_hdl_sv_wrapper;
 #else
 using uvmReuseChain_v8_hdl_sv_wrapper_dut_t = uvmReuseChain_v8_hdl_sv_wrapper;
 #endif

@@ -21,8 +21,6 @@ namespace {
 using leafA_hdl_sv_wrapper_dut_t = VleafA_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using leafA_hdl_sv_wrapper_dut_t = leafA_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using leafA_hdl_sv_wrapper_dut_t = leafA_hdl_sv_wrapper;
 #else
 using leafA_hdl_sv_wrapper_dut_t = leafA_hdl_sv_wrapper;
 #endif

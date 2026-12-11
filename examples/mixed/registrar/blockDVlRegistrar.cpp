@@ -21,8 +21,6 @@ namespace {
 using blockD_hdl_sv_wrapper_dut_t = VblockD_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using blockD_hdl_sv_wrapper_dut_t = blockD_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using blockD_hdl_sv_wrapper_dut_t = blockD_hdl_sv_wrapper;
 #else
 using blockD_hdl_sv_wrapper_dut_t = blockD_hdl_sv_wrapper;
 #endif

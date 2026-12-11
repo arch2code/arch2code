@@ -21,8 +21,6 @@ namespace {
 using producer_hdl_sv_wrapper_dut_t = Vproducer_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using producer_hdl_sv_wrapper_dut_t = producer_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using producer_hdl_sv_wrapper_dut_t = producer_hdl_sv_wrapper;
 #else
 using producer_hdl_sv_wrapper_dut_t = producer_hdl_sv_wrapper;
 #endif

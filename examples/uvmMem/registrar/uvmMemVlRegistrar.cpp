@@ -21,8 +21,6 @@ namespace {
 using uvmMem_hdl_sv_wrapper_dut_t = VuvmMem_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using uvmMem_hdl_sv_wrapper_dut_t = uvmMem_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using uvmMem_hdl_sv_wrapper_dut_t = uvmMem_hdl_sv_wrapper;
 #else
 using uvmMem_hdl_sv_wrapper_dut_t = uvmMem_hdl_sv_wrapper;
 #endif

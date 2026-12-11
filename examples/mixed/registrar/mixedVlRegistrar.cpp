@@ -21,8 +21,6 @@ namespace {
 using mixed_hdl_sv_wrapper_dut_t = Vmixed_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using mixed_hdl_sv_wrapper_dut_t = mixed_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using mixed_hdl_sv_wrapper_dut_t = mixed_hdl_sv_wrapper;
 #else
 using mixed_hdl_sv_wrapper_dut_t = mixed_hdl_sv_wrapper;
 #endif

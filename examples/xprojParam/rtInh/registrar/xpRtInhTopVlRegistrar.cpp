@@ -21,8 +21,6 @@ namespace {
 using xpRtInhTop_hdl_sv_wrapper_dut_t = VxpRtInhTop_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using xpRtInhTop_hdl_sv_wrapper_dut_t = xpRtInhTop_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using xpRtInhTop_hdl_sv_wrapper_dut_t = xpRtInhTop_hdl_sv_wrapper;
 #else
 using xpRtInhTop_hdl_sv_wrapper_dut_t = xpRtInhTop_hdl_sv_wrapper;
 #endif

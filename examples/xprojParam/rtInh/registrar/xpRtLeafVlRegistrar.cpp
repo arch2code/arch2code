@@ -22,8 +22,6 @@ namespace {
 using p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper_dut_t = Vp8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper_dut_t = p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper_dut_t = p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper;
 #else
 using p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper_dut_t = p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper;
 #endif

@@ -21,8 +21,6 @@ namespace {
 using ahbSoc_hdl_sv_wrapper_dut_t = VahbSoc_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using ahbSoc_hdl_sv_wrapper_dut_t = ahbSoc_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using ahbSoc_hdl_sv_wrapper_dut_t = ahbSoc_hdl_sv_wrapper;
 #else
 using ahbSoc_hdl_sv_wrapper_dut_t = ahbSoc_hdl_sv_wrapper;
 #endif

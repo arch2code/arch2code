@@ -28,9 +28,6 @@ using blockF_variant1_hdl_sv_wrapper_dut_t = VblockF_variant1_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using blockF_variant0_hdl_sv_wrapper_dut_t = blockF_variant0_hdl_sv_wrapper;
 using blockF_variant1_hdl_sv_wrapper_dut_t = blockF_variant1_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using blockF_variant0_hdl_sv_wrapper_dut_t = blockF_variant0_hdl_sv_wrapper;
-using blockF_variant1_hdl_sv_wrapper_dut_t = blockF_variant1_hdl_sv_wrapper;
 #else
 using blockF_variant0_hdl_sv_wrapper_dut_t = blockF_variant0_hdl_sv_wrapper;
 using blockF_variant1_hdl_sv_wrapper_dut_t = blockF_variant1_hdl_sv_wrapper;

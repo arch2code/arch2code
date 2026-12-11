@@ -21,8 +21,6 @@ namespace {
 using subRouter_hdl_sv_wrapper_dut_t = VsubRouter_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using subRouter_hdl_sv_wrapper_dut_t = subRouter_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using subRouter_hdl_sv_wrapper_dut_t = subRouter_hdl_sv_wrapper;
 #else
 using subRouter_hdl_sv_wrapper_dut_t = subRouter_hdl_sv_wrapper;
 #endif
