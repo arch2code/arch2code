@@ -61,7 +61,7 @@ transfer                (no edge samples A)
 
 ## Declaring it in YAML
 
-`status` has one parameter, `data_t`, a `struct`. An `interfaces:` entry from [verif/bfmBench/yaml/status.yaml](../../verif/bfmBench/yaml/status.yaml), with the comment that names its case added, as the options below require:
+`status` has one parameter, `data_t`, a `struct`. An `interfaces:` entry from [verif/bfmBench/yaml/status.yaml](../../verif/bfmBench/yaml/status.yaml), with the comment that names its case, as the options below require:
 
 ```yaml
 interfaces:

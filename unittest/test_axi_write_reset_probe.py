@@ -17,6 +17,10 @@ over the 80 and 90 ns edges, while a write response waits on the pins:
   from the second edge in reset, every model send returned, and no BFM
   contract report. As in the axi_read probe, BVALID may still be high at
   the first edge in reset, as from a synchronous-reset slave.
+- srcBTwo: an HDL master behind axi_write_src_bfm writes bursts 3 and 4
+  before the second reset, with BREADY high out of reset. The model sends
+  both responses at 78 ns, inside the reset. Expects the BFM to take both at
+  once, BVALID low on every edge after the reset, and no B at the master.
 - dstB: a model requester behind axi_write_dst_bfm writes burst A and is
   away until 120 ns before it takes the response. The HDL completer raises
   BVALID once A's AW and W have come, drops it in reset and raises it again
@@ -133,6 +137,66 @@ SC_MODULE( srcB )
     void print() { std::printf( "rec %s bids=%s bvalidInReset=%s returned=%d\\n", name(), join( bids ).c_str(), join( bvalidInReset ).c_str(), sendsReturned ); }
 };
 
+SC_MODULE( srcBTwo )
+{
+    sc_in<bool> clk, rst_n;
+    chanT ch;
+    axi_write_in<wordSt, wordSt, strbSt> in;
+    hdlT hdl;
+    axi_write_src_bfm<wordSt, wordSt, strbSt, sc_bv<32>, sc_bv<32>, sc_bv<4>> bfm;
+    std::vector<std::uint64_t> bids, bvalidAfter;
+    int sendsReturned = 0;
+
+    SC_HAS_PROCESS( srcBTwo );
+    srcBTwo( sc_module_name n ) : sc_module( n ), ch( "ch", "tb", "api_list_size", 256, "" ), in( "in" ), bfm( "bfm" )
+    {
+        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( hdlThread );
+    }
+    // Takes both bursts, then answers both inside the second reset. The wait
+    // sets up the case: 78 ns is inside the 75-95 ns reset.
+    void model()
+    {
+        in->setCycleTransaction( PORTTYPE_IN );
+        std::vector<axiWriteRespSt<>> resps;
+        for (int i = 0; i < 2; i++) {
+            axiWriteAddressSt<wordSt> a;
+            in->receiveAddr( a );
+            axiWriteDataSt<wordSt, strbSt> w;
+            in->receiveDataCycle( w );
+            axiWriteRespSt<> b;
+            b.bid = a.awid; b.bresp = AXIRESP_OKAY;
+            resps.push_back( b );
+        }
+        wait( sc_time( 78, SC_NS ) - sc_time_stamp() );
+        for (auto &b : resps) {
+            in->sendRespCycle( b );
+            sendsReturned++;
+        }
+    }
+    // Bursts 3 and 4 from the first edge out of the boot reset, BREADY high
+    // out of reset. Records every edge after the second reset with BVALID high.
+    void hdlThread()
+    {
+        int awDone = 0, wDone = 0;
+        hdl.awvalid = 0; hdl.wvalid = 0; hdl.bready = 0;
+        while (true) {
+            wait( clk.posedge_event() );
+            if (!rst_n) { hdl.awvalid = 0; hdl.wvalid = 0; hdl.bready = 0; continue; }
+            if (nowNs() > 95 && hdl.bvalid.read()) { bvalidAfter.push_back( nowNs() ); }
+            if (hdl.awvalid && hdl.awready) { awDone++; }
+            if (hdl.wvalid && hdl.wready) { wDone++; }
+            if (hdl.bvalid && hdl.bready) { bids.push_back( sc_bv<4>( hdl.bid.read() ).to_uint() ); }
+            hdl.awvalid = awDone < 2;
+            hdl.awid = 3 + awDone; hdl.awaddr = 0; hdl.awlen = 0; hdl.awsize = 2; hdl.awburst = AXIBURST_INCR;
+            hdl.wvalid = wDone < 2;
+            hdl.wid = 3 + wDone; hdl.wdata = 7; hdl.wstrb = 0xf; hdl.wlast = 1;
+            hdl.bready = 1;
+        }
+    }
+    void print() { std::printf( "rec %s bids=%s bvalidAfter=%s returned=%d\\n", name(), join( bids ).c_str(), join( bvalidAfter ).c_str(), sendsReturned ); }
+};
+
 SC_MODULE( dstB )
 {
     sc_in<bool> clk, rst_n;
@@ -196,12 +260,13 @@ SC_MODULE( probe )
     sc_clock clk;
     sc_signal<bool> rst_n;
     srcB src;
+    srcBTwo srcTwo;
     dstB dst;
 
     SC_HAS_PROCESS( probe );
-    probe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ), src( "srcB" ), dst( "dstB" )
+    probe( sc_module_name n ) : sc_module( n ), clk( "clk", 10, SC_NS ), src( "srcB" ), srcTwo( "srcBTwo" ), dst( "dstB" )
     {
-        src.clk( clk ); src.rst_n( rst_n ); dst.clk( clk ); dst.rst_n( rst_n );
+        src.clk( clk ); src.rst_n( rst_n ); srcTwo.clk( clk ); srcTwo.rst_n( rst_n ); dst.clk( clk ); dst.rst_n( rst_n );
         SC_THREAD( run );
     }
     void run()
@@ -214,7 +279,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst_n = 1;
         wait( 1, SC_US );
-        src.print(); dst.print();
+        src.print(); srcTwo.print(); dst.print();
         sc_stop();
     }
 };
@@ -267,11 +332,16 @@ def main():
                 check(src.get('bvalidInReset', [None])[1:] == [0],
                       f"srcB: BVALID low from the second edge in reset (got {src.get('bvalidInReset')})")
                 check(src.get('returned') == [2], f"srcB: both model sends return (got {src.get('returned')})")
+                srcTwo = rec.get('srcBTwo', {})
+                check(srcTwo.get('bids') == [], f"srcBTwo: no B reaches the master (got {srcTwo.get('bids')})")
+                check(srcTwo.get('bvalidAfter') == [],
+                      f"srcBTwo: BVALID low on every edge after the reset (high at {srcTwo.get('bvalidAfter')})")
+                check(srcTwo.get('returned') == [2], f"srcBTwo: both model sends return (got {srcTwo.get('returned')})")
                 check(dst.get('bids') == [1], f"dstB: the model gets A's response once (got {dst.get('bids')})")
                 times = dst.get('times', [])
                 check(len(times) == 1 and not any(t in RESET_EDGES for t in times),
                       f"dstB: one B transfer, not on an edge in reset (times={times})")
-                for scenario in ('srcB', 'dstB'):
+                for scenario in ('srcB', 'srcBTwo', 'dstB'):
                     check(bfmLines(output, scenario) == [],
                           f"{scenario}: no BFM contract report (got {bfmLines(output, scenario)})")
                 if not all(check.passed):

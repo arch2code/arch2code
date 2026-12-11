@@ -202,9 +202,6 @@ public:
             }
             if (!rst_n.read()) {
                 if_p->receiveRespCycle(b_data);
-                while (!rst_n.read()) {
-                    wait(clk.posedge_event());
-                }
                 continue;
             }
             m_clock.waitDrivePoint(clk);

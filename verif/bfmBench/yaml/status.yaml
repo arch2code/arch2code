@@ -13,16 +13,19 @@ constants:
     ST_LANES:  { value: 3, desc: "Lanes in the status bench" }
 
 interfaces:
+    # Monitoring: the bench's receiver samples the level to test the status BFMs
     stPay37If:
         interfaceType: status
         desc: "Lane A, 37-bit value"
         structures:
             - { structure: pay37St, structureType: data_t }
+    # Monitoring: the bench's receiver samples the level to test the status BFMs
     stPay1If:
         interfaceType: status
         desc: "Lane B, 1-bit value"
         structures:
             - { structure: pay1St, structureType: data_t }
+    # Monitoring: the bench's receiver samples the level to test the status BFMs
     stPay130If:
         interfaceType: status
         desc: "Lane C, 130-bit struct value"
