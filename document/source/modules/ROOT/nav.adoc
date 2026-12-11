@@ -17,6 +17,7 @@
 * xref:axiDemo.adoc[With AXI]
 * xref:hierInclude.adoc[Hierarchical Includes]
 * xref:specGeneration.adoc[Specification Generation]
+* xref:registerSpecification.adoc[Register Specification]
 * xref:yamlLayout.adoc[YAML Project Layout]
 * xref:architecturalFlows.adoc[Architectural Flows (*TODO*)]
 * xref:howToBuildSV.adoc[How to Build SystemVerilog]
