@@ -171,12 +171,22 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-page .doc code.rs-inst-name { font-weight: 600; }
 .rs-page .doc code.rs-inst-fw { display: block; font-size: .7rem; color: var(--rs-ink-3); overflow-wrap: anywhere; margin-top: .1rem; }
 
-/* Enumerated values inside a field description. */
-.rs-table table.rs-enum { margin: .35rem 0 .1rem; border-collapse: collapse; font-size: .78rem; width: auto; }
-.rs-table table.rs-enum td { padding: .1rem .7rem .1rem 0; border: 0; background: none !important; color: var(--rs-ink-2); }
-.rs-table table.rs-enum td:first-child { color: var(--rs-ink); white-space: nowrap; }
-.rs-table table.rs-enum td:last-child { min-width: 9rem; }
-.rs-enum-ref { font-size: .78rem; color: var(--rs-ink-3); margin-top: .2rem; }
+/* Enumerated values inside a field description, and the tags beside a field name and a value. */
+.rs-enum {
+  margin: .4rem 0 .15rem; padding: .3rem .6rem .35rem; font-size: .78rem; color: var(--rs-ink-2);
+  background: var(--rs-accent-soft); border-left: 3px solid var(--rs-accent-rule); border-radius: 3px;
+}
+.rs-enum-k { font-size: .7rem; color: var(--rs-ink-3); letter-spacing: .03em; margin-bottom: .15rem; }
+.rs-page .doc .rs-enum-k code { color: var(--rs-ink-2); }
+.rs-table .rs-enum table { border-collapse: collapse; width: auto; }
+.rs-table .rs-enum td { padding: .1rem .8rem .1rem 0; border: 0; background: none !important; vertical-align: baseline; }
+.rs-page .doc .rs-enum td.rs-enum-v code { color: var(--rs-ink-3); white-space: nowrap; }
+.rs-page .doc code.rs-enum-name { color: var(--rs-accent); font-weight: 600; overflow-wrap: anywhere; }
+.rs-tag {
+  display: inline-block; margin-left: .3em; padding: 0 .35em; font-family: var(--rs-mono); font-size: .66rem;
+  line-height: 1.45; color: var(--rs-ink-3); background: var(--rs-panel); border: 1px solid var(--rs-line);
+  border-radius: 3px; vertical-align: .08em;
+}
 
 /* Bit-field diagram: scaled to fit its box on desktop; on narrow screens drawn at its own size, scrolling sideways. */
 .rs-bits-wrap { margin: .7rem 0 .4rem; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -256,7 +266,7 @@ svg.rs-strip .rs-strip-addr { font-family: var(--rs-mono); font-size: 12px; fill
   svg.rs-bits { max-width: 100%; height: auto; }
   svg.rs-strip { min-width: 0; }
   .rs-page .doc a { color: inherit; }
-  .rs-acc, svg rect, .rs-table th, .rs-swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rs-acc, svg rect, .rs-table th, .rs-swatch, .rs-enum, .rs-tag { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* One layout per distinct set of parameter values; labeled only when the block has parameters. */

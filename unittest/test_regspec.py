@@ -66,7 +66,8 @@ SECTION_RX = re.compile(r'<div class="rs-reg">(.*?)<div class="rs-addr">', re.S)
 LAYOUT_RX = re.compile(r'<div class="rs-layout" data-name="([^"]*)" data-instances="([^"]*)">(.*?)'
                        r'(?=<div class="rs-layout" |<div class="rs-addr">)', re.S)
 FIELD_RX = re.compile(r'<tr>(?:<td class="rs-words"><code>[^<]*</code></td>)?<td class="rs-bits-col"><code>'
-                      r'\[(\d+)(?::(\d+))?\]</code></td><td class="rs-name"><code>([^<]+)</code></td>'
+                      r'\[(\d+)(?::(\d+))?\]</code></td><td class="rs-name"><code>([^<]+)</code>'
+                      r'(?: <span class="rs-tag">enum</span>)?</td>'
                       r'<td class="rs-num">(\d+)</td><td class="rs-reset"><code>(0x(?:[0-9A-F_]|<wbr>)+)</code></td>')
 ROWS_RX = re.compile(r'<span class="rs-mchip-k">Rows</span> (\d+)')
 ROW_WIDTH_RX = re.compile(r'<span class="rs-mchip-k">(?:Row width|Width)</span> (\d+) bits')
@@ -386,6 +387,71 @@ def check_fixture():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+ENUM_TYPE = """  modeT:
+    desc: "Operating mode"
+    enum:
+      - { enumName: MODE_OFF, value: 0, desc: "Off" }
+      - { enumName: MODE_LOW, value: 1, desc: "Low power" }
+      - { enumName: MODE_HIGH, value: 2, desc: "High performance" }
+"""
+ENUM_STRUCT = """  enumRegSt:
+    m0: {varType: modeT, generator: register, desc: "First mode"}
+    m1: {varType: modeT, generator: register, desc: "Second mode"}
+"""
+# m1 packs at bit 0, so 0x6 resets m0 to 1 (MODE_LOW) and m1 to 2.
+ENUM_REGISTER = "  - {register: rwEnum, regType: rw, block: blockA, structure: enumRegSt, defaultValue: 0x6, desc: Two enumerated fields}\n"
+
+
+def check_enums():
+    """A field with enum values carries an enum tag beside its name and a
+    values box captioned with its type, its reset value tagged; a second
+    field of the same type points back to the first."""
+    tmp = tempfile.mkdtemp(prefix='regspec_enum_')
+    try:
+        source = os.path.join(base_dir, 'examples', 'apbDecode', 'arch', 'yaml')
+        yamlDir = os.path.join(tmp, 'arch', 'yaml')
+        shutil.copytree(source, yamlDir)
+        arch = os.path.join(yamlDir, 'apbDecode.yaml')
+        text = open(arch).read()
+        for section in ('types:\n', 'structures:\n', 'registers:\n'):
+            assert text.count('\n' + section) == 1
+        text = (text.replace('\ntypes:\n', '\ntypes:\n' + ENUM_TYPE)
+                    .replace('\nstructures:\n', '\nstructures:\n' + ENUM_STRUCT)
+                    .replace('\nregisters:\n', '\nregisters:\n' + ENUM_REGISTER))
+        with open(arch, 'w') as f:
+            f.write(text)
+        built = build_regspec('enums', os.path.join(yamlDir, 'project.yaml'), tmp)
+        if built is None:
+            return False
+        page = built[3][os.path.join('blocks', 'blockA.adoc')]
+        errors = []
+        expected = {
+            'the enum tag beside m0': '<code>m0</code> <span class="rs-tag">enum</span>',
+            'the enum tag beside m1': '<code>m1</code> <span class="rs-tag">enum</span>',
+            'the values box captioned with the type': '<div class="rs-enum"><div class="rs-enum-k">Values <code>modeT</code></div>',
+            'the reset tag on m0 = 1': '<code class="rs-enum-name">MODE_LOW</code> <span class="rs-tag">reset</span>',
+            'the line pointing m1 to m0': '<div class="rs-enum rs-enum-ref">Same values as <code>m0</code></div>',
+        }
+        for what, html in expected.items():
+            if html not in page:
+                errors.append(f"blockA has no {what}: {html!r}")
+        if page.count('<span class="rs-tag">reset</span>') != 1:
+            errors.append(f"blockA tags {page.count('<span class=\"rs-tag\">reset</span>')} reset values; "
+                          f"expected one, MODE_LOW of m0 (m1 points to m0's table)")
+        if page.count('<div class="rs-enum-k">') != 1:
+            errors.append("blockA lists the modeT values more than once")
+        if shutil.which('antora'):
+            errors += antora_errors(built[2], 'enums')
+        for error in errors:
+            print(f"FAIL enums: {error}")
+        if not errors:
+            print("PASS enums: the values box, its caption, the reset and enum tags and the repeated-type line" +
+                  ("" if shutil.which('antora') else " (adoc source only)"))
+        return not errors
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def check_special_structures():
     """A register over a specialStructures entry carries the padding member
     the entry adds; its fields and those of the other registers are the ones
@@ -534,7 +600,7 @@ def check_antora():
 
 def run_all_tests():
     results = [check_project(name, path) for name, path in PROJECTS.items()]
-    results += [check_fixture(), check_special_structures(),
+    results += [check_fixture(), check_enums(), check_special_structures(),
                 check_composed(),
                 check_refused('definitions-only', 'DEFS_ONLY_ARCH', None, False, 'has no topInstance'),
                 check_output_folder(), check_antora()]

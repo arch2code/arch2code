@@ -558,17 +558,23 @@ class RegSpecSite:
         rows = []
         for f in layout['fields']:
             desc = esc(f['desc'])
+            name = f'<code>{esc(f["name"])}</code>'
             if f['enum']:
+                name += ' <span class="rs-tag">enum</span>'
                 if f['type'] in seenEnums:
-                    desc += f'<div class="rs-enum-ref">Values as <code>{esc(seenEnums[f["type"]])}</code>.</div>'
+                    desc += (f'<div class="rs-enum rs-enum-ref">Same values as '
+                             f'<code>{esc(seenEnums[f["type"]])}</code></div>')
                 else:
                     seenEnums[f['type']] = f['name']
-                    desc += ('<table class="rs-enum"><tbody>' + ''.join(
-                        f'<tr><td><code>{hexValue(e["value"], f["width"])}</code></td>'
-                        f'<td><code>{esc(e["name"])}</code></td><td>{esc(e["desc"])}</td></tr>'
-                        for e in f['enum']) + '</tbody></table>')
+                    values = ''.join(
+                        f'<tr><td class="rs-enum-v"><code>{hexValue(e["value"], f["width"])}</code></td>'
+                        f'<td><code class="rs-enum-name">{esc(e["name"])}</code>'
+                        + (' <span class="rs-tag">reset</span>' if e['value'] == f['reset'] else '')
+                        + f'</td><td>{esc(e["desc"])}</td></tr>' for e in f['enum'])
+                    desc += (f'<div class="rs-enum"><div class="rs-enum-k">Values <code>{esc(f["type"])}</code></div>'
+                             f'<table><tbody>{values}</tbody></table></div>')
             rows.append(([f'<code>{wordsOf(f["msb"], f["lsb"])}</code>'] if words > 1 else [])
-                        + [f'<code>{fieldBits(f)}</code>', f'<code>{esc(f["name"])}</code>', str(f['width']),
+                        + [f'<code>{fieldBits(f)}</code>', name, str(f['width']),
                            f'<code>{resetValue(f["reset"], f["width"])}</code>', desc])
         if layout['width'] < words * BUS_BITS:
             top = words * BUS_BITS - 1
