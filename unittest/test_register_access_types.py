@@ -126,6 +126,12 @@ def check_table():
     if sorted(values) != sorted(ACCESS_TYPES):
         return [f"config/schema.yaml accepts regType {sorted(values)}, but pysrc/regAccessTypes.py names "
                 f"{sorted(ACCESS_TYPES)}; every accepted name needs a row that says how it is built and shown"]
+    with open(os.path.join(base_dir, 'templates', 'doc', 'regspec', 'supplemental-ui', 'css', 'regspec.css')) as f:
+        styled = set(re.findall(r'\.rs-acc-(\w+)\b', f.read()))
+    unstyled = sorted(set(ACCESS_TYPES) - styled)
+    if unstyled:
+        return [f"regspec.css has no .rs-acc-<name> rule for {unstyled}; the register specification colors each "
+                f"badge by its access type, so give each name a color"]
     return []
 
 
@@ -160,7 +166,7 @@ def check_site(project, db, tmp):
         block = f.read()
     errors = []
     for name in NEW_TYPES:
-        badge = f'<span class="rs-acc rs-acc-ext">{name.upper()}</span>'
+        badge = f'<span class="rs-acc rs-acc-{name}">{name.upper()}</span>'
         note = ("Reads do not reach the owning block yet, so the clear or set on read does not happen; "
                 "the block implements the rest as ext") if name in ('rc', 'rs', 'wrc', 'wrs') else \
             "The owning block implements it as ext until the generators support it natively"
@@ -256,7 +262,7 @@ def run_all_tests():
     tmp = tempfile.mkdtemp(prefix='a2c_access_types_')
     try:
         results = [
-            run_case("the schema and pysrc/regAccessTypes.py name the same regType values", check_table),
+            run_case("the schema, pysrc/regAccessTypes.py and regspec.css name the same regType values", check_table),
             run_case("each new type keeps its name in accessType, is generated as ext and shows its name "
                      "on the register specification" + ("" if shutil.which('antora') else " (adoc source only)"),
                      check_generation, tmp),

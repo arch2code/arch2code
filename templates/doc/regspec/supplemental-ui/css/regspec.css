@@ -127,6 +127,13 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-acc-ro { background: #e6eefa; color: #1f4f8f; border-color: #bcd0ee; }
 .rs-acc-ext { background: #fcf0da; color: #845400; border-color: #ecd3a2; }
 .rs-acc-memory { background: #efe9f8; color: #59399c; border-color: #d4c6ee; }
+/* Access types built as ext, one color per family. */
+.rs-acc-wo, .rs-acc-w1p { background: #dcf3f1; color: #0f6b63; border-color: #b2e0db; }
+.rs-acc-w1c, .rs-acc-w1s, .rs-acc-w1t, .rs-acc-w0c, .rs-acc-w0s, .rs-acc-w0t, .rs-acc-wc, .rs-acc-ws {
+  background: #fbe7f1; color: #9b1c5a; border-color: #f1c0d8;
+}
+.rs-acc-rc, .rs-acc-rs, .rs-acc-wrc, .rs-acc-wrs { background: #fde8e8; color: #a61b1b; border-color: #f3c1c1; }
+.rs-acc-w1, .rs-acc-wo1 { background: #e8ebf0; color: #3b4656; border-color: #c9d0db; }
 .rs-mode { font-family: var(--rs-mono); font-size: .72rem; color: var(--rs-ink-2); }
 
 /* Register and memory sections. */

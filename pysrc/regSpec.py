@@ -88,10 +88,9 @@ def arraySuffix(reg):
     return f"[{reg['count']}]" if reg['count'] is not None else ''
 
 
-def badge(access, regType):
-    """The authored type, colored as the type the generators build it as."""
+def badge(access):
     label = 'MEM' if access == 'memory' else access.upper()
-    return f'<span class="rs-acc rs-acc-{regType}">{label}</span>'
+    return f'<span class="rs-acc rs-acc-{access}">{label}</span>'
 
 
 def legendText(access):
@@ -392,7 +391,7 @@ class RegSpecSite:
         used = {r['accessType'] for b in blocks for r in b['registers']}
         if any(b['memories'] for b in blocks):
             used.add('memory')
-        legend = ''.join(f'<dt>{badge(access, ACCESS_TYPES[access].regType)}</dt><dd>{esc(legendText(access))}</dd>'
+        legend = ''.join(f'<dt>{badge(access)}</dt><dd>{esc(legendText(access))}</dd>'
                          for access in ACCESS_TYPES if access in used)
         return (f"= {adoc(v['project'] + ' register specification')}\n:page-role: rs-page\n\n"
                 + passBlock(f'<div class="rs-head is-before-toc">{lead}<div class="rs-stats">{tiles}</div>'
@@ -412,7 +411,7 @@ class RegSpecSite:
                             f'<code>{self.addr(w["base"] + o["offset"])}</code>',
                             f'<a href="{page}.html#{anchors[(kind, o["name"])]}"><code>'
                             f'{esc(o["name"] + (arraySuffix(o) if kind == "reg" else ""))}</code></a>',
-                            badge(o['accessType'], o['regType']) if kind == 'reg' else memBadge(o['access']),
+                            badge(o['accessType']) if kind == 'reg' else memBadge(o['access']),
                             f'<code title="{attr(".".join(w["path"]))}">{esc(instanceLabel(w))}</code>',
                             self.blockLink(block), esc(o['desc'])]))
         rows.sort(key=lambda r: r[0])
@@ -453,7 +452,7 @@ class RegSpecSite:
                             [[f'<code>{hexAddr(r["offset"], digits)}</code>',
                               f'<a href="#{anchors[("reg", r["name"])]}"><code>{esc(r["name"])}'
                               f'{arraySuffix(r)}</code></a>',
-                              badge(r['accessType'], r['regType']), distinct(str(l['width']) for l in r['layouts']),
+                              badge(r['accessType']), distinct(str(l['width']) for l in r['layouts']),
                               '<code>' + distinct(resetValue(l['reset'], l['width']) for l in r['layouts']) + '</code>',
                               esc(r['desc'])] for r in regs])
             parts += ["\n[#register-summary]\n== Register summary\n\n", passBlock(summary)]
@@ -531,7 +530,7 @@ class RegSpecSite:
     def registerSection(self, block, r, digits):
         anchor = self.anchors[block['blockKey']][('reg', r['name'])]
         single = len(r['layouts']) == 1
-        items = [badge(r['accessType'], r['regType'])] + (self.registerChips(r, r['layouts'][0]) if single else []) + [
+        items = [badge(r['accessType'])] + (self.registerChips(r, r['layouts'][0]) if single else []) + [
             metaChip('Structure', f'<code>{esc(r["structure"])}</code>')]
         if r['count'] is not None:
             items += [metaChip('Count', f"{r['count']}" + (f' <code>{esc(r["countName"])}</code>'
