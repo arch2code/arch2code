@@ -61,6 +61,7 @@ import shlex
 import sys
 
 from test_file_prefix import copy_simple_ip, make, point_repo_root, run
+from _make_helpers import with_scripts
 from _tmp_helpers import remove_tree
 
 HOOK_VALUES = {
@@ -131,7 +132,7 @@ def dryRun(directory, *args):
     if result.returncode != 0:
         raise AssertionError(f"make -n {' '.join(args)} failed in {directory}:\n"
                              f"{result.stdout}\n{result.stderr}")
-    return result.stdout
+    return with_scripts(result.stdout)
 
 
 def commands(output, tool):

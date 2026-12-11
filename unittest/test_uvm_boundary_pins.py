@@ -97,9 +97,19 @@ import tempfile
 from _addrctl_helpers import base_dir, test_dir
 from _tmp_helpers import remove_tree
 from test_build_manifest import parse_manifest
+from _make_helpers import with_scripts
 from test_vl_boundary_widths_build import (
-    FIXTURE, PORTMAP_TYPES, V0, V1, Design, compare, generate, make, pin_type, read_portmap,
+    FIXTURE, PORTMAP_TYPES, V0, V1, Design, compare, generate, pin_type, read_portmap,
     read_shell)
+from test_vl_boundary_widths_build import make as build_make
+
+
+def make(work, target, subdir='top', extra=()):
+    # A dry run reads the scripts the long simulator commands run from.
+    result = build_make(work, target, subdir, extra)
+    if '-n' in extra:
+        result.stdout = with_scripts(result.stdout)
+    return result
 
 
 WORK_PREFIX = 'uvm_boundary_pins_'

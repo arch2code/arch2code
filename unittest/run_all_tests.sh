@@ -1370,6 +1370,12 @@ python3 test_make_user_hooks.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: simulator commands above 128 KiB run from a script"
+echo "------------------------------------------------------------------------"
+python3 test_long_command_scripts.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: Verilated-top boundary view pins, widths and vector classification"
 echo "------------------------------------------------------------------------"
 python3 test_vl_boundary_pin_widths.py || FAILED=1
