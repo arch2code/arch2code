@@ -66,8 +66,8 @@ SECTION_RX = re.compile(r'<div class="rs-reg">(.*?)<div class="rs-addr">', re.S)
 LAYOUT_RX = re.compile(r'<div class="rs-layout" data-name="([^"]*)" data-instances="([^"]*)">(.*?)'
                        r'(?=<div class="rs-layout" |<div class="rs-addr">)', re.S)
 FIELD_RX = re.compile(r'<tr>(?:<td class="rs-words"><code>[^<]*</code></td>)?<td class="rs-bits-col"><code>'
-                      r'\[(\d+)(?::(\d+))?\]</code></td><td class="rs-name"><code>([^<]+)</code>'
-                      r'(?: <span class="rs-tag">enum</span>)?</td>'
+                      r'\[(\d+)(?::(\d+))?\]</code></td><td class="rs-name"><code>([^<]+)</code></td>'
+                      r'<td class="rs-type">(?:<code(?: class="rs-type-enum")?>(?:[^<]|<wbr>)*</code>)?</td>'
                       r'<td class="rs-num">(\d+)</td><td class="rs-reset"><code>(0x(?:[0-9A-F_]|<wbr>)+)</code></td>')
 ROWS_RX = re.compile(r'<span class="rs-mchip-k">Rows</span> (\d+)')
 ROW_WIDTH_RX = re.compile(r'<span class="rs-mchip-k">(?:Row width|Width)</span> (\d+) bits')
@@ -403,9 +403,9 @@ ENUM_REGISTER = "  - {register: rwEnum, regType: rw, block: blockA, structure: e
 
 
 def check_enums():
-    """A field with enum values carries an enum tag beside its name and a
-    values box captioned with its type, its reset value tagged; a second
-    field of the same type points back to the first."""
+    """A field with enum values shows its type in the enum color and a
+    values box with its reset value tagged; a second field of the same type
+    points back to the first."""
     tmp = tempfile.mkdtemp(prefix='regspec_enum_')
     try:
         source = os.path.join(base_dir, 'examples', 'apbDecode', 'arch', 'yaml')
@@ -426,10 +426,11 @@ def check_enums():
         page = built[3][os.path.join('blocks', 'blockA.adoc')]
         errors = []
         expected = {
-            'the enum tag beside m0': '<code>m0</code> <span class="rs-tag">enum</span>',
-            'the enum tag beside m1': '<code>m1</code> <span class="rs-tag">enum</span>',
-            'the values box captioned with the type': '<div class="rs-enum"><div class="rs-enum-k">Values <code>modeT</code></div>',
-            'the reset tag on m0 = 1': '<code class="rs-enum-name">MODE_LOW</code> <span class="rs-tag">reset</span>',
+            'the enum type beside m0': '<td class="rs-name"><code>m0</code></td><td class="rs-type"><code class="rs-type-enum">mode<wbr>T</code></td>',
+            'the enum type beside m1': '<td class="rs-name"><code>m1</code></td><td class="rs-type"><code class="rs-type-enum">mode<wbr>T</code></td>',
+            'the Type column header': '<th class="rs-name">Field</th><th class="rs-type">Type</th>',
+            'the values box': '<div class="rs-enum"><div class="rs-enum-k">Values</div>',
+            'the reset tag on m0 = 1': '<code class="rs-enum-name">MODE_<wbr>LOW</code> <span class="rs-tag">reset</span>',
             'the line pointing m1 to m0': '<div class="rs-enum rs-enum-ref">Same values as <code>m0</code></div>',
         }
         for what, html in expected.items():
@@ -438,6 +439,8 @@ def check_enums():
         if page.count('<span class="rs-tag">reset</span>') != 1:
             errors.append(f"blockA tags {page.count('<span class=\"rs-tag\">reset</span>')} reset values; "
                           f"expected one, MODE_LOW of m0 (m1 points to m0's table)")
+        if '<span class="rs-tag">enum</span>' in page:
+            errors.append("blockA still tags a field name with enum")
         if page.count('<div class="rs-enum-k">') != 1:
             errors.append("blockA lists the modeT values more than once")
         if shutil.which('antora'):
@@ -445,7 +448,7 @@ def check_enums():
         for error in errors:
             print(f"FAIL enums: {error}")
         if not errors:
-            print("PASS enums: the values box, its caption, the reset and enum tags and the repeated-type line" +
+            print("PASS enums: the Type column, the enum type color, the values box, the reset tag and the repeated-type line" +
                   ("" if shutil.which('antora') else " (adoc source only)"))
         return not errors
     finally:

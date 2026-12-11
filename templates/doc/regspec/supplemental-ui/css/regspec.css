@@ -13,6 +13,9 @@
   --rs-accent-rule: #4f8fc0;
   --rs-accent-soft: #e8f0f7;
   --rs-accent-mid: #cddff0;
+  --rs-enum: #5b3fc4;
+  --rs-enum-rule: #8b74e0;
+  --rs-enum-soft: #f1edfc;
   --rs-sticky-top: 6rem;
   /* Categorical block-type colors, in fixed order; types past the eighth share the last. */
   --rs-cat-1: #257de0; --rs-cat-2: #f47230; --rs-cat-3: #00b894; --rs-cat-4: #f2a600;
@@ -105,6 +108,8 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-table td.rs-reset, .rs-table td.rs-words { font-variant-numeric: tabular-nums; }
 .rs-table td.rs-num, .rs-table th.rs-num { text-align: right; font-variant-numeric: tabular-nums; }
 .rs-table td.rs-name { white-space: nowrap; }
+.rs-table td.rs-type { overflow-wrap: break-word; }
+.rs-page .doc code.rs-type-enum { color: var(--rs-enum); }
 .rs-table td.rs-desc { color: var(--rs-ink-2); min-width: 12rem; }
 .rs-reserved { color: var(--rs-ink-3); font-style: italic; }
 
@@ -171,17 +176,16 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-page .doc code.rs-inst-name { font-weight: 600; }
 .rs-page .doc code.rs-inst-fw { display: block; font-size: .7rem; color: var(--rs-ink-3); overflow-wrap: anywhere; margin-top: .1rem; }
 
-/* Enumerated values inside a field description, and the tags beside a field name and a value. */
+/* Enumerated values inside a field description, and the tag on the reset value. */
 .rs-enum {
   margin: .4rem 0 .15rem; padding: .3rem .6rem .35rem; font-size: .78rem; color: var(--rs-ink-2);
-  background: var(--rs-accent-soft); border-left: 3px solid var(--rs-accent-rule); border-radius: 3px;
+  background: var(--rs-enum-soft); border-left: 3px solid var(--rs-enum-rule); border-radius: 3px;
 }
 .rs-enum-k { font-size: .7rem; color: var(--rs-ink-3); letter-spacing: .03em; margin-bottom: .15rem; }
-.rs-page .doc .rs-enum-k code { color: var(--rs-ink-2); }
 .rs-table .rs-enum table { border-collapse: collapse; width: auto; }
 .rs-table .rs-enum td { padding: .1rem .8rem .1rem 0; border: 0; background: none !important; vertical-align: baseline; }
 .rs-page .doc .rs-enum td.rs-enum-v code { color: var(--rs-ink-3); white-space: nowrap; }
-.rs-page .doc code.rs-enum-name { color: var(--rs-accent); font-weight: 600; overflow-wrap: anywhere; }
+.rs-page .doc code.rs-enum-name { color: var(--rs-enum); font-weight: 600; overflow-wrap: break-word; }
 .rs-tag {
   display: inline-block; margin-left: .3em; padding: 0 .35em; font-family: var(--rs-mono); font-size: .66rem;
   line-height: 1.45; color: var(--rs-ink-3); background: var(--rs-panel); border: 1px solid var(--rs-line);
@@ -266,7 +270,7 @@ svg.rs-strip .rs-strip-addr { font-family: var(--rs-mono); font-size: 12px; fill
   svg.rs-bits { max-width: 100%; height: auto; }
   svg.rs-strip { min-width: 0; }
   .rs-page .doc a { color: inherit; }
-  .rs-acc, svg rect, .rs-table th, .rs-swatch, .rs-enum, .rs-tag { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rs-acc, svg rect, .rs-table th, .rs-swatch, .rs-enum, .rs-tag, code.rs-type-enum, code.rs-enum-name { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* One layout per distinct set of parameter values; labeled only when the block has parameters. */

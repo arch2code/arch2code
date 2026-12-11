@@ -84,6 +84,12 @@ def resetValue(value, width):
     return hexValue(value, width).replace('_', '_<wbr>')
 
 
+def breakableName(name):
+    """An identifier for a narrow cell, with a line-break chance after each
+    underscore and before each capital that ends a lower-case run."""
+    return re.sub(r'(?<=_)|(?<=[a-z0-9])(?=[A-Z])', '<wbr>', esc(name))
+
+
 def arraySuffix(reg):
     return f"[{reg['count']}]" if reg['count'] is not None else ''
 
@@ -558,9 +564,9 @@ class RegSpecSite:
         rows = []
         for f in layout['fields']:
             desc = esc(f['desc'])
-            name = f'<code>{esc(f["name"])}</code>'
+            typeClass = ' class="rs-type-enum"' if f['enum'] else ''
+            typeCell = f'<code{typeClass}>{breakableName(f["type"])}</code>' if f['type'] else ''
             if f['enum']:
-                name += ' <span class="rs-tag">enum</span>'
                 if f['type'] in seenEnums:
                     desc += (f'<div class="rs-enum rs-enum-ref">Same values as '
                              f'<code>{esc(seenEnums[f["type"]])}</code></div>')
@@ -568,23 +574,23 @@ class RegSpecSite:
                     seenEnums[f['type']] = f['name']
                     values = ''.join(
                         f'<tr><td class="rs-enum-v"><code>{hexValue(e["value"], f["width"])}</code></td>'
-                        f'<td><code class="rs-enum-name">{esc(e["name"])}</code>'
+                        f'<td><code class="rs-enum-name">{breakableName(e["name"])}</code>'
                         + (' <span class="rs-tag">reset</span>' if e['value'] == f['reset'] else '')
                         + f'</td><td>{esc(e["desc"])}</td></tr>' for e in f['enum'])
-                    desc += (f'<div class="rs-enum"><div class="rs-enum-k">Values <code>{esc(f["type"])}</code></div>'
+                    desc += (f'<div class="rs-enum"><div class="rs-enum-k">Values</div>'
                              f'<table><tbody>{values}</tbody></table></div>')
             rows.append(([f'<code>{wordsOf(f["msb"], f["lsb"])}</code>'] if words > 1 else [])
-                        + [f'<code>{fieldBits(f)}</code>', name, str(f['width']),
-                           f'<code>{resetValue(f["reset"], f["width"])}</code>', desc])
+                        + [f'<code>{fieldBits(f)}</code>', f'<code>{esc(f["name"])}</code>', typeCell,
+                           str(f['width']), f'<code>{resetValue(f["reset"], f["width"])}</code>', desc])
         if layout['width'] < words * BUS_BITS:
             top = words * BUS_BITS - 1
             span = f"[{top}]" if top == layout['width'] else f"[{top}:{layout['width']}]"
             rows.insert(0, ([f'<code>{wordsOf(top, layout["width"])}</code>'] if words > 1 else [])
-                        + [f'<code>{span}</code>', '<span class="rs-reserved">reserved</span>',
+                        + [f'<code>{span}</code>', '<span class="rs-reserved">reserved</span>', '',
                            str(top - layout['width'] + 1), '', ''])
         headers = ([('Word', 'rs-words')] if words > 1 else []) + [
-            ('Bits', 'rs-bits-col'), ('Field', 'rs-name'), ('Width', 'rs-num'), ('Reset', 'rs-reset'),
-            ('Description', 'rs-desc')]
+            ('Bits', 'rs-bits-col'), ('Field', 'rs-name'), ('Type', 'rs-type'), ('Width', 'rs-num'),
+            ('Reset', 'rs-reset'), ('Description', 'rs-desc')]
         return table('rs-fields', headers, rows)
 
     def memorySection(self, block, m, digits):
