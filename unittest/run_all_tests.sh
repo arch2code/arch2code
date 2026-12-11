@@ -1088,6 +1088,12 @@ python3 test_regr_rules_uvm.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: regrLauncher fails an interrupted run session"
+echo "------------------------------------------------------------------------"
+python3 test_regr_interrupt_status.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: combo-source diagnostics (missing/empty combo sources)"
 echo "------------------------------------------------------------------------"
 python3 test_error_combo_sources.py || FAILED=1
