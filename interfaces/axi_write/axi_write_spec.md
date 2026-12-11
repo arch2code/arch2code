@@ -14,7 +14,7 @@
 | `awuser` | src | `awuser_t`, 1 bit when unbound | Optional AW sideband |
 | `awvalid` | src | 1 | An AW beat is on the bus |
 | `awready` | dst | 1 | The subordinate takes the AW beat |
-| `wid` | src | `id_t` | ID of the burst the beat belongs to. An AXI3 signal: the channel requires `wid` to equal the burst's `awid` and stops the run with `W burst id does not match the id of its AW` otherwise. AXI4 IP leaves it unconnected |
+| `wid` | src | `id_t` | ID of the burst the beat belongs to, an AXI3 signal that AXI4 removed. With `id_t` bound, `axi_write_src_bfm` reads `wid` from the pins, so an RTL manager drives it with the burst's `awid` on every W beat. When the burst's AW reaches the channel before its first W, the channel stops the run with `W burst id does not match the id of its AW` if they differ |
 | `wdata` | src | `data_t` | Write data |
 | `wstrb` | src | `strb_t` | Byte strobes, one bit per byte lane of `wdata` |
 | `wlast` | src | 1 | The beat is the burst's last |
@@ -196,25 +196,25 @@ Manager side, `axi_write_out`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `sendAddr(addr)` | the subordinate takes the AW beat | Takes an optional log string |
-| `sendData(d)` | the subordinate's side takes it | One beat on a channel without `multiCycleMode`, counted as a whole burst. One burst of the fixed size on `fixed_size` |
+| `sendData(d)` | the subordinate's side takes it | One beat on a channel without `multiCycleMode`, counted as a whole burst, whether a model or a BFM receives it. A burst of more than one beat there needs `sendDataCycle()`. One burst of the fixed size on `fixed_size` |
 | `getSendDataPtr()`, `sendData(first, beats)` | the subordinate's side takes the burst | `api_list_size`: fill `beats` beats, then send. `first` is the buffer's first element |
 | `getSendBufferCapacity()` | | Beats the burst buffer holds |
 | `receiveResp(b)` | a response arrives | Often in a thread of its own |
-| `setCycleTransaction(PORTTYPE_OUT)`, `sendDataCycle(d)`, `receiveRespCycle(b)` | the beat or response moves | Per-beat calls |
+| `setCycleTransaction(PORTTYPE_OUT)`, `sendDataCycle(d)`, `receiveRespCycle(b)` | the beat or response moves | Per-beat calls, with or without `multiCycleMode` |
 
 Subordinate side, `axi_write_in`:
 
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `receiveAddr(addr)` | an AW is pending | |
-| `receiveData(d)` | the next W arrives | One beat on a channel without `multiCycleMode`. On a multicycle channel one burst, with `d` its first beat |
+| `receiveData(d)` | the next W arrives | One beat on a channel without `multiCycleMode`, whether a model or a BFM sends it. On a multicycle channel one burst, with `d` its first beat |
 | `getReceiveDataPtr()`, `getReceiveBeatCount()` | | After `receiveData()` on a multicycle channel, the burst's beats and their count |
 | `sendResp(b)` | the manager's side takes it | |
-| `setCycleTransaction(PORTTYPE_IN)`, `receiveDataCycle(d)`, `sendRespCycle(b)` | the beat or response moves | Per-beat calls |
+| `setCycleTransaction(PORTTYPE_IN)`, `receiveDataCycle(d)`, `sendRespCycle(b)` | the beat or response moves | Per-beat calls, with or without `multiCycleMode` |
 | `push_burst(beats)` | does not block | A model never needs it: the channel queues the counts itself ([Multicycle transfers](#multicycle-transfers)). Against a per-beat sender a call queues nothing, so a model that still calls it works |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | Reflect the AW sub-channel |
 
-Set `wid` and `wlast` on every beat a manager sends. A channel without `multiCycleMode` counts each `sendData()` or `receiveData()` as one whole burst, so a multi-beat burst on such a channel uses the per-beat calls at both ends, as `verif/bfmBench/model/axiLanes.h` does.
+Set `wid` and `wlast` on every beat a manager sends. A channel without `multiCycleMode` counts each `sendData()` as one whole burst, so a manager sends a multi-beat burst on such a channel with `sendDataCycle()`, to a model or a BFM. `verif/bfmBench/model/axiLanes.h` uses the per-beat calls at both ends. Unlike `axi_read`, the channel does not stop the run on a plain call that faces a BFM.
 
 A multicycle manager, from `examples/axiDemo/model/producer.cppm`. The response comes back in another thread:
 
@@ -333,7 +333,8 @@ Rules:
 - Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low from the second edge in reset.
 - `axi_write_src_bfm` takes each response the model sends in reset at once and drives none of them. One waiting on its pins when reset asserts is dropped. At the first edge in reset `bvalid` may still be high, as a synchronous-reset subordinate's is.
 - `axi_write_dst_bfm` puts a model AW or W beat made in reset on the pins one step after the first edge out of reset. A beat already on the pins when a later reset asserts stays there until the HDL takes it ([test plan, Departures from the proposal](axi_write_testplan.md#departures-from-the-proposal)).
-- `axi_write_src_bfm` drops the B response of a burst in flight at reset. `axi_write_dst_bfm` keeps no burst state, so a B the RTL sends after the reset reaches the model once.
+- `axi_write_src_bfm` drops a B response only when the model sends it while reset is low, or it is on the pins when reset asserts. A B the model sends after the reset releases goes on the pins. `axi_write_dst_bfm` keeps no burst state, so a B the RTL sends after the reset reaches the model once.
+- When reset asserts while the HDL has sent part of a W burst whose AW the src BFM took, or none of its beats, `axi_write_src_bfm` ends the burst to the model with zero beats: `wdata` and `wstrb` 0, the burst's `wid`, and `wlast` on the last.
 
 `axi_write_testplan.md` requirement W7 and its "Reset probe" section cover these cases, run by `unittest/test_axi_write_reset_probe.py` and `unittest/test_axi_dst_bfm_reset_hold.py`.
 
@@ -344,7 +345,7 @@ Rules:
 - `maxTransferSize` counts beats. The channel sizes its burst buffer as `maxTransferSize` times the size of one `axiWriteDataSt`.
 - `fixed_size`: every burst has `maxTransferSize` beats. The manager fills `getSendDataPtr()` and calls `sendData(first)`.
 - `api_list_size`: bursts vary in length. The manager fills `getSendDataPtr()` and calls `sendData(first, beats)`. The subordinate calls `receiveData(first)`, then reads `getReceiveDataPtr()` and `getReceiveBeatCount()`.
-- A per-beat sender is a BFM or a model with `setCycleTransaction()`. When the sender is per beat and the receiver is transactional, the channel's `sendAddr()` queues each burst's count from `awlen + 1`. No model calls `push_burst()`.
+- A per-beat sender is a BFM or a model with `setCycleTransaction(PORTTYPE_OUT)`. When the sender is per beat and the receiver is transactional, the channel's `sendAddr()` queues each burst's count from `awlen + 1`. No model calls `push_burst()`.
 - `axi_write_dst_bfm` reads a burst from the channel when its first beat goes on the pins, then drives its beats. `wlast` on the pins is the model's.
 
 The multicycle bench lanes WF and WL in [the test plan's Multicycle lanes](axi_write_testplan.md#multicycle-lanes) run both modes in every topology.

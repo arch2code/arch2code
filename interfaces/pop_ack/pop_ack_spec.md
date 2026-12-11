@@ -246,9 +246,8 @@ Not applicable: [pop_ack_if.yaml](pop_ack_if.yaml) lists `multicycle_types: []`.
 
 ## Limits and known issues
 
-- `popReceive()` waits for one notification of its event and does not check again that a pop is pending (`pop_ack_channel.h`, `popReceive()`). With `setExternalEvent()` and an event shared by several ports, a notification from another port returns it with no pop. Call `popReceive()` only on a port whose `isActive()` is true.
 - No UVM agent gives a DUT source a same-cycle `ack`. The responder's answer comes from the sequence once the monitor has sampled the pop, so the earliest `ack` is the clock after the pop. See [SIMULATOR_INTEGRATION.md](../../specs/SIMULATOR_INTEGRATION.md) section 9.10, "The kinds of `A2C_DST` driver".
-- An HDL that drops `pop` inside the model's call is only logged, as `HDL dropped or changed a request between the edge the BFM took it and the edge it completed`, and the run passes. See O3 in the [test plan](pop_ack_testplan.md).
+- An HDL that drops `pop` inside the model's call is only logged, as `HDL dropped or changed a request between the edge the BFM took it and the edge it completed`, and the run passes. Under UVM the first such break fails the run as an `A2C_BFM_CONTRACT` `UVM_ERROR` (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See O3 in the [test plan](pop_ack_testplan.md).
 - The UVM `random` row does not run in `both`. The RTL relay pops ahead and the model relay does not, so paired mode raises `A2C_MODEL_THROTTLE`. See "Departures from the proposal" in the [test plan](pop_ack_testplan.md).
 - There are no `rt` or `rt_fire` UVM rows. See "Rows not built" in the [test plan](pop_ack_testplan.md).
 - PO2 and `g18_pair` run with `+no_rate`, so they check payloads and order but not clocks. See "Departures from the proposal" in the [test plan](pop_ack_testplan.md).

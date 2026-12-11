@@ -61,10 +61,11 @@ transfer                (no edge samples A)
 
 ## Declaring it in YAML
 
-`status` has one parameter, `data_t`, a `struct`. An `interfaces:` entry from [verif/bfmBench/yaml/status.yaml](../../verif/bfmBench/yaml/status.yaml):
+`status` has one parameter, `data_t`, a `struct`. An `interfaces:` entry from [verif/bfmBench/yaml/status.yaml](../../verif/bfmBench/yaml/status.yaml), with the comment that names its case added, as the options below require:
 
 ```yaml
 interfaces:
+    # Monitoring: the bench's receiver samples the level to test the status BFMs
     stPay37If:
         interfaceType: status
         desc: "Lane A, 37-bit value"

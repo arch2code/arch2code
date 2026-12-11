@@ -23,8 +23,9 @@ Each expects every beat to reach the other side once and in order, no
 transfer on an edge in reset, and no BFM contract report. In dstStalled the
 BFM keeps TVALID high in reset, which the probe checks. In dstCall no beat
 is on the pins when the reset asserts, so TVALID stays low on every edge in
-reset. The axi4_stream
-channel has no multicycle mode, so there is no burst scenario.
+reset. The probe's channels have no multiCycleMode, so there is no burst
+scenario, and the reset that ends an api_list_size packet in progress is
+untested.
 """
 
 import os

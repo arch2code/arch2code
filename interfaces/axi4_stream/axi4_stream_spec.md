@@ -40,7 +40,7 @@ flowchart LR
 5. On a multicycle channel one burst is one packet. `tlast` is high on the burst's last beat and on no other.
 6. No `tready` depends combinationally on another port's input, except a pass-through stage whose `tready` follows the downstream `tready` with no grant in the path. A `tready` may follow the same port's `tvalid` and payload.
 
-[`axi4_stream_testplan.md`](axi4_stream_testplan.md) requirements X1, X2 and X5 give the source of each rule, ARM IHI 0051. In the diagrams `xfer` marks each edge that transfers a beat.
+[`axi4_stream_testplan.md`](axi4_stream_testplan.md) requirements X1, X2 and X5 give the source of each rule: ARM IHI 0051 for X1 and X2, and `axi4_stream_if.yaml` and an owner ruling for X5. In the diagrams `xfer` marks each edge that transfers a beat.
 
 A single beat:
 
@@ -106,7 +106,7 @@ interfaces:
     interfaceType: axi4_stream
     desc: "AXI4 Stream Interface Type 1 (256 bits data)"
     multiCycleMode: api_list_size
-    maxTransferSize: 1024
+    maxTransferSize: AXIS_T1_FRAME_BEATS
     structures:
       - {structure: data_t1_t, structureType: tdata_t}
       - {structure: tid_t1_t, structureType: tid_t}
@@ -146,15 +146,16 @@ Source side, `axi4_stream_out`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `sendInfo(info)` | the sink's side takes it | One beat on a channel without `multiCycleMode`. One burst on `fixed_size`, from `getWritePtr()` |
-| `getWritePtr()`, `sendInfo(first, context)` | the sink's side takes the burst | `api_list_size`: `context` is the burst's beat count. `api_list_tracker`: `context` is the tag that holds the burst |
-| `setCycleTransaction(PORTTYPE_OUT)`, `sendInfoCycle(info)` | the beat is taken | Per-beat sends on a multicycle channel, from a BFM or a model written for one beat per call |
+| `getWritePtr()`, `sendInfo(first, context)` | the sink's side takes the burst | `api_list_size`: fill `getWritePtr()`, and `context` is the burst's beat count. `api_list_tracker`: `context` is the tag that holds the burst, and `getWritePtr()` stops the run |
+| `setCycleTransaction(PORTTYPE_OUT)`, `sendInfoCycle(info)` | the beat is taken. Facing a transactional receiver on a multicycle channel, a middle beat returns after one delta cycle and the last beat when the receiver takes the burst | Per-beat sends on a multicycle channel, from a BFM or a model written for one beat per call |
 
 Sink side, `axi4_stream_in`:
 
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `receiveInfo(info)` | a beat, or on a multicycle channel a burst, arrives | On a multicycle channel `info` is the burst's first beat, and the other beats are behind `getReadPtr()` |
-| `getReadPtr()`, `getReceiveBeatCount()` | | After `receiveInfo()` on a multicycle channel, the burst's beats and their count |
+| `getReadPtr()`, `getReceiveBeatCount()` | | After `receiveInfo()` on `fixed_size` or `api_list_size`, the burst's beats and their count. Both stop the run on `api_list_tracker`, where the beats are in the tag `get_context()` gives |
+| `get_context()` | | After `receiveInfo()` on `api_list_size`, the burst's beat count, and on `api_list_tracker`, its tag. On `fixed_size`, or on a channel without `multiCycleMode`, the call stops the run |
 | `push_context(context)` | does not block | `api_list_tracker`: the tag of a burst from a per-beat source such as `axi4_stream_src_bfm`, queued before the burst. On `api_list_size` no sink queues counts, because `tlast` ends each burst. On `fixed_size`, or on a channel without `multiCycleMode`, the call stops the run |
 | `setCycleTransaction(PORTTYPE_IN)`, `receiveInfoCycle(info)` | the next beat | Per-beat reads, by a BFM or a model written for one beat per call. On a multicycle channel the channel checks the writer's `tlast` on each beat and stops the run when it is not high on the last beat and low on the others |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | A beat is pending; [`systemc-synchronization`](../../rules/skills/systemc-synchronization.md) gives the pattern |
@@ -231,7 +232,9 @@ A source drives `tvalid` and the payload from a `rdy_vld` lane, from `axi4Stream
     assign out.tvalid = beat.vld;
     assign beat.rdy   = out.tready;
     ...
-        assign {out.tdest, out.tid, out.tlast, out.tkeep, out.tstrb, out.tdata} = beat.data;
+    assign out.tlast = tlast;
+    ...
+        assign {out.tdest, out.tid, payloadLast, out.tkeep, out.tstrb, out.tdata} = beat.data;
 ```
 
 A sink drives `tready`, from `axi4StreamRcvLane`:
@@ -240,7 +243,7 @@ A sink drives `tready`, from `axi4StreamRcvLane`:
     assign beat.vld  = in.tvalid;
     assign in.tready = beat.rdy;
     ...
-        assign beat.data = {in.tdest, in.tid, in.tlast, in.tkeep, in.tstrb, in.tdata};
+        assign beat.data = {in.tdest, in.tid, tlast, in.tkeep, in.tstrb, in.tdata};
 ```
 
 Rules:
@@ -253,7 +256,7 @@ Rules:
 ## Reset
 
 - In reset nothing transfers. `tvalid` is low, except a beat already on the pins when the reset asserts.
-- `axi4_stream_dst_bfm` puts a beat the model sends in reset on the pins one step after the first edge out of reset. A beat already on the pins when a reset asserts stays high until the HDL takes it.
+- `axi4_stream_dst_bfm` puts a beat the model sends in reset on the pins one step after the first edge out of reset. A beat already on the pins when a reset asserts stays high until the HDL takes it. This departs from AXI4-Stream (ARM IHI 0051), which has `tvalid` low in reset. The co-simulation wrapper asserts reset only at the start, so only `unittest/test_axi4_stream_reset_probe.py` shows it.
 - `axi4_stream_src_bfm` withdraws a beat it showed a polling model when reset asserts, so the model's next `receiveInfo()` takes the next beat.
 - The model and its channels keep their state across a mid-run reset.
 
@@ -302,7 +305,7 @@ The message names three ways to fix the model:
 
 ## Limits and known issues
 
-- `maxTransferSize` counts beats here, while `config/schema.yaml` describes it in bytes. The channel's multicycle constructor multiplies it by the size of one beat (`axi4_stream_channel.h`). The UVM agent has no `max_transfer_bytes`, so the value does not reach the UVM bench.
+- `maxTransferSize` counts beats here, as `config/schema.yaml` says. The channel's multicycle constructor multiplies it by the size of one beat (`axi4_stream_channel.h`). The UVM agent has no `max_transfer_bytes`, so the value does not reach the UVM bench.
 - `tdata_t` must be a whole number of bytes. A width that is not a multiple of 8 fails to compile (`static_assert` in `axi4_stream_channel.h`).
 - On `api_list_tracker` a model has to know whether a BFM faces it. A sink facing a BFM source allocates and queues each tag, and a source facing a BFM sink frees each tag after the BFM reads it. Queuing tags whatever the source is would leak them, because a model source allocates its own. `api_list_size` has no such limit, because `tlast` ends each burst. See "Multicycle lanes" in the [test plan](axi4_stream_testplan.md#multicycle-lanes) and `document/source/modules/ROOT/pages/trackersAndInterfaces.adoc`.
 - On `api_list_tracker`, `push_context()` queues at most 2,048 tags ahead of the bursts that use them, and stops the run past that (`common/systemc/multiCycleBase.h`, `push_context`).

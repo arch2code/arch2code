@@ -25,8 +25,8 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Functio
 | --- | --- | --- | --- | --- | --- |
 | G1, NA3 | Function | N1 | n events per lane, each on its checked clock, and none after the n-th | T0 to T5 | `g1`, `g1_same` |
 | G2, NA5 | Function | P2, P3 | One event per clock with a same-clock peer (PA8); one per 2 clocks against a registered RTL ack (PA9) | T1; T2 to T5 | `g1`, `g1_same` |
-| NA1, NA2, G3, G4, G13 | Function | N1 | Receiver, sender and relay patterns: every other clock, 16 clocks, random; and same-clock receiver patterns in T2 | as push_ack | `g3_stall_*`, `g3_stall_same_*`, `g4_gap_*`, `g13_relay_stall_*` |
-| G5, NA1 | Function | N1 | 10,000 events per lane, random gaps and stalls | T0 to T5 | `g5_long` |
+| NA1, NA2, G3, G4, G13 | Function | N1 | Receiver, sender and relay patterns: every other clock, 16 clocks, random; same-clock receiver patterns in T2; and a same-clock random stall and random gap in T4 | as push_ack | `g3_stall_*`, `g3_stall_same_*`, `g4_gap_*`, `g4_gap_same_rand`, `g13_relay_stall_*` |
+| G5, NA1 | Function | N1 | 10,000 events per lane, random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 events alone | T0 to T5 | `g5_long` |
 | G6 | Function | P6 | `--delay 10`, `--delay 7` and `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
 | G11 | Function | N2 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
 | G18 | Function | P1, N1 | Lanes B and C notified from one thread into a same-clock relay or receiver | T3, T5 | `g18_pair` |
@@ -60,7 +60,7 @@ Each control pins the count of each error ID, the total `UVM_ERROR`, no `UVM_FAT
 
 The notify_ack monitor reports no flow counts, so `a2c_rt_checker` cannot judge it and there is no `rt` row. The generated `rt_fire` test needs a checker, so it has no row either.
 
-Results: the Xcelium row file passes all 14 of this block's runs, three random seeds per `random` row and the `seed_repro` group included, in session `regr/regr_bfmBench_uvm_xcelium.atomlin.2026-08-12-101153.1747354` (147 of 147 runs in all). The control file passes all 9 of this block's controls on Xcelium, in `regr/ctl_bfmBench_uvm_xcelium_axr_nar.atomlin.2026-08-12-102532.1217781`, a targeted run of this block's and axiReadRelay's controls (25 of 25). The VCS row file lists this block but was not run in this round.
+Results: on Dec 8 the Xcelium row file passed all 14 of this block's runs, three random seeds per `random` row and the `seed_repro` group included (147 of 147 runs in all). The same day a targeted run of this block's and axiReadRelay's controls passed 25 of 25 on Xcelium, all 9 of this block's. The VCS row file lists this block but has not run it. To repeat these, run `make regr_uvm_xcelium`, and `../../../regrLauncher.py --build ctl_bfmBench_uvm_xcelium.json` for the controls, from `verif/bfmBench/rundir`.
 
 Rows not built:
 
@@ -80,7 +80,7 @@ As P7 of the push_ack plan states, an event already on the pins when a reset ass
 - G17 has no duplicate, corrupt or reorder row. Events carry no data, so those faults change nothing.
 - G18's ack that falls on a fresh request does not apply. A fresh notify can only raise a same-clock ack, never lower it. `g18_pair` still sends two lanes from one thread into a same-clock ack.
 - G14, G12 and S4 as in the push_ack plan.
-- Departs from verify-uvm: no UVM row runs in `both` because the bench's model relay acks its input only once its output's event has been acked, while the RTL relay acks from its own two-entry stage. In paired mode each `in<L>` master waits for the model lane, and `smoke` raises `A2C_MODEL_THROTTLE` on all three lanes at 65 ns (`rundir/regr/regr_bfmBench_uvm_xcelium.atomlin.2026-07-12-120159.2800868`, run_43). A model relay that acks as the RTL does would change the Verilator rows that run the model relay.
+- Departs from verify-uvm: no UVM row runs in `both` because the bench's model relay acks its input only once its output's event has been acked, while the RTL relay acks from its own two-entry stage. In paired mode each `in<L>` master waits for the model lane, and `smoke` raises `A2C_MODEL_THROTTLE` on all three lanes at 65 ns (on Xcelium, Dec 7). A model relay that acks as the RTL does would change the Verilator rows that run the model relay.
 
 ## Seeds, run time and limits
 

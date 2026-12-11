@@ -7,12 +7,12 @@ This plan lists what the `pop_ack` BFMs (`pop_ack_src_bfm`, `pop_ack_dst_bfm`) m
 | ID | Requirement | Source |
 | --- | --- | --- |
 | O1 | A pop transfers on each rising edge where `pop` and `ack` are high. The source holds `pop` until the transfer. `rdata` is valid while `ack` is high. | `rtl-interfaces` skill, section 4 |
-| O2 | `ack` is high only while `pop` is high, once per pop. A registered `ack` gives one transfer per 2 clocks and is the reference; an `ack` in the pop's first clock is legal and gives one per clock. A completer with nothing to give holds `ack` low. | `rtl-interfaces` skill, section 4; BFM testbench proposal, Timing contracts |
+| O2 | `ack` is high only while `pop` is high, once per pop. A registered `ack` gives one transfer per 2 clocks and is the reference; an `ack` in the pop's first clock is legal and gives one per clock. A completer with nothing to give holds `ack` low. | `rtl-interfaces` skill, section 4; `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | O3 | The src BFM takes each pop at the offer point of its first clock and acks with the model's answer, so a zero-time model gives one transfer per clock. It logs `HDL dropped or changed a request` when the HDL drops `pop` inside the model's call, and the run passes. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | O4 | The dst BFM completes the model's `pop()` with the `rdata` of the edge that takes the pop, at a sample point of that clock, against an RTL completer in either ack mode. It fails the run with `HDL lowered ready after the sample point` when `ack` falls after the sample point, and with `HDL changed read data after the sample point` when `rdata` changes there. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | O5 | No `ack` or `rdata` depends combinationally on another port's input (R13). | `rtl-interfaces` skill, section 5 |
 | O6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
-| O7 | In reset nothing transfers. `pop` is low, except that a pop already on the pins when a reset asserts stays high until the HDL takes it. A pop the model makes in reset reaches the pins after the first edge out of it. A reset abandons the pop the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next pop afresh. | BFM testbench proposal, rule R8; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+| O7 | In reset nothing transfers. `pop` is low, except that a pop already on the pins when a reset asserts stays high until the HDL takes it. A pop the model makes in reset reaches the pins after the first edge out of it. A reset abandons the pop the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next pop afresh. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
 
 ## How the bench checks them
 
@@ -41,12 +41,12 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
 | PO1 | Function | O1, O2 | Every pop once and in order, each answered with its own payload; receiver stalls every other clock, for 16 clocks and at random; sender gaps of the same three patterns | T0 to T5 | `g1`, `g1_same`, `g3_stall_*`, `g4_gap_*`, `g13_relay_stall_*`, `g5_long` |
-| PO1 | Oracle | O1 | The model receiver answers lane B's pop n/2 with payload n/2 + 1 (`+bad_answer`); the RTL receiver adds one to it (`+bad_corrupt`): the sender's answer check fires | T0, T1; T2 | `po1_answer`; `g17_corrupt` |
+| PO1 | Oracle | O1 | The model receiver answers lane B's pop n/2 with payload n/2 + 1 (`+bad_answer`); the RTL receiver flips bit 0 of it (`+bad_corrupt`): the sender's answer check fires | T0, T1; T2 | `po1_answer`; `g17_corrupt` |
 | PO2 | Function | O2 | An empty completer: the model receiver waits 0, 1 and 5 clocks in turn before it answers; the RTL receiver's stall patterns | T1, T3; T2 | `po2_empty`; `g3_stall_*` |
 | PO3 | Function | O3 | A zero-time model completer acks in the pop's first clock, one per clock, every clock checked | T1 | `g1`, `g4_gap_*` |
 | PO4 | Function | O1, O4 | The RTL receiver or relay asserts R3 and R8 on the dst BFM's pins | T2, T3, T5 | every function row |
 | PO5 | Misuse | O3, O4 | The RTL sender lowers lane B's pop inside the model's call (`+bad_drop`, `+sc_ack_wait`): one report, run passes. The receiver lowers ack after the sample point (`+bad_lower`), or flips its answer from the falling edge (`+bad_rdata`): one break, run fails | T1; T2 | `r3_drop`; `r4_lower`, `r4_lower_same`, `r6_rdata` |
-| PO6 | Function | O2 | Same-clock ack in the RTL receiver, and registered ack at one transfer per 2 clocks | T1, T2, T4; T2, T3, T5 | `g1_same`, `g3_stall_same_*`, `g4_gap_same_rand`; `g1` |
+| PO6 | Function | O2 | Same-clock ack in the RTL receiver or relay, and registered ack at one transfer per 2 clocks | `g1_same` in T2 to T5, `g3_stall_same_*` in T2 and T4, `g4_gap_same_rand` in T4; `g1` in T2, T3, T5 | `g1_same`, `g3_stall_same_*`, `g4_gap_same_rand`; `g1` |
 | G6 | Function | O6 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
 | G7 | Function, Oracle | O4 | The model sender's call returns at a Q6 return point; the lane B receiver acks in the first clock under a registered `+ack_mode` (`+bad_same`) | T2, T3, T5; T2 | every function row without `--delay` or `+no_rate`; `g7_early_return` |
 | G11 | Function | O3 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
@@ -86,7 +86,7 @@ Each control pins the count of each error ID, the total `UVM_ERROR`, no `UVM_FAT
 
 pop_ack has no real-time rule (`specs/SIMULATOR_INTEGRATION.md` section 9.6), so there is no `rt` row.
 
-Results: the Xcelium row file passes all 18 of this block's runs, three random seeds per `random` row and the `seed_repro` group included, in session `regr/regr_bfmBench_uvm_xcelium.atomlin.2026-08-12-101153.1747354` (147 of 147 runs in all). The control file passes all 13 of this block's controls on Xcelium, in `regr/ctl_bfmBench_uvm_xcelium.atomlin.2026-08-12-094029.2927183` (117 of 117 in all). The VCS row file lists this block but was not run in this round.
+Results: on Dec 8 the Xcelium row file passed all 18 of this block's runs, three random seeds per `random` row and the `seed_repro` group included (147 of 147 runs in all), and the control file passed 117 of 117 on Xcelium. The control file now holds 120 controls, 13 of them this block's. The VCS row file lists this block but has not run it. To repeat these, run `make regr_uvm_xcelium`, and `../../../regrLauncher.py --build ctl_bfmBench_uvm_xcelium.json` for the controls, from `verif/bfmBench/rundir`.
 
 Rows not built:
 
@@ -105,4 +105,4 @@ Rows not built:
 - `g18_pair` runs with `+no_rate`: the pair's model sender holds its pop until the answer, which the RTL relay's presence check in T3 calls late.
 - G17's skipped, duplicate, corrupt and reordered transfers are faults on the receiver's answer, since a pop carries no data. The model sender has no `+bad_skip`, and there is no `r3_change`.
 - PO5's R6 control runs in T2 as a misuse row, and in T4 as an oracle row on the RTL sender and relay.
-- Departs from verify-uvm: no `random` row in `both` because the RTL relay pops ahead, up to two answers, and the model relay pops its output once per pop it takes. Under the random answer delays each `in<L>` master then waits for the model lane, and the run raises `A2C_MODEL_THROTTLE` on all three lanes (first at 685 ns, `rundir/regr/regr_bfmBench_uvm_xcelium.atomlin.2026-07-12-115603.3653616`, run_22). `smoke`, `fail`, `sb_fault` and `model_mismatch` run in `both`.
+- Departs from verify-uvm: no `random` row in `both` because the RTL relay pops ahead, up to two answers, and the model relay pops its output once per pop it takes. Under the random answer delays each `in<L>` master then waits for the model lane, and the run raises `A2C_MODEL_THROTTLE` on all three lanes (first at 685 ns, on Xcelium, Dec 7). `smoke`, `fail`, `sb_fault` and `model_mismatch` run in `both`.

@@ -46,7 +46,7 @@ flowchart LR
 5. An ERROR takes two cycles. In the first `hresp` is high and `hreadyout` low. In the second both are high. The manager may cancel the next transfer by driving IDLE in the second cycle.
 6. A burst starts with NONSEQ. Its other beats are SEQ with the same control. BUSY may come between beats of any burst except SINGLE. No burst crosses a 1 KB boundary.
 7. `hsize` is no wider than the bus, and `haddr` is aligned to it.
-8. `hmastlock` holds through a locked sequence. One IDLE with `hmastlock` low follows a locked sequence before the next one starts.
+8. `hmastlock` holds through a locked sequence. IHI 0033 recommends an IDLE after a locked sequence. The a2c rule is stricter: `ahb_dst_bfm` always drives one IDLE with `hmastlock` low between two locked sequences, and the bench's RTL manager does the same.
 
 `ahb_testplan.md` requirements H1 to H5 give the source of each rule, ARM IHI 0033. In the diagrams below `addr` marks the edge that takes an address phase and `data` the edge that ends a data phase. `hready` follows `hreadyout`.
 
@@ -247,7 +247,7 @@ The BFMs time each transfer this way:
 
 - `ahb_dst_bfm` completes `sendAddr()` and reads `hrdata` and `hresp` at the last sample point, one time-resolution step before the falling edge, of the clock whose closing edge takes the address phase or ends the data phase with `hreadyout` high. This is later than the first sample point the other dst BFMs use. By the owner's timing ruling the ahb BFMs stay at the last sample point ([test plan, Departures from the proposal](ahb_testplan.md#departures-from-the-proposal), G18).
 - Behind `ahb_dst_bfm` the manager must have called `receiveResp()` by the end of the time step of the sample point that ended the data phase. While it has a `sendAddr()` the HDL has not taken, the deadline moves to the end of the time step in which the HDL takes it. A manager whose response thread is always waiting meets this. One that collects responses later fails the run with `SystemC was not waiting for a response when the HDL ended the data phase`.
-- `ahb_src_bfm` hands a read to the model at the edge that takes its address phase, and a write at the last sample point of its first data-phase clock, with `hwdata` read there. `hreadyout` falls one step after the edge unless the model has answered, so a model that answers in zero time gives zero wait states.
+- `ahb_src_bfm` hands a read to the model at the edge that takes its address phase, and a write at the last sample point of its first data-phase clock, with `hwdata` read there. For a read `hreadyout` falls one step after the edge unless the model has answered by then. For a write it falls one step after the edge and rises as the model answers at the last sample point. Either way a model that answers in zero time gives zero wait states.
 
 [SYSTEMC_API_USER_REFERENCE section 4.14](../../SYSTEMC_API_USER_REFERENCE.md) and [SIMULATOR_INTEGRATION section 9.11](../../specs/SIMULATOR_INTEGRATION.md) give the full pin behaviour.
 
@@ -255,7 +255,7 @@ The BFMs time each transfer this way:
 
 Modports: `ahb_if.src` on the manager, `ahb_if.dst` on the subordinate. No SV package ships the `AHBTRANS_*` and `AHBBURST_*` names. Compare `htrans[1]` for NONSEQ or SEQ, or restate the encodings in project YAML ([`rtl-interfaces`](../../rules/skills/rtl-interfaces.md) section 11).
 
-A subordinate, trimmed from `ahbRcvLane` in `verif/bfmBench/rtl/ahbLanes.sv`. `dpVld`, `dpErr` and `errPhase` are flops that track the data phase, and `allowedNow` is the stall pattern:
+A subordinate, trimmed from `ahbRcvLane` in `verif/bfmBench/rtl/ahbLanes.sv`. `dpVld` and `errPhase` are flops that track the data phase, `dpErr` is the top bit of the data phase's flopped address, which marks the ERROR range, and `allowedNow` is the stall pattern:
 
 ```systemverilog
 always_comb begin
@@ -287,7 +287,7 @@ Rules:
 - The manager holds the pending address phase, `hsel` included, and a write's `hwdata` through every wait state. During the second ERROR cycle it may change the pending phase to IDLE or drop `hsel`, which cancels the transfer.
 - `hreadyout`, `hrdata` and `hresp` do not change between the falling edge and the next rising edge. Behind `ahb_dst_bfm` a change after the last sample point fails the run.
 - `hreadyout`, `hrdata` and `hresp` must not depend combinationally on any input of another port.
-- Bursts, sizes and alignment follow protocol rules 6 and 7. Neither BFM checks them, so only RTL assertions or the UVM monitor see a break.
+- Bursts, sizes and alignment follow protocol rules 6 and 7. `ahb_src_bfm` checks none of them, so only RTL assertions or the UVM monitor see an RTL manager's break. `ahb_dst_bfm` stops the run with `ahb SEQ with no burst in progress` on a model manager's SEQ past a fixed-length burst's last beat or across 1 KB, and checks neither `hsize` nor alignment.
 
 ## Reset
 
@@ -313,7 +313,7 @@ Not applicable: `ahb_if.yaml` lists no `multicycle_types`. An AHB burst is a seq
 
 - A model manager cannot tell the ERROR `ahb_dst_bfm` gives an abandoned call from an ERROR the subordinate gave. [SYSTEMC_API_USER_REFERENCE section 4.14](../../SYSTEMC_API_USER_REFERENCE.md) and [test plan, BFM changes](ahb_testplan.md#bfm-changes).
 - `ahb_dst_bfm` reads the response at the last sample point. A transfer with `hreadyout` high there is told OKAY when reset asserts after that point, even though a subordinate with a synchronous reset drops it on the reset edge. `unittest/test_bfm_handover.py` marks this `SAMPLE_RESET` case as an expected failure. [Test plan, BFM changes](ahb_testplan.md#bfm-changes).
-- Neither BFM checks burst length, 1 KB crossings, `hsize` or alignment. `ahb_dst_bfm` ends an INCR at 1 KB and asserts `ahb SEQ with no burst in progress` on the SEQ after it, so a model manager cannot put a SEQ across 1 KB on the pins. [Test plan, Departures from the proposal](ahb_testplan.md#departures-from-the-proposal).
+- `ahb_src_bfm` checks none of burst length, 1 KB crossings, `hsize` or alignment, and `ahb_dst_bfm` checks neither `hsize` nor alignment. `ahb_dst_bfm` asserts `ahb SEQ with no burst in progress` on a SEQ past a fixed-length burst's last beat. It ends an INCR at 1 KB and asserts the same on the SEQ after it, so a model manager cannot put a SEQ across 1 KB on the pins. [Test plan, Departures from the proposal](ahb_testplan.md#departures-from-the-proposal).
 - `reqReceive()` stops the run on a transfer narrower than the data word, while the generated RTL handler drops a sub-word write and serves a sub-word read as a word. A firmware test with byte accesses therefore runs against the RTL only ([SYSTEMC_API_USER_REFERENCE section 4.14](../../SYSTEMC_API_USER_REFERENCE.md)).
 - The UVM agent has no `ahb_reg_adapter`, so `make db` rejects a `hasUvm` block whose register model's bus is an `ahb` port (`pysrc/processYaml.py`, the `_reg_adapter` check).
 - The UVM slave serves whole bytes only and stops in `build_phase` with `A2C_CFG` for a `data_t` that is not a whole number of bytes.

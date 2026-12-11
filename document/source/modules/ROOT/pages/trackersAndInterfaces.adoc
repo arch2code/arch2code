@@ -126,8 +126,9 @@ know already as a function of the design to sender and reciever.
 Transactional data transfer are handled via 'backdoor' buffers. Where the interace is based around trackers the 
 data resides in a tracker specific buffer. The advantage of this mode of operation is that it may allow the passing of 
 data through multiple interfaces without need to perform a memcpy. If there is no tracker associated with the interface, 
-a memcpy will be required either side of the interface. However in both cases the interface provides the same API to the memory. 
-`getWritePtr()` in the source and `getReadPtr()` in the destination give access to the data being transferred.
+a memcpy will be required either side of the interface. Without a tracker, `getWritePtr()` in the source and `getReadPtr()`
+in the destination give access to the data being transferred. On a tracker interface both calls stop the run, and each end
+reaches the data through the tag in the tracker's buffer.
 
 === Fixed Size Mode (`fixed_size`)
 
@@ -151,9 +152,9 @@ For use case where tracker context is not included in the interface, it may be n
 In the write direction, the API allows to provide that context directly in the API call `write([data], [tracker_context])`. 
 In the read direction, it is a bit more complicated as the API call may not be made at the time of the sender initiating a transaction. 
 To this end the `push_context([tracker_context])` API call is provided to allow queuing of contexts for the interface prior 
-to the sender initiating a transaction. It should be noted that implementations in transactional model of both sender (source) 
-and responder (destination) should provide the information in their respective methods as either side may be replaced with a 
-non-transactional implementation
+to the sender initiating a transaction. A model reader queues tags only when its writer is a BFM, and a model writer frees
+each tag only when its reader is a BFM, because a model writer allocates its own tags and queued tags would leak. A model on a
+tracker lane therefore has to know whether a BFM faces it.
 
 === Variable Size based on size information via API (`api_list_size`)
 
@@ -161,9 +162,8 @@ For use case where size context is not included in the interface, it may be nece
 In the write direction, the API allows to provide that context directly in the API call `write([data], [transfer_size])`. 
 In the read direction, it is a bit more complicated as the API call may not be made at the time of the sender initiating 
 a transaction. To this end the `push_context([transfer_size])` API call is provided to allow priming of the interface prior 
-to the sender initiating a transaction. It should be noted that both implementation in transactional model of both sender 
-(source) and responder (destination) should provide the information in there respective methods as either side may be 
-replaced with a non-transactional implementation
+to the sender initiating a transaction. On `rdy_vld` a model reader may queue sizes whatever its writer is, because the
+channel ignores the queue when the writer is a model. On `axi4_stream` TLAST ends each burst, so the reader queues no sizes.
 
 == Transactional vs Non-transactional API
 
@@ -173,7 +173,9 @@ The internals of the interface take care of the backdoor buffering transformatio
 
 On `rdy_vld`, the reader learns the size of the burst `read()` last returned from `getReadBufferSize()`, in bytes. This works
 on `fixed_size` and `api_list_size`. On `api_list_tracker` the tracker holds the length of each tag. On `axi4_stream`,
-`axi_read` and `axi_write`, `getReceiveBeatCount()` gives the beats of the burst last received.
+`axi_read` and `axi_write`, `getReceiveBeatCount()` gives the beats of the burst last received. On `axi4_stream`
+`api_list_tracker`, `getReceiveBeatCount()`, `getReadPtr()` and `getWritePtr()` stop the run. The receiver reads the tag from
+`get_context()`, and the sender names it in `sendInfo(first, tag)`.
 
 A channel keeps its burst buffer while at least one end is transactional. Each end that moves beats one at a time declares
 it with `setCycleTransaction()`, and a BFM declares its own end. When both ends are cycle-based the channel has no burst

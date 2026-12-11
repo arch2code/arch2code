@@ -443,7 +443,7 @@ Simple streaming protocol with ready/valid handshaking. Most commonly used for d
 #### Source Side (Writing Data)
 
 **API:**
-- `myPort->write(data)` - Blocking write. It returns when the reader takes the value. When the reader is RTL behind a BFM, that is the clock edge where the RTL takes the beat.
+- `myPort->write(data)` - Blocking write. It returns when the reader takes the value. When the reader is RTL behind a dst BFM, it returns in the clock whose closing edge transfers the beat, at the first sample point where the BFM reads `rdy` high, or at the rising edge when `rdy` was low at both sample points. "BFM Side" below gives the sample points.
 - `myPort->writeClocked(data)` - Multi-cycle burst write (one beat per call). Against RTL, the call that ends a burst returns when the BFM starts the burst, before the RTL takes its first beat.
 - `myPort->write(data, size)` - Transactional write with size/tag
 - `myPort->getWritePtr()` - Get buffer pointer for multi-cycle writes
@@ -512,7 +512,7 @@ The rdy_vld, axi4_stream and AXI BFMs use these calls to move beats between the 
 
 These BFMs, and the `_ack`, `apb` and memory dst BFMs, drive a model call only while the clock is high. A call that reaches the BFM while the clock is high goes on the pins at once, unless it comes in the timestep of the rising edge after the clock rose: then it goes on them one step later, so no HDL edge process in that timestep can see it, and it costs no clock. A call made while the clock is low, including one in the timestep of a rising edge before the clock has changed, goes on them one step after the next rising edge, so the RTL takes it at the edge after that. A call made after the last sample point, one time-resolution step before the falling edge, therefore costs a clock. A src BFM hands the model what the RTL drove at the offer point, halfway through the clock's high phase: a beat for `peek()` or `isActive()`, or a request on an `_ack` port. A `memory_dst_bfm` read completes at the offer point of the clock after its access edge, where the read data has settled. A dst BFM completes the model's call in the clock whose closing edge transfers the beat, at the first sample point where it reads ready high. The first sample point is one time-resolution step after the BFM drove the call's pins, or the offer point if that is later. If ready is low there, the BFM reads it again at the last sample point. The BFM never reads a ready in the timestep in which it drove the call's pins, because a ready that follows those pins settles some deltas later. If ready is low at both, or the BFM drove the call at the last sample point, the BFM reads ready at the next rising edge. If it is high there, the call returns at that edge. If not, the BFM reads it again at the next clock's sample points. So when the RTL's ready is already high at each send, a model that reads one port and writes another in one thread moves a beat per clock, as does one that peeks, writes and then reads, takes a push, writes and then acks, or writes to two ports between two input calls. Each send in such a chain returns one time-resolution step after it goes on the pins, so the chain keeps pace while it ends before the last sample point. The clock's high phase must be at least four time-resolution steps, or the run fails with an assertion. A src BFM sets ready one step after a rising edge, and raises it when a `read()` starts, up to the last sample point. The one exception is a send that blocked across an edge, as under `--delay`: the src BFM sets ready one step after that send returns, in either clock phase. `specs/SIMULATOR_INTEGRATION.md` section 9.11 has the full contract.
 
-The `ahb`, `status`, `raw` and `external_reg` BFMs, and the read data of `memory_src_bfm`, use a clock prediction instead. Any pin these drive from a model call made in the timestep of a clock edge reaches the RTL at the next edge, on every simulator, on a clock with a steady period from its fourth change. Before it drives the pins, the BFM checks whether its clock is due to change in this timestep and has not changed yet. If so, it waits for the change and drives the pins in the delta where the RTL samples the edge, so they change after it. Verilator would otherwise see the pins at that edge, while Xcelium and VCS sample the edge before a SystemC write reaches the HDL. The BFM predicts the next change from the times of the clock's last three changes. So the rule holds for any clock with a steady period, whether it changes in the first delta of its timestep, as `sc_clock` and the wrapper's free-running clock do, or a delta or more later, as the gated lockstep clock does. The gated lockstep clock is steady only between gating changes. When lockstep gating starts after the clock has free-run, its first gated change comes one lockstep step early, and when the sync link is lost the clock free-runs from that moment. Within the first three clock changes after such a step, the BFM mispredicts twice: a call in an edge's timestep can reach the RTL at that edge, or a pin can be held to the next clock change. Reset is released when gating starts, so the first calls out of reset can fall in this window. A model stays out of it by making its first pin-driving call no earlier than two full clocks after reset release. After link loss the partner is gone, so only the local run is affected.
+The `ahb`, `status`, `raw` and `external_reg` BFMs, and the read data of `memory_src_bfm`, use a clock prediction instead. Any pin these drive from a model call made in the timestep of a clock edge reaches the RTL at the next edge, on every simulator, on a clock with a steady period from its fourth change. Before it drives the pins, the BFM checks whether its clock is due to change in this timestep and has not changed yet. If so, it waits for the change. After a rising edge it then waits one time-resolution step and drives the pins there, so they change after the edge. Verilator would otherwise see the pins at that edge, while Xcelium and VCS sample the edge before a SystemC write reaches the HDL. The BFM predicts the next change from the times of the clock's last three changes. So the rule holds for any clock with a steady period, whether it changes in the first delta of its timestep, as `sc_clock` and the wrapper's free-running clock do, or a delta or more later, as the gated lockstep clock does. The gated lockstep clock is steady only between gating changes. When lockstep gating starts after the clock has free-run, its first gated change comes one lockstep step early, and when the sync link is lost the clock free-runs from that moment. Within the first three clock changes after such a step, the BFM mispredicts twice: a call in an edge's timestep can reach the RTL at that edge, or a pin can be held to the next clock change. Reset is released when gating starts, so the first calls out of reset can fall in this window. A model stays out of it by making its first pin-driving call no earlier than two full clocks after reset release. After link loss the partner is gone, so only the local run is affected.
 
 A BFM's clock must come from the wrapper. A clock the DUT produces reaches the BFM only after the Verilated model has evaluated the edge, so the BFM would read the RTL's outputs from after that edge.
 
@@ -909,7 +909,7 @@ void consumer::sampleExternalBoundary(void)
 
 ### 4.10 axi_read_channel - AXI read
 
-AXI read with an address channel (`axiReadAddressSt`: `arid`, `araddr`, `arlen`, `arsize`, `arburst`) and a read data channel (`axiReadRespSt`: `rid`, `rdata`, `rresp`, `rlast`). Responses are matched to requests by ID. The burst buffer calls (`push_burst`, `getReadPtr`, `getWritePtr`, `sendData(first, beats)`) and the per-beat calls need the interface's YAML entry to set `multiCycleMode` and `maxTransferSize`.
+AXI read with an address channel (`axiReadAddressSt`: `arid`, `araddr`, `arlen`, `arsize`, `arburst`) and a read data channel (`axiReadRespSt`: `rid`, `rdata`, `rresp`, `rlast`). Responses are matched to requests by ID. The burst buffer calls (`push_burst`, `getReadPtr`, `getWritePtr`, `sendData(first, beats)`) need the interface's YAML entry to set `multiCycleMode` and `maxTransferSize`. The per-beat calls work with or without it. On a channel without `multiCycleMode`, `sendData()` and `receiveData()` move one beat each and the channel counts it as a whole burst, which works model to model. Facing a BFM on such a channel the BFM's `setCycleTransaction()` puts both sides on the per-beat calls: `sendData()` and `receiveData()` stop the run, and the model uses `sendDataCycle()` and `receiveDataCycle()` with no `setCycleTransaction()` of its own.
 
 #### Source side (manager)
 
@@ -919,7 +919,7 @@ AXI read with an address channel (`axiReadAddressSt`: `arid`, `araddr`, `arlen`,
 - `myPort->push_burst(beats)` - Not needed. When the subordinate sends beats one at a time, a BFM or `sendDataCycle`, the channel queues `arlen + 1` on each R burst's first beat and `push_burst` queues nothing; R bursts of different IDs may then return in any order but must not interleave. Kept for models written before
 - `myPort->getReadPtr()` - After `receiveData`, a pointer to the received burst buffer
 - `myPort->getReceiveBeatCount()` - After `receiveData`, the beat count of the received burst
-- `myPort->receiveDataCycle(resp)` - Receive one beat. Needs the interface's `multiCycleMode` and `setCycleTransaction(PORTTYPE_OUT)` on this port
+- `myPort->receiveDataCycle(resp)` - Receive one beat. Needs `setCycleTransaction(PORTTYPE_OUT)` on this port, or a BFM on the other side of a channel without `multiCycleMode`
 
 ```cpp
 axiReadAddressSt<axiAddrSt> addr;
@@ -940,7 +940,7 @@ auto *buff = reinterpret_cast<axiReadRespSt<axiDataSt> *>(axiRd0->getReadPtr());
 - `myPort->sendData(resp)` - Send one response
 - `myPort->sendData(first, beats)` - Send `beats` responses from the buffer that `getWritePtr()` returns. `first` is its first element
 - `myPort->getWritePtr()` - The send buffer, to fill before `sendData(first, beats)`
-- `myPort->sendDataCycle(resp)` - Send one beat. Needs `multiCycleMode` and `setCycleTransaction(PORTTYPE_IN)` on this port
+- `myPort->sendDataCycle(resp)` - Send one beat. Needs `setCycleTransaction(PORTTYPE_IN)` on this port, or a BFM on the other side of a channel without `multiCycleMode`
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether a read request is pending on the address channel
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` to the address channel
 
@@ -959,7 +959,7 @@ axiRd0->sendData(*resp, beats);
 
 ### 4.11 axi_write_channel - AXI write
 
-AXI write with an address channel (`axiWriteAddressSt`: `awid`, `awaddr`, `awlen`, `awsize`, `awburst`), a write data channel (`axiWriteDataSt`: `wid`, `wdata`, `wstrb`, `wlast`) and a response channel (`axiWriteRespSt`: `bid`, `bresp`). As for `axi_read`, the burst buffer calls and the per-beat calls need `multiCycleMode` and `maxTransferSize` on the interface.
+AXI write with an address channel (`axiWriteAddressSt`: `awid`, `awaddr`, `awlen`, `awsize`, `awburst`), a write data channel (`axiWriteDataSt`: `wid`, `wdata`, `wstrb`, `wlast`) and a response channel (`axiWriteRespSt`: `bid`, `bresp`). As for `axi_read`, the burst buffer calls need `multiCycleMode` and `maxTransferSize` on the interface, and the per-beat calls work with or without it. On a channel without `multiCycleMode` the channel counts each `sendData()` as one whole burst, so a manager sends a multi-beat burst with `sendDataCycle()`, to a model or a BFM. `receiveData()` takes one beat per call there, from a model or a BFM.
 
 #### Source side (manager)
 
@@ -969,7 +969,7 @@ AXI write with an address channel (`axiWriteAddressSt`: `awid`, `awaddr`, `awlen
 - `myPort->sendData(first, beats)` - Send `beats` data beats from the buffer that `getSendDataPtr()` returns. `first` is its first element
 - `myPort->getSendDataPtr()` - The send buffer, to fill before `sendData(first, beats)`
 - `myPort->receiveResp(resp)` - Blocking read of the write response
-- `myPort->sendDataCycle(data)` - Send one beat. Needs `multiCycleMode` and `setCycleTransaction(PORTTYPE_OUT)` on this port
+- `myPort->sendDataCycle(data)` - Send one beat. Call `setCycleTransaction(PORTTYPE_OUT)` on this port first
 
 ```cpp
 axiWr0->sendAddr(addr);
@@ -992,7 +992,7 @@ axiWr0->receiveResp(resp);   // often in a separate thread
 - `myPort->receiveData(data)` - Blocking read of the data
 - `myPort->getReceiveDataPtr()` / `myPort->getReceiveBeatCount()` - After `receiveData`, the received burst buffer and its beat count
 - `myPort->sendResp(resp)` - Send the write response
-- `myPort->receiveDataCycle(data)` - Receive one beat. Needs `multiCycleMode` and `setCycleTransaction(PORTTYPE_IN)` on this port
+- `myPort->receiveDataCycle(data)` - Receive one beat. Call `setCycleTransaction(PORTTYPE_IN)` on this port first
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether a write request is pending on the address channel
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` to the address channel
 
@@ -1022,17 +1022,17 @@ Earlier releases ignored `multiCycleMode` on axi4_stream, so every `sendInfo()` 
 **API:**
 - `myPort->sendInfo(info)` - Blocking send of one transfer, or on `fixed_size` of one packet of `maxTransferSize` beats from the buffer that `getWritePtr()` returns. On `fixed_size` and `api_list_size` the run stops if `getWritePtr()` was not called since the previous packet, and on `api_list_tracker` it always stops
 - `myPort->sendInfo(first, context)` - On `api_list_size`, send a packet of `context` beats from the `getWritePtr()` buffer; on `api_list_tracker`, send the packet in tracker tag `context`. `first` is its first beat. On `api_list_size` the run stops if `getWritePtr()` was not called since the previous packet
-- `myPort->getWritePtr()` - The send buffer, to fill before a packet send
+- `myPort->getWritePtr()` - The send buffer, to fill before a packet send on `fixed_size` or `api_list_size`. The run stops if it is called on `api_list_tracker`, where the packet is in the tag's tracker buffer
 - `myPort->sendInfoCycle(info)` - Send one beat of a packet. BFMs use it, and so does a model written for one beat per call, after `setCycleTransaction(PORTTYPE_OUT)`
 
 #### Sink side
 
 **API:**
 - `myPort->receiveInfo(info)` - Blocking receive of one transfer, or of one packet whose first beat is `info`. On a multicycle channel the run stops if the previous packet had more than one beat and the receiver has never called `getReadPtr()`, `getReceiveBeatCount()`, `get_context()` or `push_context()`
-- `myPort->getReadPtr()` - After `receiveInfo` of a packet, the received beats
-- `myPort->getReceiveBeatCount()` - After `receiveInfo` of a packet, its beat count
+- `myPort->getReadPtr()` - After `receiveInfo` of a packet, the received beats. The run stops if it is called on `api_list_tracker`, where the beats are in the tag `get_context()` gives
+- `myPort->getReceiveBeatCount()` - After `receiveInfo` of a packet, its beat count. The run stops if it is called on `api_list_tracker`
 - `myPort->push_context(context)` - On `api_list_tracker`, before the packet arrives from a BFM sender, queue its tag. Not needed on `api_list_size`, where `tlast` ends each packet. The run stops if it is called on `fixed_size` or on a channel without `multiCycleMode`
-- `myPort->get_context()` - After `receiveInfo` of a packet, its beat count, or on `api_list_tracker` its tag
+- `myPort->get_context()` - After `receiveInfo` of a packet, on `api_list_size` its beat count and on `api_list_tracker` its tag. The run stops if it is called on `fixed_size` or on a channel without `multiCycleMode`
 - `myPort->receiveInfoCycle(info)` - Receive one beat of a packet. BFMs use it, and so does a model written for one beat per call, after `setCycleTransaction(PORTTYPE_IN)`. The run stops if the writer set `tlast` anywhere but on the packet's last beat
 - `myPort->isActive()` / `myPort->isNotActive()` - Whether a transfer is pending
 - `myPort->setExternalEvent(event)` - Bind an external `sc_event*` for multi-interface arbitration

@@ -31,7 +31,7 @@ This plan lists what the `raw` BFMs (`raw_src_bfm`, `raw_dst_bfm`) must do and t
 
 ## Test list
 
-Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
+Function rows run on seeds 1, 2 and 3, except `rw1_keeps_up` and `rw2_late`, which run once on seed 1; misuse and oracle rows run on seed 1.
 
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |

@@ -175,7 +175,7 @@ assign axiRd.araddr  = targetAddr;
 AHB-Lite between one manager (`.src`) and one subordinate (`.dst`). It is an address bus, so it can feed a generated `apbDecode` router and be a block's register bus (`design-register-decode` section 12).
 *   The subordinate drives `hreadyout`. `hready` is the bus's ready, which the subordinate samples. With one manager and one subordinate the manager drives `hready` from `hreadyout`.
 *   An address phase starts a transfer at a clock edge where `hsel`, `hready` and `htrans[1]` are high. `htrans[1]` is high for NONSEQ and SEQ.
-*   The subordinate holds `hreadyout` low for wait states and drives `hrdata` and `hresp` in the cycle it raises `hreadyout`. The manager holds the next address phase and `hwdata` while `hready` is low.
+*   The subordinate holds `hreadyout` low for wait states and drives `hrdata` in the cycle it raises `hreadyout`. `hresp` is OKAY in wait states. For an ERROR it is high in both ERROR cycles, from the first, where `hreadyout` is still low. The manager holds the next address phase and `hwdata` while `hready` is low.
 *   `hresp` is one bit, high for ERROR. An ERROR response takes two cycles, the first with `hreadyout` low.
 *   No SV package ships the `AHBTRANS_*` and `AHBBURST_*` names. To compare `htrans` or `hburst` by name, a project restates them in its own YAML types, for example an `ahbStd.yaml` with the same names and encodings.
 

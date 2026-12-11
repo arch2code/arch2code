@@ -194,21 +194,21 @@ Manager side, `axi_read_out`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `sendAddr(addr)` | the subordinate takes the AR beat | Takes an optional log string |
-| `receiveData(r)` | the next R arrives | On a channel without `multiCycleMode` one call is one beat, and the channel treats it as a whole burst. On a multicycle channel one call is one burst, and `r` is its first beat |
+| `receiveData(r)` | the next R arrives | On a channel without `multiCycleMode` one call is one beat, and the channel treats it as a whole burst. That works model to model. Facing a BFM on such a channel the call stops the run, so use `receiveDataCycle()`. On a multicycle channel one call is one burst, and `r` is its first beat |
 | `getReadPtr()` | | After `receiveData()` on a multicycle channel, the burst's beats |
 | `getReceiveBeatCount()` | | After `receiveData()` on a multicycle channel, the beats in the burst |
 | `push_burst(beats)` | does not block | A model never needs it: the channel queues each burst's count where it needs one ([Multicycle transfers](#multicycle-transfers)). Kept for models written before |
-| `setCycleTransaction(PORTTYPE_OUT)`, `receiveDataCycle(r)` | the next R beat | Per-beat reads. The channel checks each beat's `rlast` against `arlen` and stops the run with `last set incorrectly` |
+| `setCycleTransaction(PORTTYPE_OUT)`, `receiveDataCycle(r)` | the next R beat | Per-beat reads, with or without `multiCycleMode`. On a channel without `multiCycleMode` a BFM on the other side declares both sides per beat, so the model needs no `setCycleTransaction()` there. The channel checks each beat's `rlast` against `arlen` and stops the run with `last set incorrectly` |
 
 Subordinate side, `axi_read_in`:
 
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `receiveAddr(addr)` | an AR is pending | |
-| `sendData(r)` | the manager's side takes it | One beat on a channel without `multiCycleMode`. One burst of the fixed size on `fixed_size` |
+| `sendData(r)` | the manager's side takes it | One beat on a channel without `multiCycleMode`, model to model. Facing a BFM on such a channel the call stops the run, so use `sendDataCycle()`. One burst of the fixed size on `fixed_size` |
 | `getWritePtr()`, `sendData(first, beats)` | the manager's side takes the burst | `api_list_size`: fill `beats` beats in the buffer, then send. `first` is the buffer's first element |
 | `getSendBufferCapacity()` | | Beats the burst buffer holds |
-| `setCycleTransaction(PORTTYPE_IN)`, `sendDataCycle(r)` | the beat is taken | Per-beat sends |
+| `setCycleTransaction(PORTTYPE_IN)`, `sendDataCycle(r)` | the beat is taken | Per-beat sends, with or without `multiCycleMode`. On a channel without `multiCycleMode` a BFM on the other side declares both sides per beat, so the model needs no `setCycleTransaction()` there |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | Reflect the AR sub-channel |
 
 Set `rid` and `rlast` on every beat a subordinate sends. A channel without `multiCycleMode` counts each `sendData()` or `receiveData()` as one whole burst, so a multi-beat burst on such a channel uses the per-beat calls at both ends, as `verif/bfmBench/model/axiLanes.h` does.
@@ -331,7 +331,7 @@ Rules:
 - Nothing transfers on an edge in reset. `arvalid` and `rvalid` are low from the second edge in reset.
 - `axi_read_src_bfm` takes each R beat the model sends in reset at once and drives none of them. A beat waiting on its pins when reset asserts is dropped. At the first edge in reset `rvalid` may still be high, as a synchronous-reset subordinate's is.
 - `axi_read_dst_bfm` puts a model AR made in reset on the pins one step after the first edge out of reset. An AR already on the pins when a later reset asserts stays there until the HDL takes it ([test plan, Departures from the proposal](axi_read_testplan.md#departures-from-the-proposal)).
-- `axi_read_src_bfm` drops the R beats of a burst in flight at reset. `axi_read_dst_bfm` keeps no burst state, so beats the RTL sends after the reset reach the model in order.
+- `axi_read_src_bfm` drops only the R beats of a burst in flight that the model sends while reset is low, or that are on the pins when reset asserts. Beats of that burst sent after the reset releases go on the pins. `axi_read_dst_bfm` keeps no burst state, so beats the RTL sends after the reset reach the model in order.
 
 `axi_read_testplan.md` requirement A7 and its "Reset probe" section cover these cases, run by `unittest/test_axi_read_reset_probe.py` and `unittest/test_axi_dst_bfm_reset_hold.py`.
 

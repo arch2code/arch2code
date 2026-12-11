@@ -7,17 +7,17 @@ This plan lists what the `push_ack` BFMs (`push_ack_src_bfm`, `push_ack_dst_bfm`
 | ID | Requirement | Source |
 | --- | --- | --- |
 | P1 | A request transfers on each rising edge where `push` and `ack` are high. The source raises `push` without waiting for `ack` and holds `push` and `data` until the transfer. `push` still high in the next clock is a new request. | `rtl-interfaces` skill, section 4 |
-| P2 | `ack` is high only while `push` is high, once per request. A registered `ack` gives one transfer per 2 clocks and is the reference; an `ack` in the request's first clock is legal and gives one per clock. | `rtl-interfaces` skill, section 4; BFM testbench proposal, Timing contracts and rule R5 |
+| P2 | `ack` is high only while `push` is high, once per request. A registered `ack` gives one transfer per 2 clocks and is the reference; an `ack` in the request's first clock is legal and gives one per clock. | `rtl-interfaces` skill, section 4; rule R5, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | P3 | The src BFM takes each request at the offer point of its first clock, so a zero-time model acks it in that clock: one transfer per clock. It logs `HDL dropped or changed a request` when the HDL drops or changes a request inside the model's call, and the run passes. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | P4 | The dst BFM completes the model's `push()` at a sample point of the clock whose edge takes the request, against an RTL receiver in either ack mode. It holds `push` and `data` until that edge, and fails the run with `HDL lowered ready after the sample point` when `ack` falls after the sample point. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | P5 | No `ack` depends combinationally on another port's input (R13). | `rtl-interfaces` skill, section 5 |
 | P6 | Under `--delay` the design still works. The channel's `ack()` waits out the delay after the dst BFM completes the push, so the model's `push()` returns later than the sample point. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 (`test_bfm_handshake_contract.py`) |
-| P7 | In reset nothing transfers. `push` is low, except that a request already on the pins when a reset asserts stays high until the HDL takes it. A request the model makes in reset reaches the pins after the first edge out of it. The model side has no mid-run reset. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh, so `ack` is never high without `push`, provided the HDL keeps R3 and holds `push` until its ack. | BFM testbench proposal, rule R8; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+| P7 | In reset nothing transfers. `push` is low, except that a request already on the pins when a reset asserts stays high until the HDL takes it. A request the model makes in reset reaches the pins after the first edge out of it. The model side has no mid-run reset. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh, so `ack` is never high without `push`, provided the HDL keeps R3 and holds `push` until its ack. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
 
 ## How the bench checks them
 
 - `yaml/pushAck.yaml` declares three lanes on the shared payload structs: A carries 1 bit, B 37 bits and C 130 bits. Lane B carries the faults, and lane A the reset fault.
-- `rtl/ackLanes.sv` holds the sender, relay and receiver lanes that push_ack and notify_ack share. `model/ackLanes.h` holds the model side.
+- `rtl/ackLanes.sv` holds the sender, relay and receiver lanes that push_ack, notify_ack, req_ack and pop_ack share. `model/ackLanes.h` holds the model side.
 - `+ack_mode=same|registered` sets how the RTL relay and receiver ack; registered is the default. `+out_same` tells an RTL relay that the peer on its output acks in the request's clock, as the src BFM does in T3.
 - Exact clocks. A request is due one clock after the previous transfer plus the sender's gap, and transfers on the first clock its receiver's pattern allows at or after that, one clock later against a registered ack. The RTL sender, relay input and receiver check it on every transfer.
 - Pin rules. Each RTL lane checks the pins its peer drives. The relay and receiver check R1 (no change between the falling and the rising edge), R3 (`push` and `data` held until the ack) and R8 on the request side. The sender and the relay output check R1 and R5 (`ack` high only with `push`) on the ack. These checks live in `rtl/ackLanes.sv`, which only the ack types use, so the T4 controls below prove them.
@@ -36,7 +36,7 @@ This plan lists what the `push_ack` BFMs (`push_ack_src_bfm`, `push_ack_dst_bfm`
 | T4 | `bfmBench.uPushAck` | per row: `+rcv_first=3`, or `+ack_mode=same +rcv_first=2` | RTL throughout, per row |
 | T5 | `bfmBench.uPushAck.uEnds` | none | the RTL receiver's own, per row |
 
-Pass criterion 2. In T1 the src BFM acks in the request's first clock, so T1 runs the bench in same-clock mode. Its RTL sender transfers on clocks 1 to 256, as the T4 sender does in `g1_same`. Against a registered ack, T2, T3 and T5 transfer on clocks 2 to 512, one per 2 clocks (PA9).
+In T1 the src BFM acks in the request's first clock, so T1 runs the bench in same-clock mode. Its RTL sender transfers on clocks 1 to 256, as the T4 sender does in `g1_same`. Against a registered ack, T2, T3 and T5 transfer on clocks 2 to 512, one per 2 clocks (PA9).
 
 ## Test list
 
@@ -48,10 +48,11 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G2, PA2, PA8 | Function | P2, P3 | One transfer per clock with a same-clock peer, every clock checked | T1; T2 to T5 in `g1_same` | `g1`, `g1_same` |
 | PA3 | Function | P2, P4 | RTL receiver acks in the request's clock through the dst BFM | T2 | `g1_same`, `g3_stall_same_alt`, `g3_stall_same_rand` |
 | PA9 | Function | P2, P4 | Registered-ack RTL at one transfer per 2 clocks | T2, T3, T5 | `g1` |
+| G3, G4 | Function | P1, P2 | Same-clock ack under a random receiver stall and a random sender gap | T4 | `g3_stall_same_rand`, `g4_gap_same_rand` |
 | G3, PA1 | Function | P1, P4 | Receiver withholds ack every other clock, for 16 clocks, and on a random half | T2, T4, T5 | `g3_stall_alt`, `g3_stall_long`, `g3_stall_rand` |
 | G4 | Function | P1 | Sender idles one clock, 16 clocks, and 0 to 3 clocks | T1, T4, T5 | `g4_gap_alt`, `g4_gap_long`, `g4_gap_rand` |
 | G13 | Function | P1 | Relay input withholds ack with the same three patterns | T3, T4 | `g13_relay_stall_alt`, `g13_relay_stall_long`, `g13_relay_stall_rand` |
-| G5 | Function | P1 | 10,000 requests per lane, random gaps and stalls | T0 to T5 | `g5_long` |
+| G5 | Function | P1 | 10,000 requests per lane, random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 requests alone | T0 to T5 | `g5_long` |
 | G6, PA4 | Function | P6 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
 | G7 | Function | P4 | Each model send into a dst BFM returns at a Q6 point, in a clock the RTL peer acks | T2, T3, T5 | every function row without `--delay` or `+no_rate` |
 | G7 | Oracle | P4 | Lane B receiver acks in the request's first clock under a registered `+ack_mode` (`+bad_same`): the model relay's return check and the receiver's exact-clock check fire | T2 | `g7_early_return` |
@@ -89,9 +90,9 @@ Every source is an `in<L>` agent and every sink an `out<L>` agent. Each lane has
 
 Each control pins the count of each error ID, the total `UVM_ERROR`, no `UVM_FATAL`, the summary count and `exit code : 1`, as in the rdy_vld plan. The controls are in `rundir/ctl_bfmBench_uvm_xcelium.json`. A checker prints its first 10 failures as errors and counts the rest, which its `A2C_RT` line reports at `check_phase`.
 
-Measured on Xcelium at full rate: the RTL relay moves one transfer per 2 clocks on every lane, with worst lag 1, worst gap 1 and worst refusal 8 per unit; the model relay moves one per clock with lag, gap and refusal 0. The one VCS session of these rows, `rundir/regr/regr_bfmBench_uvm_vcs.atomlin.2026-07-12-130500.1624885`, ran before the scoreboard paired its two queues: it failed 19 of 28 runs, every model and `both` row on `PAR_SB` and the `both` rows also on `A2C_MODEL_THROTTLE`, and passed 9 RTL runs. Its `rt` RTL run measured the same lag, gap and refusal. The two-queue scoreboard has not run on VCS.
+Measured on Xcelium at full rate: the RTL relay moves one transfer per 2 clocks on every lane, with worst lag 1, worst gap 1 and worst refusal 8 per unit; the model relay moves one per clock with lag, gap and refusal 0. The one VCS session of these rows, on Dec 7, ran before the scoreboard paired its two queues: it failed 19 of 28 runs, every model and `both` row on `PAR_SB` and the `both` rows also on `A2C_MODEL_THROTTLE`, and passed 9 RTL runs. Its `rt` RTL run measured the same lag, gap and refusal. The two-queue scoreboard has not run on VCS.
 
-Results: the Xcelium row file passes all 17 of this block's runs, three random seeds per `random` row and the `seed_repro` group included, in session `regr/regr_bfmBench_uvm_xcelium.atomlin.2026-08-12-101153.1747354` (147 of 147 runs in all). The control file passes all 13 of this block's controls on Xcelium, in `regr/ctl_bfmBench_uvm_xcelium.atomlin.2026-08-12-094029.2927183` (117 of 117 in all). The VCS row file lists this block but was not run in this round.
+Results: on Dec 8 the Xcelium row file passed all 17 of this block's runs, three random seeds per `random` row and the `seed_repro` group included (147 of 147 runs in all), and the control file passed 117 of 117 on Xcelium. The control file now holds 120 controls, 13 of them this block's. The VCS row file lists this block but has not run it. To repeat these, run `make regr_uvm_xcelium`, and `../../../regrLauncher.py --build ctl_bfmBench_uvm_xcelium.json` for the controls, from `verif/bfmBench/rundir`.
 
 Rows not built:
 
@@ -112,7 +113,7 @@ Rows not built:
 - S4 runs in T4 only, where every hop is RTL. The proposal's faults act on the RTL sender; the ack types add relay and receiver faults, because only the relay output drives the receiver's pins in T4.
 - `+out_same` and the per-row `+rcv_first` are bench options the proposal did not name. A relay needs the first to know which ack its output sees, and T4 needs the second because a registered ack moves the receiver's first transfer a clock later.
 - The model's return point is not checked under `--delay` (P6).
-- Departs from verify-uvm: no UVM row runs in `both` because the bench's model relay acks its input only once its output's push has been acked, while the RTL relay acks from its own two-entry stage. In paired mode each `in<L>` master waits for the model lane, and `smoke` raises `A2C_MODEL_THROTTLE` on all three lanes at 65 ns (`rundir/regr/wip_pa_xc.atomlin.2026-07-12-130133.2192962`, run_2). A model relay that acks as the RTL does would change the Verilator rows that run the model relay.
+- Departs from verify-uvm: no UVM row runs in `both` because the bench's model relay acks its input only once its output's push has been acked, while the RTL relay acks from its own two-entry stage. In paired mode each `in<L>` master waits for the model lane, and `smoke` raises `A2C_MODEL_THROTTLE` on all three lanes at 65 ns (on Xcelium, Dec 7). A model relay that acks as the RTL does would change the Verilator rows that run the model relay.
 
 ## Seeds, run time and limits
 

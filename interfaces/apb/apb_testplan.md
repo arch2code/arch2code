@@ -11,7 +11,7 @@ This plan lists what the `apb` BFMs (`apb_src_bfm`, `apb_dst_bfm`) must do and t
 | P3 | The src BFM takes each transfer at the edge that samples its setup phase and drives `pready` once the model has completed it. An answer the model gives while the clock is high goes on the pins at once, so a zero-time model completes in the first access clock. It logs `HDL dropped or changed a request` when the HDL ends or changes the access phase inside the model's call, and the run passes. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | P4 | The dst BFM drives a legal requester and completes the model's `requestWithResponse()` at a sample point of the clock whose edge completes the transfer. It fails the run with `HDL lowered ready after the sample point` when `pready` falls after that point, and with `HDL changed read data or PSLVERR after the sample point` when `prdata` or `pslverr` changes there. A posted `request()` holds the model's next call until that sample point. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | P5 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
-| P6 | In reset nothing transfers. `psel` is low, except that a transfer already on the pins when a reset asserts stays high until the HDL takes it. A transfer the model makes in reset reaches the pins after the first edge out of it. A reset abandons the transfer the src BFM is serving: the model's call completes, the HDL gets no `pready` for it, and the BFM takes the next transfer afresh. | BFM testbench proposal, rule R8; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+| P6 | In reset nothing transfers. `psel` is low, except that a transfer already on the pins when a reset asserts stays high until the HDL takes it. A transfer the model makes in reset reaches the pins after the first edge out of it. A reset abandons the transfer the src BFM is serving: the model's call completes, the HDL gets no `pready` for it, and the BFM takes the next transfer afresh. | rule R8, which `verif/bfmBench/rtl/apbLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
 
 ## How the bench checks them
 
@@ -19,7 +19,7 @@ This plan lists what the `apb` BFMs (`apb_src_bfm`, `apb_dst_bfm`) must do and t
 - Transfer k of a lane is pair k/2. An even k writes the pair's payload to its address, and the odd k after it reads the address back. Every eighth pair, from pair 5, has the address's top bit set. That is the PSLVERR range: the completer answers both transfers with PSLVERR, stores nothing and returns 0.
 - Every sender checks PSLVERR on each completion and the read data on each read. Every completer checks each transfer's direction, address and write data against the generator, keeps the written words, and answers reads from them.
 - The RTL sender checks R1 and R6 on the completer's pins: `pready`, `prdata` and `pslverr` do not change between the falling edge and the rising edge. The RTL completer and the RTL relay's input check R3 and R8 on the requester's pins: an access phase follows each setup, and the address, direction and write data hold until `pready` (AP8). The RTL completer and the relay's input also check R1 on those pins, and the relay's output checks R1 and R6 on its completer's pins, as the sender does.
-- The RTL relays are bridges: a completer port in and a requester port out. Each adds a wait state to every transfer. `+snd_wait=1` tells an RTL sender behind a bridge, and `+rcv_dead=1` tells an RTL completer behind one that a clock passes between a completion and the next setup.
+- The RTL relays are bridges: a completer port in and a requester port out. Each adds a wait state to every transfer. `+snd_wait=1` tells an RTL sender behind a bridge that its completer adds a wait state to every transfer. `+rcv_dead=1` tells an RTL completer behind one that a clock passes between a completion and the next setup.
 - With no pattern every RTL endpoint checks the clock of every completion, so the BFM moves a transfer on every clock the RTL allows.
 
 ## Topologies
@@ -40,7 +40,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | ID | Kind | Requirement | Case | Topologies | Tests |
 | --- | --- | --- | --- | --- | --- |
 | AP1 | Function | P1 | Back-to-back transfers, the next setup straight after each completion, every clock checked | T0 to T5 | `g1` |
-| AP2 | Function | P1 | Wait states from the completer's stall patterns: every other clock, 16 clocks and random; from the relay's patterns in T3 and T4; from the model completer's 0, 1 and 3 clocks in T1 | T1 to T5 | `g3_stall_*`, `g13_relay_stall_*`, `ap6_slow` |
+| AP2 | Function | P1 | Wait states from the completer's stall patterns: every other clock, 16 clocks and random; from the relay's patterns in T3 and T4; from the model relay's 0, 1 and 3 clocks in T1, where the relay faces the src BFM | T1 to T5 | `g3_stall_*`, `g13_relay_stall_*`, `ap6_slow` |
 | AP3 | Function | P3 | A zero-time model completer finishes each transfer in its first access clock, one per 2 clocks | T1 | `g1`, `g4_gap_*` |
 | AP4 | Function | P2 | PSLVERR on reads and writes in the error range | T0 to T5 | every function row |
 | AP5 | Function | P2 | Each read returns the pair's write | T0 to T5 | every function row |
@@ -55,7 +55,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | R4 | Oracle | P1 | The same fault in T4: the relays' R1 and wait-state checks and the senders' clock checks fire | T4 | `r4_lower` |
 | G2 | Function | P1, P3, P4 | One transfer per 2 clocks in T1 and T2, one per 3 behind a bridge in T4 and T5 | T1 to T5 | `g1` |
 | G4 | Function | P1 | Sender gaps: every other transfer, 16 clocks and random | T1, T4, T5 | `g4_gap_*` |
-| G5 | Function | P1 | 10,000 transfers under random gaps and stalls | T0 to T5 | `g5_long` |
+| G5 | Function | P1 | 10,000 transfers under random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 transfers alone | T0 to T5 | `g5_long` |
 | G6 | Function | P5 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
 | G7 | Function | P4 | The model sender's call returns at a Q6 return point of the rdy_vld plan | T2, T3, T5 | every function row without `--delay` |
 | G13 | Oracle | P1 | One transfer per lane meets no clock a 16-clock relay stall refuses; the relays' check folds into the receivers' done reports | T4 | `g13_relay_stall_unseen` |
@@ -83,11 +83,11 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 ## Throughput
 
-The target is one transfer per 2 clocks: a setup clock and an access clock with no wait state, the next setup straight after. The exact-clock checks prove it. In T1 and T2 the RTL endpoints complete 256 transfers on clocks 2 to 512. In T4 and T5 the bridges add a wait state, and the endpoints complete them on clocks 3 to 768, one per 3 clocks. T5 matches T4.
+The target is one transfer per 2 clocks: a setup clock and an access clock with no wait state, the next setup straight after. The exact-clock checks prove it. In T1 and T2 the RTL endpoints complete 256 transfers on clocks 2 to 512. In T4 and T5 the bridges add a wait state, and the RTL senders complete them on clocks 3 to 768, one per 3 clocks. T5 matches T4.
 
 ## UVM rows
 
-No UVM row is built. The bench's apb relay `apbRelay` carries a 37-bit word on lane B, and the apb agent's slave serves whole bytes only: with `data_t` 37 bits it stops in `build_phase` with `A2C_CFG` ("the apb slave serves whole bytes, and data_t is 37 bits", `interfaces/apb/apb_uvm_pkg.sv`). Every row stopped there on Xcelium (`rundir/regr/regr_bfmBench_uvm_xcelium.atomlin.2026-07-12-121515.3700668`, `apbRelay_smoke_test` run_0). The rows need a slave that serves a word that is not a whole number of bytes, or a lane B of whole bytes, which would change the Verilator rows.
+No UVM row is built. The bench's apb relay `apbRelay` carries a 37-bit word on lane B, and the apb agent's slave serves whole bytes only: with `data_t` 37 bits it stops in `build_phase` with `A2C_CFG` ("the apb slave serves whole bytes, and data_t is 37 bits", `interfaces/apb/apb_uvm_pkg.sv`). Every row stopped there on Xcelium (`apbRelay_smoke_test`, Dec 7). The rows need a slave that serves a word that is not a whole number of bytes, or a lane B of whole bytes, which would change the Verilator rows.
 
 ## BFM defects
 
@@ -98,7 +98,7 @@ No UVM row is built. The bench's apb relay `apbRelay` carries a 37-bit word on l
 ## Departures from the proposal
 
 - The bridge relays add a wait state to every transfer, which the proposal allows. T4 and T5 run at one transfer per 3 clocks, and their RTL endpoints take `+snd_wait=1 +rcv_dead=1`.
-- AP2's wait states of 0, 1 and 3 come from the model completer in T1 (`+sc_slow`) and from the stall patterns elsewhere.
+- AP2's wait states of 0, 1 and 3 come from the model relay in T1 (`+sc_slow`) and from the stall patterns elsewhere.
 - In T1 the model that faces the src BFM is the relay, so the relay, not the completer, runs `+sc_slow` and `+sc_ack_wait` there.
 - AP10's drop resumes in the access phase. A restart with a new setup phase hangs the run: the `pready` the BFM gives for the held call lands on the setup clock, where APB ignores it. Resuming in the access phase lets the held call complete, so the control logs one report and passes, as PA6 does.
 - `+bad_reset_vld` and `+bad_relay_reset_vld` run in T4 only. R8 has no BFM check, so only an RTL relay's or completer's assertion sees them.

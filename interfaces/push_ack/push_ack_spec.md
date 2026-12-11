@@ -265,7 +265,7 @@ Not applicable: [push_ack_if.yaml](push_ack_if.yaml) lists `multicycle_types: []
 
 ## Limits and known issues
 
-- An HDL that drops or changes a request inside the model's call is only logged, as `HDL dropped or changed a request between the edge the BFM took it and the edge it completed`, and the run passes. See P3 in the [test plan](push_ack_testplan.md).
+- An HDL that drops or changes a request inside the model's call is only logged, as `HDL dropped or changed a request between the edge the BFM took it and the edge it completed`, and the run passes. Under UVM the first such break fails the run as an `A2C_BFM_CONTRACT` `UVM_ERROR` (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See P3 in the [test plan](push_ack_testplan.md).
 - The src BFM's offer-point path is untested on a second clock. G12 is not built for push_ack. See "Departures from the proposal" in the [test plan](push_ack_testplan.md).
 - No UVM row runs in `both`. The bench's model relay acks its input only after its output is acked, so paired mode raises `A2C_MODEL_THROTTLE`. See "Departures from the proposal" in the [test plan](push_ack_testplan.md).
 - `rt_fire` does not run on the model DUT, whose lag of 0 never meets the test's lag bound. See "Rows not built" in the [test plan](push_ack_testplan.md).

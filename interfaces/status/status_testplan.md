@@ -41,7 +41,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | --- | --- | --- | --- | --- | --- |
 | ST1 | Function | S1 | The pins hold 0 out of reset until the first value, which comes on its exact clock | T2, T4 | every function row |
 | ST1 | Oracle | S1 | The RTL sender loads a clock late (`+snd_first=2`): each lane's first-value check fires | T4 | `st1_late` |
-| ST2 | Function | S2 | A new value every clock, and holds of 2, 0 to 3, 5 and 16 clocks | T2, T4 | `g1`, `g4_gap_*`, `g4_hold5`, `g5_long` |
+| ST2 | Function | S2 | A new value every clock, and holds of 2, 0 to 3, 5 and 16 clocks | T2, T4; the 5-clock hold in T2 only | `g1`, `g4_gap_*`, `g4_hold5` (T2), `g5_long` |
 | ST3 | Function | S3, S4 | The model writes each value inverted and then the value in one delta (`+sc_double`); the RTL receiver sees only the value, on its clock | T2 | `st3_double` |
 | ST5 | Function | S4 | The model writes 7 ns after the edge, in the low phase (`+sc_mid`); the RTL receiver sees the value at the next edge | T2 | `st5_mid` |
 | ST6 | Function | S3 | A 1000-clock hold before value n/2 (`+long_hold=1000`) wakes no model reader | T1 | `st6_hold` |
