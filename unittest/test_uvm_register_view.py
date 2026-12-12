@@ -25,7 +25,7 @@ memories is write-only, so none is kept off a built-in memory test.
 A copy of `fixtures/uvm-blocks` gains params UB_W and UB_D on ubDut and two
 variants that bind them differently. ubDut gets a register whose low field is
 UB_W wide, a 40-bit register, a register over a specialStructures entry whose
-second member is aligned to bit 16, a regType memory register, a memory UB_D
+first member is aligned to bit 16, a regType memory register, a memory UB_D
 deep with regAccess: ro, and one without regAccess, which the view leaves out.
 The expected values, offsets included, are worked out here from the edited YAML
 and the fixture's address policy: memories first, sized by their worst-case
@@ -69,8 +69,8 @@ EDITS = [
      '    ubIdxSt:\n'
      '        idx: { varType: ubIdxT, desc: "Table index" }\n'
      '    ubAlignBaseSt:\n'
-     '        a: { varType: ubDataT, desc: "First member" }\n'
-     '        b: { varType: ubDataT, align: 16, desc: "Member aligned to bit 16" }\n'),
+     '        a: { varType: ubDataT, align: 16, desc: "Member aligned to bit 16" }\n'
+     '        b: { varType: ubDataT, desc: "Last member" }\n'),
     ('\ninterfaces:\n',
      '\nspecialStructures:\n'
      '    ubAlignSt: { baseStruct: ubAlignBaseSt }\n\n'

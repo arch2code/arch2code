@@ -470,6 +470,10 @@ structures:
     field_name: {varType: <type_name>, arraySize: <number>, desc: "<description>"}
     # Optional generator tag
     field_name: {varType: <type_name>, generator: <tag>, desc: "<description>"}
+    # Field whose least-significant bit sits on a multiple of N bits
+    field_name: {varType: <type_name>, align: <N>, desc: "<description>"}
+    # Reserved bits
+    field_name: {entryType: Reserved, width: <N>}
 ```
 
 #### Rules
@@ -482,6 +486,8 @@ structures:
 6. **Generator Tags**: Optional tags for code generation (e.g., `address`, `data`, `tracker(name)`)
 7. **Representation**: SystemVerilog and SystemC representations are generated from the same YAML structure contract; see `STRUCTURES_AND_DATA_TYPES_REFERENCE.md`
 8. **Field Order**: Field order is hardware-significant; the first YAML field is the MSB side of the SystemVerilog packed struct. See `STRUCTURES_AND_DATA_TYPES_REFERENCE.md` for the matching SystemC packed-form behavior.
+9. **Alignment**: `align: N` puts a field's least-significant bit on a multiple of N, counted from bit 0, the last field. `make db` inserts reserved fields named `reserved0`, `reserved1`, ... directly below any field that needs padding. Prefer `align` to declaring padding. See `rules/skills/design-types-structures.md`.
+10. **Reserved Fields**: `{entryType: Reserved, width: N}` declares N reserved bits by hand. `width` is required, an integer from 1 to 64, so split a wider gap into several fields. `make db` rejects `align`, `varType`, `subStruct` and `arraySize` on a Reserved field. A reserved field keeps a `desc` written on it and is otherwise described as "Reserved". It is stored like any other field.
 
 #### Examples
 

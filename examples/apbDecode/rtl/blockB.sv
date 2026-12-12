@@ -12,6 +12,8 @@ import apbDecode_package::*;
     // Interface Instances, needed for between instanced modules inside this module
     status_if #(.data_t(un0BRegSt)) rwUn0B();
     status_if #(.data_t(aSizeRegSt)) roB();
+    status_if #(.data_t(alignRegSt)) rwAlign();
+    status_if #(.data_t(rsvdRegSt)) roRsvd();
 
     // Memory Interfaces
     memory_if #(.data_t(bMemSt), .addr_t(bMemAddrSt)) blockBTable();
@@ -23,6 +25,8 @@ blockBRegs ublockBRegs (
     .blockBTable (blockBTable_reg),
     .rwUn0B (rwUn0B),
     .roB (roB),
+    .rwAlign (rwAlign),
+    .roRsvd (roRsvd),
     .clk (clk),
     .rst_n (rst_n)
 );
@@ -37,5 +41,8 @@ memory_dp #(.DEPTH(MEMORYB_WORDS), .data_t(bMemSt), .PORTA_READ_ONLY(1'b0), .POR
 // GENERATED_CODE_END
 
     assign roB.data = aSizeT'(29'h1b45f720);
+
+    // roRsvd carries rwAlign.mid in hi and rwAlign.tag in lo, so a misplaced field reads back wrong.
+    assign roRsvd.data = '{hi: rwAlign.data.mid, rsvd: '0, lo: rwAlign.data.tag};
 
 endmodule // blockB

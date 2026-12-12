@@ -139,7 +139,7 @@ def structBitWidthExpression_cpp(value, prj, useConfig=False):
     Iterates over vars and emits terms for each:
     - NamedVar/NamedType: uses symbolic expression from typeWidthExpression_cpp
     - NamedStruct: uses subStructName::_bitWidth reference
-    - Reserved: uses integer align value
+    - Reserved: uses its integer width
     Array vars multiply by array size.
     Terms are joined with ' + '.
     # TODO: handle variable size parameters (parameterized widths)

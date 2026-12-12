@@ -21,6 +21,8 @@ typedef logic[DWORD-1:0] apbDataT; //for the data sent or received via APB
 typedef logic[MEMORYA_WORDS_LOG2-1:0] aAddrBitsT; //size of memory A address in bits
 typedef logic[MEMORYA_WIDTH-1:0] aDataBitsT; //size of memory A data in bits
 typedef logic[MEMORYB_WORDS_LOG2-1:0] bAddrBitsT; //size of memory B address in bits
+typedef logic[3-1:0] u3T; //three bit integral type
+typedef logic[4-1:0] u4T; //four bit integral type
 typedef logic[8-1:0] u8T; //Byte integral type
 typedef logic[16-1:0] u16T; //sixteen bit integral type
 typedef logic[32-1:0] u32T; //thirty two bit integral type
@@ -61,6 +63,21 @@ typedef struct packed {
 typedef struct packed {
     u16T d; //Register array element payload
 } arrRegSt;
+
+typedef struct packed {
+    u8T hi; //High byte
+    logic [3:0] reserved1; //Reserved
+    u4T tag; //Tag nibble
+    u8T mid; //Middle byte
+    logic [4:0] reserved0; //Reserved
+    u3T lo; //Low bits
+} alignRegSt;
+
+typedef struct packed {
+    u8T hi; //Copy of rwAlign mid
+    logic [3:0] rsvd; //Reserved
+    u4T lo; //Copy of rwAlign tag
+} rsvdRegSt;
 
 typedef struct packed {
     apbAddrT address; //
