@@ -74,6 +74,12 @@ typedef struct packed {
 } alignRegSt;
 
 typedef struct packed {
+    u16T hi; //[47:32] - word 1
+    u16T mid; //[31:16] - word 0
+    u16T lo; //[15:0] - word 0
+} onceSt;
+
+typedef struct packed {
     u8T hi; //Copy of rwAlign mid
     logic [3:0] rsvd; //Reserved
     u4T lo; //Copy of rwAlign tag

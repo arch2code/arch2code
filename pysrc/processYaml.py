@@ -2247,7 +2247,11 @@ class projectOpen:
                                          context_msg="a register defaultValue")
             registers.append({'name': row['register'], 'className': f"{classPrefix}_reg_{row['register']}",
                               'offset': int(row['offset']),
-                              'uvmAccess': 'RO' if row['regType'] == 'ro' else 'RW',
+                              # The field policy names the wo, w1 and wo1 rules the handler applies to rw
+                              # storage; the map takes only RW and RO rights, as the bus accepts both.
+                              'uvmAccess': ('RO' if row['regType'] == 'ro' else
+                                            row['accessType'].upper() if row['regType'] == 'rw' else 'RW'),
+                              'mapRights': 'RO' if row['regType'] == 'ro' else 'RW',
                               # The design drives an ro or ext register.
                               'volatile': row['regType'] != 'rw',
                               'width': width('registers', key),
@@ -2966,6 +2970,12 @@ class projectOpen:
                     ret['temp']['structs'][objInfo['structureKey']] = 0
                     struct = self.data['structures'][objInfo['structureKey']]
                     data[obj]['worstBitwidth'] = worstCaseBitwidth(struct['width'], struct['maxBitwidth'], struct['isParameterizable'])
+                    if designObject == 'registers':
+                        # onceFields lists the written flags of a w1 or wo1 register, and is None for other types.
+                        access = ACCESS_TYPES[objInfo['accessType']]
+                        data[obj]['readsZero'] = access.readsZero
+                        data[obj]['onceFields'] = (self.config.getConfig('WRITEONCEFIELDS')[obj]
+                                                   if access.writeOnce else None)
                     if designObject == 'memories' or objInfo['regType'] == 'memory':
                         data[obj]['rowBytes'] = memoryRowBytes(struct)
                     # handle any object specific special cases
@@ -5386,6 +5396,7 @@ class projectCreate:
         # reject a hasUvm block the UVM testbench cannot drive
         self.validateUvmBlocks(tree)
         self.calcRegisterSpec()
+        self.calcWriteOnceFields()
         self.validateBlockTimeouts(tree)
         self.calcForeignConfigHeaders()
         self.deriveSvWrapperNames()
@@ -7066,6 +7077,66 @@ class projectCreate:
                 }
         return widths
 
+    def structureFields(self, resolver, structKey, msb, prefix):
+        """The leaf fields of a structure from bit msb down, the first declared
+        member most significant: a nested structure gives its own fields under
+        its name, and an array one field per element."""
+        rows = list()
+        members = self.resolvedMembers(resolver, structKey)
+        for name, var in self.flatData['structures'][structKey]['vars'].items():
+            width, count = members[name]['width'], members[name]['count']
+            isArray = bool(var['arraySizeKey']) or var['arraySize'] not in (0, '0')
+            for index in (range(count - 1, -1, -1) if isArray else [None]):
+                base = prefix + name
+                fullName = base if index is None else f"{base}[{index}]"
+                if var['entryType'] == 'NamedStruct':
+                    rows += self.structureFields(resolver, var['subStructKey'], msb, fullName + '.')
+                else:
+                    rows.append({'name': fullName, 'base': base, 'index': index, 'msb': msb,
+                                 'lsb': msb - width + 1, 'width': width, 'desc': var['desc'],
+                                 'typeKey': var['varTypeKey'], 'reserved': var['entryType'] == 'Reserved'})
+                msb -= width
+        return rows
+
+    def calcWriteOnceFields(self):
+        """The fields of each w1 and wo1 register, by register key, each with
+        its name, msb and lsb and its own written flag. Every bit of the
+        register is write-once, so Reserved fields are listed too, and as the
+        fields of a structure cover all of its bits, so is every bit.
+        Firmware writes a register one bus word at a time: a Reserved field
+        that crosses a word boundary is listed once per word, and a named field
+        that does is an error, as is a parameterizable structure, whose fields
+        move with the variant."""
+        busBits = REG_BUS_WIDTH_BYTES * 8
+        once = dict()
+        for key, row in self.flatData['registers'].items():
+            if not ACCESS_TYPES[row['accessType']].writeOnce:
+                continue
+            where = (f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, {row['accessType']} register "
+                     f"'{row['register']}' of block '{row['block']}'")
+            if row['isParameterizable']:
+                self.logError(f"{where} has the parameterizable structure '{row['structure']}'. A write-once "
+                              f"register keeps one written flag per field, which needs fixed field positions, so "
+                              f"give it a structure that is not parameterizable.")
+            resolver = ValueResolver(self, context=self.flatData['blocks'][row['blockKey']]['_context'])
+            width = sum(m['width'] * m['count'] for m in self.resolvedMembers(resolver, row['structureKey']).values())
+            fields = list()
+            for f in self.structureFields(resolver, row['structureKey'], width - 1, ''):
+                if f['msb'] // busBits == f['lsb'] // busBits:
+                    fields.append({'name': f['name'], 'msb': f['msb'], 'lsb': f['lsb']})
+                elif f['reserved']:
+                    for word in range(f['msb'] // busBits, f['lsb'] // busBits - 1, -1):
+                        msb, lsb = min(f['msb'], word * busBits + busBits - 1), max(f['lsb'], word * busBits)
+                        fields.append({'name': f"{f['name']}[{msb}:{lsb}]", 'msb': msb, 'lsb': lsb})
+                else:
+                    self.logError(f"{where} has field '{f['name']}' at bits [{f['msb']}:{f['lsb']}], which crosses "
+                                  f"the {busBits}-bit bus word boundary at bit {f['lsb'] // busBits * busBits + busBits}. "
+                                  f"Firmware writes the register one bus word at a time, and each field of a write-once "
+                                  f"register takes one write, so keep each field inside one {busBits}-bit word, by "
+                                  f"reordering the structure, aligning the field with align, or splitting it.")
+            once[key] = fields
+        self.config.setConfig('WRITEONCEFIELDS', once, bin=True)
+
     def calcRegisterSpec(self):
         # The register specification's address map, from this build's top
         # instance: one window per instance of a block with registers or
@@ -7090,24 +7161,6 @@ class projectCreate:
         paramsByBlock, childrenOf, instanceValues = self.uvmInstanceTree()
         windows = list()
 
-        def fields(resolver, structKey, msb, prefix):
-            rows = list()
-            members = self.resolvedMembers(resolver, structKey)
-            for name, var in self.flatData['structures'][structKey]['vars'].items():
-                width, count = members[name]['width'], members[name]['count']
-                isArray = bool(var['arraySizeKey']) or var['arraySize'] not in (0, '0')
-                for index in (range(count - 1, -1, -1) if isArray else [None]):
-                    base = prefix + name
-                    fullName = base if index is None else f"{base}[{index}]"
-                    if var['entryType'] == 'NamedStruct':
-                        rows += fields(resolver, var['subStructKey'], msb, fullName + '.')
-                    else:
-                        rows.append({'name': fullName, 'base': base, 'index': index, 'msb': msb,
-                                     'lsb': msb - width + 1, 'width': width, 'desc': var['desc'],
-                                     'typeKey': var['varTypeKey'], 'reserved': var['entryType'] == 'Reserved'})
-                    msb -= width
-            return rows
-
         def visit(inst, path, base, slot, containerValues):
             values = instanceValues(inst, containerValues)
             blockKey = inst['instanceTypeKey']
@@ -7125,7 +7178,7 @@ class projectCreate:
                 for section, key, row in owned[blockKey]:
                     members = self.resolvedMembers(resolver, row['structureKey'])
                     width = sum(m['width'] * m['count'] for m in members.values())
-                    objFields = fields(resolver, row['structureKey'], width - 1, '')
+                    objFields = self.structureFields(resolver, row['structureKey'], width - 1, '')
                     if objFields[-1]['lsb'] != 0:
                         printError(f"Internal error: the fields of structure '{row['structureKey']}' end at bit "
                                    f"{objFields[-1]['lsb']}, not 0.")

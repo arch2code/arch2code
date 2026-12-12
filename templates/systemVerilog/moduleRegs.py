@@ -305,15 +305,17 @@ def section_01_regs_param(reg_data):
     width_lp = width_lp_name(reg_intf)
     max_words = len(reg_data['segments'])
 
+    readsZero = reg_data['readsZero']
     s = [ f"{struct} {reg_local};" ]
     s += [ f"localparam int unsigned {width_lp} = $bits({struct});" ]
-    s += [ f"logic [31:0] {reg_intf}_rword [0:{max_words-1}];" ]
+    if not readsZero:
+        s += [ f"logic [31:0] {reg_intf}_rword [0:{max_words-1}];" ]
     if reg_data['regType'] == 'rw':
         s += [ f"logic [{max_words-1}:0] {reg_intf}_update;" ]
         s += [ f"assign {reg_data['port_ref']}.data = {reg_local};" ]
         rst_words = [d for (o, u, l, w, d) in reg_data['segments']]
         s += param_word_generate(reg_intf, struct, width_lp, max_words, 'DFFREN',
-                                 bus_wdata, reg_local, rst_words=rst_words)
+                                 bus_wdata, None if readsZero else reg_local, rst_words=rst_words)
     else: # ro
         s += [ f"assign {reg_local} = {reg_data['port_ref']}.data;" ]
         s += param_word_generate(reg_intf, struct, width_lp, max_words, None,
@@ -349,9 +351,31 @@ def section_01_regs(reg_data):
         update_sig = f"{reg_local}_update_{n}"
         if reg_data['regType'] == 'rw':
             s_3 += [ f"logic {update_sig};" ]
-            s_4 += [ f"`DFFREN_DOM({regs_clk}, {regs_rst}, {reg_local}[{u}:{l}], {bus_wdata}[{w-1}:0], {update_sig}, {w}'h{d:08x})" ]
+            if reg_data['onceFields'] is None:
+                s_4 += [ f"`DFFREN_DOM({regs_clk}, {regs_rst}, {reg_local}[{u}:{l}], {bus_wdata}[{w-1}:0], {update_sig}, {w}'h{d:08x})" ]
+            else:
+                decls, flops = write_once_word(reg_local, reg_data['onceFields'], (o, u, l, w, d), update_sig)
+                s_3 += decls
+                s_4 += flops
 
     return string_joiner(s_1 + s_3 + s_2 + s_4, '\n')
+
+def write_once_word(reg_local, fields, seg, update_sig):
+    """The flops of one bus word of a w1 or wo1 register. The fields cover
+    every bit, and each has a written flag that the first write after reset
+    sets; a field takes a write only while its flag is clear."""
+    o, u, l, w, d = seg
+    decls, flops = [], []
+    for i, field in enumerate(fields):
+        msb, lsb = field['msb'], field['lsb']
+        if not l <= lsb <= u:
+            continue
+        written = f"{reg_local}_written_{i}"
+        decls += [ f"logic {written}; // write-once: field {field['name']} written since reset" ]
+        flops += [ f"`DFF_DOM({regs_clk}, {regs_rst}, {written}, {written} | {update_sig})" ]
+        rst = (d >> (lsb - l)) & ((1 << (msb - lsb + 1)) - 1)
+        flops += [ f"`DFFREN_DOM({regs_clk}, {regs_rst}, {reg_local}[{msb}:{lsb}], {bus_wdata}[{msb-l}:{lsb-l}], {update_sig} & ~{written}, {msb - lsb + 1}'h{rst:08x})" ]
+    return decls, flops
 
 def section_01_mem_param(mem_intf, mem_data, mode):
     """Parameterizable memory/memory-register: variant-width line storage,
@@ -726,7 +750,7 @@ def section_03b_regs(reg_data):
             addr_expr = segment_addr_expr(reg_data['addr_const_name'], reg_data['offset'], o)
             s_1 += [ f"{addr_expr} : begin" ]
             s_1 += [ f"    nxt_rd_ready = 1'b1;" ]
-            s_1 += [ f"    nxt_rd_data = {regs_data_t}'({reg_intf}_rword[{n}]);" ]
+            s_1 += [ f"    nxt_rd_data = {read_data(reg_data, f'{reg_intf}_rword[{n}]')};" ]
             s_1 += [ "end" ]
         return string_joiner(s_1, '\n')
 
@@ -738,10 +762,16 @@ def section_03b_regs(reg_data):
         if reg_data['regType'] in [ 'ro', 'rw', 'ext' ]:
             s_1 += [ f"{addr_expr} : begin" ]
             s_1 += [ f"    nxt_rd_ready = 1'b1;" ]
-            s_1 += [ f"    nxt_rd_data = {regs_data_t}'({reg_local}[{u}:{l}]);" ]
+            s_1 += [ f"    nxt_rd_data = {read_data(reg_data, f'{reg_local}[{u}:{l}]')};" ]
             s_1 += [ "end" ]
 
     return string_joiner(s_1, '\n')
+
+def read_data(reg_data, value):
+    """The read data of a register word: '0 for a register whose reads return 0."""
+    if reg_data['readsZero']:
+        return "'0"
+    return f"{regs_data_t}'({value})"
 
 def section_03b_mem_param(mem_intf, mem_data):
     """Parameterizable memory read decode: select the precomputed 32-bit

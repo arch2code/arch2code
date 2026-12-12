@@ -342,11 +342,11 @@ def check_project(name, project_yaml):
         if name == 'ip_test':
             errors += check_ip_test_hand(pages)
         if name == 'composed':
-            # apbDecode's 13 registers and memories, each once, under the root
+            # apbDecode's 20 registers and memories, each once, under the root
             # project's top instance root_tb.
             outside = sorted(path for path, unusedDefine, unusedAddr in chips if not path.startswith('root_tb.'))
-            if len(chips) != 13 or outside:
-                errors.append(f"{len(chips)} addresses, 13 expected; outside root_tb: {outside[:5]}")
+            if len(chips) != 20 or outside:
+                errors.append(f"{len(chips)} addresses, 20 expected; outside root_tb: {outside[:5]}")
         for error in errors:
             print(f"FAIL {name}: {error}")
         if not errors:

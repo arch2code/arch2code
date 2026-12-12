@@ -108,11 +108,14 @@ RTL and `systemc-core.md` §3 the model.
 
 ## 2. Recipe
 
-1.  **Mark the state.** Registers with `regType: rw|ro|ext`, memories with
-    `regAccess: rw|ro|wo` (§4). Never add a custom interface to reach a memory.
-    The generators build an access type such as `w1c` as `ext` until they
-    support it natively. Reads do not reach the owning block yet, so `rc`, `rs`,
-    `wrc` and `wrs` do not clear or set on read (`design-architecture.md` §6).
+1.  **Mark the state.** Registers with `regType: rw|ro|ext|wo|w1|wo1` or
+    another access type, memories with `regAccess: rw|ro|wo` (§4). Never add a
+    custom interface to reach a memory. `wo`, `w1` and `wo1` are built as
+    `rw` storage in the handler, with reads returning 0 or each field taking
+    one write after reset. The generators build an access type such as `w1c`
+    as `ext` until they support it natively. Reads do not reach the owning
+    block yet, so `rc`, `rs`, `wrc` and `wrs` do not clear or set on read
+    (`design-architecture.md` §6).
 2.  **Place routers by the rule in §1.** Declare each router block with an
     `addressBlock:` (§6) and instance it in the container it serves.
 3.  **Set `addressGroup:` on each instance a router dispatches to**: a leaf, the
