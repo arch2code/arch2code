@@ -1,0 +1,14 @@
+# A block in its own context whose only port uses mtsLink's interface.
+
+include:
+    - mtsLink.yaml
+
+blocks:
+    mtsUser:
+        desc: "Sender whose ports use only another context's interface"
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+        hasVl: false
+        ports:
+            dOut: { interface: mtsLinkIf, direction: src }
