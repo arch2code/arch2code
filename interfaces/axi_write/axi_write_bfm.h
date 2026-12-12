@@ -185,7 +185,8 @@ public:
         });
     }
 
-    // A response the model sends in reset is taken at once and never driven.
+    // A response the model sends in reset is taken at once and never driven,
+    // and one whose drive point comes in reset is taken there, undriven.
     // One waiting on the pins when reset asserts is dropped: it leaves the
     // pins in the delta after rst_n falls (bfmDrivenBeat), and the next edge
     // takes it.
@@ -204,11 +205,13 @@ public:
             while (!m_b->offered(b_data)) {
                 wait(m_bOffer);
             }
+            if (rst_n.read()) {
+                m_clock.waitDrivePoint(clk);
+            }
             if (!rst_n.read()) {
                 if_p->receiveRespCycle(b_data);
                 continue;
             }
-            m_clock.waitDrivePoint(clk);
             m_clock.driving();
             hdl_if_p->bvalid = 1;
             hdl_if_p->bid = b_data.bid;

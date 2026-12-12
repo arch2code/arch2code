@@ -122,7 +122,8 @@ public:
 
     // During ARESETn the port_socket drains outstanding AR with dummy beats.
     // The BFM takes them at once and drives none, as the DUT ignores R in
-    // reset. A beat waiting on the pins when reset asserts is dropped too: it
+    // reset, and takes a beat whose drive point comes in reset there, undriven.
+    // A beat waiting on the pins when reset asserts is dropped too: it
     // leaves the pins in the delta after rst_n falls (bfmDrivenBeat), and
     // the next edge takes it.
     void bfm_driver_r_thread() {
@@ -149,13 +150,15 @@ public:
                     wait(m_rOffer);
                 }
             }
+            if (rst_n.read()) {
+                m_clock.waitDrivePoint(clk);
+            }
             if (!rst_n.read()) {
                 if (!bursts) {
                     if_p->receiveDataCycle(r_data);
                 }
                 continue;
             }
-            m_clock.waitDrivePoint(clk);
             m_clock.driving();
             hdl_if_p->rvalid = 1;
             hdl_if_p->rid = r_data.rid;
