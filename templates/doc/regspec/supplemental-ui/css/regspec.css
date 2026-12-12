@@ -108,7 +108,9 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-table td.rs-reset, .rs-table td.rs-words { font-variant-numeric: tabular-nums; }
 .rs-table td.rs-num, .rs-table th.rs-num { text-align: right; font-variant-numeric: tabular-nums; }
 .rs-table td.rs-name { white-space: nowrap; }
-.rs-table td.rs-type { overflow-wrap: break-word; }
+/* About 7rem keeps a type name of up to 12 characters on one line; longer names break at their <wbr> points. */
+.rs-table td.rs-type { min-width: 7rem; overflow-wrap: break-word; }
+.rs-table .rs-size { margin-left: .45em; font-size: .72rem; color: var(--rs-ink-3); white-space: nowrap; }
 .rs-page .doc code.rs-type-enum { color: var(--rs-enum); }
 .rs-table td.rs-desc { color: var(--rs-ink-2); min-width: 12rem; }
 .rs-reserved { color: var(--rs-ink-3); font-style: italic; }
@@ -210,7 +212,7 @@ svg.rs-bits .rs-leader { fill: none; stroke: #8a96a3; stroke-width: 1; }
 svg.rs-bits text { font-family: var(--rs-mono); }
 svg.rs-bits .rs-fld-name, svg.rs-bits .rs-fld-out { font-size: 11px; fill: var(--rs-ink); font-weight: 500; }
 svg.rs-bits .rs-res-name { font-family: var(--rs-font); font-size: 11px; fill: var(--rs-ink-3); font-style: italic; }
-svg.rs-bits .rs-fld-reset { font-size: 10px; fill: var(--rs-ink-3); }
+svg.rs-bits .rs-fld-size { font-size: 10px; fill: var(--rs-ink-3); }
 svg.rs-bits .rs-bitno { font-size: 10px; fill: var(--rs-ink-3); }
 svg.rs-bits .rs-bits-row { font-size: 10px; fill: var(--rs-ink-3); }
 

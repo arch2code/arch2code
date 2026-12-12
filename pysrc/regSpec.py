@@ -222,12 +222,11 @@ def bitfieldSvg(reg, layout, svgId):
                     body.append(f'<text class="rs-res-name" x="{cx}" y="{top + boxH / 2 + 4}" '
                                 f'text-anchor="middle">reserved</text>')
             elif len(field['name']) * MONO_CHAR_PX + 8 <= w:
-                segBits = msb - lsb + 1
-                reset = hexValue((field['reset'] >> (lsb - field['lsb'])) & ((1 << segBits) - 1), segBits)
-                if len(reset) * MONO_CHAR_PX * 0.85 + 8 <= w:
+                size = f"{field['width']}b" if field['width'] > 1 and (msb, lsb) == (field['msb'], field['lsb']) else ''
+                if size and len(size) * MONO_CHAR_PX * 0.85 + 8 <= w:
                     body.append(f'<text class="rs-fld-name" x="{cx}" y="{top + 17}" text-anchor="middle">'
-                                f'{attr(field["name"])}</text><text class="rs-fld-reset" x="{cx}" y="{top + 32}" '
-                                f'text-anchor="middle">{reset}</text>')
+                                f'{attr(field["name"])}</text><text class="rs-fld-size" x="{cx}" y="{top + 32}" '
+                                f'text-anchor="middle">{size}</text>')
                 else:
                     body.append(f'<text class="rs-fld-name" x="{cx}" y="{top + boxH / 2 + 4}" '
                                 f'text-anchor="middle">{attr(field["name"])}</text>')
@@ -579,17 +578,18 @@ class RegSpecSite:
                         + f'</td><td>{esc(e["desc"])}</td></tr>' for e in f['enum'])
                     desc += (f'<div class="rs-enum"><div class="rs-enum-k">Values</div>'
                              f'<table><tbody>{values}</tbody></table></div>')
+            size = f'<span class="rs-size">{f["width"]}b</span>' if f['width'] > 1 else ''
             rows.append(([f'<code>{wordsOf(f["msb"], f["lsb"])}</code>'] if words > 1 else [])
-                        + [f'<code>{fieldBits(f)}</code>', f'<code>{esc(f["name"])}</code>', typeCell,
-                           str(f['width']), f'<code>{resetValue(f["reset"], f["width"])}</code>', desc])
+                        + [f'<code>{fieldBits(f)}</code>{size}', f'<code>{esc(f["name"])}</code>', typeCell,
+                           f'<code>{resetValue(f["reset"], f["width"])}</code>', desc])
         if layout['width'] < words * BUS_BITS:
             top = words * BUS_BITS - 1
             span = f"[{top}]" if top == layout['width'] else f"[{top}:{layout['width']}]"
             rows.insert(0, ([f'<code>{wordsOf(top, layout["width"])}</code>'] if words > 1 else [])
-                        + [f'<code>{span}</code>', '<span class="rs-reserved">reserved</span>', '',
-                           str(top - layout['width'] + 1), '', ''])
+                        + [f'<code>{span}</code><span class="rs-size">{top - layout["width"] + 1}b</span>',
+                           '<span class="rs-reserved">reserved</span>', '', '', ''])
         headers = ([('Word', 'rs-words')] if words > 1 else []) + [
-            ('Bits', 'rs-bits-col'), ('Field', 'rs-name'), ('Type', 'rs-type'), ('Width', 'rs-num'),
+            ('Bits', 'rs-bits-col'), ('Field', 'rs-name'), ('Type', 'rs-type'),
             ('Reset', 'rs-reset'), ('Description', 'rs-desc')]
         return table('rs-fields', headers, rows)
 

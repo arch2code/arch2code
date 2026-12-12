@@ -65,10 +65,17 @@ INDEX_RX = re.compile(r'<tr><td class="rs-addr"><code>(0x[0-9A-F_]+)</code></td>
 SECTION_RX = re.compile(r'<div class="rs-reg">(.*?)<div class="rs-addr">', re.S)
 LAYOUT_RX = re.compile(r'<div class="rs-layout" data-name="([^"]*)" data-instances="([^"]*)">(.*?)'
                        r'(?=<div class="rs-layout" |<div class="rs-addr">)', re.S)
+# A field row: the Bits cell carries the width after the bit range only above 1 bit.
 FIELD_RX = re.compile(r'<tr>(?:<td class="rs-words"><code>[^<]*</code></td>)?<td class="rs-bits-col"><code>'
-                      r'\[(\d+)(?::(\d+))?\]</code></td><td class="rs-name"><code>([^<]+)</code></td>'
+                      r'\[(\d+)(?::(\d+))?\]</code>(?:<span class="rs-size">([2-9]|\d{2,})b</span>)?</td>'
+                      r'<td class="rs-name"><code>([^<]+)</code></td>'
                       r'<td class="rs-type">(?:<code(?: class="rs-type-enum")?>(?:[^<]|<wbr>)*</code>)?</td>'
-                      r'<td class="rs-num">(\d+)</td><td class="rs-reset"><code>(0x(?:[0-9A-F_]|<wbr>)+)</code></td>')
+                      r'<td class="rs-reset"><code>(0x(?:[0-9A-F_]|<wbr>)+)</code></td>')
+RESERVED_RX = re.compile(r'<td class="rs-bits-col"><code>\[(\d+)(?::(\d+))?\]</code>'
+                         r'(?:<span class="rs-size">(\d+)b</span>)?</td><td class="rs-name"><span class="rs-reserved">')
+SEGMENT_RX = re.compile(r'<g class="rs-seg"><title>([^<]*)</title><rect class="rs-fld [^"]*"[^>]*/>(.*?)</g>', re.S)
+SEGMENT_TITLE_RX = re.compile(r'^\S+ \[(\d+)(?::(\d+))?\]( \(bits [^)]*\))?, reset ')
+SEGMENT_TEXT_RX = re.compile(r'<text class="([^"]+)"[^>]*>([^<]*)</text>')
 ROWS_RX = re.compile(r'<span class="rs-mchip-k">Rows</span> (\d+)')
 ROW_WIDTH_RX = re.compile(r'<span class="rs-mchip-k">(?:Row width|Width)</span> (\d+) bits')
 
@@ -163,8 +170,8 @@ def page_layouts(pages):
                 rows = ROWS_RX.search(chips)
                 entry = {'page': page, 'width': int(ROW_WIDTH_RX.search(chips).group(1)),
                          'depth': int(rows.group(1)) if rows else None,
-                         'fields': [[html.unescape(f), int(m), int(l or m), int(w), int(r.replace('<wbr>', '').replace('_', ''), 16)]
-                                    for m, l, f, w, r in FIELD_RX.findall(body)]}
+                         'fields': [[html.unescape(f), int(m), int(l or m), int(w or 1), int(r.replace('<wbr>', '').replace('_', ''), 16)]
+                                    for m, l, w, f, r in FIELD_RX.findall(body)]}
                 for path in html.unescape(paths).split():
                     shown[(path, html.unescape(obj))] = entry
     return shown
@@ -195,6 +202,31 @@ def check_layouts(prj, expected, pages):
     if extra:
         errors.append(f"layouts for objects the design does not hold: {sorted(extra)[:5]}")
     return errors, len(want)
+
+
+def check_widths(pages):
+    """The width after the bit range of each reserved row, shown only above
+    1 bit, and the bit-field diagrams: a field box shows its width under the
+    name only when the box holds the whole field and the field is wider than
+    1 bit, and no box shows a reset value. Returns the errors and the number
+    of width labels drawn."""
+    errors, labels = [], 0
+    for page, text in pages.items():
+        for m, l, w in RESERVED_RX.findall(text):
+            bits = int(m) - int(l or m) + 1
+            if (int(w) if w else 1) != bits or w == '1':
+                errors.append(f"{page}: reserved [{m}:{l}] shows width {w or 'none'}, it spans {bits} bits")
+        for title, body in SEGMENT_RX.findall(text):
+            m, l, partial = SEGMENT_TITLE_RX.match(html.unescape(title)).groups()
+            width = int(m) - int(l or m) + 1
+            for cls, label in SEGMENT_TEXT_RX.findall(body):
+                if label.startswith('0x'):
+                    errors.append(f"{page}: the box of {title!r} shows the value {label}")
+                if cls == 'rs-fld-size':
+                    labels += 1
+                    if partial or width == 1 or label != f"{width}b":
+                        errors.append(f"{page}: the box of {title!r} shows {label}")
+    return errors, labels
 
 
 def check_ip_test_hand(pages):
@@ -273,6 +305,18 @@ def check_project(name, project_yaml):
             errors.append(f"register index and block pages differ: {sorted(index ^ chips)[:5]}")
         layoutErrors, nLayouts = check_layouts(prj, expected, pages)
         errors += layoutErrors
+        widthErrors, nLabels = check_widths(pages)
+        errors += widthErrors
+        if name == 'apbDecode':
+            # roA's 37-bit field a spans both words, so neither box shows 37b.
+            page = pages[os.path.join('blocks', 'blockA.adoc')]
+            for want in ('<code>[63:37]</code><span class="rs-size">27b</span>',
+                         '<code>[36:0]</code><span class="rs-size">37b</span>',
+                         '<title>a [36:0] (bits [36:32]), reset ', '<title>a [36:0] (bits [31:0]), reset '):
+                if want not in page:
+                    errors.append(f"blockA has no {want!r}")
+            if nLabels == 0:
+                errors.append("no diagram shows a field width")
         if name == 'ip_test':
             errors += check_ip_test_hand(pages)
         if name == 'composed':
@@ -285,7 +329,7 @@ def check_project(name, project_yaml):
             print(f"FAIL {name}: {error}")
         if not errors:
             print(f"PASS {name}: {len(chips)} addresses match the firmware header, "
-                  f"{nLayouts} instance layouts match the SV packing")
+                  f"{nLayouts} instance layouts match the SV packing, {nLabels} diagram boxes show their field's width")
         return not errors
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
