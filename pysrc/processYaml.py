@@ -1200,7 +1200,7 @@ class projectOpen:
         def fieldRow(field, reset):
             typeRow = self.data['types'][field['typeKey']] if field['typeKey'] else None
             return {'name': field['name'], 'base': field['base'], 'index': field['index'], 'msb': field['msb'],
-                    'lsb': field['lsb'], 'width': field['width'],
+                    'lsb': field['lsb'], 'width': field['width'], 'reserved': field['reserved'],
                     'desc': field['desc'] or (typeRow['desc'] if typeRow else ''),
                     'type': typeRow['type'] if typeRow else '',
                     'enum': [{'name': item['enumName'], 'value': item['value'], 'desc': item['desc']}
@@ -7104,7 +7104,7 @@ class projectCreate:
                     else:
                         rows.append({'name': fullName, 'base': base, 'index': index, 'msb': msb,
                                      'lsb': msb - width + 1, 'width': width, 'desc': var['desc'],
-                                     'typeKey': var['varTypeKey']})
+                                     'typeKey': var['varTypeKey'], 'reserved': var['entryType'] == 'Reserved'})
                     msb -= width
             return rows
 

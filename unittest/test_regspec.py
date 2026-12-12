@@ -69,7 +69,7 @@ LAYOUT_RX = re.compile(r'<div class="rs-layout" data-name="([^"]*)" data-instanc
 # A field row: the Bits cell carries the width after the bit range only above 1 bit.
 FIELD_RX = re.compile(r'<tr>(?:<td class="rs-words"><code>[^<]*</code></td>)?<td class="rs-bits-col"><code>'
                       r'\[(\d+)(?::(\d+))?\]</code>(?:<span class="rs-size">([2-9]|\d{2,})b</span>)?</td>'
-                      r'<td class="rs-name"><code>([^<]+)</code></td>'
+                      r'<td class="rs-name"><code(?: class="rs-reserved")?>([^<]+)</code></td>'
                       r'<td class="rs-type">(?:<code(?: class="rs-type-enum")?>((?:[^<]|<wbr>)*)</code>)?</td>'
                       r'<td class="rs-reset"><code>(0x(?:[0-9A-F_]|<wbr>)+)</code></td>')
 RESERVED_RX = re.compile(r'<td class="rs-bits-col"><code>\[(\d+)(?::(\d+))?\]</code>'
@@ -331,6 +331,14 @@ def check_project(name, project_yaml):
                     errors.append(f"blockA has no {want!r}")
             if nLabels == 0:
                 errors.append("no diagram shows a field width")
+            # The align padding of rwAlign and the hand-written rsvd of roRsvd
+            # are hatched in the diagram and muted in the table.
+            page = pages[os.path.join('blocks', 'blockB.adoc')]
+            for field in ('reserved0', 'reserved1', 'rsvd'):
+                if f'<code class="rs-reserved">{field}</code>' not in page:
+                    errors.append(f"blockB's {field} row is not styled reserved")
+                if not re.search(rf'<title>{field} \[[^<]*</title><rect class="rs-fld rs-res" ', page):
+                    errors.append(f"blockB's {field} box is not hatched")
         if name == 'ip_test':
             errors += check_ip_test_hand(pages)
         if name == 'composed':

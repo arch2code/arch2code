@@ -116,6 +116,9 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-page .doc code.rs-type-enum { color: var(--rs-enum); }
 .rs-table td.rs-desc { color: var(--rs-ink-2); min-width: 12rem; }
 .rs-reserved { color: var(--rs-ink-3); font-style: italic; }
+.rs-page .doc code.rs-reserved { color: var(--rs-ink-3); }
+/* A reserved row is muted as a whole, so it reads apart from the fields around it. */
+.rs-table tr:has(.rs-reserved) td { color: var(--rs-ink-3); }
 
 /* Register index filter. */
 .rs-filter { display: flex; align-items: center; gap: .8rem; margin: .4rem 0 .2rem; }
@@ -208,13 +211,14 @@ svg.rs-bits .rs-fld-1 { fill: var(--rs-accent-mid); }
 svg.rs-bits .rs-res { stroke: #b4bcc6; stroke-width: 1; }
 svg .rs-res-bg { fill: #f3f4f6; }
 svg .rs-res-line { stroke: #d5d9df; stroke-width: 2; }
-svg.rs-bits .rs-seg:hover .rs-fld { fill: #b5d0ea; }
+svg.rs-bits .rs-seg:hover .rs-fld:not(.rs-res) { fill: #b5d0ea; }
 svg.rs-bits .rs-tick { stroke: #7d93a8; stroke-width: 1; opacity: .55; }
 svg.rs-bits .rs-leader { fill: none; stroke: #8a96a3; stroke-width: 1; }
 svg.rs-bits text { font-family: var(--rs-mono); }
 svg.rs-bits .rs-fld-name, svg.rs-bits .rs-fld-out { font-size: 11px; fill: var(--rs-ink); font-weight: 500; }
 svg.rs-bits .rs-res-name { font-family: var(--rs-font); font-size: 11px; fill: var(--rs-ink-3); font-style: italic; }
 svg.rs-bits .rs-fld-size { font-size: 10px; fill: var(--rs-ink-3); }
+svg.rs-bits .rs-res ~ .rs-fld-name { fill: var(--rs-ink-3); font-style: italic; font-weight: 400; }
 svg.rs-bits .rs-bitno { font-size: 10px; fill: var(--rs-ink-3); }
 svg.rs-bits .rs-bits-row { font-size: 10px; fill: var(--rs-ink-3); }
 
