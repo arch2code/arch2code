@@ -423,16 +423,14 @@ inline void bfmDriveOutOfReset(bfmSameClockAnswer &clock, const sc_in<bool> &clk
     clock.leaveRise(clk);
 }
 
-// The valid or request a BFM drives toward the HDL, with its payload. The
-// protocols hold it low in reset, and AXI4 lets reset assert asynchronously,
-// so a reset takes the beat off the pins in the delta after rst_n falls and
-// no rising edge in reset sees it. With a drive function the beat stays the
-// BFM's and goes back on the pins one step after the first rising edge out of
-// reset, the path a call the model makes in reset takes, so the model's call
-// still completes when the HDL takes it. Without one, as for an AXI
-// subordinate's R or B beat and the AHB address phase, the reset only drives
-// the idle pins and the BFM's own reset handling carries on at the next edge.
-// The BFM waits through this class while its beat is on the pins.
+// A BFM waits through this class while its valid or request is on the pins.
+// The protocols hold it low in reset, which AXI4 lets assert asynchronously,
+// so the pins go idle in the delta after rst_n falls and no edge in reset
+// sees the beat. With a drive function the beat goes back on the pins one
+// step after the first rising edge out of reset, as a call made in reset
+// does, and the model's call completes when the HDL takes it. Without one, as
+// for AXI R and B and the AHB address phase, the BFM's own reset handling
+// takes over at the next edge.
 class bfmDrivenBeat {
 public:
     bfmDrivenBeat(bfmSameClockAnswer &clock, const sc_in<bool> &clk, const sc_in<bool> &rst_n,
