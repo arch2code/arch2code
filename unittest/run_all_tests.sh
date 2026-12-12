@@ -963,6 +963,12 @@ python3 test_register_array_generation.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: every regType name generates as its implemented type and shows its own name on the register specification"
+echo "------------------------------------------------------------------------"
+python3 test_register_access_types.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: generated model declares a read-only register read-only"
 echo "------------------------------------------------------------------------"
 python3 test_hw_register_ro_render.py || FAILED=1

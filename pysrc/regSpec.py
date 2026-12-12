@@ -11,6 +11,7 @@ import shutil
 
 import pysrc.arch2codeGlobals as a2cGlobals
 from pysrc.arch2codeHelper import printError, warningAndErrorReport
+from pysrc.regAccessTypes import ACCESS_TYPES
 
 A2C_BASE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 UI_BUNDLE = os.path.join(A2C_BASE, 'antora', 'ui-bundle.zip')
@@ -22,14 +23,7 @@ UI_DIR = os.path.join(A2C_BASE, 'templates', 'doc', 'regspec', 'supplemental-ui'
 MARKER = '.a2c-regspec'
 
 BUS_BITS = 32
-ACCESS_LABEL = {'rw': 'RW', 'ro': 'RO', 'ext': 'EXT', 'memory': 'MEM'}
-ACCESS_LEGEND = (
-    ('rw', 'storage in the generated register handler, reset to the register defaultValue'),
-    ('ro', 'read only, driven by the owning block; the reset shown is the register defaultValue'),
-    ('ext', 'storage in the owning block, which handles every read and write; the reset shown is the register defaultValue'),
-    ('memory', 'a memory-decoded register or a memory with regAccess, read and written through the memory port'),
-)
-REGISTERS_LABEL = 'RW/RO/EXT registers'
+REGISTERS_LABEL = 'Registers'
 MEMORIES_LABEL = 'Memories and MEM registers'
 MONO_CHAR_PX = 6.7
 SANS_CHAR_PX = 6.6
@@ -90,12 +84,30 @@ def resetValue(value, width):
     return hexValue(value, width).replace('_', '_<wbr>')
 
 
+def breakableName(name):
+    """An identifier for a narrow cell, with a line-break chance after each
+    underscore and before each capital that ends a lower-case run."""
+    return re.sub(r'(?<=_)|(?<=[a-z0-9])(?=[A-Z])', '<wbr>', esc(name))
+
+
 def arraySuffix(reg):
     return f"[{reg['count']}]" if reg['count'] is not None else ''
 
 
 def badge(access):
-    return f'<span class="rs-acc rs-acc-{access}">{ACCESS_LABEL[access]}</span>'
+    label = 'MEM' if access == 'memory' else access.upper()
+    return f'<span class="rs-acc rs-acc-{access}">{label}</span>'
+
+
+def legendText(access):
+    accessType = ACCESS_TYPES[access]
+    if accessType.regType == access:
+        return accessType.behavior
+    if accessType.changesOnRead:
+        return (f"{accessType.behavior}. Reads do not reach the owning block yet, so the clear or set on read "
+                f"does not happen; the block implements the rest as {accessType.regType}")
+    return (f"{accessType.behavior}. The owning block implements it as {accessType.regType} until the "
+            f"generators support it natively")
 
 
 def memBadge(mode):
@@ -210,12 +222,11 @@ def bitfieldSvg(reg, layout, svgId):
                     body.append(f'<text class="rs-res-name" x="{cx}" y="{top + boxH / 2 + 4}" '
                                 f'text-anchor="middle">reserved</text>')
             elif len(field['name']) * MONO_CHAR_PX + 8 <= w:
-                segBits = msb - lsb + 1
-                reset = hexValue((field['reset'] >> (lsb - field['lsb'])) & ((1 << segBits) - 1), segBits)
-                if len(reset) * MONO_CHAR_PX * 0.85 + 8 <= w:
+                size = f"{field['width']}b" if field['width'] > 1 and (msb, lsb) == (field['msb'], field['lsb']) else ''
+                if size and len(size) * MONO_CHAR_PX * 0.85 + 8 <= w:
                     body.append(f'<text class="rs-fld-name" x="{cx}" y="{top + 17}" text-anchor="middle">'
-                                f'{attr(field["name"])}</text><text class="rs-fld-reset" x="{cx}" y="{top + 32}" '
-                                f'text-anchor="middle">{reset}</text>')
+                                f'{attr(field["name"])}</text><text class="rs-fld-size" x="{cx}" y="{top + 32}" '
+                                f'text-anchor="middle">{size}</text>')
                 else:
                     body.append(f'<text class="rs-fld-name" x="{cx}" y="{top + boxH / 2 + 4}" '
                                 f'text-anchor="middle">{attr(field["name"])}</text>')
@@ -382,7 +393,11 @@ class RegSpecSite:
                      for b in blocks]
         btable = table('rs-blocks', [('Block', 'rs-name'), ('Instances', 'rs-num'), (REGISTERS_LABEL, 'rs-num'),
                                      (MEMORIES_LABEL, 'rs-num'), ('Description', 'rs-desc')], blockRows)
-        legend = ''.join(f'<dt>{badge(access)}</dt><dd>{esc(text)}</dd>' for access, text in ACCESS_LEGEND)
+        used = {r['accessType'] for b in blocks for r in b['registers']}
+        if any(b['memories'] for b in blocks):
+            used.add('memory')
+        legend = ''.join(f'<dt>{badge(access)}</dt><dd>{esc(legendText(access))}</dd>'
+                         for access in ACCESS_TYPES if access in used)
         return (f"= {adoc(v['project'] + ' register specification')}\n:page-role: rs-page\n\n"
                 + passBlock(f'<div class="rs-head is-before-toc">{lead}<div class="rs-stats">{tiles}</div>'
                             f'<dl class="rs-legend">{legend}</dl></div>')
@@ -401,7 +416,7 @@ class RegSpecSite:
                             f'<code>{self.addr(w["base"] + o["offset"])}</code>',
                             f'<a href="{page}.html#{anchors[(kind, o["name"])]}"><code>'
                             f'{esc(o["name"] + (arraySuffix(o) if kind == "reg" else ""))}</code></a>',
-                            badge(o['regType']) if kind == 'reg' else memBadge(o['access']),
+                            badge(o['accessType']) if kind == 'reg' else memBadge(o['access']),
                             f'<code title="{attr(".".join(w["path"]))}">{esc(instanceLabel(w))}</code>',
                             self.blockLink(block), esc(o['desc'])]))
         rows.sort(key=lambda r: r[0])
@@ -423,7 +438,7 @@ class RegSpecSite:
         nRegs, nMems = counts(block)
         sizes = sorted({w['size'] for w in block['windows']})
         chips = [f"{len(block['windows'])} instance{'s' if len(block['windows']) != 1 else ''}",
-                 f"{nRegs} {REGISTERS_LABEL}", f"{nMems} {MEMORIES_LABEL[0].lower()}{MEMORIES_LABEL[1:]}",
+                 f"{nRegs} {REGISTERS_LABEL.lower()}", f"{nMems} {MEMORIES_LABEL[0].lower()}{MEMORIES_LABEL[1:]}",
                  f"{hexAddr(sizes[0], 1)} byte window" if len(sizes) == 1 else
                  f"{hexAddr(sizes[0], 1)} to {hexAddr(sizes[-1], 1)} byte windows"]
         if block['block'] in self.shared:
@@ -442,7 +457,7 @@ class RegSpecSite:
                             [[f'<code>{hexAddr(r["offset"], digits)}</code>',
                               f'<a href="#{anchors[("reg", r["name"])]}"><code>{esc(r["name"])}'
                               f'{arraySuffix(r)}</code></a>',
-                              badge(r['regType']), distinct(str(l['width']) for l in r['layouts']),
+                              badge(r['accessType']), distinct(str(l['width']) for l in r['layouts']),
                               '<code>' + distinct(resetValue(l['reset'], l['width']) for l in r['layouts']) + '</code>',
                               esc(r['desc'])] for r in regs])
             parts += ["\n[#register-summary]\n== Register summary\n\n", passBlock(summary)]
@@ -520,7 +535,7 @@ class RegSpecSite:
     def registerSection(self, block, r, digits):
         anchor = self.anchors[block['blockKey']][('reg', r['name'])]
         single = len(r['layouts']) == 1
-        items = [badge(r['regType'])] + (self.registerChips(r, r['layouts'][0]) if single else []) + [
+        items = [badge(r['accessType'])] + (self.registerChips(r, r['layouts'][0]) if single else []) + [
             metaChip('Structure', f'<code>{esc(r["structure"])}</code>')]
         if r['count'] is not None:
             items += [metaChip('Count', f"{r['count']}" + (f' <code>{esc(r["countName"])}</code>'
@@ -548,27 +563,38 @@ class RegSpecSite:
         rows = []
         for f in layout['fields']:
             desc = esc(f['desc'])
+            typeClass = ' class="rs-type-enum"' if f['enum'] else ''
+            typeCell = f'<code{typeClass}>{breakableName(f["type"])}</code>' if f['type'] else ''
             if f['enum']:
                 if f['type'] in seenEnums:
-                    desc += f'<div class="rs-enum-ref">Values as <code>{esc(seenEnums[f["type"]])}</code>.</div>'
+                    resetName = next((e['name'] for e in f['enum'] if e['value'] == f['reset']), None)
+                    resetText = breakableName(resetName) if resetName else hexValue(f['reset'], f['width'])
+                    desc += (f'<div class="rs-enum rs-enum-ref">Same values as '
+                             f'<code>{esc(seenEnums[f["type"]])}</code>; resets to <code>{resetText}</code></div>')
                 else:
                     seenEnums[f['type']] = f['name']
-                    desc += ('<table class="rs-enum"><tbody>' + ''.join(
-                        f'<tr><td><code>{hexValue(e["value"], f["width"])}</code></td>'
-                        f'<td><code>{esc(e["name"])}</code></td><td>{esc(e["desc"])}</td></tr>'
-                        for e in f['enum']) + '</tbody></table>')
+                    values = ''.join(
+                        f'<tr><td class="rs-enum-v"><code>{hexValue(e["value"], f["width"])}</code></td>'
+                        f'<td><code class="rs-enum-name">{breakableName(e["name"])}</code>'
+                        + (' <span class="rs-tag">reset</span>' if e['value'] == f['reset'] else '')
+                        + f'</td><td>{esc(e["desc"])}</td></tr>' for e in f['enum'])
+                    desc += (f'<div class="rs-enum"><div class="rs-enum-k">Values</div>'
+                             f'<table><tbody>{values}</tbody></table></div>')
+            size = f'<span class="rs-size">{f["width"]}b</span>' if f['width'] > 1 else ''
             rows.append(([f'<code>{wordsOf(f["msb"], f["lsb"])}</code>'] if words > 1 else [])
-                        + [f'<code>{fieldBits(f)}</code>', f'<code>{esc(f["name"])}</code>', str(f['width']),
+                        + [f'<code>{fieldBits(f)}</code>{size}', f'<code>{esc(f["name"])}</code>', typeCell,
                            f'<code>{resetValue(f["reset"], f["width"])}</code>', desc])
         if layout['width'] < words * BUS_BITS:
             top = words * BUS_BITS - 1
             span = f"[{top}]" if top == layout['width'] else f"[{top}:{layout['width']}]"
+            gap = top - layout['width'] + 1
+            size = f'<span class="rs-size">{gap}b</span>' if gap > 1 else ''
             rows.insert(0, ([f'<code>{wordsOf(top, layout["width"])}</code>'] if words > 1 else [])
-                        + [f'<code>{span}</code>', '<span class="rs-reserved">reserved</span>',
-                           str(top - layout['width'] + 1), '', ''])
+                        + [f'<code>{span}</code>{size}',
+                           '<span class="rs-reserved">reserved</span>', '', '', ''])
         headers = ([('Word', 'rs-words')] if words > 1 else []) + [
-            ('Bits', 'rs-bits-col'), ('Field', 'rs-name'), ('Width', 'rs-num'), ('Reset', 'rs-reset'),
-            ('Description', 'rs-desc')]
+            ('Bits', 'rs-bits-col'), ('Field', 'rs-name'), ('Type', 'rs-type'),
+            ('Reset', 'rs-reset'), ('Description', 'rs-desc')]
         return table('rs-fields', headers, rows)
 
     def memorySection(self, block, m, digits):

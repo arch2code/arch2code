@@ -829,6 +829,25 @@ registers:
         - rw
         - ext
         - memory
+        - wo
+        - w1c
+        - w1s
+        - rc
+        - w1p
+        - w1t
+        - w0c
+        - w0s
+        - w0t
+        - wc
+        - ws
+        - rs
+        - wrc
+        - wrs
+        - w1
+        - wo1
+  # accessType holds regType as written, and regType holds the type the
+  # generators build (pysrc/regAccessTypes.py). YAML must not set accessType.
+  accessType: auto(regAccessType)
   block:
     _type: required
     _validate:

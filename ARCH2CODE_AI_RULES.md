@@ -1211,7 +1211,7 @@ Registers are memory-mapped control and status elements.
 ```yaml
 registers:
   - register: <register_name>
-    regType: <rw|ro|ext|memory>
+    regType: <rw|ro|ext|memory|wo|w1c|w1s|rc|w1p|w1t|w0c|w0s|w0t|wc|ws|rs|wrc|wrs|w1|wo1>
     block: <owner_block_name>
     structure: <structure_name>
     addressStruct: <structure_name> # Optional structure for memory reg
@@ -1227,6 +1227,7 @@ registers:
    - `ro`: Read-only register (status)
    - `ext`: External register (control handled by user logic, eg for registers that create actions on write). Its structure is at most 32 bits wide, the register bus width, and `make db` rejects a wider one, checking a parameterizable structure at its `maxBitwidth`
    - `memory`: Memory-style register with `wordLines` and `addressStruct`
+   - `wo`, `w1c`, `w1s`, `rc`, `w1p`, `w1t`, `w0c`, `w0s`, `w0t`, `wc`, `ws`, `rs`, `wrc`, `wrs`, `w1` and `wo1`: further access types. `w1` means write once. The generators build each of them as `ext` until they support it natively. Its model, RTL, firmware header and UVM register model are those of an `ext` register. The register specification shows the type as written. Reads do not reach the owning block yet, so `rc`, `rs`, `wrc` and `wrs` do not clear or set on read. `make db` rejects any other value and lists the accepted names
 2. **Block**: The block that owns this register
 3. **Structure**: Data structure defining register fields
 4. **Memory Register Depth**: For `regType: memory`, `wordLines` is a literal integer or a constant

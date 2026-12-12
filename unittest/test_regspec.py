@@ -10,7 +10,7 @@ arch2code.py --regspec, and checks the block pages:
   register and memory of every reachable instance must appear, and the
   register index must list the same addresses as the block pages.
 - Every layout must give each instance it names the fields, bit positions,
-  widths and per-field reset of the packed structure, as the SystemVerilog
+  widths, types and per-field reset of the packed structure, as the SystemVerilog
   package declares it (first member at the most significant end, element N-1
   of an array above element 0), with the member widths and array sizes the
   create-time resolver gives at that instance's parameter values; a memory
@@ -35,6 +35,7 @@ import sys
 import tempfile
 
 from _addrctl_helpers import base_dir, projectOpen, run_arch2code
+from pysrc.regSpec import MONO_CHAR_PX
 
 PROJECTS = {
     'apbDecode': os.path.join(base_dir, 'examples', 'apbDecode', 'arch', 'yaml', 'project.yaml'),
@@ -65,9 +66,18 @@ INDEX_RX = re.compile(r'<tr><td class="rs-addr"><code>(0x[0-9A-F_]+)</code></td>
 SECTION_RX = re.compile(r'<div class="rs-reg">(.*?)<div class="rs-addr">', re.S)
 LAYOUT_RX = re.compile(r'<div class="rs-layout" data-name="([^"]*)" data-instances="([^"]*)">(.*?)'
                        r'(?=<div class="rs-layout" |<div class="rs-addr">)', re.S)
+# A field row: the Bits cell carries the width after the bit range only above 1 bit.
 FIELD_RX = re.compile(r'<tr>(?:<td class="rs-words"><code>[^<]*</code></td>)?<td class="rs-bits-col"><code>'
-                      r'\[(\d+)(?::(\d+))?\]</code></td><td class="rs-name"><code>([^<]+)</code></td>'
-                      r'<td class="rs-num">(\d+)</td><td class="rs-reset"><code>(0x(?:[0-9A-F_]|<wbr>)+)</code></td>')
+                      r'\[(\d+)(?::(\d+))?\]</code>(?:<span class="rs-size">([2-9]|\d{2,})b</span>)?</td>'
+                      r'<td class="rs-name"><code>([^<]+)</code></td>'
+                      r'<td class="rs-type">(?:<code(?: class="rs-type-enum")?>((?:[^<]|<wbr>)*)</code>)?</td>'
+                      r'<td class="rs-reset"><code>(0x(?:[0-9A-F_]|<wbr>)+)</code></td>')
+RESERVED_RX = re.compile(r'<td class="rs-bits-col"><code>\[(\d+)(?::(\d+))?\]</code>'
+                         r'(?:<span class="rs-size">(\d+)b</span>)?</td><td class="rs-name"><span class="rs-reserved">')
+SEGMENT_RX = re.compile(r'<g class="rs-seg"><title>([^<]*)</title>'
+                        r'<rect class="rs-fld [^"]*" x="[^"]*" y="[^"]*" width="([\d.]+)"[^>]*/>(.*?)</g>', re.S)
+SEGMENT_TITLE_RX = re.compile(r'^(\S+) \[(\d+)(?::(\d+))?\]( \(bits [^)]*\))?, reset ')
+SEGMENT_TEXT_RX = re.compile(r'<text class="([^"]+)"[^>]*>([^<]*)</text>')
 ROWS_RX = re.compile(r'<span class="rs-mchip-k">Rows</span> (\d+)')
 ROW_WIDTH_RX = re.compile(r'<span class="rs-mchip-k">(?:Row width|Width)</span> (\d+) bits')
 
@@ -127,7 +137,8 @@ def svLayouts(project_yaml, db, values):
                     if var['entryType'] == 'NamedStruct':
                         fields += pack(var['subStructKey'], msb, full + '.')
                     else:
-                        fields.append([full, msb, msb - elem + 1])
+                        typeName = creator.flatData['types'][var['varTypeKey']]['type'] if var['varTypeKey'] else ''
+                        fields.append([full, msb, msb - elem + 1, typeName])
                     msb -= elem
             return fields
 
@@ -150,7 +161,8 @@ def svLayouts(project_yaml, db, values):
 
 def page_layouts(pages):
     """Per (instance path, register or memory) on the block pages: its
-    width, rows (or None) and fields as [name, msb, lsb, width, reset]. The
+    width, rows (or None), fields as [name, msb, lsb, width, reset] and the
+    type each field row names, in the same order. The
     width and rows chips are on the layout, or on the section's first line
     when it has one layout."""
     shown = dict()
@@ -162,8 +174,10 @@ def page_layouts(pages):
                 rows = ROWS_RX.search(chips)
                 entry = {'page': page, 'width': int(ROW_WIDTH_RX.search(chips).group(1)),
                          'depth': int(rows.group(1)) if rows else None,
-                         'fields': [[html.unescape(f), int(m), int(l or m), int(w), int(r.replace('<wbr>', '').replace('_', ''), 16)]
-                                    for m, l, f, w, r in FIELD_RX.findall(body)]}
+                         'fields': [[html.unescape(f), int(m), int(l or m), int(w or 1), int(r.replace('<wbr>', '').replace('_', ''), 16)]
+                                    for m, l, w, f, unusedType, r in FIELD_RX.findall(body)],
+                         'types': [html.unescape(t.replace('<wbr>', '')) for unusedM, unusedL, unusedW, unusedF, t, unusedR
+                                   in FIELD_RX.findall(body)]}
                 for path in html.unescape(paths).split():
                     shown[(path, html.unescape(obj))] = entry
     return shown
@@ -187,13 +201,46 @@ def check_layouts(prj, expected, pages):
         if spec['section'] == 'memories':
             continue
         reset = prj.getConst(spec['reset'], require_int=True)
-        packed = [[f, m, l, m - l + 1, (reset >> l) & ((1 << (m - l + 1)) - 1)] for f, m, l in spec['fields']]
+        packed = [[f, m, l, m - l + 1, (reset >> l) & ((1 << (m - l + 1)) - 1)] for f, m, l, unusedType in spec['fields']]
         if entry['fields'] != packed:
             errors.append(f"{where}: fields {entry['fields']}, SV packing gives {packed}")
+        types = [typeName for unusedF, unusedM, unusedL, typeName in spec['fields']]
+        if entry['types'] != types:
+            errors.append(f"{where}: types {entry['types']}, the structure declares {types}")
     extra = set(shown) - set(want)
     if extra:
         errors.append(f"layouts for objects the design does not hold: {sorted(extra)[:5]}")
     return errors, len(want)
+
+
+def check_widths(pages):
+    """The width after the bit range of each reserved row, shown only above
+    1 bit, and the bit-field diagrams: a field box shows its width under the
+    name only when the box holds the whole field and the field is wider than
+    1 bit, it does show it then when the name sits in the box and the width
+    fits by regSpec.py's rule, and no box shows a reset value. Returns the
+    errors and the number of width labels drawn."""
+    errors, labels = [], 0
+    for page, text in pages.items():
+        for m, l, w in RESERVED_RX.findall(text):
+            bits = int(m) - int(l or m) + 1
+            if (int(w) if w else 1) != bits or w == '1':
+                errors.append(f"{page}: reserved [{m}:{l}] shows width {w or 'none'}, it spans {bits} bits")
+        for title, boxWidth, body in SEGMENT_RX.findall(text):
+            name, m, l, partial = SEGMENT_TITLE_RX.match(html.unescape(title)).groups()
+            width = int(m) - int(l or m) + 1
+            texts = SEGMENT_TEXT_RX.findall(body)
+            if (not partial and width > 1 and texts == [('rs-fld-name', html.escape(name, quote=False))]
+                    and len(f"{width}b") * MONO_CHAR_PX * 0.85 + 8 <= float(boxWidth)):
+                errors.append(f"{page}: the box of {title!r} has room for its width {width}b and shows none")
+            for cls, label in texts:
+                if label.startswith('0x'):
+                    errors.append(f"{page}: the box of {title!r} shows the value {label}")
+                if cls == 'rs-fld-size':
+                    labels += 1
+                    if partial or width == 1 or label != f"{width}b":
+                        errors.append(f"{page}: the box of {title!r} shows {label}")
+    return errors, labels
 
 
 def check_ip_test_hand(pages):
@@ -272,6 +319,18 @@ def check_project(name, project_yaml):
             errors.append(f"register index and block pages differ: {sorted(index ^ chips)[:5]}")
         layoutErrors, nLayouts = check_layouts(prj, expected, pages)
         errors += layoutErrors
+        widthErrors, nLabels = check_widths(pages)
+        errors += widthErrors
+        if name == 'apbDecode':
+            # roA's 37-bit field a spans both words, so neither box shows 37b.
+            page = pages[os.path.join('blocks', 'blockA.adoc')]
+            for want in ('<code>[63:37]</code><span class="rs-size">27b</span>',
+                         '<code>[36:0]</code><span class="rs-size">37b</span>',
+                         '<title>a [36:0] (bits [36:32]), reset ', '<title>a [36:0] (bits [31:0]), reset '):
+                if want not in page:
+                    errors.append(f"blockA has no {want!r}")
+            if nLabels == 0:
+                errors.append("no diagram shows a field width")
         if name == 'ip_test':
             errors += check_ip_test_hand(pages)
         if name == 'composed':
@@ -284,7 +343,7 @@ def check_project(name, project_yaml):
             print(f"FAIL {name}: {error}")
         if not errors:
             print(f"PASS {name}: {len(chips)} addresses match the firmware header, "
-                  f"{nLayouts} instance layouts match the SV packing")
+                  f"{nLayouts} instance layouts match the SV packing, {nLabels} diagram boxes show their field's width")
         return not errors
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -380,6 +439,84 @@ def check_fixture():
             print(f"FAIL fixture: {error}")
         if not errors:
             print("PASS fixture: the description is text on the page, the arrays pack as in SV" +
+                  ("" if shutil.which('antora') else " (adoc source only)"))
+        return not errors
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+ENUM_TYPE = """  gap31T:
+    width: 31
+    desc: "Fills all but bit 31"
+  modeT:
+    desc: "Operating mode"
+    enum:
+      - { enumName: MODE_OFF, value: 0, desc: "Off" }
+      - { enumName: MODE_LOW, value: 1, desc: "Low power" }
+      - { enumName: MODE_HIGH, value: 2, desc: "High performance" }
+"""
+ENUM_STRUCT = """  enumRegSt:
+    m0: {varType: modeT, generator: register, desc: "First mode"}
+    m1: {varType: modeT, generator: register, desc: "Second mode"}
+  gapRegSt:
+    g: {varType: gap31T, generator: register}
+"""
+# m1 packs at bit 0, so 0x6 resets m0 to 1 (MODE_LOW) and m1 to 2.
+# gapReg leaves bit 31 alone reserved.
+ENUM_REGISTER = ("  - {register: rwEnum, regType: rw, block: blockA, structure: enumRegSt, defaultValue: 0x6, desc: Two enumerated fields}\n"
+                 "  - {register: gapReg, regType: rw, block: blockA, structure: gapRegSt, desc: A 31-bit register}\n")
+
+
+def check_enums():
+    """A field with enum values shows its type in the enum color and a
+    values box with its reset value tagged; a second field of the same type
+    points back to the first and names its own reset value. A 1-bit
+    reserved row shows no width."""
+    tmp = tempfile.mkdtemp(prefix='regspec_enum_')
+    try:
+        source = os.path.join(base_dir, 'examples', 'apbDecode', 'arch', 'yaml')
+        yamlDir = os.path.join(tmp, 'arch', 'yaml')
+        shutil.copytree(source, yamlDir)
+        arch = os.path.join(yamlDir, 'apbDecode.yaml')
+        text = open(arch).read()
+        for section in ('types:\n', 'structures:\n', 'registers:\n'):
+            assert text.count('\n' + section) == 1
+        text = (text.replace('\ntypes:\n', '\ntypes:\n' + ENUM_TYPE)
+                    .replace('\nstructures:\n', '\nstructures:\n' + ENUM_STRUCT)
+                    .replace('\nregisters:\n', '\nregisters:\n' + ENUM_REGISTER))
+        with open(arch, 'w') as f:
+            f.write(text)
+        built = build_regspec('enums', os.path.join(yamlDir, 'project.yaml'), tmp)
+        if built is None:
+            return False
+        page = built[3][os.path.join('blocks', 'blockA.adoc')]
+        errors = []
+        expected = {
+            'the enum type beside m0': '<td class="rs-name"><code>m0</code></td><td class="rs-type"><code class="rs-type-enum">mode<wbr>T</code></td>',
+            'the enum type beside m1': '<td class="rs-name"><code>m1</code></td><td class="rs-type"><code class="rs-type-enum">mode<wbr>T</code></td>',
+            'the Type column header': '<th class="rs-name">Field</th><th class="rs-type">Type</th>',
+            'the values box': '<div class="rs-enum"><div class="rs-enum-k">Values</div>',
+            'the reset tag on m0 = 1': '<code class="rs-enum-name">MODE_<wbr>LOW</code> <span class="rs-tag">reset</span>',
+            'the line pointing m1 to m0 with its reset': '<div class="rs-enum rs-enum-ref">Same values as <code>m0</code>; '
+                                                         'resets to <code>MODE_<wbr>HIGH</code></div>',
+            'the 1-bit reserved row of gapReg': '<td class="rs-bits-col"><code>[31]</code></td>'
+                                                '<td class="rs-name"><span class="rs-reserved">',
+        }
+        for what, markup in expected.items():
+            if markup not in page:
+                errors.append(f"blockA has no {what}: {markup!r}")
+        if page.count('<span class="rs-tag">reset</span>') != 1:
+            errors.append(f"blockA tags {page.count('<span class=\"rs-tag\">reset</span>')} reset values; "
+                          f"expected one, MODE_LOW of m0 (m1 points to m0's table)")
+        if page.count('<div class="rs-enum-k">') != 1:
+            errors.append("blockA lists the modeT values more than once")
+        errors += check_widths(built[3])[0]
+        if shutil.which('antora'):
+            errors += antora_errors(built[2], 'enums')
+        for error in errors:
+            print(f"FAIL enums: {error}")
+        if not errors:
+            print("PASS enums: the Type column, the enum type color, the values box, the reset tag, the repeated-type line and a 1-bit reserved row" +
                   ("" if shutil.which('antora') else " (adoc source only)"))
         return not errors
     finally:
@@ -534,7 +671,7 @@ def check_antora():
 
 def run_all_tests():
     results = [check_project(name, path) for name, path in PROJECTS.items()]
-    results += [check_fixture(), check_special_structures(),
+    results += [check_fixture(), check_enums(), check_special_structures(),
                 check_composed(),
                 check_refused('definitions-only', 'DEFS_ONLY_ARCH', None, False, 'has no topInstance'),
                 check_output_folder(), check_antora()]
