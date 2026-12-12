@@ -1,0 +1,83 @@
+# axi_read bench, selected with +bench=axi_read. uSnd -> uRelay -> uRcv
+# carries two lanes, and so does uEnds -> uRelay2 -> uEnds, which puts both
+# BFMs face to face around a model relay when uEnds runs as RTL (T5). Each
+# sender issues a seeded list of bursts over two IDs; the completer checks
+# each AR and answers it with beats the sender can predict from the burst's
+# index. The relay is a register slice: a two-entry stage on each channel.
+# Plan: interfaces/axi_read/axi_read_testplan.md.
+
+include:
+    - axiTypes.yaml
+
+interfaces:
+    axiRdAIf:
+        interfaceType: axi_read
+        desc: "Lane A, ID and USER unbound"
+        structures:
+            - { structure: axiAddrASt, structureType: addr_t }
+            - { structure: axiDataASt, structureType: data_t }
+    axiRdBIf:
+        interfaceType: axi_read
+        desc: "Lane B, 2-bit ID, ARUSER and RUSER bound"
+        structures:
+            - { structure: axiAddrBSt, structureType: addr_t }
+            - { structure: axiDataBSt, structureType: data_t }
+            - { structure: axiUser5St, structureType: aruser_t }
+            - { structure: axiUser3St, structureType: ruser_t }
+            - { structure: axiIdB2T, structureType: id_t }
+
+blocks:
+    axiReadSnd:
+        desc: "Issues the seeded bursts on each lane, checks every beat, then reports done"
+        hasVl: true
+    axiReadRelay:
+        desc: "Register slice per lane: a two-entry stage on each channel, so every beat moves one clock later"
+        hasVl: true
+        # The UVM rows' DUT (axi_read_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: axiRdAIf, direction: dst }
+            inB:   { interface: axiRdBIf, direction: dst }
+            outA:  { interface: axiRdAIf, direction: src }
+            outB:  { interface: axiRdBIf, direction: src }
+    axiReadRcv:
+        desc: "Completer per lane: checks each burst, answers it under its ready patterns, then reports done"
+        hasVl: true
+    axiReadEnds:
+        desc: "A sender and a receiver whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    axiReadBench:
+        desc: "The axi_read chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: axiReadBench, instanceType: axiReadSnd }
+    uRelay:  { container: axiReadBench, instanceType: axiReadRelay }
+    uRcv:    { container: axiReadBench, instanceType: axiReadRcv }
+    uEnds:   { container: axiReadBench, instanceType: axiReadEnds }
+    uRelay2: { container: axiReadBench, instanceType: axiReadRelay }
+    uEndSnd: { container: axiReadEnds,  instanceType: axiReadSnd }
+    uEndRcv: { container: axiReadEnds,  instanceType: axiReadRcv }
+
+connections:
+    - { interface: axiRdAIf, src: uSnd, srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA }
+    - { interface: axiRdBIf, src: uSnd, srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB }
+    - { interface: axiRdAIf, src: uRelay, srcport: outA, dst: uRcv, dstport: inA, interfaceName: relayRcvA }
+    - { interface: axiRdBIf, src: uRelay, srcport: outB, dst: uRcv, dstport: inB, interfaceName: relayRcvB }
+    - { interface: axiRdAIf, src: uEnds, srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: axiRdBIf, src: uEnds, srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: axiRdAIf, src: uRelay2, srcport: outA, dst: uEnds, dstport: inA, interfaceName: relayEndsA }
+    - { interface: axiRdBIf, src: uRelay2, srcport: outB, dst: uEnds, dstport: inB, interfaceName: relayEndsB }
+
+connectionMaps:
+    - { interface: axiRdAIf, block: axiReadEnds, direction: src, instance: uEndSnd, port: outA, instancePort: outA }
+    - { interface: axiRdBIf, block: axiReadEnds, direction: src, instance: uEndSnd, port: outB, instancePort: outB }
+    - { interface: axiRdAIf, block: axiReadEnds, direction: dst, instance: uEndRcv, port: inA, instancePort: inA }
+    - { interface: axiRdBIf, block: axiReadEnds, direction: dst, instance: uEndRcv, port: inB, instancePort: inB }
+    - { interface: benchDoneIf, block: axiReadEnds, direction: src, instance: uEndSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiReadEnds, direction: src, instance: uEndRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiReadBench, direction: src, instance: uSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiReadBench, direction: src, instance: uRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiReadBench, direction: src, instance: uEnds, port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: axiReadBench, direction: src, instance: uEnds, port: endsRcvDone, instancePort: rcvDone }

@@ -2,10 +2,11 @@
 """external_reg_dst_bfm delivers every command to the RTL, in order.
 
 The dst BFM turns each reg_write_cmd from the model into a one-cycle `write`
-pulse on the HDL side, then waits a further clock for the registered rdata and
-publishes it. Only then does it return to read(), which completes the
-command, so firmware's next write waits for the RTL to take this one. Each
-command reaches the RTL as its own pulse, in the order issued.
+pulse on the HDL side. One time step after the pulse's edge it publishes the
+registered rdata the pulse produced. Only then does it return to read(), which
+completes the command, so firmware's next write waits for the RTL to take this
+one. Each command reaches the RTL as its own pulse, in the order issued, and
+back-to-back commands reach it on consecutive clocks.
 
 The probe drives back-to-back APB writes through the shipped registerHandler
 and hwRegisterIf into the BFM, with a stub RTL register behind it that logs
@@ -13,16 +14,17 @@ every pulse. Two and three writes must each produce that many pulses with the
 written values, leave the register holding the last one, and read it back.
 
 A write issued while rst_n is low must reach the RTL once reset releases, in
-order, so the RTL ends holding the last value written. Today the BFM drives no
-strobe in reset and drops such a write, a known defect. The reset cases mark
-those checks as expected failures, so they report when the BFM is fixed.
+order, so the RTL ends holding the last value written.
 
 In the reset case firmware writes three times back to back and rst_n asserts
 for two clocks right after the first strobe, so the second and third writes
 arrive in reset. In the in-reset case rst_n starts low until 95 ns and
 firmware writes twice back to back from 30 ns. In the readBack case firmware
 reads the register right after each write, and must get the value it wrote,
-which the RTL publishes a clock after the strobe.
+which the RTL publishes at the strobe's edge. The skew case is readBack with
+an RTL that drives rdata 100 ps after the edge, as the UVM responder does
+(DRIVE_SKEW in a2c_clk_if.sv). In the rate case firmware writes four times
+back to back, and the RTL must see the pulses one clock apart.
 """
 
 import os
@@ -157,6 +159,7 @@ SC_MODULE( driverSide )
 };
 
 // A stub RTL register: always_ff if (!rst_n) q <= 0; else if (|write) q <= wdata; assign rdata = q.
+// With skew it drives rdata 100 ps after the edge.
 SC_MODULE( rtlOwner )
 {
     sc_port<external_reg_hdl_if<sc_bv<32>>> hdl;
@@ -164,6 +167,8 @@ SC_MODULE( rtlOwner )
     sc_in<bool> rst_n;
     sc_bv<32> q;
     std::vector<std::uint32_t> pulses;
+    std::vector<sc_time> pulseTimes;
+    bool skew = false;
     SC_HAS_PROCESS( rtlOwner );
     rtlOwner( sc_module_name n ) : sc_module( n ), hdl( "hdl" ), clk( "clk" ), rst_n( "rst_n" ) { SC_THREAD( run ); }
     void run()
@@ -175,6 +180,10 @@ SC_MODULE( rtlOwner )
             } else if (hdl->write.read().or_reduce()) {
                 q = hdl->wdata.read();
                 pulses.push_back( (std::uint32_t)q.to_uint64() );
+                pulseTimes.push_back( sc_time_stamp() );
+            }
+            if (skew) {
+                wait( 100, SC_PS );
             }
             hdl->rdata = q;
         }
@@ -224,7 +233,9 @@ int sc_main( int argc, char *argv[] )
     std::string mode = argc > 2 ? argv[2] : "";
     bool withReset = mode == "reset";
     bool inReset = mode == "inReset";
-    bool readEach = mode == "readBack";
+    bool skew = mode == "skew";
+    bool readEach = mode == "readBack" || skew;
+    bool rate = mode == "rate";
     driverSide drv( "drv", count, inReset, readEach );
     external_reg_channel<regSt> ch( "ch", "tb" );
     sc_clock clk( "clk", 10, SC_NS );
@@ -232,6 +243,7 @@ int sc_main( int argc, char *argv[] )
     hdlIf hdl;
     external_reg_dst_bfm<regSt, sc_bv<32>> bfm( "bfm" );
     rtlOwner rtl( "rtl" );
+    rtl.skew = skew;
     drv.port( ch );
     bfm.if_p( ch );
     bfm.hdl_if_p( hdl );
@@ -272,37 +284,34 @@ int sc_main( int argc, char *argv[] )
         }
         expect( each, std::format( "a read right after each write returns the value written (got{})", reads ) );
     }
+    if (rate) {
+        std::string gaps;
+        bool apart = rtl.pulseTimes.size() == (size_t)count;
+        for (size_t i = 1; i < rtl.pulseTimes.size(); i++) {
+            sc_time gap = rtl.pulseTimes[i] - rtl.pulseTimes[i - 1];
+            gaps += " " + gap.to_string();
+            apart = apart && gap == sc_time( 10, SC_NS );
+        }
+        expect( apart, std::format( "back-to-back writes reach the RTL one clock apart (gaps{})", gaps ) );
+    }
     std::printf( "failures=%d\\n", failures );
     return failures ? 1 : 0;
 }
 """
 
-CASES = (('1',), ('2',), ('3',), ('3', 'reset'), ('2', 'inReset'), ('3', 'readBack'))
+CASES = (('1',), ('2',), ('3',), ('3', 'reset'), ('2', 'inReset'), ('3', 'readBack'), ('3', 'skew'), ('4', 'rate'))
 
 LABELS = {'reset': " with a reset after the first", 'inReset': " while rst_n is low",
-          'readBack': " each read back at once"}
-
-RESET_DROP = ("external_reg_bfm.h:139-141 drops a write issued while rst_n is low, because the BFM drives "
-              "no strobe in reset")
-# Checks of the reset cases that fail today, by the start of their message.
-RESET_XFAIL = ('the RTL sees ', 'the RTL register holds ', 'firmware reads ')
+          'readBack': " each read back at once", 'skew': " each read back from an owner 100 ps after the edge",
+          'rate': " back to back"}
 
 FAILURES = []
-XFAILS = []
 
 
-def check(condition, message, xfail=None):
-    """Records a check. A check marked xfail passes the suite only by failing."""
-    if xfail is None:
-        print(f"  {'PASS' if condition else 'FAIL'}: {message}")
-        if not condition:
-            FAILURES.append(message)
-    elif condition:
-        print(f"  XPASS: {message}; marked expected failure: {xfail}")
-        FAILURES.append(f"unexpected pass, {message}")
-    else:
-        print(f"  XFAIL: {message}; {xfail}")
-        XFAILS.append(message)
+def check(condition, message):
+    print(f"  {'PASS' if condition else 'FAIL'}: {message}")
+    if not condition:
+        FAILURES.append(message)
 
 
 def test_external_reg_dst_bfm():
@@ -323,17 +332,14 @@ def test_external_reg_dst_bfm():
                 continue
             output = run.stdout + run.stderr
             before = len(FAILURES)
-            inReset = 'reset' in case or 'inReset' in case
             check('failures=' in output, f"{label}: the probe runs to its end")
-            if not inReset:
-                check(run.returncode == 0, f"{label}: exits with status 0 (got {run.returncode})")
+            check(run.returncode == 0, f"{label}: exits with status 0 (got {run.returncode})")
             lines = [l for l in output.splitlines() if l.startswith(('PASS: ', 'FAIL: '))]
-            expected = 5 if 'readBack' in case else 4
+            expected = 5 if {'readBack', 'skew', 'rate'} & set(case) else 4
             check(len(lines) == expected, f"{label}: runs {expected} checks (got {len(lines)})")
             for line in lines:
                 what = line[6:]
-                xfail = RESET_DROP if inReset and what.startswith(RESET_XFAIL) else None
-                check(line.startswith('PASS: '), f"{label}: {what}", xfail)
+                check(line.startswith('PASS: '), f"{label}: {what}")
             if len(FAILURES) > before:
                 print(output)
     finally:
@@ -342,7 +348,6 @@ def test_external_reg_dst_bfm():
 
 if __name__ == '__main__':
     test_external_reg_dst_bfm()
-    print(f"\n  {len(XFAILS)} expected failures")
     if FAILURES:
         print(f"\n  SOME TESTS FAILED ({len(FAILURES)})")
         sys.exit(1)

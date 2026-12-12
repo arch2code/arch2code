@@ -6,6 +6,8 @@
 // 25 ns and so on. argv[1] picks when the writer writes:
 //   twoInOneClock  writes 1 at 17 ns and 2 at 19 ns, inside one clock
 //   onEdge         writes 1 from a process woken by the 15 ns posedge
+//   initialValue   the channel starts at 5 and the writer never writes
+//   writeAtZero    the channel starts at 5 and the writer writes 7 at 0 ns
 // The probe prints the value latched at each edge and the pin at the end.
 
 #include "systemc.h"
@@ -43,8 +45,9 @@ struct bfmHarness : sc_module
 
     SC_HAS_PROCESS( bfmHarness );
     bfmHarness( sc_module_name n, std::string scenario_ )
-      : sc_module( n ), clk( "clk" ), rst_n( "rst_n" ), chan( "chan", "tb" ), writer( "writer" ),
-        bfm( "bfm" ), scenario( scenario_ )
+      : sc_module( n ), clk( "clk" ), rst_n( "rst_n" ),
+        chan( "chan", "tb", scenario_ == "initialValue" || scenario_ == "writeAtZero" ? 5 : 0 ),
+        writer( "writer" ), bfm( "bfm" ), scenario( scenario_ )
     {
         writer( chan );
         bfm.if_p( chan );
@@ -90,6 +93,9 @@ struct bfmHarness : sc_module
             wait( clk.posedge_event() );
             v.value = 1;
             writer->write( v );
+        } else if (scenario == "writeAtZero") {
+            v.value = 7;
+            writer->write( v );
         }
         wait( 42, SC_NS );
         std::cout << std::format( "final pin=0x{:x}\n", hdl.data.read() );
@@ -100,7 +106,8 @@ struct bfmHarness : sc_module
 int sc_main( int argc, char* argv[] )
 {
     std::string scenario = argc > 1 ? argv[1] : "";
-    if (scenario != "twoInOneClock" && scenario != "onEdge") {
+    if (scenario != "twoInOneClock" && scenario != "onEdge" && scenario != "initialValue"
+        && scenario != "writeAtZero") {
         std::cout << "unknown scenario " << scenario << "\n";
         return 2;
     }

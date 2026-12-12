@@ -1,0 +1,88 @@
+# Testbench container. The External holds every instance here except
+# u_bfmBench: uVoter takes each endpoint's done report and ends the run.
+# Each interface type adds one connection per endpoint to uVoter.
+
+include:
+    - bfmBench.yaml
+
+blocks:
+    bfmBench_tb:
+        desc: "Testbench container for bfmBench"
+        hasMdl: false
+        hasRtl: false
+        clocks:
+            clk:  { default: true }
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst_n:  { clock: clk }
+            rst2_n: { clock: clk2 }
+    benchVoter:
+        desc: "End-of-test voter: passes the run once every endpoint has reported done and passed"
+        hasRtl: false
+        clocks:
+            clk:  { default: true }
+            clk2: { period: 7, timeUnit: ns }
+        resets:
+            rst_n:  { clock: clk }
+            rst2_n: { clock: clk2 }
+
+instances:
+    bfmBench_tb: { container: bfmBench_tb, instanceType: bfmBench_tb, instGroup: top, clocks: { clk: clk, clk2: clk2 }, resets: { rst_n: rst_n, rst2_n: rst2_n } }
+    u_bfmBench:  { container: bfmBench_tb, instanceType: bfmBench,    instGroup: top, clocks: { clk: clk, clk2: clk2 }, resets: { rst_n: rst_n, rst2_n: rst2_n } }
+    uVoter:      { container: bfmBench_tb, instanceType: benchVoter,  instGroup: top, clocks: { clk: clk, clk2: clk2 }, resets: { rst_n: rst_n, rst2_n: rst2_n } }
+
+connections:
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldSndDone,     dst: uVoter, dstport: rdyVldSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldRcvDone,     dst: uVoter, dstport: rdyVldRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldEndsSndDone, dst: uVoter, dstport: rdyVldEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldEndsRcvDone, dst: uVoter, dstport: rdyVldEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldClk2SndDone, dst: uVoter, dstport: rdyVldClk2SndDone, clock: clk2 }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rdyVldClk2RcvDone, dst: uVoter, dstport: rdyVldClk2RcvDone, clock: clk2 }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axi4StreamSndDone, dst: uVoter, dstport: axi4StreamSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axi4StreamRcvDone, dst: uVoter, dstport: axi4StreamRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axi4StreamEndsSndDone, dst: uVoter, dstport: axi4StreamEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axi4StreamEndsRcvDone, dst: uVoter, dstport: axi4StreamEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: pushAckSndDone, dst: uVoter, dstport: pushAckSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: pushAckRcvDone, dst: uVoter, dstport: pushAckRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: pushAckEndsSndDone, dst: uVoter, dstport: pushAckEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: pushAckEndsRcvDone, dst: uVoter, dstport: pushAckEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: notifyAckSndDone, dst: uVoter, dstport: notifyAckSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: notifyAckRcvDone, dst: uVoter, dstport: notifyAckRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: notifyAckEndsSndDone, dst: uVoter, dstport: notifyAckEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: notifyAckEndsRcvDone, dst: uVoter, dstport: notifyAckEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckSndDone, dst: uVoter, dstport: reqAckSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckRcvDone, dst: uVoter, dstport: reqAckRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckEndsSndDone, dst: uVoter, dstport: reqAckEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: reqAckEndsRcvDone, dst: uVoter, dstport: reqAckEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckSndDone, dst: uVoter, dstport: popAckSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckRcvDone, dst: uVoter, dstport: popAckRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckEndsSndDone, dst: uVoter, dstport: popAckEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: popAckEndsRcvDone, dst: uVoter, dstport: popAckEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: memorySndDone, dst: uVoter, dstport: memorySndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: memoryRcvDone, dst: uVoter, dstport: memoryRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: externalRegSndDone, dst: uVoter, dstport: externalRegSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: externalRegRcvDone, dst: uVoter, dstport: externalRegRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: statusSndDone, dst: uVoter, dstport: statusSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: statusRcvDone, dst: uVoter, dstport: statusRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rawSndDone, dst: uVoter, dstport: rawSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: rawRcvDone, dst: uVoter, dstport: rawRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: apbSndDone, dst: uVoter, dstport: apbSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: apbRcvDone, dst: uVoter, dstport: apbRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: apbEndsSndDone, dst: uVoter, dstport: apbEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: apbEndsRcvDone, dst: uVoter, dstport: apbEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiReadSndDone, dst: uVoter, dstport: axiReadSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiReadRcvDone, dst: uVoter, dstport: axiReadRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiReadEndsSndDone, dst: uVoter, dstport: axiReadEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiReadEndsRcvDone, dst: uVoter, dstport: axiReadEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiWriteSndDone, dst: uVoter, dstport: axiWriteSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiWriteRcvDone, dst: uVoter, dstport: axiWriteRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiWriteEndsSndDone, dst: uVoter, dstport: axiWriteEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: axiWriteEndsRcvDone, dst: uVoter, dstport: axiWriteEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: ahbSndDone, dst: uVoter, dstport: ahbSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: ahbRcvDone, dst: uVoter, dstport: ahbRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: ahbEndsSndDone, dst: uVoter, dstport: ahbEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: ahbEndsRcvDone, dst: uVoter, dstport: ahbEndsRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: mcSndDone, dst: uVoter, dstport: mcSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: mcRcvDone, dst: uVoter, dstport: mcRcvDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: mcEndsSndDone, dst: uVoter, dstport: mcEndsSndDone }
+    - { interface: benchDoneIf, src: u_bfmBench, srcport: mcEndsRcvDone, dst: uVoter, dstport: mcEndsRcvDone }

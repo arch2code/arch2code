@@ -19,6 +19,11 @@ import simple_package::*;
 
     // Accept every pushed tag in a single cycle and check its id against the
     // wrapping sequence the producer drives.
+    //
+    // The ack follows push in the same cycle on purpose. This example is the
+    // reference for that legal case: each port moves one tag per clock, at
+    // the cost of a combinational path from push to ack. The other examples
+    // register ack instead (rtl-interfaces section 4).
     `DFF_INST(tag, tag0_expected)
     `DFF_INST(tag, tag1_expected)
 

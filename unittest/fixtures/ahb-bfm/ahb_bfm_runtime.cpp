@@ -33,8 +33,8 @@
 //   chanLock     model manager -> channel -> model subordinate, for the release
 //                timing and the documented test-then-wait
 //
-// `ahb_bfm_runtime resetAssert` runs only resetMidTransfer, reset during a
-// write's wait states, which ends the simulation with an assert. `lockSplit`
+// `ahb_bfm_runtime resetAbandon` runs only resetMidTransfer, reset during a
+// write's wait states, which the BFM abandons with an ERROR response. `lockSplit`
 // and `relock` each run only a locked INCR4 split by hmastUnlock(), which
 // ends it with the burst-lock assert.
 //
@@ -2214,7 +2214,8 @@ static void checkRespDataDefined(const std::string &what)
 
 // A subordinate that holds hreadyout low for ten cycles after it takes a write,
 // with reset asserted during those cycles. The subordinate drives hreadyout high
-// in reset, so ahb_dst_bfm must assert rather than complete the write.
+// in reset, so ahb_dst_bfm must abandon the write with an ERROR response rather
+// than complete it OKAY, and the run does not fail.
 class resetMidTransfer : public sc_module
 {
 public:
@@ -2224,6 +2225,7 @@ public:
     pins_t pins;
     ahb_dst_bfm<A, D, VA, VD> bfm{"bfm"};
     unsigned responses = 0;
+    bool hresp = false;
 
     SC_CTOR(resetMidTransfer)
     {
@@ -2237,11 +2239,11 @@ public:
     }
     void verify()
     {
-        expect("resetAssert responses", responses, 0);
-        expect("resetAssert exit code", errorCode::getExitCode(), 1);
-        expect("resetAssert message",
-               errorCode::getErrorString().find("reset during a transfer is not supported") != std::string::npos, 1);
-        std::printf("scenario resetAssert responses:%u exitCode:%d\n", responses, errorCode::getExitCode());
+        expect("resetAbandon responses", responses, 1);
+        expect("resetAbandon ERROR", hresp, 1);
+        expect("resetAbandon exit code", errorCode::getExitCode(), -1);
+        std::printf("scenario resetAbandon responses:%u hresp:%d exitCode:%d\n", responses, int(hresp),
+                    errorCode::getExitCode());
     }
 
 private:
@@ -2270,7 +2272,8 @@ private:
         ahbRespSt<D> r;
         chan.receiveResp(r);
         ++responses;
-        std::printf("resetAssert response at %s rst_n=%d hresp=%d\n", sc_time_stamp().to_string().c_str(),
+        hresp = r.hresp;
+        std::printf("resetAbandon response at %s rst_n=%d hresp=%d\n", sc_time_stamp().to_string().c_str(),
                     int(rst_n.read()), int(r.hresp));
     }
     void subordinate()
@@ -2341,7 +2344,7 @@ static void verifyContractBreaks()
 
 int sc_main(int argc, char *argv[])
 {
-    if (argc > 1 && std::string(argv[1]) == "resetAssert") {
+    if (argc > 1 && std::string(argv[1]) == "resetAbandon") {
         resetMidTransfer rm("reset");
         sc_start(1, SC_US);
         rm.verify();

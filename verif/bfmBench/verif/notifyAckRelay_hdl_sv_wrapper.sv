@@ -1,0 +1,108 @@
+`ifndef _NOTIFYACKRELAY_HDL_SV_WRAPPER_SV_GUARD_
+`define _NOTIFYACKRELAY_HDL_SV_WRAPPER_SV_GUARD_
+
+// GENERATED_CODE_PARAM --block=notifyAckRelay
+// GENERATED_CODE_BEGIN --template=module_hdl_sv_wrapper
+
+`include "hdlBoundary.svh"
+
+module notifyAckRelay_hdl_sv_wrapper
+
+(
+    // notify_ack_if.dst
+    input bit inA_notify,
+    output bit inA_ack,
+
+    // notify_ack_if.dst
+    input bit inB_notify,
+    output bit inB_ack,
+
+    // notify_ack_if.dst
+    input bit inC_notify,
+    output bit inC_ack,
+
+    // notify_ack_if.src
+    output bit outA_notify,
+    input bit outA_ack,
+
+    // notify_ack_if.src
+    output bit outB_notify,
+    input bit outB_ack,
+
+    // notify_ack_if.src
+    output bit outC_notify,
+    input bit outC_ack,
+
+    input clk,
+    input rst_n
+);
+    // notify_ack_if.dst
+    notify_ack_if #() inA();
+
+    assign `A2C_HDL_BOUNDARY_DLY inA.notify = inA_notify;
+    assign `A2C_HDL_BOUNDARY_DLY inA_ack = inA.ack;
+
+    // notify_ack_if.dst
+    notify_ack_if #() inB();
+
+    assign `A2C_HDL_BOUNDARY_DLY inB.notify = inB_notify;
+    assign `A2C_HDL_BOUNDARY_DLY inB_ack = inB.ack;
+
+    // notify_ack_if.dst
+    notify_ack_if #() inC();
+
+    assign `A2C_HDL_BOUNDARY_DLY inC.notify = inC_notify;
+    assign `A2C_HDL_BOUNDARY_DLY inC_ack = inC.ack;
+
+    // notify_ack_if.src
+    notify_ack_if #() outA();
+
+    assign `A2C_HDL_BOUNDARY_DLY outA_notify = outA.notify;
+    assign `A2C_HDL_BOUNDARY_DLY outA.ack = outA_ack;
+
+    // notify_ack_if.src
+    notify_ack_if #() outB();
+
+    assign `A2C_HDL_BOUNDARY_DLY outB_notify = outB.notify;
+    assign `A2C_HDL_BOUNDARY_DLY outB.ack = outB_ack;
+
+    // notify_ack_if.src
+    notify_ack_if #() outC();
+
+    assign `A2C_HDL_BOUNDARY_DLY outC_notify = outC.notify;
+    assign `A2C_HDL_BOUNDARY_DLY outC.ack = outC_ack;
+
+    notifyAckRelay dut (
+        .inA(inA), // notify_ack_if.dst
+        .inB(inB), // notify_ack_if.dst
+        .inC(inC), // notify_ack_if.dst
+        .outA(outA), // notify_ack_if.src
+        .outB(outB), // notify_ack_if.src
+        .outC(outC), // notify_ack_if.src
+        .clk(clk),
+        .rst_n(rst_n)
+    );
+
+    `ifdef VCS_DEBUG
+    // Module scope, so %m names this module and not the initial block.
+    string a2c_waves_scope;
+    initial if ($test$plusargs("fsdbTrace")) begin
+        if (!$value$plusargs("a2c_waves_scope=%s", a2c_waves_scope)) a2c_waves_scope = $sformatf("%m");
+        $fsdbDumpvars(0, "instance=", a2c_waves_scope, "+all");
+    end
+    `endif
+
+    `ifndef VERILATOR
+    notify_ack_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
+    notify_ack_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
+    notify_ack_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
+    notify_ack_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
+    notify_ack_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
+    notify_ack_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
+    `endif
+
+endmodule : notifyAckRelay_hdl_sv_wrapper
+
+// GENERATED_CODE_END
+
+`endif // _NOTIFYACKRELAY_HDL_SV_WRAPPER_SV_GUARD_

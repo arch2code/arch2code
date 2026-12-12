@@ -190,7 +190,7 @@ class sessionRunExecutor(sessionExecutorBase):
         self.tests_status = list()
 
     def __call__(self, test_cmd):
-        hier_test, rid, cmd, timeout, rules = test_cmd
+        hier_test, rid, cmd, timeout, rules, expect_exit, expect_lines = test_cmd
         hier, test = os.path.split(hier_test)
         run_id = f"run_{rid}"
         print("Running '{}/{}' ...".format(hier_test, run_id), flush=True)
@@ -213,14 +213,17 @@ class sessionRunExecutor(sessionExecutorBase):
         # Log Parse Analyzer
         lpa = logParserAnalyzer(rules)
         failures = lpa.analyze(log_)
+        failures, expect_failures = check_expect(log_, exec_status, expect_exit, expect_lines, failures)
 
-        test_status = sessionTestStatus(test_cmd, exec_status, failures)
+        test_status = sessionTestStatus(test_cmd, exec_status, failures, expect_failures)
 
         # Apply log retention policy
         self.__lrp(log_, bool(test_status))
 
         print("Running '{}/{}' done [{}] ({})".format(hier_test, run_id,
             timedelta.downcast(exec_status.runtime, 'hundredths'), cstr('PASS', GREEN) if test_status else cstr('FAIL', RED)), flush=True)
+        for msg in expect_failures:
+            print(cstr("  '{}/{}' {}".format(hier_test, run_id, msg), RED), flush=True)
 
         return test_status
 
@@ -251,12 +254,39 @@ class sessionRunExecutor(sessionExecutorBase):
             case (3, False) | (4, _): sp_compress_file(str(logfile))
             case _: pass
 
+# Applies a test's expect_exit and expect_lines to one run. Each expect_lines
+# regex must match exactly 'count' lines of the log, and a rule failure raised
+# on a line it matches no longer fails the run. With expect_exit "nonzero", a
+# zero exit is an expectation failure. Returns the remaining rule failures and
+# the expectation failure messages.
+def check_expect(logfile, exec_status, expect_exit, expect_lines, failures):
+    expect_failures = list()
+    with open(logfile) as fp:
+        log_lines = fp.read().splitlines()
+    for item in expect_lines:
+        p = re.compile(item['regex'])
+        observed = sum(1 for line in log_lines if p.search(line))
+        if observed != item['count']:
+            expect_failures.append("expected {} line(s) matching '{}', observed {}".format(item['count'], item['regex'], observed))
+        failures = [f for f in failures if not p.search(f['line'])]
+    if expect_exit == 'nonzero' and exec_status.type == 'CompletedProcess':
+        expect_failures.append("expected a non-zero exit, observed exit 0")
+    return failures, expect_failures
+
 class sessionTestStatus(object):
 
-    def __init__(self, run_cmd, exec_status, log_failures):
+    def __init__(self, run_cmd, exec_status, log_failures, expect_failures):
         self.run_cmd = run_cmd
         self.exec_status = exec_status
         self.log_failures = log_failures
+        self.expect_failures = expect_failures
+
+    # A non-zero exit passes when the test sets expect_exit to "nonzero". A
+    # timeout or a missing command always fails.
+    def exec_failed(self):
+        if self.run_cmd[5] == 'nonzero' and self.exec_status.type == 'CalledProcessError':
+            return False
+        return not self.exec_status
 
     def log_failures_status(self, level='error'):
         sevset = set([item['sev'] for item in self.log_failures])
@@ -272,9 +302,9 @@ class sessionTestStatus(object):
             case _:
                 return True
 
-    # Returns 'false' if failures in execution or log analysis
+    # Returns 'false' if failures in execution, expectations or log analysis
     def __bool__(self):
-        if not self.exec_status or self.log_failures_status(level='error'):
+        if self.exec_failed() or self.expect_failures or self.log_failures_status(level='error'):
             return False
         else :
             return True
@@ -314,7 +344,10 @@ class logParserAnalyzer:
                     file = m.expand(file_pat) if file_pat else None
                     lineno += buffer[mpos:mpos+m.start()].count('\n');
                     mpos += m.start()
-                    failure = { 'name' : fname, 'sev' : fdef['sev'], 'msg' : msg, 'file' : file, 'lineno' : lineno }
+                    # 'line' is the log line the match starts on, for expect_lines
+                    eol = buffer.find('\n', m.start())
+                    line = buffer[buffer.rfind('\n', 0, m.start()) + 1:eol if eol >= 0 else len(buffer)]
+                    failure = { 'name' : fname, 'sev' : fdef['sev'], 'msg' : msg, 'file' : file, 'lineno' : lineno, 'line' : line }
                     self.__failure_modifier(failure)
                     fl.append(failure)
         return fl

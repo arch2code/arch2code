@@ -1,0 +1,83 @@
+# notify_ack bench, selected with +bench=notify_ack. uSnd -> uRelay -> uRcv
+# carries three lanes of events, and so does uEnds -> uRelay2 -> uEnds, which
+# puts both BFMs face to face around a model relay when uEnds runs as RTL (T5).
+# The RTL relay and receiver ack in the request's first clock or a clock
+# later, as +ack_mode says. Plan: interfaces/notify_ack/notify_ack_testplan.md.
+
+include:
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
+
+constants:
+    NA_LANE_A: { value: 0, desc: "Lane A" }
+    NA_LANE_B: { value: 1, desc: "Lane B; carries the oracle and misuse faults" }
+    NA_LANE_C: { value: 2, desc: "Lane C; its notify is the far end of the +bad_comb interlock" }
+    NA_LANES:  { value: 3, desc: "Lanes in each notify_ack chain" }
+
+interfaces:
+    naEventIf:
+        interfaceType: notify_ack
+        desc: "One lane of events, no data"
+
+blocks:
+    notifyAckSnd:
+        desc: "Plays the seeded request sequence on each lane, then reports done"
+        hasVl: true
+    notifyAckRelay:
+        desc: "Two-entry stage per lane; input ack follows the fill level, the relay's own pattern and +ack_mode"
+        hasVl: true
+        # The UVM rows' DUT (notify_ack_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: naEventIf, direction: dst }
+            inB:   { interface: naEventIf, direction: dst }
+            inC:   { interface: naEventIf, direction: dst }
+            outA:  { interface: naEventIf, direction: src }
+            outB:  { interface: naEventIf, direction: src }
+            outC:  { interface: naEventIf, direction: src }
+    notifyAckRcv:
+        desc: "Plays a seeded ack pattern on each lane in the +ack_mode timing, checks each request, then reports done"
+        hasVl: true
+    notifyAckEnds:
+        desc: "A sender and a receiver whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    notifyAckBench:
+        desc: "The notify_ack chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: notifyAckBench, instanceType: notifyAckSnd }
+    uRelay:  { container: notifyAckBench, instanceType: notifyAckRelay }
+    uRcv:    { container: notifyAckBench, instanceType: notifyAckRcv }
+    uEnds:   { container: notifyAckBench, instanceType: notifyAckEnds }
+    uRelay2: { container: notifyAckBench, instanceType: notifyAckRelay }
+    uEndSnd: { container: notifyAckEnds,  instanceType: notifyAckSnd }
+    uEndRcv: { container: notifyAckEnds,  instanceType: notifyAckRcv }
+
+connections:
+    - { interface: naEventIf, src: uSnd, srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA }
+    - { interface: naEventIf, src: uSnd, srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB }
+    - { interface: naEventIf, src: uSnd, srcport: outC, dst: uRelay, dstport: inC, interfaceName: sndRelayC }
+    - { interface: naEventIf, src: uRelay, srcport: outA, dst: uRcv, dstport: inA, interfaceName: relayRcvA }
+    - { interface: naEventIf, src: uRelay, srcport: outB, dst: uRcv, dstport: inB, interfaceName: relayRcvB }
+    - { interface: naEventIf, src: uRelay, srcport: outC, dst: uRcv, dstport: inC, interfaceName: relayRcvC }
+    - { interface: naEventIf, src: uEnds, srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: naEventIf, src: uEnds, srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: naEventIf, src: uEnds, srcport: outC, dst: uRelay2, dstport: inC, interfaceName: endsRelayC }
+    - { interface: naEventIf, src: uRelay2, srcport: outA, dst: uEnds, dstport: inA, interfaceName: relayEndsA }
+    - { interface: naEventIf, src: uRelay2, srcport: outB, dst: uEnds, dstport: inB, interfaceName: relayEndsB }
+    - { interface: naEventIf, src: uRelay2, srcport: outC, dst: uEnds, dstport: inC, interfaceName: relayEndsC }
+
+connectionMaps:
+    - { interface: naEventIf, block: notifyAckEnds, direction: src, instance: uEndSnd, port: outA, instancePort: outA }
+    - { interface: naEventIf, block: notifyAckEnds, direction: src, instance: uEndSnd, port: outB, instancePort: outB }
+    - { interface: naEventIf, block: notifyAckEnds, direction: src, instance: uEndSnd, port: outC, instancePort: outC }
+    - { interface: naEventIf, block: notifyAckEnds, direction: dst, instance: uEndRcv, port: inA, instancePort: inA }
+    - { interface: naEventIf, block: notifyAckEnds, direction: dst, instance: uEndRcv, port: inB, instancePort: inB }
+    - { interface: naEventIf, block: notifyAckEnds, direction: dst, instance: uEndRcv, port: inC, instancePort: inC }
+    - { interface: benchDoneIf, block: notifyAckEnds,  direction: src, instance: uEndSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: notifyAckEnds,  direction: src, instance: uEndRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: notifyAckBench, direction: src, instance: uSnd,    port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: notifyAckBench, direction: src, instance: uRcv,    port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: notifyAckBench, direction: src, instance: uEnds,   port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: notifyAckBench, direction: src, instance: uEnds,   port: endsRcvDone, instancePort: rcvDone }

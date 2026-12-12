@@ -90,7 +90,7 @@ The fix decides at the clock edge and drives the ready from a flop. On an `_ack`
 
 A registered grant costs a port that does not hold the grant at least a clock before it is taken. A queue accepts at once and adds a clock of latency.
 
-This is a correctness rule, not a timing rule. A dst BFM completes the model's send at the sample point, one step before the falling edge (`systemc-interfaces.md`, section "A send returns before the handshake edge"). The model's next call may then drive port B at once, in the same clock in which port A's beat was accepted. If B's request then flips a combinational grant, A's ready falls after A was told its beat was taken. The RTL and the model then disagree on which beat moved. The BFM contract check fails such a run with "HDL lowered ready after the sample point where the model's call completed". A changed `rdata` fails it with "HDL changed read data after the sample point where the model received it".
+This is a correctness rule, not a timing rule. A dst BFM completes the model's send at a sample point before the falling edge (`systemc-interfaces.md`, section "A send returns before the handshake edge"). The model's next call may then drive port B at once, in the same clock in which port A's beat was accepted. If B's request then flips a combinational grant, A's ready falls after A was told its beat was taken. The RTL and the model then disagree on which beat moved. The BFM contract check fails such a run with "HDL lowered ready after the sample point where the model's call completed". A changed `rdata` fails it with "HDL changed read data after the sample point where the model received it", or on a `memory` port "after the offer point".
 
 **A `rdy` or `tready` may follow its own port.** A `rdy` or `tready` that depends on the same port's own valid or data is fine. The source holds that valid and data stable to the edge (section 3), so the ready cannot fall after the sample point. An `_ack` port registers `ack` (section 4), and an AXI port registers its outputs (section 10). The pass-through stage in section 3 is also fine. Its `rdy` follows the downstream `rdy`, which does not fall between the sample point and the next edge. RTL that keeps these rules does not lower it there, and a src BFM lowers ready only just after a rising edge. A pass-through whose path a combinational grant selects falls under the previous rule.
 
@@ -171,11 +171,11 @@ assign axiRd.araddr  = targetAddr;
 // address accepted in a cycle where axiRd.arvalid && axiRd.arready
 ```
 
-### 10. `ahb_if`
+### 11. `ahb_if`
 AHB-Lite between one manager (`.src`) and one subordinate (`.dst`). It is an address bus, so it can feed a generated `apbDecode` router and be a block's register bus (`design-register-decode` section 12).
 *   The subordinate drives `hreadyout`. `hready` is the bus's ready, which the subordinate samples. With one manager and one subordinate the manager drives `hready` from `hreadyout`.
 *   An address phase starts a transfer at a clock edge where `hsel`, `hready` and `htrans[1]` are high. `htrans[1]` is high for NONSEQ and SEQ.
-*   The subordinate holds `hreadyout` low for wait states and drives `hrdata` and `hresp` in the cycle it raises `hreadyout`. The manager holds the next address phase and `hwdata` while `hready` is low.
+*   The subordinate holds `hreadyout` low for wait states and drives `hrdata` in the cycle it raises `hreadyout`. `hresp` is OKAY in wait states. For an ERROR it is high in both ERROR cycles, from the first, where `hreadyout` is still low. The manager holds the next address phase and `hwdata` while `hready` is low.
 *   `hresp` is one bit, high for ERROR. An ERROR response takes two cycles, the first with `hreadyout` low.
 *   No SV package ships the `AHBTRANS_*` and `AHBBURST_*` names. To compare `htrans` or `hburst` by name, a project restates them in its own YAML types, for example an `ahbStd.yaml` with the same names and encodings.
 

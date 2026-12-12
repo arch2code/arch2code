@@ -1,0 +1,25 @@
+types:
+    vtDataT: { width: 8, desc: "Stream payload" }
+
+structures:
+    vtSt:
+        data: { varType: vtDataT, desc: "Stream payload" }
+
+interfaces:
+    vtStream:
+        desc: "Stream into a leaf"
+        interfaceType: rdy_vld
+        structures:
+            - { structure: vtSt, structureType: data_t }
+
+blocks:
+    vtPlaced:
+        desc: "Leaf the root project places"
+        hasVl: true
+        ports:
+            in: { interface: vtStream, direction: dst }
+    vtUnplaced:
+        desc: "Leaf no project places"
+        hasVl: true
+        ports:
+            in: { interface: vtStream, direction: dst }

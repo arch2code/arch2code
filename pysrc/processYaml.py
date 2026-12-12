@@ -38,9 +38,12 @@ REG_BUS_WIDTH_BYTES = 4
 UVM_REG_DATA_WIDTH = 64
 
 # DRIVE_SKEW of common/systemVerilog/uvm/a2c_clk_if.sv. A UVM agent drives
-# this long after a rising edge and samples at the falling edge, so the skew
-# must end before the falling edge.
+# this long after a rising edge, and a SystemC BFM reads the agent's pins from
+# the offer point on, halfway through the clock's high phase. On a clock with
+# a 50% duty cycle the offer point is period // 4 ps after the edge, so the
+# shortest period that puts it after the skew is 4 * (skew + 1).
 UVM_DRIVE_SKEW_PS = 100
+UVM_MIN_PERIOD_PS = 4 * (UVM_DRIVE_SKEW_PS + 1)
 PS_PER_TIME_UNIT = {'ps': 1, 'ns': 1000, 'us': 1000000}
 
 # Names a register, memory or field of the generated register model cannot
@@ -6464,12 +6467,13 @@ class projectCreate:
                 failed = True
             for name in [name for name, decl in domain.clocks.items() if decl.direction == 'input']:
                 periodPs = domain.resolvedPeriod[name] * PS_PER_TIME_UNIT[domain.resolvedTimeUnit[name]]
-                if periodPs <= 2 * UVM_DRIVE_SKEW_PS:
+                if periodPs < UVM_MIN_PERIOD_PS:
                     printError(
                         f"{where} but its clock '{name}' has a period of "
                         f"{domain.resolvedPeriod[name]} {domain.resolvedTimeUnit[name]}. A UVM agent "
-                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge and samples at the "
-                        f"falling edge, so the period must exceed {2 * UVM_DRIVE_SKEW_PS} ps. "
+                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge, and the SystemC BFMs "
+                        f"read its pins from halfway through the clock's high phase, so the period "
+                        f"must be at least {UVM_MIN_PERIOD_PS} ps. "
                         f"Lengthen the period of '{name}', or clear hasUvm.")
                     failed = True
             # Each boundary port's interface type key, how the agent check
@@ -11341,6 +11345,27 @@ class projectCreate:
             self._validateBackpressureOverride(
                 f"interface '{itemkey}'", item, item['interfaceType'],
                 self.flatData['interface_defs'][item['interfaceTypeKey']], yamlFile)
+        if item['multiCycleMode'] != '' and 'interfaceTypeKey' in item:
+            # multicycle_types is optional, and an empty list is stored as absent.
+            supported = self.flatData['interface_defs'][item['interfaceTypeKey']]['sc_channel'].get('multicycle_types', [])
+            if not supported:
+                # The channel of a type with no modes takes no mode argument,
+                # so generation drops the setting.
+                self.logWarning(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                                f"sets multiCycleMode: {item['multiCycleMode']}, which has no effect on "
+                                f"interfaceType '{item['interfaceType']}', because it has no multi-cycle modes. "
+                                f"Remove the setting.")
+            elif item['multiCycleMode'] not in supported:
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']}, but interfaceType "
+                              f"'{item['interfaceType']}' does not support it. "
+                              f"Its multicycle_types are: {', '.join(supported)}.")
+            elif item['multiCycleMode'] == 'api_list_tracker' and item['trackerType'] == '':
+                # An api_list_tracker channel finds the tracker that holds
+                # each burst only through trackerType.
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']} with no trackerType. This mode "
+                              f"keeps each burst in a tracker's buffers, so it needs trackerType to name the tracker.")
         return item
 
     def _post_validatePortBackpressure(self, itemkey, item, yamlFile):

@@ -27,6 +27,7 @@ AXI4SDEMO_DIR = examples/axi4sDemo
 HIER_VL_DEMO_DIR = examples/hierVlDemo
 
 IP_TEST_DIR = examples/ip_test
+SIMPLE_DIR = examples/simple
 SIMPLE_IP_DIR = examples/simple_ip
 XPROJ_PARAM_DIR = examples/xprojParam
 XIF_DIR = examples/xif
@@ -143,6 +144,12 @@ ip-test:
 	$(RUN_LIMIT) make -C $(IP_TEST_DIR)/ip/rundir -j run-vl
 	$(RUN_LIMIT) make -C $(IP_TEST_DIR)/bridge/rundir -j run
 	$(RUN_LIMIT) make -C $(IP_TEST_DIR)/bridge/rundir -j run-vl
+
+.PHONY : simple
+simple:
+	make -C $(SIMPLE_DIR) gen
+	$(RUN_LIMIT) make -C $(SIMPLE_DIR)/rundir -j run
+	$(RUN_LIMIT) make -C $(SIMPLE_DIR)/rundir -j run-vl
 
 .PHONY : simple-ip
 simple-ip:
@@ -649,6 +656,15 @@ doc-hash :
 # this rule. Each project's own clean:: reaches the sub-projects it composes.
 EXAMPLE_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,\
 	$(wildcard examples/*/include/make/shared.mk examples/*/*/include/make/shared.mk))
+# The BFM test benches and the project they share. They stay out of
+# PIPELINE_TARGETS; bfm-bench runs the benches, the projects with a regression.
+# A bench rundir holds its farm-only UVM regression files beside regr_<project>.json,
+# so sort drops the repeated directory.
+VERIF_PROJECT_DIRS = $(patsubst %/include/make/shared.mk,%,$(wildcard verif/*/include/make/shared.mk))
+VERIF_BENCH_DIRS = $(sort $(patsubst %/rundir/,%,$(dir $(wildcard verif/*/rundir/regr_*.json))))
+# A parent never regenerates a child project, so the benches' shared project
+# is generated before them.
+BFM_BENCH_COMMON_DIR = verif/bfmBenchCommon
 
 # This should remove all generated files. The db removals and the arch/
 # systemVerilog recursions below cover the legacy-layout examples that own no
@@ -661,7 +677,7 @@ clean :
 	make -C $(IN_OUT_DIR)/arch clean
 	make -C $(IN_OUT_DIR)/systemVerilog clean
 	make -C common/systemc clean
-	for d in $(EXAMPLE_PROJECT_DIRS); do \
+	for d in $(EXAMPLE_PROJECT_DIRS) $(VERIF_PROJECT_DIRS); do \
 		make -C $$d clean || exit $$?; \
 	done
 
@@ -695,6 +711,19 @@ newmodule-all:
 	make -C $(UVM_REGS_DIR) -j newmodule && make -C $(UVM_REGS_DIR) -j gen
 	make -C $(UVM_REUSE_DIR)/leaf -j newmodule && make -C $(UVM_REUSE_DIR)/leaf -j gen
 	make -C $(UVM_REUSE_DIR) -j newmodule && make -C $(UVM_REUSE_DIR) -j gen
+	for d in $(BFM_BENCH_COMMON_DIR) $(filter-out $(BFM_BENCH_COMMON_DIR),$(VERIF_PROJECT_DIRS)); do \
+		(make -C $$d -j newmodule && make -C $$d -j gen) || exit $$?; \
+	done
+
+.PHONY : bfm-bench
+# Builds each BFM bench and runs its regression, regr_<project>.json in its
+# rundir. Pass launcher options in REGR_USER_OPTS, for example
+# REGR_USER_OPTS="--labels function" to run the function rows only.
+bfm-bench:
+	$(MAKE) -C $(BFM_BENCH_COMMON_DIR) gen
+	for d in $(VERIF_BENCH_DIRS); do \
+		$(MAKE) -C $$d/rundir regr || exit $$?; \
+	done
 
 .PHONY : unittest
 unittest:
@@ -710,7 +739,7 @@ PIPELINE_JOBS ?= 8
 # then leave the simulation running.
 PIPELINE_RUN_TIMEOUT ?=
 RUN_LIMIT = $(if $(PIPELINE_RUN_TIMEOUT),timeout -k 30s $(PIPELINE_RUN_TIMEOUT))
-PIPELINE_TARGETS = diagram-and-doc nested hello-world mixed pySocket axiSocketMaster axiSocketSlave in-and-out lint-axi lint-hier apbDecode ahbDecode axiDemo axi4sDemo hierVlDemo ip-test simple-ip xproj-param xproj-matrix xproj-reuse xproj-const xproj-depth xproj-twoctx xproj-inherit xproj-container-layout xproj-inherit-layout xproj-inferred-port xproj-nested-router xproj-variant-unique xproj-socket xif two-clk clk-gen uvm-mem uvm-regs uvm-reuse
+PIPELINE_TARGETS = diagram-and-doc nested hello-world mixed pySocket axiSocketMaster axiSocketSlave in-and-out lint-axi lint-hier apbDecode ahbDecode axiDemo axi4sDemo hierVlDemo ip-test simple simple-ip xproj-param xproj-matrix xproj-reuse xproj-const xproj-depth xproj-twoctx xproj-inherit xproj-container-layout xproj-inherit-layout xproj-inferred-port xproj-nested-router xproj-variant-unique xproj-socket xif two-clk clk-gen uvm-mem uvm-regs uvm-reuse
 pipeline-test:
 	$(MAKE) -j$(PIPELINE_JOBS) $(PIPELINE_TARGETS)
 push-test: clean unittest pipeline-test

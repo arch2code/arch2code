@@ -1,0 +1,206 @@
+#ifndef RDYVLDCLK2RCV_HDL_SC_WRAPPER_H_
+#define RDYVLDCLK2RCV_HDL_SC_WRAPPER_H_
+
+// GENERATED_CODE_PARAM --block=rdyVldClk2Rcv
+// GENERATED_CODE_BEGIN --template=module_hdl_sc_wrapper --section=preamble
+#include "systemc.h"
+#include "blockBase.h"
+import bfmBench_rdyVldClk2Rcv.base;
+
+// A non-templated wrapper names its RTL top concretely, so it includes the
+// simulator's DUT header directly.
+#if defined(VCS_DUT)
+#include "rdyVldClk2Rcv_hdl_sv_wrapper.h"
+#elif defined(XCELIUM_DUT)
+#include "rdyVldClk2Rcv_hdl_sv_wrapper_xcelium.h"
+#elif defined(QUESTA_DUT)
+#include "rdyVldClk2Rcv_hdl_sv_wrapper_questa.h"
+#else
+#include "VrdyVldClk2Rcv_hdl_sv_wrapper.h"
+#endif
+// GENERATED_CODE_END
+
+// GENERATED_CODE_BEGIN --template=module_hdl_sc_wrapper --section=hdl_sc_wrapper_class
+
+#ifdef VERILATOR
+#include "verilated_vcd_c.h"
+#endif
+import bfmBenchCommon_bfmBenchTypes;
+using namespace bfmBenchCommon_bfmBenchTypes_ns;
+#include "push_ack_bfm.h"
+#include "rdy_vld_bfm.h"
+
+#include "socketSync.h"
+// Time-0 levels of the generated clocks and resets. The 4-state simulators
+// start the clocks low with the resets asserted, so no flop sees a clock edge
+// at time 0 while its reset is X; Verilator keeps a rising clock edge and a
+// reset negedge at time 0, which its 2-state flops need to be reset then.
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
+#define A2C_HDL_CLOCK_START false
+#define A2C_HDL_RESET_BORN false
+#else
+#define A2C_HDL_CLOCK_START true
+#define A2C_HDL_RESET_BORN true
+#endif
+class rdyVldClk2Rcv_hdl_sc_wrapper: public sc_module, public blockBase, public rdyVldClk2RcvBase {
+
+public:
+
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
+    rdyVldClk2Rcv_hdl_sv_wrapper *dut_hdl;
+#else
+    VrdyVldClk2Rcv_hdl_sv_wrapper *dut_hdl;
+#endif
+
+    sc_signal<bool> clk2;
+
+    rdy_vld_dst_bfm<pay1St, bool> inA_bfm_inst;
+    rdy_vld_dst_bfm<pay37St, sc_bv<37>> inB_bfm_inst;
+    push_ack_src_bfm<doneSt, sc_bv<2>> done_bfm_inst;
+
+    SC_HAS_PROCESS (rdyVldClk2Rcv_hdl_sc_wrapper);
+
+    rdyVldClk2Rcv_hdl_sc_wrapper(sc_module_name modulename, const char *variant, blockBaseMode bbMode) :
+        sc_module(modulename),
+        blockBase("rdyVldClk2Rcv_hdl_sc_wrapper", name(), bbMode),
+        rdyVldClk2RcvBase(name(), variant),
+        clk2("clk2"),
+        inA_bfm_inst("inA_bfm_inst"),
+        inB_bfm_inst("inB_bfm_inst"),
+        done_bfm_inst("done_bfm_inst"),
+        rst2_n("rst2_n", A2C_HDL_RESET_BORN),
+        clk2_half_(sc_time(7, SC_NS) / 2)
+    {
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
+        dut_hdl = new rdyVldClk2Rcv_hdl_sv_wrapper("dut_hdl");
+#else
+        dut_hdl = new VrdyVldClk2Rcv_hdl_sv_wrapper("dut_hdl");
+#endif
+
+        dut_hdl->inA_vld(inA_hdl_inst.vld);
+        dut_hdl->inA_data(inA_hdl_inst.data);
+        dut_hdl->inA_rdy(inA_hdl_inst.rdy);
+        dut_hdl->inB_vld(inB_hdl_inst.vld);
+        dut_hdl->inB_data(inB_hdl_inst.data);
+        dut_hdl->inB_rdy(inB_hdl_inst.rdy);
+        dut_hdl->done_push(done_hdl_inst.push);
+        dut_hdl->done_data(done_hdl_inst.data);
+        dut_hdl->done_ack(done_hdl_inst.ack);
+        dut_hdl->clk2(clk2);
+        dut_hdl->rst2_n(rst2_n);
+
+        inA_bfm_inst.if_p(this->inA);
+        inA_bfm_inst.hdl_if_p(inA_hdl_inst);
+        inA_bfm_inst.clk(clk2);
+        inA_bfm_inst.rst_n(rst2_n);
+
+        inB_bfm_inst.if_p(this->inB);
+        inB_bfm_inst.hdl_if_p(inB_hdl_inst);
+        inB_bfm_inst.clk(clk2);
+        inB_bfm_inst.rst_n(rst2_n);
+
+        done_bfm_inst.if_p(this->done);
+        done_bfm_inst.hdl_if_p(done_hdl_inst);
+        done_bfm_inst.clk(clk2);
+        done_bfm_inst.rst_n(rst2_n);
+
+        clk2.write(A2C_HDL_CLOCK_START);
+        SC_THREAD(clock_gen_clk2);
+        SC_THREAD(reset_driver_rst2_n);
+
+        end_ctor_init();
+
+    }
+
+public:
+
+#ifdef VERILATOR
+    void vl_trace(VerilatedVcdC* tfp, int levels, int options = 0) override {
+        dut_hdl->trace(tfp, levels, options);
+    }
+#endif
+
+private:
+
+    rdy_vld_hdl_if<bool> inA_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<37>> inB_hdl_inst;
+    push_ack_hdl_if<sc_bv<2>> done_hdl_inst;
+
+    sc_signal<bool> rst2_n;
+    sc_time clk2_half_;
+
+    // Free-run: toggle every half period until gated lockstep begins. Gated
+    // lockstep: the quantum thread broadcasts one edge request per
+    // socketSyncClockHalfPeriod() of advanced time, and a clock toggles once
+    // its own half period has accumulated, so a slower clock keeps its period
+    // at quantum resolution and no clock can free-run during wait(ack). A half
+    // period that is not a whole number of lockstep steps would be silently
+    // moved onto the step grid, so it is fatal on entry to gated mode. Losing
+    // the sync link ends gating for good and wakes the gated wait without an
+    // edge, so the clock returns to free-running.
+    void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
+        while (!socketSyncTimeGated()) {
+            wait(half);
+            sig.write(!sig.read());
+        }
+        const sc_time step = socketSyncClockHalfPeriod();
+        Q_ASSERT(half.value() % step.value() == 0,
+                 std::string("clock ") + sig.name() + " half period "
+                 + half.to_string() + " is not a whole multiple of the lockstep step "
+                 + step.to_string() + "; lockstep co-simulation cannot represent it. "
+                 "Declare a period that is a whole multiple of " + (step + step).to_string()
+                 + ", or set PYSOCKET_LOCKSTEP=0 to run free-running.");
+        sc_time gated = SC_ZERO_TIME;
+        while (true) {
+            socketSyncWaitClockEdge();
+            if (!socketSyncTimeGated()) {
+                break;
+            }
+            gated += step;
+            if (gated >= half) {
+                gated -= half;
+                sig.write(!sig.read());
+            }
+        }
+        while (true) {
+            wait(half);
+            sig.write(!sig.read());
+        }
+    }
+
+    // Lockstep with a connected partner: follow socketSyncRstN (boot release
+    // and mid-sim MSG_RESET) and never wait on a clock, since gated time does
+    // not advance before the first quantum. Otherwise assert, hold for the
+    // declared releaseCycles edges of the reset's own clock, then release.
+    // The clock parameter is named reset_driver_clk, not clk: a block whose
+    // own default clock is literally named clk declares a same-named member,
+    // which a parameter named clk would otherwise shadow (-Wshadow).
+    void reset_driver(sc_signal<bool> &rst, sc_signal<bool> &reset_driver_clk, int cycles) {
+        if (socketSyncLockstepActive()) {
+            rst.write(socketSyncRstN());
+            while (true) {
+                wait(socketSyncRstNEvent());
+                rst.write(socketSyncRstN());
+            }
+        } else {
+            rst.write(false);
+            for (int cycle = 0; cycle < cycles; cycle++) {
+                wait(reset_driver_clk.posedge_event());
+            }
+            rst.write(true);
+        }
+    }
+
+    void clock_gen_clk2() { clock_gen(clk2, clk2_half_); }
+    void reset_driver_rst2_n() { reset_driver(rst2_n, clk2, 3); }
+
+// GENERATED_CODE_END
+
+    // Callback executed at the end of module constructor
+    void end_ctor_init() {
+        // Register synchLock,...
+    }
+
+};
+
+#endif // RDYVLDCLK2RCV_HDL_SC_WRAPPER_H_

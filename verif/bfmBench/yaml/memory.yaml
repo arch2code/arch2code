@@ -1,0 +1,57 @@
+# memory bench, selected with +bench=memory. uSnd makes the accesses and uRcv
+# serves them from its words, on two lanes. memory has fixed timing, so the
+# bench has no relay and no T3 or T5. Plan:
+# interfaces/memory/memory_testplan.md.
+
+include:
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
+
+constants:
+    ME_LANE_A: { value: 0, desc: "Lane A, 37-bit words; carries the oracle and misuse faults" }
+    ME_LANE_B: { value: 1, desc: "Lane B, 130-bit struct words" }
+    ME_LANES:  { value: 2, desc: "Lanes in the memory bench" }
+    ME_DEPTH:  { value: 16, desc: "Words behind each lane" }
+
+types:
+    meAddrT: { width: 4, desc: "Word address, ME_DEPTH words" }
+
+structures:
+    meAddrSt:
+        a: { varType: meAddrT, desc: "Word address" }
+
+interfaces:
+    meWord37If:
+        interfaceType: memory
+        desc: "Lane A, 37-bit words"
+        structures:
+            - { structure: meAddrSt, structureType: addr_t }
+            - { structure: pay37St, structureType: data_t }
+    meWord130If:
+        interfaceType: memory
+        desc: "Lane B, 130-bit struct words"
+        structures:
+            - { structure: meAddrSt, structureType: addr_t }
+            - { structure: pay130St, structureType: data_t }
+
+blocks:
+    memorySnd:
+        desc: "Plays the seeded access sequence on each lane, checks each read's word and its timing, then reports done"
+        hasVl: true
+    memoryRcv:
+        desc: "Serves each lane's accesses from its words, checks each access against the sequence, then reports done"
+        hasVl: true
+    memoryBench:
+        desc: "The memory lanes"
+        hasVl: true
+
+instances:
+    uSnd: { container: memoryBench, instanceType: memorySnd }
+    uRcv: { container: memoryBench, instanceType: memoryRcv }
+
+connections:
+    - { interface: meWord37If,  src: uSnd, srcport: outA, dst: uRcv, dstport: inA, interfaceName: sndRcvA }
+    - { interface: meWord130If, src: uSnd, srcport: outB, dst: uRcv, dstport: inB, interfaceName: sndRcvB }
+
+connectionMaps:
+    - { interface: benchDoneIf, block: memoryBench, direction: src, instance: uSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: memoryBench, direction: src, instance: uRcv, port: rcvDone, instancePort: done }

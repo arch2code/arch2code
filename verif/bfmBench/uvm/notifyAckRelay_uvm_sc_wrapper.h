@@ -1,0 +1,233 @@
+#ifndef NOTIFYACKRELAY_UVM_SC_WRAPPER_H_
+#define NOTIFYACKRELAY_UVM_SC_WRAPPER_H_
+// copyright the arch2code project contributors, see https://github.com/arch2code/arch2code/blob/main/LICENSE
+
+// GENERATED_CODE_PARAM --block=notifyAckRelay
+// GENERATED_CODE_BEGIN --template=module_uvm_sc_wrapper --section=class
+
+#include <format>
+#include <memory>
+#include <string>
+#include <type_traits>
+#include "systemc.h"
+#include "blockBase.h"
+#include "instanceFactory.h"
+#include "q_assert.h"
+#include "notify_ack_bfm.h"
+import bfmBench_notifyAckRelay.base;
+import a2c.endOfTest;
+
+// The testbench config creates the wrapper through the instanceFactory,
+// which passes no DUT choice, and reads the outcome in final(), so both
+// pass through here. A run holds one wrapper.
+struct notifyAckRelay_uvm_run {
+    static constexpr const char *notFinished = "UVM testbench did not finish: uvm_done never rose";
+    static inline bool rtlDut = false;
+    static inline bool modelDut = false;
+    static inline bool completed = false;
+};
+
+template <typename TB_T>
+class notifyAckRelay_uvm_sc_wrapper : public sc_module, public blockBase {
+    // The shell takes each pin width from the boundary pin list, and the
+    // BFMs take theirs from the payload types.
+public:
+    using self_t = notifyAckRelay_uvm_sc_wrapper<TB_T>;
+    SC_HAS_PROCESS(self_t);
+
+    notifyAckRelay_uvm_sc_wrapper(sc_module_name modulename, const char *variant, blockBaseMode bbMode) :
+        sc_module(modulename),
+        blockBase("notifyAckRelay_uvm_sc_wrapper", name(), bbMode),
+        tb_hdl("tb_hdl"),
+        clk("clk"),
+        rst_n("rst_n", false),
+        clk_half_(sc_time(10, SC_NS) / 2),
+        uvm_done("uvm_done"),
+        uvm_errors("uvm_errors"),
+        rtl_dut("rtl_dut"),
+        model_dut("model_dut"),
+        uvm_reset_req("uvm_reset_req"),
+        m_eot(true)
+    {
+        tb_hdl.inA_notify(inA_hdl_inst.notify);
+        tb_hdl.inA_ack(inA_hdl_inst.ack);
+        tb_hdl.inB_notify(inB_hdl_inst.notify);
+        tb_hdl.inB_ack(inB_hdl_inst.ack);
+        tb_hdl.inC_notify(inC_hdl_inst.notify);
+        tb_hdl.inC_ack(inC_hdl_inst.ack);
+        tb_hdl.outA_notify(outA_hdl_inst.notify);
+        tb_hdl.outA_ack(outA_hdl_inst.ack);
+        tb_hdl.outB_notify(outB_hdl_inst.notify);
+        tb_hdl.outB_ack(outB_hdl_inst.ack);
+        tb_hdl.outC_notify(outC_hdl_inst.notify);
+        tb_hdl.outC_ack(outC_hdl_inst.ack);
+        tb_hdl.clk(clk);
+        tb_hdl.rst_n(rst_n);
+        tb_hdl.uvm_done(uvm_done);
+        tb_hdl.uvm_errors(uvm_errors);
+        tb_hdl.rtl_dut(rtl_dut);
+        tb_hdl.model_dut(model_dut);
+        tb_hdl.uvm_reset_req(uvm_reset_req);
+
+        // The model and its BFMs exist when the run's DUT set holds the model;
+        // with the RTL alone the pins toward SystemC stay bound to idle signals.
+        if (notifyAckRelay_uvm_run::modelDut) {
+            chnl = std::make_unique<notifyAckRelayChannels>("Chnl", "uvm");
+            dut = std::dynamic_pointer_cast<notifyAckRelayBase>(
+                instanceFactory::createInstance(name(), "notifyAckRelay", "notifyAckRelay", variant, "bfmBench"));
+            Q_ASSERT(dut != nullptr, "notifyAckRelay model instance was not created");
+            dut->inA(chnl->inA);
+            dut->inB(chnl->inB);
+            dut->inC(chnl->inC);
+            dut->outA(chnl->outA);
+            dut->outB(chnl->outB);
+            dut->outC(chnl->outC);
+
+            inA_bfm_inst = std::make_unique<notify_ack_src_bfm<>>("inA_bfm_inst");
+            inA_bfm_inst->if_p(chnl->inA);
+            inA_bfm_inst->hdl_if_p(inA_hdl_inst);
+            inA_bfm_inst->clk(clk);
+            inA_bfm_inst->rst_n(rst_n);
+
+            inB_bfm_inst = std::make_unique<notify_ack_src_bfm<>>("inB_bfm_inst");
+            inB_bfm_inst->if_p(chnl->inB);
+            inB_bfm_inst->hdl_if_p(inB_hdl_inst);
+            inB_bfm_inst->clk(clk);
+            inB_bfm_inst->rst_n(rst_n);
+
+            inC_bfm_inst = std::make_unique<notify_ack_src_bfm<>>("inC_bfm_inst");
+            inC_bfm_inst->if_p(chnl->inC);
+            inC_bfm_inst->hdl_if_p(inC_hdl_inst);
+            inC_bfm_inst->clk(clk);
+            inC_bfm_inst->rst_n(rst_n);
+
+            outA_bfm_inst = std::make_unique<notify_ack_dst_bfm<>>("outA_bfm_inst");
+            outA_bfm_inst->if_p(chnl->outA);
+            outA_bfm_inst->hdl_if_p(outA_hdl_inst);
+            outA_bfm_inst->clk(clk);
+            outA_bfm_inst->rst_n(rst_n);
+
+            outB_bfm_inst = std::make_unique<notify_ack_dst_bfm<>>("outB_bfm_inst");
+            outB_bfm_inst->if_p(chnl->outB);
+            outB_bfm_inst->hdl_if_p(outB_hdl_inst);
+            outB_bfm_inst->clk(clk);
+            outB_bfm_inst->rst_n(rst_n);
+
+            outC_bfm_inst = std::make_unique<notify_ack_dst_bfm<>>("outC_bfm_inst");
+            outC_bfm_inst->if_p(chnl->outC);
+            outC_bfm_inst->hdl_if_p(outC_hdl_inst);
+            outC_bfm_inst->clk(clk);
+            outC_bfm_inst->rst_n(rst_n);
+        }
+
+        clk.write(false);
+        SC_THREAD(clock_gen_clk);
+        SC_THREAD(reset_driver_rst_n);
+        SC_THREAD(uvm_watch);
+        SC_THREAD(eot_thread);
+    }
+
+    void setTimed(int nsec, timedDelayMode mode) override {}
+    void setLogging(verbosity_e verbosity) override {}
+
+private:
+    TB_T tb_hdl;
+    sc_signal<bool> clk;
+    sc_signal<bool> rst_n;
+    sc_time clk_half_;
+    sc_signal<bool> uvm_done;
+    sc_signal<sc_bv<32>> uvm_errors;
+    sc_signal<bool> rtl_dut;
+    sc_signal<bool> model_dut;
+    sc_signal<bool> uvm_reset_req;
+
+    notify_ack_hdl_if<> inA_hdl_inst;
+    notify_ack_hdl_if<> inB_hdl_inst;
+    notify_ack_hdl_if<> inC_hdl_inst;
+    notify_ack_hdl_if<> outA_hdl_inst;
+    notify_ack_hdl_if<> outB_hdl_inst;
+    notify_ack_hdl_if<> outC_hdl_inst;
+
+    std::unique_ptr<notifyAckRelayChannels> chnl;
+    std::shared_ptr<notifyAckRelayBase> dut;
+    std::unique_ptr<notify_ack_src_bfm<>> inA_bfm_inst;
+    std::unique_ptr<notify_ack_src_bfm<>> inB_bfm_inst;
+    std::unique_ptr<notify_ack_src_bfm<>> inC_bfm_inst;
+    std::unique_ptr<notify_ack_dst_bfm<>> outA_bfm_inst;
+    std::unique_ptr<notify_ack_dst_bfm<>> outB_bfm_inst;
+    std::unique_ptr<notify_ack_dst_bfm<>> outC_bfm_inst;
+
+    endOfTest m_eot;
+
+    void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
+        while (true) {
+            wait(half);
+            sig.write(!sig.read());
+        }
+    }
+
+    // Releases rst after cycles rising edges of its clock. While the test
+    // raises uvm_reset_req it asserts rst again at the next rising edge,
+    // and releases it cycles rising edges after the request drops. The
+    // clock parameter is named reset_driver_clk, not clk, so it does not
+    // shadow a member clock named clk.
+    void reset_driver(sc_signal<bool> &rst, sc_signal<bool> &reset_driver_clk, int cycles) {
+        while (true) {
+            for (int cycle = 0; cycle < cycles; cycle++) {
+                wait(reset_driver_clk.posedge_event());
+            }
+            rst.write(true);
+            while (!uvm_reset_req.read()) {
+                wait(uvm_reset_req.posedge_event());
+            }
+            wait(reset_driver_clk.posedge_event());
+            rst.write(false);
+            while (uvm_reset_req.read()) {
+                wait(uvm_reset_req.negedge_event());
+            }
+        }
+    }
+
+    void clock_gen_clk() { clock_gen(clk, clk_half_); }
+    void reset_driver_rst_n() { reset_driver(rst_n, clk, 3); }
+
+    void uvm_watch(void) {
+        while (!uvm_done.read()) {
+            wait(uvm_done.value_changed_event());
+        }
+        auto dutSet = [](bool rtl, bool model) {
+            return rtl && model ? "model and RTL DUTs" : rtl ? "RTL DUT" : "model DUT";
+        };
+        const bool svRtl = rtl_dut.read();
+        const bool svModel = model_dut.read();
+        const uint32_t errors = uvm_errors.read().to_uint();
+        log_.logPrint(std::format("UVM finished with {} UVM_ERROR/UVM_FATAL; the SV testbench was built with the {}",
+                                  errors, dutSet(svRtl, svModel)), LOG_ALWAYS);
+        std::string failure;
+        if (svRtl != notifyAckRelay_uvm_run::rtlDut || svModel != notifyAckRelay_uvm_run::modelDut) {
+            const char *option = notifyAckRelay_uvm_run::rtlDut && notifyAckRelay_uvm_run::modelDut ? "both" : notifyAckRelay_uvm_run::rtlDut ? "rtl" : "model";
+            failure = std::format(
+                "--uvmDut {} does not match the snapshot: the run expects the {}, and the SV testbench holds the {}",
+                option, dutSet(notifyAckRelay_uvm_run::rtlDut, notifyAckRelay_uvm_run::modelDut), dutSet(svRtl, svModel));
+        } else if (errors != 0) {
+            failure = std::format("UVM reported {} UVM_ERROR/UVM_FATAL", errors);
+        }
+        if (!failure.empty()) {
+            log_.logPrint(failure, LOG_ALWAYS);
+            errorCode::fail(failure);
+        }
+        notifyAckRelay_uvm_run::completed = true;
+        m_eot.setEndOfTest(true);
+    }
+
+    // A SystemC testbench ends the simulation from its External, which this
+    // testbench does not have.
+    void eot_thread(void) {
+        wait(endOfTestState::GetInstance().eotEvent);
+        sc_stop();
+    }
+};
+
+// GENERATED_CODE_END
+
+#endif // NOTIFYACKRELAY_UVM_SC_WRAPPER_H_

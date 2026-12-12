@@ -178,7 +178,7 @@ def main():
                   f"tail {argv[argv.index('-pthread') + 1:] if '-pthread' in argv else argv})")
 
     for hasFirmware in (False, True):
-        text = scaffold.rundirMk({'projectName': 'p', 'hasFirmware': hasFirmware})
+        text = scaffold.rundirMk({'projectName': 'p', 'hasFirmware': hasFirmware, 'repoSubdir': ''})
         check(not LD_ASSIGN.search(text) and 'EXTRA_LD_FLAGS     +=' in text,
               f"the scaffolded rundir Makefile (hasFirmware={hasFirmware}) appends to EXTRA_LD_FLAGS")
 

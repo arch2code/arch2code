@@ -6,7 +6,7 @@ module;
 #include "systemc.h"
 #include "logging.h"
 #include "instanceFactory.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 // GENERATED_CODE_END
 // user #includes here
 #include "watchDog.h"
@@ -73,13 +73,12 @@ void twoClkSink::receiveIn(void)
     watchDog::enableWatchdog();
     for (unsigned i = 0; i < TWO_CLK_BURST_WORDS; ++i) {
         twoClkDataSt d;
-        in->pushReceive(d);
+        in->read(d);
         log_.logPrint(std::format("{} received word {} = 0x{:02x} on in",
                                   this->name(), i, (uint64_t)d.data), LOG_IMPORTANT);
         Q_ASSERT(d.data == (twoClkDataT)(TWO_CLK_BURST_BASE + i),
                  "twoClkSink received an unexpected payload word");
-        in->ack();
-        // A checked word that has been acked is consumed traffic, so this is the
+        // A checked word that has been read is consumed traffic, so this is the
         // sink's only honest evidence that the connection is still moving.
         watchDog::tickleWatchdog();
     }

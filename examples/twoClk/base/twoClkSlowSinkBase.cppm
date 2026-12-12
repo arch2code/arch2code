@@ -4,7 +4,7 @@
 // GENERATED_CODE_BEGIN --template=moduleScaffold --section=baseModuleHeader
 module;
 #include "systemc.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 
 export module twoClk_twoClkSlowSink.base;
 import twoClkIp;
@@ -19,7 +19,7 @@ public:
     virtual ~twoClkSlowSinkBase() = default;
     // dst ports
     // uSlowTick->twoClkDataIf: twoClkIpSrc -> assembler sink data stream
-    push_ack_in< twoClkDataSt > in;
+    rdy_vld_in< twoClkDataSt > in;
 
 
     twoClkSlowSinkBase(std::string name, const char * variant) :
@@ -40,7 +40,7 @@ export class twoClkSlowSinkInverted : public virtual blockPortBase
 public:
     // dst ports
     // uSlowTick->twoClkDataIf: twoClkIpSrc -> assembler sink data stream
-    push_ack_out< twoClkDataSt > in;
+    rdy_vld_out< twoClkDataSt > in;
 
 
     twoClkSlowSinkInverted(std::string name) :
@@ -61,11 +61,11 @@ export class twoClkSlowSinkChannels
 public:
     // dst ports
     // twoClkIpSrc -> assembler sink data stream
-    push_ack_channel< twoClkDataSt > in;
+    rdy_vld_channel< twoClkDataSt > in;
 
 
     twoClkSlowSinkChannels(std::string name, std::string srcName) :
-    in(("in"+name).c_str(), srcName)
+    in(("in"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     {};
     void bind( twoClkSlowSinkBase *a, twoClkSlowSinkInverted *b)
     {

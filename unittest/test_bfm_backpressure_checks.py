@@ -8,7 +8,7 @@ the RTL, and expects:
 - a dst BFM on a BACKPRESSURE_NONE channel warns once when the HDL holds rdy
   low under vld, and reports the stalled edge count at end of simulation;
 - a dst BFM reads a value from the channel only once the HDL is certain to
-  transfer it, at the sample point before that edge, so each write returns in
+  transfer it, at a sample point before that edge, so each write returns in
   the clock the HDL takes its value and the BFM holds no value of its own;
 - the same stall on a BACKPRESSURE_ALLOWED channel logs nothing;
 - a src BFM holds rdy low while a delayed channel write blocks, so on an
@@ -198,12 +198,11 @@ SC_MODULE( rvDst )
 };
 
 // A multicycle channel of four-beat transactions delays only the beat that
-// completes a transaction. The ping-pong buffer adds a beat less one byte to
-// the size it is given, so 25 bytes become 32.
+// completes a transaction.
 std::unique_ptr<rdy_vld_channel<wordSt>> rvChannel( const srcCfg &cfg )
 {
     if (cfg.multiCycle) {
-        return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", cfg.bp, "fixed_size", 3 * sizeof( wordSt ) + 1, "" );
+        return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", cfg.bp, "fixed_size", 4 * sizeof( wordSt ), "" );
     }
     return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", cfg.bp );
 }
@@ -457,7 +456,9 @@ void hdlConsumer( sc_in<bool> &clk, sc_in<bool> &rst_n, typename F::hdl &h, std:
 }
 
 // A model reader behind a src BFM. A transactional reader calls the port
-// again at once; a clock-paced one first waits for the next edge.
+// again at once; a clock-paced one first waits for the next edge. With a
+// delay of one clock period the BFM's delayed write ends on an edge, so a
+// transactional reader comes back in that edge's first deltas.
 template <typename F>
 struct srcRate : sc_module {
     sc_in<bool> clk, rst_n;
@@ -468,9 +469,10 @@ struct srcRate : sc_module {
     bool paced;
     std::vector<std::uint64_t> times, recv;
     SC_HAS_PROCESS( srcRate );
-    srcRate( sc_module_name n, bool paced_ ) : sc_module( n ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), in( "in" ), bfm( "bfm" ), paced( paced_ )
+    srcRate( sc_module_name n, bool paced_, int delayNs = 0 ) : sc_module( n ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), in( "in" ), bfm( "bfm" ), paced( paced_ )
     {
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        ch.setTimed( delayNs, TIMED_DELAY_FIXED_INIT );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
     void model() { while (true) { recv.push_back( F::get( in ) ); if (paced) { wait( clk.posedge_event() ); } } }
@@ -514,6 +516,8 @@ struct dstRate : sc_module {
 // completes. With a seed the HDL sink is ready on a random half of the edges;
 // without one it is always ready, and the model then comes back to its input
 // on the first edge after each input transfer, a delta after the edge's own.
+// A delay of one clock period on the input channel ends the src BFM's write
+// on an edge, so the model's output write enters in that edge's first deltas.
 template <typename F>
 struct relay : sc_module {
     sc_in<bool> clk, rst_n;
@@ -526,9 +530,10 @@ struct relay : sc_module {
     std::vector<std::uint64_t> inTimes, times, vals;
     SC_HAS_PROCESS( relay );
     std::uint32_t seed;
-    relay( sc_module_name n, std::uint32_t seed_ ) : sc_module( n ), seed( seed_ ), inCh( "inCh", "tb", BACKPRESSURE_ALLOWED ), outCh( "outCh", "tb", BACKPRESSURE_ALLOWED ),
+    relay( sc_module_name n, std::uint32_t seed_, int delayNs = 0 ) : sc_module( n ), seed( seed_ ), inCh( "inCh", "tb", BACKPRESSURE_ALLOWED ), outCh( "outCh", "tb", BACKPRESSURE_ALLOWED ),
         in( "in" ), out( "out" ), inBfm( "inBfm" ), outBfm( "outBfm" )
     {
+        inCh.setTimed( delayNs, TIMED_DELAY_FIXED_INIT );
         in( inCh ); inBfm.if_p( inCh ); inBfm.hdl_if_p( inHdl ); inBfm.clk( clk ); inBfm.rst_n( rst_n );
         out( outCh ); outBfm.if_p( outCh ); outBfm.hdl_if_p( outHdl ); outBfm.clk( clk ); outBfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( producer ); SC_THREAD( consumer );
@@ -613,7 +618,7 @@ struct dstDepth : sc_module {
     dstDepth( sc_module_name n, bool multi_ ) : sc_module( n ), out( "out" ), bfm( "bfm" ), multi( multi_ )
     {
         if constexpr (std::is_same_v<F, rvFamily>) {
-            if (multi) { ch = std::make_unique<typename F::chan>( "ch", "tb", BACKPRESSURE_ALLOWED, "fixed_size", 3 * sizeof( wordSt ) + 1, "" ); }
+            if (multi) { ch = std::make_unique<typename F::chan>( "ch", "tb", BACKPRESSURE_ALLOWED, "fixed_size", 4 * sizeof( wordSt ), "" ); }
         }
         if (!ch) { ch = std::make_unique<typename F::chan>( "ch", "tb", BACKPRESSURE_ALLOWED ); }
         out( *ch ); bfm.if_p( *ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
@@ -638,12 +643,12 @@ SC_MODULE( rateProbe )
 {
     sc_clock clk;
     sc_signal<bool> rst_n;
-    srcRate<rvFamily> rvSrcTxn, rvSrcPaced;
-    srcRate<axFamily> axSrcTxn, axSrcPaced;
+    srcRate<rvFamily> rvSrcTxn, rvSrcPaced, rvSrcDelay10;
+    srcRate<axFamily> axSrcTxn, axSrcPaced, axSrcDelay10;
     dstRate<rvFamily> rvDstTxn, rvDstPaced, rvDstDelay;
     dstRate<axFamily> axDstTxn, axDstPaced, axDstDelay;
-    relay<rvFamily> rvRelay, rvRelayReady;
-    relay<axFamily> axRelay, axRelayReady;
+    relay<rvFamily> rvRelay, rvRelayReady, rvRelayDelay10;
+    relay<axFamily> axRelay, axRelayReady, axRelayDelay10;
     relayTwo<rvFamily> rvRelayTwo;
     relayTwo<axFamily> axRelayTwo;
     srcDepth<rvFamily> rvSrcDepth;
@@ -657,6 +662,8 @@ SC_MODULE( rateProbe )
         rvSrcTxn( "rvSrcTxn", false ), rvSrcPaced( "rvSrcPaced", true ), axSrcTxn( "axSrcTxn", false ), axSrcPaced( "axSrcPaced", true ),
         rvDstTxn( "rvDstTxn", false ), rvDstPaced( "rvDstPaced", true ), axDstTxn( "axDstTxn", false ), axDstPaced( "axDstPaced", true ),
         rvDstDelay( "rvDstDelay", false, 15 ), axDstDelay( "axDstDelay", false, 15 ),
+        rvSrcDelay10( "rvSrcDelay10", false, 10 ), axSrcDelay10( "axSrcDelay10", false, 10 ),
+        rvRelayDelay10( "rvRelayDelay10", 0, 10 ), axRelayDelay10( "axRelayDelay10", 0, 10 ),
         rvRelay( "rvRelay", 7 ), axRelay( "axRelay", 7 ), rvRelayReady( "rvRelayReady", 0 ), axRelayReady( "axRelayReady", 0 ), rvRelayTwo( "rvRelayTwo" ), axRelayTwo( "axRelayTwo" ), rvSrcDepth( "rvSrcDepth" ), axSrcDepth( "axSrcDepth" ),
         rvDstDepth( "rvDstDepth", false ), rvDstMulti( "rvDstMulti", true ), axDstDepth( "axDstDepth", false )
     {
@@ -664,6 +671,7 @@ SC_MODULE( rateProbe )
         bind( rvSrcTxn ); bind( rvSrcPaced ); bind( axSrcTxn ); bind( axSrcPaced );
         bind( rvDstTxn ); bind( rvDstPaced ); bind( axDstTxn ); bind( axDstPaced );
         bind( rvDstDelay ); bind( axDstDelay ); bind( rvRelayReady ); bind( axRelayReady );
+        bind( rvSrcDelay10 ); bind( axSrcDelay10 ); bind( rvRelayDelay10 ); bind( axRelayDelay10 );
         bind( rvRelayTwo ); bind( axRelayTwo );
         bind( rvRelay ); bind( axRelay ); bind( rvSrcDepth ); bind( axSrcDepth );
         bind( rvDstDepth ); bind( rvDstMulti ); bind( axDstDepth );
@@ -679,6 +687,7 @@ SC_MODULE( rateProbe )
         rvSrcTxn.print(); rvSrcPaced.print(); axSrcTxn.print(); axSrcPaced.print();
         rvDstTxn.print(); rvDstPaced.print(); axDstTxn.print(); axDstPaced.print();
         rvDstDelay.print(); axDstDelay.print(); rvRelayReady.print(); axRelayReady.print();
+        rvSrcDelay10.print(); axSrcDelay10.print(); rvRelayDelay10.print(); axRelayDelay10.print();
         rvRelayTwo.print(); axRelayTwo.print();
         rvRelay.print(); axRelay.print(); rvSrcDepth.print(); axSrcDepth.print();
         rvDstDepth.print(); rvDstMulti.print(); axDstDepth.print();
@@ -763,10 +772,11 @@ def test_bfm_backpressure_checks():
                                                   f'p.{scenario}.bfm:{STALL}, 2 clock edges in total'],
                   f"{scenario} warns once at the first stalled edge and reports two stalled edges")
             # The HDL takes the values at 40, 70, 80 and 90 ns, and each write
-            # returns at the sample point 5 ns before, printed in whole ns.
+            # returns at the offer point 7.5 ns before, its first sample point,
+            # printed in whole ns.
             writes = re.search(rf'^dst p\.{scenario} writes=([\d,]*)$', output, re.M)
-            check(writes is not None and writes.group(1) == '34,64,74,84,',
-                  f"{scenario}: each write returns at the sample point before the edge the HDL transfers its value "
+            check(writes is not None and writes.group(1) == '32,62,72,82,',
+                  f"{scenario}: each write returns at a sample point before the edge the HDL transfers its value "
                   f"(got {writes.group(1) if writes else None})")
         for scenario in ['rvDstAllowed', 'axDstAllowed']:
             check(bfmLines(output, scenario) == [], f"{scenario} stalls silently, backpressure is allowed")
@@ -862,7 +872,7 @@ def gaps(times):
 
 
 def returnsBefore(rec):
-    # A write that returns at the sample point lands in the clock before the
+    # A write that returns at a sample point lands in the clock before the
     # edge that takes its value.
     times, returns = rec.get('times', []), rec.get('returns', [])
     return len(times) == len(returns) and all(t - 10 < r < t for t, r in zip(times, returns))
@@ -884,12 +894,17 @@ def test_bfm_model_rates():
       BFM, whose write() returned before the edge, and logs nothing;
     - a transactional writer whose channel delays each write 15 ns, past the
       next sample point, moves one beat per two clocks and logs no notice;
+    - a delay of one clock period on a src BFM's channel ends each of the
+      BFM's writes on an edge, so a transactional reader behind it comes back
+      in that edge's first deltas, and so does the output write of a relay
+      fed by it. Neither logs a notice, because the delay, not a wait on the
+      clock, put the call on the edge;
     - a transactional model between a src BFM and a dst BFM, with a sink that
       is ready on a random half of the edges or always ready, logs no notice
       on either port. Into the always-ready sink it moves one beat per clock,
       in one thread as in two threads with a channel between them;
     - a model with room for three beats behind a src BFM is handed exactly
-      three, and a dst write() returns at the sample point before the edge
+      three, and a dst write() returns at a sample point before the edge
       the HDL takes its value;
     - a multicycle rdy_vld dst BFM takes a burst from the model when the first
       beat goes on the pins, so the model's last writeClocked() of the burst
@@ -943,6 +958,14 @@ def test_bfm_model_rates():
             check(pacedLines(output, scenario) == [],
                   f"{scenario} logs no clock-paced notice (got {pacedLines(output, scenario)})")
 
+            for scenario, beats in [(f'{family}SrcDelay10', RATE_BEATS), (f'{family}RelayDelay10', RELAY_BEATS)]:
+                rec = records.get(scenario, {})
+                check(rec.get('recv') == list(range(beats)),
+                      f"{scenario}: a transactional model behind a 10 ns delay moves all {beats} beats in order")
+                check(pacedLines(output, scenario) == [],
+                      f"{scenario}: a call that a delay ending on an edge put there logs no clock-paced notice "
+                      f"(got {pacedLines(output, scenario)})")
+
             scenario = f'{family}Relay'
             rec = records.get(scenario, {})
             check(rec.get('recv') == list(range(RELAY_BEATS)), f"{scenario} moves all {RELAY_BEATS} beats in order")
@@ -950,7 +973,7 @@ def test_bfm_model_rates():
                   f"{scenario}: a transactional model held up by a randomly ready peer logs no notice "
                   f"(got {pacedLines(output, scenario)})")
 
-            # The output's write returns at the sample point, so the model is
+            # The output's write returns at a sample point, so the model is
             # back at its input before the falling edge and both ports move a
             # beat on every edge.
             scenario = f'{family}RelayReady'

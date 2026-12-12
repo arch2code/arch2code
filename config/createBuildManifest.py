@@ -374,6 +374,12 @@ def create(prj):
             continue
         if not isVlSvTop(row['fileDef'], row['layout']):
             continue
+        # A child project's block this build does not place gets no compiled
+        # RTL, so it has no Verilated top either. Only child-owned rows are
+        # filtered: a root-owned row must still reach svGenFiles below, or the
+        # project's own make gen stops regenerating that wrapper.
+        if row['owner'] != rootProject and row['blockKey'] not in reachableBlockKeys:
+            continue
         topName = vlTopName(row)
         recordVlTop(row['fileDef'], row['stem'], topName)
         # Every top here is verilated; only an owned one is regenerated here.

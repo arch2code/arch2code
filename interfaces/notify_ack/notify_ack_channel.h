@@ -74,6 +74,7 @@ public:
       : sc_prim_channel( name_ ),
         interfaceBase(name_, block_, autoMode, TIMED_DELAY_APPLIES),
         m_channel_notify_event( (std::string(name_) + "m_channel_notify_event").c_str() ),
+        m_channel_notify_event_ptr(&m_channel_notify_event),
         m_channel_ack_event( (std::string(name_) + "m_channel_ack_event").c_str() ),
         m_reader(nullptr),
         m_writer(nullptr),
@@ -183,9 +184,9 @@ template <class T>
 inline void notify_ack_channel<T>::waitNotify( void )
 {
     m_waiting = true;
-    if (!m_active)
-    {
-        sc_core::wait(m_channel_notify_event);
+    // An external event set by setExternalEvent() may be shared with other channels, so it can fire for them
+    while (!m_active) {
+        sc_core::wait(*m_channel_notify_event_ptr);
     }
     m_waiting = false;
     if (log_.isMatch(LOG_NORMAL)) {
@@ -218,7 +219,7 @@ inline void notify_ack_channel<T>::notify(int magicValue)
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
     if (m_waiting || m_external_arb)
     {
-        m_channel_notify_event.notify(SC_ZERO_TIME);
+        m_channel_notify_event_ptr->notify(SC_ZERO_TIME);
     }
     sc_core::wait(m_channel_ack_event);
     m_multi_writer = false;
@@ -239,7 +240,7 @@ inline void notify_ack_channel<T>::notifyNonBlocking(void)
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
     if (m_waiting || m_external_arb)
     {
-        m_channel_notify_event.notify(SC_ZERO_TIME);
+        m_channel_notify_event_ptr->notify(SC_ZERO_TIME);
     }
 }
 

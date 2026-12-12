@@ -165,6 +165,8 @@ When this project is a child of another, its `clocks:`/`resets:` do not bind its
 ## 6. Build files
 
 *   `include/make/shared.mk` sets `PROJECTNAME`, `TB_TOP_MODULE`, `HDL_TOP_MODULE` and `A2C_PRJ_YAML`, then includes `a2c-common.mk`. `rundir/Makefile` includes `shared.mk` and then `a2c-systemc.mk`.
+*   Each scaffolded makefile sets `REPO_ROOT`, the project root, to `git rev-parse --show-toplevel` plus the project's path below it, so a project can sit in a subdirectory of its repository. `shared.mk` sets `A2C_ROOT` the same way, from the path of the builder that ran `make newmodule`. When that builder is outside the project's repository, `shared.mk` writes `A2C_ROOT = $(REPO_ROOT)/builder` with a comment above it; point it at your builder. The paths are fixed when the files are written, so a project moved within its repository needs these lines edited.
+*   `make newmodule` does not set `TOP_HDL_SV_WRAPPER_NAME` in `rtl/Makefile`. When `HDL_TOP_MODULE` has no Verilator wrapper, for example a testbench-only top over several `hasVl` benches, set it to the wrapper `make lint` should check.
 *   Clang is the recommended compiler. Set `USE_GCC` only where a simulator requires GCC. See `manage-build.md` for the compiler settings and for `EXTRA_SC_GEN_FILES` / `EXTRA_SV_GEN_FILES`.
 
 ## Validation

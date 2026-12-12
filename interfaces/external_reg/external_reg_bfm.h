@@ -49,9 +49,6 @@ public:
     // rising edge's timestep reaches the pin one step later (setRdata()).
     void bfm_driver_thread() {
         setRdata(VL_DATA_T(0));
-        while (!rst_n) {
-            wait(clk.posedge_event());
-        }
         bool live = false;
         while (true) {
             wait(clk.posedge_event() | mirror_changed);
@@ -144,13 +141,22 @@ public:
         bfmClocks::add(if_p, clk);
         SC_THREAD(write_driver_thread);
         SC_THREAD(rdata_monitor_thread);
+        SC_METHOD(clock_rise);
+        sensitive << clk.pos();
+        dont_initialize();
+        SC_METHOD(clock_fall);
+        sensitive << clk.neg();
+        dont_initialize();
     }
 
     // Each reg_write_cmd() → one-cycle HDL write strobe. The thread returns to
     // read(), which completes the command, only after it has published the
     // rdata the strobe produced, so the firmware write completes after the RTL
-    // has taken it. update_mirror does not notify read(), so rdata publishes
-    // never re-enter here.
+    // has taken it. rdata is read at the offer point of the strobe edge's
+    // clock: an owner may drive it some time after the edge, as the UVM
+    // responder does 100 ps after it. The next command still goes on the pins
+    // before the following edge, one strobe per clock. update_mirror does not
+    // notify read(), so rdata publishes never re-enter here.
     void write_driver_thread() {
         hdl_if_p->write = 0;
         hdl_if_p->wdata = VL_DATA_T(0);
@@ -158,18 +164,20 @@ public:
             DATA_T data;
             if_p->read(data);
             m_edge.settle();
-            // The BFM drives no strobe in reset, so it drops a write issued then.
-            if (!rst_n) {
-                continue;
+            // The BFM drives no strobe in reset, so a write issued then
+            // reaches the RTL once reset releases.
+            while (!rst_n) {
+                wait(clk.posedge_event());
+                m_edge.settle();
             }
 
             hdl_if_p->wdata = data.sc_pack();
             hdl_if_p->write = 1; // non-zero strobe; RTL uses |write
             wait(clk.posedge_event());
+            m_clock.rose();
             m_edge.leaveRise();
             hdl_if_p->write = 0;
-            // Registered rdata updates on the write edge; sample on the next clock.
-            wait(clk.posedge_event());
+            m_clock.waitOfferPointInClock(clk);
 
             DATA_T rdata;
             rdata.sc_unpack(hdl_if_p->rdata);
@@ -202,6 +210,16 @@ public:
             }
         }
     }
+
+    void clock_rise() {
+        m_clock.rose();
+    }
+
+    void clock_fall() {
+        m_clock.fell();
+    }
+
+    bfmSameClockAnswer m_clock;
 
 };
 

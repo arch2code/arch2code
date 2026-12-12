@@ -478,14 +478,30 @@ void runProbe( int delayNs, const std::string &mode )
 //           AXI channels ar, r, aw, w, b; wfirst (w src with the W beats on
 //           the wire 30 ns before the AW); the _ack lanes popack, pushack,
 //           notifyack and reqack; the buses mem, apb and ahb; the levels
-//           status, raw and extreg (external_reg)
+//           status, raw and extreg (external_reg); chain (one model thread
+//           that chains port calls, rtl peek, pushack, pushack2, read2,
+//           peek2 or push2)
 //   dir     dst: the model starts the transfer and the RTL receives it;
 //           src: the RTL starts it
 //   rtl     how the stand-in drives rdy (dst) or vld (src): always, hold (low
 //           for 70 ns from the lane's start), every3 (on every third edge;
 //           a src offer comes three or more edges after the last
 //           handshake), random (seeded), comb (rdy follows vld, or vld
-//           follows rdy), edge (always, with the model's first send at
+//           follows rdy), slowcomb (dst: the model sends each beat at
+//           the last sample point, one step before the first falling edge
+//           after the previous beat's edge, and rdy follows the lane's own
+//           vld, beat and a refusal flop four deltas later; the RTL refuses
+//           an odd beat at its first edge, so rdy, high since the last beat
+//           left, falls for the new one; an _ack raises ack only with its
+//           request), passrdy (dst: rdy passes
+//           through the rdy of a downstream src BFM whose model reads at
+//           each last sample point, so it rises four deltas into that
+//           timestep and falls one step after the edge that takes the beat;
+//           an _ack also needs its request),
+//           samplereset (dst: reset, with the model sending each beat at
+//           the last sample point, so a send lands just before a reset
+//           edge),
+//           edge (always, with the model's first send at
 //           40 ns, or at the first rising edge after its setup, or its first
 //           read 10 ns after vld rises, all in the timestep of a rising edge
 //           and ahead of the clock), edgegated (edge, on a clock that
@@ -508,7 +524,7 @@ void runProbe( int delayNs, const std::string &mode )
 //           RTL lowers vld on the first beat it holds with rdy low, keeps it
 //           low for two edges, then offers the beat again; rv, axis, ar
 //           and aw), arbdroplate (arbdrop, with vld lowered 7 ns after the
-//           edge, so after the sample point that offered the beat)
+//           edge, so after the offer point that offered the beat)
 //           A bus runs four operations, write, read, write, read: always,
 //           reset, slow (the RTL completer adds two wait states, or the
 //           RTL master two idle edges), error (apb and ahb: operations 1
@@ -573,6 +589,22 @@ bool pastNs( int ns ) { return sc_time_stamp() >= sc_time( ns, SC_NS ); }
 // Wakes by time in the timestep of the next rising edge, ahead of the clock.
 void waitNextEdge() { sc_core::wait( sc_time( double( 10000 - sc_time_stamp().value() % 10000 ), SC_PS ) ); }
 
+// Wakes at the next last sample point after now, one step before a falling
+// edge.
+void waitNextSamplePoint()
+{
+    const std::uint64_t now = sc_time_stamp().value();
+    std::uint64_t at = now / 10000 * 10000 + 4999;
+    if (at <= now) { at += 10000; }
+    sc_core::wait( sc_time( double( at - now ), SC_PS ) );
+}
+
+// Four delta cycles, the time a chain of four gates takes to settle.
+void waitDeltas()
+{
+    for (int i = 0; i < 4; i++) { sc_core::wait( SC_ZERO_TIME ); }
+}
+
 // One handshake lane on the wire: its vld and rdy, the beat it carries, how
 // an RTL sender puts beat n on it, and how an RTL receiver drives the data
 // it returns with the nth handshake. A lane with no beat (notify) counts its
@@ -600,6 +632,11 @@ struct handoverBase : sc_module
     std::function<void()> watch;
     std::function<bool()> active;
     sc_event arbEv;
+    // A slowcomb RTL's refusal flop and handshake count, and the downstream
+    // ready a passrdy RTL passes through.
+    sc_signal<bool> refused;
+    int handshakes = 0;
+    sc_signal<bool> downRdy;
 
     handoverBase( sc_module_name n, const runCfg &c ) : sc_module( n ), cfg( c ) {}
 
@@ -647,16 +684,72 @@ struct handoverBase : sc_module
                 if (cfg.rtl == "edge") { waitNextEdge(); }
             }
             startLane();
+            const bool atSamplePoint = cfg.rtl == "slowcomb" || cfg.rtl == "samplereset";
             for (int k = 0; k < BEATS; k++) {
+                if (atSamplePoint) { waitNextSamplePoint(); }
                 logEv( "call", k );
                 logEv( "ret", send( k ) );
+                // A send that completes before its edge holds the BFM to that
+                // edge, so the next send waits for the edge.
+                if (atSamplePoint && sc_time_stamp().value() % 10000 != 0) { waitNextEdge(); }
             }
         } );
         sc_spawn( [this, l] { receiver( l ); } );
         if (cfg.rtl == "comb") {
             sc_spawn( [l] { while (true) { l.rdy = l.vld.read(); sc_core::wait( l.vld.value_changed_event() ); } } );
         }
+        if (cfg.rtl == "slowcomb") {
+            sc_spawn( [this, l] { slowCombReady( l ); } );
+        }
+        if (cfg.rtl == "passrdy") {
+            sc_spawn( [this, l] { downstreamReady( l ); } );
+            sc_spawn( [this, l] {
+                while (true) {
+                    l.rdy = downRdy && (!ackLane() || l.vld);
+                    wait( downRdy.value_changed_event() | l.vld.value_changed_event() );
+                }
+            } );
+        }
         sc_spawn( [l] { monitor( l ); } );
+    }
+
+    // An _ack lane's ack is high only while its request is.
+    bool ackLane() const
+    {
+        return cfg.family == "pushack" || cfg.family == "popack" || cfg.family == "notifyack" || cfg.family == "reqack";
+    }
+
+    // rdy follows vld, the beat and the refusal flop four deltas after any
+    // of them changes, as a chain of gates would. An odd beat is refused at
+    // its first edge. A lane with no beat counts its handshakes instead.
+    void slowCombReady( lane l )
+    {
+        while (true) {
+            waitDeltas();
+            const std::uint64_t beat = l.beat ? l.beat() : handshakes;
+            const bool accept = beat % 2 == 0 || refused;
+            l.rdy = ackLane() ? l.vld && accept : !l.vld || accept;
+            wait( l.vld.value_changed_event() | l.dataEv | refused.value_changed_event() );
+        }
+    }
+
+    // The rdy of a src BFM downstream of a passrdy RTL. From this lane's
+    // first beat on, its model reads at each last sample point, so rdy rises
+    // four deltas into that timestep, and the BFM lowers it one step after
+    // the edge that takes the beat.
+    void downstreamReady( lane l )
+    {
+        wait( l.vld.posedge_event() );
+        while (true) {
+            if (sc_time_stamp().value() % 10000 != 4999) { waitNextSamplePoint(); }
+            waitDeltas();
+            downRdy = true;
+            waitEdge();
+            if (rst_n && l.vld && l.rdy) {
+                wait( 1, SC_PS );
+                downRdy = false;
+            }
+        }
     }
 
     // The model runs setup, then reads BEATS beats, busy for busyNs after each.
@@ -695,8 +788,8 @@ struct handoverBase : sc_module
                         wait( SC_ZERO_TIME );
                         if (rst_n && active()) { logEv( "actr", 0 ); }
                     }
-                    // The BFM offers or withdraws a beat at the sample point,
-                    // one step before this falling edge, so the observer sees
+                    // The BFM offers or withdraws a beat at the offer point,
+                    // two steps before this falling edge, so the observer sees
                     // the result here.
                     wait( clk.negedge_event() );
                     wait( SC_ZERO_TIME );
@@ -722,7 +815,8 @@ struct handoverBase : sc_module
     {
         std::mt19937 rng( 1 );
         int n = 0;
-        if (cfg.rtl != "comb") { l.rdy = cfg.rtl == "always" || cfg.rtl == "reset" || cfg.rtl == "edge"; }
+        const bool ownsRdy = cfg.rtl != "comb" && cfg.rtl != "slowcomb" && cfg.rtl != "passrdy";
+        if (ownsRdy) { l.rdy = cfg.rtl == "always" || cfg.rtl == "reset" || cfg.rtl == "edge" || cfg.rtl == "samplereset"; }
         if (l.respond) { l.respond( n ); }
         for (int edge = 1;; edge++) {
             waitEdge();
@@ -730,6 +824,10 @@ struct handoverBase : sc_module
                 logEv( "hs", l.beat ? l.beat() : n );
                 n++;
                 if (l.respond) { l.respond( n ); }
+            }
+            if (cfg.rtl == "slowcomb") {
+                handshakes = n;
+                refused = rst_n && l.vld && !l.rdy;
             }
             if (cfg.rtl == "hold") { l.rdy = holdOver(); }
             if (cfg.rtl == "every3") { l.rdy = edge % 3 == 0; }
@@ -897,13 +995,12 @@ lane axisLane( axisHdl &h )
 
 channelBackpressure backpressure( const runCfg &c ) { return c.noBp ? BACKPRESSURE_NONE : BACKPRESSURE_ALLOWED; }
 
-// rvmulti carries four-beat transactions. The ping-pong buffer adds a beat
-// less one byte to the size it is given, so 25 bytes become 32.
+// rvmulti carries four-beat transactions.
 std::unique_ptr<rdy_vld_channel<wordSt>> rvChannel( const runCfg &c )
 {
     if (c.family == "rvmulti") {
         return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", backpressure( c ), "fixed_size",
-                                                          3 * sizeof( wordSt ) + 1, "" );
+                                                          4 * sizeof( wordSt ), "" );
     }
     return std::make_unique<rdy_vld_channel<wordSt>>( "ch", "tb", backpressure( c ) );
 }
@@ -2079,6 +2176,116 @@ struct extregSrc : levelBase
     }
 };
 
+// chain: one model thread chains port calls, against RTL whose valids and
+// readies come from flops. rtl picks the loop, run for BEATS beats:
+//   peek      in->peek( v ); out->write( v ); in->read( v )
+//   pushack   push->pushReceive( v ); out->write( v ); push->ack()
+//   pushack2  push->pushReceive( v ); push->ack(); out->write( v ); out2->write( v )
+//   read2     in->read( v ); out->write( v ); out2->write( v )
+//   peek2     in->peek( v ); out->write( v ); out2->write( v ); in->read( v )
+//   push2     push->pushReceive( v ); out->write( v ); out2->write( v ); push->ack()
+// The RTL offers beat n on in, or pushes it, after n handshakes, and holds
+// rdy high on out and out2. It logs "hs" for in or push, and "hsout" and
+// "hsout2" for out and out2, each with the beat.
+struct chainPins
+{
+    rvHdl in, out, out2;
+    pushHdl push;
+};
+
+struct chainProbe : handoverBase
+{
+    rdy_vld_channel<wordSt> inCh, outCh, out2Ch;
+    push_ack_channel<wordSt> pushCh;
+    rdy_vld_in<wordSt> in;
+    rdy_vld_out<wordSt> out, out2;
+    push_ack_in<wordSt> push;
+    chainPins hdl;
+    rdy_vld_dst_bfm<wordSt, sc_bv<32>> bfm, out2Bfm;
+    rdy_vld_src_bfm<wordSt, sc_bv<32>> inBfm;
+    push_ack_src_bfm<wordSt, sc_bv<32>> pushBfm;
+
+    chainProbe( sc_module_name n, const runCfg &c ) :
+        handoverBase( n, c ), inCh( "inCh", "tb", BACKPRESSURE_ALLOWED ), outCh( "outCh", "tb", BACKPRESSURE_ALLOWED ),
+        out2Ch( "out2Ch", "tb", BACKPRESSURE_ALLOWED ), pushCh( "pushCh", "tb" ), in( "in" ), out( "out" ),
+        out2( "out2" ), push( "push" ), bfm( "bfm" ), out2Bfm( "out2Bfm" ), inBfm( "inBfm" ), pushBfm( "pushBfm" )
+    {
+        in( inCh ); out( outCh ); out2( out2Ch ); push( pushCh );
+        bfm.if_p( outCh ); bfm.hdl_if_p( hdl.out ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        out2Bfm.if_p( out2Ch ); out2Bfm.hdl_if_p( hdl.out2 ); out2Bfm.clk( clk ); out2Bfm.rst_n( rst_n );
+        inBfm.if_p( inCh ); inBfm.hdl_if_p( hdl.in ); inBfm.clk( clk ); inBfm.rst_n( rst_n );
+        pushBfm.if_p( pushCh ); pushBfm.hdl_if_p( hdl.push ); pushBfm.clk( clk ); pushBfm.rst_n( rst_n );
+        SC_THREAD( model );
+        SC_THREAD( rtlSender );
+        SC_THREAD( rtlReceiver );
+    }
+
+    SC_HAS_PROCESS( chainProbe );
+    void model()
+    {
+        for (int k = 0; k < BEATS; k++) {
+            wordSt v;
+            if (cfg.rtl == "peek") {
+                in->peek( v );
+                out->write( v );
+                in->read( v );
+            } else if (cfg.rtl == "pushack") {
+                push->pushReceive( v );
+                out->write( v );
+                push->ack();
+            } else if (cfg.rtl == "read2") {
+                in->read( v );
+                out->write( v );
+                out2->write( v );
+            } else if (cfg.rtl == "peek2") {
+                in->peek( v );
+                out->write( v );
+                out2->write( v );
+                in->read( v );
+            } else if (cfg.rtl == "push2") {
+                push->pushReceive( v );
+                out->write( v );
+                out2->write( v );
+                push->ack();
+            } else {
+                push->pushReceive( v );
+                push->ack();
+                out->write( v );
+                out2->write( v );
+            }
+        }
+    }
+
+    void rtlSender()
+    {
+        const bool rv = cfg.rtl == "peek" || cfg.rtl == "read2" || cfg.rtl == "peek2";
+        sc_signal<bool> &vld = rv ? hdl.in.vld : hdl.push.push;
+        sc_signal<bool> &rdy = rv ? hdl.in.rdy : hdl.push.ack;
+        int n = 0;
+        while (true) {
+            waitEdge();
+            if (rst_n && vld && rdy) {
+                logEv( "hs", n );
+                n++;
+            }
+            vld = rst_n && n < BEATS;
+            hdl.in.data = sc_bv<32>( n );
+            hdl.push.data = sc_bv<32>( n );
+        }
+    }
+
+    void rtlReceiver()
+    {
+        hdl.out.rdy = true;
+        hdl.out2.rdy = true;
+        while (true) {
+            waitEdge();
+            if (rst_n && hdl.out.vld && hdl.out.rdy) { logEv( "hsout", hdl.out.data.read().to_uint64() ); }
+            if (rst_n && hdl.out2.vld && hdl.out2.rdy) { logEv( "hsout2", hdl.out2.data.read().to_uint64() ); }
+        }
+    }
+};
+
 // The mid-run reset starts 45 ns after the lane's start. A delayed src run
 // moves a beat every other edge. For rv, axis and ar the reset starts 65 ns
 // after, on an edge where vld and ready are high. For aw and w it starts
@@ -2109,6 +2316,12 @@ using pinList = std::vector<std::pair<const char *, const sc_event *>>;
 #define PIN( p ) pinList::value_type( #p, &h.p.value_changed_event() )
 template <class... A> pinList pinsOf( rvHdl &h, rdy_vld_dst_bfm<A...> & ) { return { PIN( vld ), PIN( data ) }; }
 template <class... A> pinList pinsOf( rvHdl &h, rdy_vld_src_bfm<A...> & ) { return { PIN( rdy ) }; }
+template <class... A> pinList pinsOf( chainPins &c, rdy_vld_dst_bfm<A...> & )
+{
+    return { { "out.vld", &c.out.vld.value_changed_event() }, { "out.data", &c.out.data.value_changed_event() },
+             { "out2.vld", &c.out2.vld.value_changed_event() }, { "out2.data", &c.out2.data.value_changed_event() },
+             { "in.rdy", &c.in.rdy.value_changed_event() }, { "push.ack", &c.push.ack.value_changed_event() } };
+}
 template <class... A> pinList pinsOf( axisHdl &h, axi4_stream_dst_bfm<A...> & )
 {
     return { PIN( tvalid ), PIN( tdata ), PIN( tstrb ), PIN( tkeep ), PIN( tlast ), PIN( tid ), PIN( tdest ),
@@ -2205,7 +2418,7 @@ struct handoverTop : sc_module
     SC_HAS_PROCESS( handoverTop );
     handoverTop( sc_module_name n, const runCfg &c ) :
         sc_module( n ), clk( "clk", 10, SC_NS ), dut( "dut", dutCfg( c ) ),
-        midReset( c.rtl == "reset" || c.rtl == "resetlate" || c.rtl == "arbreset" )
+        midReset( c.rtl == "reset" || c.rtl == "resetlate" || c.rtl == "arbreset" || c.rtl == "samplereset" )
     {
         if (c.rtl == "edgegated") {
             dut.clk( gatedClk );
@@ -2301,6 +2514,7 @@ void runHandover( const runCfg &c )
     if (key == "raw src") { runHandover<rawSrc>( c ); }
     if (key == "extreg dst") { runHandover<extregDst>( c ); }
     if (key == "extreg src") { runHandover<extregSrc>( c ); }
+    if (key == "chain dst") { runHandover<chainProbe>( c ); }
 }
 
 int sc_main( int argc, char *argv[] )

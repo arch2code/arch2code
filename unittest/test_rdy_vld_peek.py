@@ -10,18 +10,18 @@ The probe checks both paths a model port can have:
   returns 5 at 3 ns with the writer still blocked, a second peek() returns 5
   again, and read() takes 5 at 5 ns.
 - src BFM: the RTL raises vld with 7 on the first edge out of reset, at 20 ns.
-  The BFM offers the held beat at the sample point, one step before the
-  falling edge, so peek() returns 7 at 24.999 ns. rdy stays low while the
-  model only peeks. The model reads at 51.999 ns, with the clock high, so rdy
-  rises there and the RTL hands 7 over on the 60 ns edge. The RTL then holds
-  8, which the next peek() sees at the 64.999 ns sample point, and a read()
-  made there takes it on the 70 ns edge.
+  The BFM offers the held beat at the offer point, halfway through the
+  clock's high phase, so peek() returns 7 at 22.5 ns. rdy stays low while
+  the model only peeks. The model reads at 51.5 ns, with the clock high, so
+  rdy rises there and the RTL hands 7 over on the 60 ns edge. The RTL then
+  holds 8, which the next peek() sees at the 62.5 ns offer point, and a
+  read() made there takes it on the 70 ns edge.
 - burst: a four-beat burst channel behind the src BFM. peek() returns the
-  burst's first beat, 20, as the RTL holds it at the sample point, before the
+  burst's first beat, 20, as the RTL holds it at the offer point, before the
   BFM has written any beat into the burst buffer. readClocked() then takes
   20 to 23.
 - withdraw: the RTL lowers vld on 7 at the 30 ns edge with no handshake. The
-  BFM withdraws the offer at the next sample point, so the port is not
+  BFM withdraws the offer at the next offer point, so the port is not
   active at 36 ns, and the next peek() waits for the 9 the RTL drives from
   40 ns. read() takes 9, not the 7 peeked first.
 - delay: the channel has a 15 ns delay. peek() returns the offered beat at
@@ -85,11 +85,10 @@ SC_MODULE( probe )
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n, std::string mode_ ) : sc_module( n ), clk( "clk", 10, SC_NS ),
         mCh( "mCh", "tb", BACKPRESSURE_ALLOWED ), mIn( "mIn" ), mOut( "mOut" ), mode( mode_ ),
-        // A burst channel carries four-beat transactions: the ping-pong
-        // buffer adds a beat less one byte to the size it is given.
+        // A burst channel carries four-beat transactions.
         bCh( mode_ == "burst"
              ? std::make_unique<rdy_vld_channel<wordSt>>( "bCh", "tb", BACKPRESSURE_ALLOWED, "fixed_size",
-                                                          3 * sizeof( wordSt ) + 1, "" )
+                                                          4 * sizeof( wordSt ), "" )
              : std::make_unique<rdy_vld_channel<wordSt>>( "bCh", "tb", BACKPRESSURE_ALLOWED ) ),
         bIn( "bIn" ), bfm( "bfm" )
     {
@@ -180,14 +179,14 @@ SC_MODULE( probe )
         } else if (mode == "withdraw") {
             bIn->peek( v ); say( "peek", v );
             // The RTL lowers vld at 30 ns, and the BFM withdraws the offer
-            // at the 34.999 ns sample point.
+            // at the 32.5 ns offer point.
             wait( sc_time( 36, SC_NS ) - sc_time_stamp() );
             std::printf( "b active %d at %llu\\n", int( bIn->isActive() ), nowPs() );
             bIn->peek( v ); say( "peek", v );
             bIn->read( v ); say( "read", v );
         } else {
             bIn->peek( v ); say( "peek", v );
-            if (mode == "base") { wait( 27, SC_NS ); }
+            if (mode == "base") { wait( 29, SC_NS ); }
             bIn->peek( v ); say( "peek", v );
             bIn->read( v ); say( "read", v );
             bIn->peek( v ); say( "peek", v );
@@ -216,30 +215,30 @@ EXPECTED = {
               'm read 5 at 5000',
               'm peek 6 at 5000',
               'm read 6 at 5000'],
-        'b': ['b peek 7 at 24999',
-              'b peek 7 at 51999',
+        'b': ['b peek 7 at 22500',
+              'b peek 7 at 51500',
               'b read 7 at 60000',
-              'b peek 8 at 64999',
+              'b peek 8 at 62500',
               'b read 8 at 70000'],
         'rtl': ['rtl hs 7 at 60000',
                 'rtl hs 8 at 70000'],
     },
     'burst': {
-        'b': ['b peek 20 at 24999',
+        'b': ['b peek 20 at 22500',
               'b read 20 at 60000',
               'b read 21 at 60000',
               'b read 22 at 60000',
               'b read 23 at 60000'],
     },
     'withdraw': {
-        'b': ['b peek 7 at 24999',
+        'b': ['b peek 7 at 22500',
               'b active 0 at 36000',
-              'b peek 9 at 44999',
+              'b peek 9 at 42500',
               'b read 9 at 50000'],
     },
     'delay': {
-        'b': ['b peek 7 at 24999',
-              'b peek 7 at 24999',
+        'b': ['b peek 7 at 22500',
+              'b peek 7 at 22500',
               'b read 7 at 45000',
               'b peek 8 at 45001',
               'b read 8 at 65000'],
@@ -249,7 +248,7 @@ EXPECTED = {
 }
 NAMES = {
     ('base', 'm'): "model to model: peek() blocks for the writer, shows the beat without taking it, and read() takes it",
-    ('base', 'b'): "src BFM: peek() sees the RTL's held beat at the sample point, and read() takes it at the handshake",
+    ('base', 'b'): "src BFM: peek() sees the RTL's held beat at the offer point, and read() takes it at the handshake",
     ('base', 'rtl'): "src BFM: the RTL hands each beat over only on the edge after the model's read(), not while it peeks",
     ('burst', 'b'): "src BFM, burst channel: peek() returns the burst's first beat as the RTL holds it, before the "
                     "BFM has written any beat, and readClocked() takes the four beats",

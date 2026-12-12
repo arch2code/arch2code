@@ -7,6 +7,7 @@
 #include "interfaceBase.h"
 #include "q_assert.h"
 #include "bfmClockEdge.h"
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <functional>
@@ -65,12 +66,13 @@ struct bfmContractCheck {
 };
 
 struct bfmSameClockAnswer;
+class bfmDrivenBeat;
 
 // The clock of each BFM, found through the channel its port binds. A model
 // part that stands for RTL storage clocked like one of the model's ports
 // takes that port's BFM clock from here; a channel with no BFM has none.
 // A BFM registered with its bfmSameClockAnswer is also named by
-// droveAt() when it drove a pin at a given time.
+// droveSince() when it drove a pin from a given time up to now.
 struct bfmClocks {
     struct entry {
         sc_port_base *port;
@@ -99,33 +101,51 @@ struct bfmClocks {
         return std::format("{} on {}", e.port->get_parent_object()->name(), chnl != nullptr ? chnl->name() : "an unbound port");
     }
     static std::string portOf(const bfmSameClockAnswer *answer);
-    static std::vector<std::string> droveAt(const sc_time &at, const bfmSameClockAnswer *except);
+    static std::vector<std::string> droveSince(const sc_time &from);
 };
 
-// The tail of a break of the sample-point precondition: the port, what was
-// sampled when, and the BFM ports that drove a pin in that time step, the
-// candidates for the combinational path.
-inline std::string bfmPreconditionBreak(const bfmSameClockAnswer *self, const std::string &sampledWhat, const sc_time &sampled) {
-    const std::vector<std::string> drove = bfmClocks::droveAt(sampled, self);
+// The BFM ports that drove a pin from sampled to the rising edge, the
+// candidates for a combinational path. The port's own BFM is one when another
+// of its channels drove, as an AXI BFM's W channel can after its AW channel's
+// read.
+inline std::string bfmDroveSince(const sc_time &sampled) {
+    const std::vector<std::string> drove = bfmClocks::droveSince(sampled);
     std::string ports;
     for (const std::string &p : drove) {
         ports += (ports.empty() ? "" : ", ") + p;
     }
+    return drove.empty() ? std::string("no tracked BFM port drove a pin from then to the edge")
+                         : "BFM ports that drove a pin from then to the edge: " + ports;
+}
+
+// The tail of a break of the sample-point precondition, found at the rising
+// edge: the port, what was sampled when, and bfmDroveSince().
+inline std::string bfmPreconditionBreak(const bfmSameClockAnswer *self, const std::string &sampledWhat, const sc_time &sampled) {
     return std::format(
         " ({}, {} at {}). The RTL breaks the precondition that on BFM ports an HDL ready, ack "
         "or read data does not depend combinationally on a pin another BFM drives; {}",
-        bfmClocks::portOf(self), sampledWhat, sampled.to_string(),
-        drove.empty() ? std::string("no other tracked BFM port drove a pin in the sample point's time step")
-                      : "BFM ports that drove a pin in the sample point's time step: " + ports);
+        bfmClocks::portOf(self), sampledWhat, sampled.to_string(), bfmDroveSince(sampled));
 }
 
-// A dst BFM completes the model's call at the sample point, when ready is
-// high there, so the HDL must keep ready high to the next rising edge. A
-// ready that falls in between leaves the model with a transfer the HDL never
-// made, so it fails the run in every flow. BFM pins change up to and at the
-// sample point, so RTL whose ready, ack or read data follows a pin another
-// BFM drives combinationally can drop it after the BFM read it; the message
-// names the BFM ports that drove a pin in that time step.
+// The tail for a ready read high at or after the offer point and low at the
+// last sample point. RTL whose outputs settle after the offer point gives
+// this on Xcelium or VCS, as does a combinational path from another BFM's
+// pin.
+inline std::string bfmLateReadyBreak(const bfmSameClockAnswer *self, const sc_time &sampled, const sc_time &low) {
+    return std::format(
+        " ({}, ready sampled high at {}, low at the last sample point {}). Ready changed after the offer point. "
+        "RTL outputs on BFM ports must settle by the offer point, halfway through the clock's high phase, and an "
+        "HDL ready, ack or read data must not depend combinationally on a pin another BFM drives; {}",
+        bfmClocks::portOf(self), sampled.to_string(), low.to_string(), bfmDroveSince(sampled));
+}
+
+// A dst BFM completes the model's call at a sample point where ready is
+// high, so the HDL must keep ready high to the next rising edge. A ready
+// that falls in between leaves the model with a transfer the HDL never made,
+// so it fails the run in every flow. BFM pins change up to the rising edge,
+// so RTL whose ready, ack or read data follows a pin another BFM drives
+// combinationally can drop it after the BFM read it; the message names the
+// BFM ports that drove a pin from the read to the edge.
 struct bfmReadyLowered : bfmContractCheck {
     bfmReadyLowered(std::string name)
         : bfmContractCheck(name, "HDL lowered ready after the sample point where the model's call completed", "clock edges",
@@ -133,13 +153,17 @@ struct bfmReadyLowered : bfmContractCheck {
     void fail(const bfmSameClockAnswer *self, const sc_time &sampled) {
         bfmContractCheck::fail(sc_time_stamp(), bfmPreconditionBreak(self, "ready sampled high", sampled));
     }
+    void failLate(const bfmSameClockAnswer *self, const sc_time &sampled, const sc_time &low) {
+        bfmContractCheck::fail(sc_time_stamp(), bfmLateReadyBreak(self, sampled, low));
+    }
 };
 
-// The read data a dst BFM hands the model at the sample point must still be
-// on the pins at the next rising edge, where the HDL transfers it. Read data
-// that changes in between gives the model a value the HDL never sent, so it
-// fails the run in every flow, as bfmReadyLowered does. A BFM whose response
-// carries more than read data names it in what.
+// The read data a BFM hands the model, at a dst BFM's sample point or
+// memory_dst_bfm's offer point, must still be on the pins at the next rising
+// edge, where the HDL transfers it. Read data that changes in between gives
+// the model a value the HDL never sent, so it fails the run in every flow, as
+// bfmReadyLowered does. A BFM whose response carries more than read data
+// names it in what.
 template <typename PINS_T>
 struct bfmReadDataChanged : bfmContractCheck {
     PINS_T sampled_{};
@@ -167,9 +191,10 @@ struct bfmReadDataChanged : bfmContractCheck {
 // the clock does. A model woken by another channel's delta notification runs
 // later and is not counted. Nor is a call from a model thread that a memory
 // BFM woke in that delta, whose channel notifies immediately: the HDL paces
-// that model, not a wait of its own. The report is logged once per port and
-// never fails a run, UVM included: the model still runs, at the rate its own
-// waits allow.
+// that model, not a wait of its own. Nor is one from a thread whose read took
+// a beat that a timed delay held until that edge. The report is logged once
+// per port and never fails a run, UVM included: the model still runs, at the
+// rate its own waits allow.
 struct bfmClockPaced {
     static constexpr int threshold = 32;
     struct wake {
@@ -194,7 +219,9 @@ struct bfmClockPaced {
     bool told_ = false;
     bfmClockPaced(std::string name) : log_(name) {}
     // Called in a model thread that a channel call from a BFM has just woken
-    // with an immediate notification.
+    // with an immediate notification, or that a rdy_vld channel's read()
+    // returned to with a beat whose write's timed delay ended in this
+    // timestep.
     static void hdlWokeModel(void) {
         hdlWokeMap()[sc_get_current_process_handle().get_process_object()] = {sc_time_stamp(), sc_delta_count()};
     }
@@ -236,22 +263,28 @@ struct bfmClockPaced {
 // transfer. The model has the transfer from the take on, so a request the HDL
 // drops or changes in between is one the model took and the HDL did not
 // complete. The driver checks each edge it waits on itself; the monitor checks
-// the edges that pass while the driver is blocked in the model's call.
+// the edges that pass while the driver is blocked in the model's call. A reset
+// abandons the request taken before it: no edge after the reset checks it, and
+// the driver lets the model's call finish but gives the HDL no answer for it.
 template <typename PINS_T>
 struct bfmHeldRequest {
     bfmContractCheck check_;
     PINS_T taken_{};
     sc_time takeTime_;
     bool inCall_ = false;
+    bool abandoned_ = false;
     bfmHeldRequest(std::string name)
         : check_(name, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed",
                  "clock edges") {}
     void take(const PINS_T &pins) {
         taken_ = pins;
         takeTime_ = sc_time_stamp();
+        abandoned_ = false;
     }
+    // Called on each rising edge in reset.
+    void reset() { abandoned_ = true; }
     void check(bool held, const PINS_T &pins) {
-        if (!held || !(pins == taken_)) {
+        if (!abandoned_ && (!held || !(pins == taken_))) {
             check_.fail(sc_time_stamp());
         }
     }
@@ -262,40 +295,42 @@ struct bfmHeldRequest {
     }
 };
 
-// Lets an ack-style src BFM answer a request in the clock the HDL raised it,
-// as a destination whose ack follows the request combinationally does. Every
-// source changes its pins between a rising edge and the next falling edge, so
-// the BFM takes the request one time-resolution step before the falling edge.
-// A model that answers in zero time then has ack on the pins at the falling
-// edge, where a UVM monitor samples, and the next rising edge transfers it.
-// The same sample point serves a dst BFM, which completes a send there (see
-// waitTaken()). The high phase is measured at every falling edge, so the BFM
-// follows the clock it is given. rose() may be called by both a rising-edge
-// method and a thread woken by that edge, in either order.
+// Lets a BFM answer the HDL in the clock the HDL asked, as RTL whose ready
+// or ack follows its input combinationally does. A value read one step after
+// the last pin change it depends on has settled. The offer point comes after
+// the BFMs' own drives one step after the edge and a UVM driver's 100 ps
+// after it, so a src BFM hands the model what the HDL drove there. The high
+// phase is measured at every falling edge, so the BFM follows the clock it is
+// given. rose() may be called by both a rising-edge method and a thread woken
+// by that edge, in either order.
 struct bfmSameClockAnswer {
     sc_time rise_;
     sc_time high_;
     sc_time drove_;
     bool hasDriven_ = false;
-    sc_time sampled_;
     void rose() { rise_ = sc_time_stamp(); }
-    void fell() { high_ = sc_time_stamp() - rise_; }
-    bool drove(const sc_time &at) const { return hasDriven_ && drove_ == at; }
+    // Called from the BFM's falling-edge method. A clock that starts high, as
+    // an sc_clock built with posedge_first false does, falls at time 0 before
+    // any rising edge and measures zero; the next falling edge measures it.
+    void fell() {
+        high_ = sc_time_stamp() - rise_;
+        Q_ASSERT_CTX(high_ == SC_ZERO_TIME || measured(), sc_get_current_process_handle().get_parent_object()->name(),
+                     std::format("the clock's high phase of {} is shorter than four time-resolution steps, so the "
+                                 "BFM has no offer point and sample point after the rising edge. Use a longer clock "
+                                 "or a finer time resolution", high_.to_string()));
+    }
+    bool droveSince(const sc_time &from) const {
+        return hasDriven_ && drove_ >= from && drove_ < sc_time_stamp();
+    }
+    // False until a high phase of at least four steps has been measured.
+    bool measured() const { return high_ >= 4 * sc_get_time_resolution(); }
+    sc_time offerPoint() const { return rise_ + sc_get_time_resolution() * double(high_.value() / 2); }
+    sc_time lastSamplePoint() const { return rise_ + high_ - sc_get_time_resolution(); }
     // Called at a rising edge, after leaveRise(), so rise_ is this edge's.
     // False, with the request not to be taken in this clock, until a high
-    // phase has been measured, or when the clock fell earlier than the last
-    // one did.
-    bool waitSamplePoint(const sc_in<bool> &clk) {
-        const sc_time step = sc_get_time_resolution();
-        if (high_ <= step) {
-            return false;
-        }
-        const sc_time at = rise_ + high_ - step;
-        if (sc_time_stamp() > at) {
-            return false;
-        }
-        wait(at - sc_time_stamp());
-        return clk.read();
+    // phase has been measured, or when this clock's offer point has passed.
+    bool waitOfferPoint(const sc_in<bool> &clk) {
+        return measured() && waitInClock(clk, offerPoint());
     }
     // An answer the model gives while the clock is high goes on the pins at
     // once, before the falling edge. A later one goes on them one step after
@@ -310,7 +345,6 @@ struct bfmSameClockAnswer {
         } else {
             leaveRise(clk);
         }
-        driving();
     }
     // Before a BFM clears or drops a pin: waits out the timestep of a rising
     // edge, so the pin changes one step after it, at the same point as the
@@ -319,15 +353,50 @@ struct bfmSameClockAnswer {
         bfmLeaveRise(clk, rise_);
     }
     // Called at any point in a clock. False when the clock is low or this
-    // clock's sample point has passed.
-    bool waitSamplePointInClock(const sc_in<bool> &clk) {
-        const sc_time step = sc_get_time_resolution();
-        if (!clk.read() || high_ <= step) {
-            return false;
-        }
-        const sc_time at = rise_ + high_ - step;
+    // clock's offer point has passed.
+    bool waitOfferPointInClock(const sc_in<bool> &clk) {
+        return measured() && waitInClock(clk, offerPoint());
+    }
+    // Called at any point in a clock. False when the clock is low or this
+    // clock's last sample point has passed.
+    bool waitLastSamplePointInClock(const sc_in<bool> &clk) {
+        return measured() && waitInClock(clk, lastSamplePoint());
+    }
+    // Called as a BFM drives a beat's pins. True, with sampled set, at the
+    // first sample point where ready is high: one step after the drive or
+    // the offer point, whichever is later, then the last sample point. The
+    // HDL's transfer is certain there, so the model's next call reaches its
+    // port before the edge. Ready is not read in the drive's own timestep,
+    // because a ready that follows the send's pins settles some deltas later.
+    // If ready is low at both, or the send was driven at the last sample
+    // point, ready is read at the next rising edge: false if it is high there,
+    // otherwise again at the next clock's sample points. edge() runs at each
+    // rising edge waited on. A reset that drives the beat again restarts the
+    // wait from that drive (bfmDrivenBeat).
+    template <typename READY, typename EDGE>
+    bool waitTaken(bfmDrivenBeat &beat, READY ready, EDGE edge, sc_time &sampled);
+    // The rising edge after waitTaken() returned true. False when ready fell
+    // before it, so the HDL did not take the beat; outside reset lowered
+    // fails the run. Also false when a reset took the beat off the pins
+    // before the edge and drove it again after the reset. Ready sampled
+    // before the last sample point is read again there, only to name a
+    // late-settling ready in the message. The thread then waits for the same
+    // rising edge as before; a rising edge that comes before the last sample
+    // point ends the wait early.
+    template <typename READY>
+    bool waitTakenEdge(bfmDrivenBeat &beat, READY ready, const sc_time &sampled, bfmReadyLowered &lowered);
+    // Called as the BFM changes its pins, for bfmPreconditionBreak(). A BFM
+    // drives its next beat one step after the rising edge, so at the edge,
+    // where a break asks who drove since the read, the latest drive is still
+    // the one before the edge.
+    void driving() {
+        drove_ = sc_time_stamp();
+        hasDriven_ = true;
+    }
+private:
+    bool waitInClock(const sc_in<bool> &clk, const sc_time &at) {
         const sc_time now = sc_time_stamp();
-        if (now > at) {
+        if (!clk.read() || now > at) {
             return false;
         }
         if (now < at) {
@@ -335,74 +404,208 @@ struct bfmSameClockAnswer {
         }
         return clk.read();
     }
-    // Lets a dst BFM complete the model's send when the HDL's transfer of the
-    // beat on its pins becomes certain: ready is high at the sample point,
-    // and no pin changes before the next rising edge. The model's next call
-    // then reaches its port before that edge, so a model that sends and then
-    // receives moves a beat per clock, as RTL whose ready follows its
-    // output's ready does. True at that sample point. False at a rising edge
-    // that took the beat with no such sample point, where the send completes
-    // instead. edge() runs at each rising edge waited on.
-    template <typename READY, typename EDGE>
-    bool waitTaken(const sc_in<bool> &clk, READY ready, EDGE edge) {
-        while (true) {
-            if (waitSamplePointInClock(clk) && ready()) {
-                sampled_ = sc_time_stamp();
+    // As waitInClock(), with the beat on the pins. Sets redrove, and returns
+    // false, when a reset drove the beat again.
+    bool waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove);
+};
+
+// Called by a dst BFM at its drive point. A model call that reaches the BFM
+// in reset goes on the pins one step after the first rising edge out of it,
+// so no valid is high in reset and the call is not lost.
+inline void bfmDriveOutOfReset(bfmSameClockAnswer &clock, const sc_in<bool> &clk, const sc_in<bool> &rst_n) {
+    if (rst_n.read()) {
+        return;
+    }
+    do {
+        wait(clk.posedge_event());
+        clock.rose();
+    } while (!rst_n.read());
+    clock.leaveRise(clk);
+}
+
+// A BFM waits through this class while its valid or request is on the pins.
+// The protocols hold it low in reset, which AXI4 lets assert asynchronously,
+// so the pins go idle in the delta after rst_n falls and no edge in reset
+// sees the beat. With a drive function the beat goes back on the pins one
+// step after the first rising edge out of reset, as a call made in reset
+// does, and the model's call completes when the HDL takes it. Without one, as
+// for AXI R and B and the AHB address phase, the BFM's own reset handling
+// takes over at the next edge.
+class bfmDrivenBeat {
+public:
+    bfmDrivenBeat(bfmSameClockAnswer &clock, const sc_in<bool> &clk, const sc_in<bool> &rst_n,
+                  std::function<void()> idle, std::function<void()> drive = nullptr)
+        : clock_(clock), clk_(clk), rst_n_(rst_n), idle_(std::move(idle)), drive_(std::move(drive)) {}
+    const sc_in<bool> &clk() const { return clk_; }
+    const sc_in<bool> &rst_n() const { return rst_n_; }
+    // Number of resets that drove the beat again.
+    unsigned redrives() const { return redrives_; }
+    // Puts the beat on the pins now.
+    void drive() {
+        clock_.driving();
+        drive_();
+        up_ = true;
+    }
+    // Drives the idle pins now.
+    void idle() {
+        idle_();
+        up_ = false;
+    }
+    // Puts the beat on the pins at the drive point, out of reset.
+    void raise() {
+        clock_.waitDrivePoint(clk_);
+        bfmDriveOutOfReset(clock_, clk_, rst_n_);
+        drive();
+    }
+    // Takes the beat off the pins one step after the edge that took it.
+    void lower() {
+        clock_.leaveRise(clk_);
+        idle();
+    }
+    // Waits until end. True when a reset drove the beat again, which ends the
+    // wait there.
+    bool waitUntil(const sc_time &end) {
+        if (reset()) {
+            return true;
+        }
+        while (sc_time_stamp() < end) {
+            sc_core::wait(end - sc_time_stamp(), rst_n_.negedge_event());
+            if (reset()) {
                 return true;
             }
-            wait(clk.posedge_event());
+        }
+        return false;
+    }
+    // As waitUntil(), but a rising edge before end also ends the wait.
+    bool waitUntilOrEdge(const sc_time &end) {
+        if (reset()) {
+            return true;
+        }
+        while (sc_time_stamp() < end) {
+            sc_core::wait(end - sc_time_stamp(), clk_.posedge_event() | rst_n_.negedge_event());
+            if (reset()) {
+                return true;
+            }
+            if (clk_.posedge()) {
+                return false;
+            }
+        }
+        return false;
+    }
+    // Waits for the next rising edge. True, with no edge, when a reset drove
+    // the beat again.
+    bool waitEdge() {
+        if (reset()) {
+            return true;
+        }
+        while (true) {
+            sc_core::wait(clk_.posedge_event() | rst_n_.negedge_event());
+            if (reset()) {
+                return true;
+            }
+            if (clk_.posedge()) {
+                return false;
+            }
+        }
+    }
+    // Waits for the next rising edge with the beat on the pins.
+    void heldEdge() {
+        while (waitEdge()) {
+        }
+        clock_.rose();
+    }
+private:
+    bool reset() {
+        if (rst_n_.read()) {
+            return false;
+        }
+        if (!drive_) {
+            idle();
+            return false;
+        }
+        if (!up_) {
+            return false;
+        }
+        idle();
+        bfmDriveOutOfReset(clock_, clk_, rst_n_);
+        drive();
+        redrives_++;
+        return true;
+    }
+    bfmSameClockAnswer &clock_;
+    const sc_in<bool> &clk_;
+    const sc_in<bool> &rst_n_;
+    std::function<void()> idle_;
+    std::function<void()> drive_;
+    bool up_ = false;
+    unsigned redrives_ = 0;
+};
+
+inline bool bfmSameClockAnswer::waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove) {
+    if (!beat.clk().read() || sc_time_stamp() > at) {
+        return false;
+    }
+    if (beat.waitUntil(at)) {
+        redrove = true;
+        return false;
+    }
+    return beat.clk().read();
+}
+
+template <typename READY, typename EDGE>
+bool bfmSameClockAnswer::waitTaken(bfmDrivenBeat &beat, READY ready, EDGE edge, sc_time &sampled) {
+    sc_time drove = sc_time_stamp();
+    while (true) {
+        bool redrove = false;
+        if (measured()) {
+            const sc_time first = std::max(drove + sc_get_time_resolution(), offerPoint());
+            const sc_time last = lastSamplePoint();
+            if ((first <= last && waitInClock(beat, first, redrove) && ready()) ||
+                (!redrove && sc_time_stamp() < last && waitInClock(beat, last, redrove) && ready())) {
+                sampled = sc_time_stamp();
+                return true;
+            }
+        }
+        if (!redrove && !beat.waitEdge()) {
             rose();
             edge();
             if (ready()) {
                 return false;
             }
         }
+        drove = sc_time_stamp();
     }
-    // Called by a src BFM that has driven ready low after a rising edge. A
-    // model receive that starts by this clock's sample point, such as one
-    // that follows a send a dst BFM completed there, goes on the pins at
-    // once. True once ready() holds by the sample point, false after it.
-    // entered fires as a receive starts.
-    template <typename READY>
-    bool waitReadyInClock(const sc_in<bool> &clk, const sc_event &entered, READY ready) {
-        const sc_time step = sc_get_time_resolution();
-        if (high_ <= step) {
+}
+
+template <typename READY>
+bool bfmSameClockAnswer::waitTakenEdge(bfmDrivenBeat &beat, READY ready, const sc_time &sampled,
+                                       bfmReadyLowered &lowered) {
+    const sc_time last = lastSamplePoint();
+    bool lowAtLast = false;
+    bool edgeSeen = false;
+    if (beat.clk().read() && sampled < last && sc_time_stamp() <= last) {
+        if (beat.waitUntilOrEdge(last)) {
             return false;
         }
-        const sc_time last = rise_ + high_ - step;
-        while (clk.read() && sc_time_stamp() <= last) {
-            if (ready()) {
-                driving();
-                return true;
-            }
-            wait(last + step - sc_time_stamp(), entered);
-        }
+        edgeSeen = beat.clk().posedge();
+        lowAtLast = !edgeSeen && !ready();
+    }
+    if (!edgeSeen && beat.waitEdge()) {
         return false;
     }
-    // The rising edge after waitTaken() returned true. False when ready fell
-    // before it, so the HDL did not take the beat; outside reset lowered
-    // fails the run.
-    template <typename READY>
-    bool waitTakenEdge(const sc_in<bool> &clk, const sc_in<bool> &rst_n, READY ready, bfmReadyLowered &lowered) {
-        wait(clk.posedge_event());
-        rose();
-        if (ready()) {
-            return true;
-        }
-        if (rst_n.read()) {
-            lowered.fail(this, sampled_);
-        }
-        return false;
+    rose();
+    if (ready()) {
+        return true;
     }
-    // Called as the BFM changes its pins, for bfmReadyLowered. A BFM drives
-    // its next beat one step after the rising edge, so at the edge, where
-    // waitTakenEdge() asks who drove at the sample point, the latest drive
-    // is still the one at the sample point.
-    void driving() {
-        drove_ = sc_time_stamp();
-        hasDriven_ = true;
+    if (beat.rst_n().read()) {
+        if (lowAtLast) {
+            lowered.failLate(this, sampled, last);
+        } else {
+            lowered.fail(this, sampled);
+        }
     }
-};
+    return false;
+}
 
 // Lets an ack-style, APB or LMMI dst BFM complete the model's call at the
 // sample point while its own thread keeps the request pins up to the edge
@@ -445,10 +648,10 @@ inline std::string bfmClocks::portOf(const bfmSameClockAnswer *answer) {
     return "unregistered";
 }
 
-inline std::vector<std::string> bfmClocks::droveAt(const sc_time &at, const bfmSameClockAnswer *except) {
+inline std::vector<std::string> bfmClocks::droveSince(const sc_time &from) {
     std::vector<std::string> ports;
     for (const entry &e : all()) {
-        if (e.answer != nullptr && e.answer != except && e.answer->drove(at)) {
+        if (e.answer != nullptr && e.answer->droveSince(from)) {
             ports.push_back(describe(e));
         }
     }

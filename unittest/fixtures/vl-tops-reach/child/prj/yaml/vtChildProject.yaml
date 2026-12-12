@@ -1,0 +1,28 @@
+# A child project with two Verilated blocks. The root project places one.
+
+yamlFormat: 2
+projectName: vtChild
+
+projectFiles:
+    - ../../yaml/vtChild.yaml
+
+clocks:
+    clk:
+        desc: "child clock"
+        default: true
+        period: 10
+        timeUnit: ns
+
+resets:
+    rst_n:
+        desc: "child reset"
+        default: true
+        clock: clk
+
+dirs:
+    root: ../..
+
+fileGeneration:
+    layout: hierarchical
+    template: $a2c/templates/fileGen/fileGen.py
+    fileCopyrightStatement: ""

@@ -177,6 +177,7 @@ private:
         // binding is complete by the time the spawned thread first runs.
         axi4_stream_in_if<UpTDATA, UpTID, UpTDEST, UpTUSER>* upIn =
             m_up_in_iface ? m_up_in_iface : m_up_port->operator->();
+        checkSingle( dynamic_cast<axi4_stream_channel<UpTDATA, UpTID, UpTDEST, UpTUSER>*>( upIn ) );
         while (true) {
             axi4StreamInfoSt<UpTDATA, UpTID, UpTDEST, UpTUSER>         inVal;
             axi4StreamInfoSt<DownTDATA, DownTID, DownTDEST, DownTUSER> outVal;
@@ -199,6 +200,7 @@ private:
         // lazily-bound parent out port.
         axi4_stream_out_if<UpTDATA, UpTID, UpTDEST, UpTUSER>* upOut =
             m_up_out_iface ? m_up_out_iface : m_up_out_port->operator->();
+        checkSingle( dynamic_cast<axi4_stream_channel<UpTDATA, UpTID, UpTDEST, UpTUSER>*>( upOut ) );
         while (true) {
             axi4StreamInfoSt<DownTDATA, DownTID, DownTDEST, DownTUSER> inVal;
             axi4StreamInfoSt<UpTDATA, UpTID, UpTDEST, UpTUSER>         outVal;
@@ -206,6 +208,14 @@ private:
             copyInfo( outVal, inVal );
             upOut->sendInfo( outVal, std::nullopt );
         }
+    }
+
+    // The thunker moves one beat per transaction, so it cannot carry the
+    // bursts of a multicycle channel.
+    void checkSingle( axi4_stream_channel<UpTDATA, UpTID, UpTDEST, UpTUSER>* ch )
+    {
+        Q_ASSERT_CTX( ch == nullptr || !ch->isMultiCycle(), m_down_channel.name(),
+                      "axi4_stream thunker does not support a multicycle channel (multiCycleMode); it moves single beats" );
     }
 
     // Member-by-member envelope bridge, shared by both directions. Each

@@ -5,13 +5,13 @@ memory_dst_bfm drives a model's memory requests onto the pins of a memory the
 HDL holds. The memory registers read_data on the access edge, so the word
 arrives after that edge: in later delta cycles from Verilated RTL or a vendor
 simulator, 100 ps later from a UVM memory agent. The BFM must read it after
-both and hand it to the model at the sample point one time-resolution step
-before the falling edge, so the model's next pin writes land before the
+both and hand it to the model at the offer point, halfway through the
+clock's high phase, so the model's next pin writes land before the
 negedge where a UVM monitor samples, and the next rising edge takes them. The
 probe's stub memory answers either way. Four writes and four reads go out back
 to back; every read must return the word written to its address, every access
 must take the edge after the one before, and every read must resume the model
-at the sample point.
+at the offer point.
 
 memory_src_bfm serves one HDL access per enabled rising edge by calling the
 model's request(). A request() that takes simulated time lets enabled edges
@@ -118,7 +118,7 @@ SC_MODULE( dstProbe )
     std::vector<std::uint64_t> accessNs;
     std::string reads;
     bool done = false;
-    bool resumesAtSamplePoint = true;
+    bool resumesAtOfferPoint = true;
     sc_signal<sc_bv<32>> credit;
     sc_signal<bool> held;
     // Credits given, when each came, and whether held was high at any point
@@ -164,8 +164,8 @@ SC_MODULE( dstProbe )
             wordSt a, d;
             a.w = i;
             out->request( false, a, d );
-            if (sc_time_stamp() % sc_time( 10, SC_NS ) != sc_time( 5, SC_NS ) - sc_get_time_resolution() || !clk.read()) {
-                resumesAtSamplePoint = false;
+            if (sc_time_stamp() % sc_time( 10, SC_NS ) != sc_time( 2500, SC_PS ) || !clk.read()) {
+                resumesAtOfferPoint = false;
             }
             reads += std::format( "{}0x{:x}", reads.empty() ? "" : ",", d.w );
         }
@@ -488,8 +488,8 @@ int sc_main( int argc, char *argv[] )
             edges += std::format( "{}{}", i ? "," : "", p.accessNs[i] );
             if (i) { gaps += std::format( "{}{}", i > 1 ? "," : "", p.accessNs[i] - p.accessNs[i - 1] ); }
         }
-        std::printf( "done=%d\\nreads=%s\\nedges=%s\\ngaps=%s\\nresumes_at_sample_point=%d\\n", p.done, p.reads.c_str(),
-                     edges.c_str(), gaps.c_str(), p.resumesAtSamplePoint );
+        std::printf( "done=%d\\nreads=%s\\nedges=%s\\ngaps=%s\\nresumes_at_offer_point=%d\\n", p.done, p.reads.c_str(),
+                     edges.c_str(), gaps.c_str(), p.resumesAtOfferPoint );
     } else if (scenario.starts_with( "x2_" ) || scenario.starts_with( "n2_" )) {
         // x2_<case>, n2_<case>, or either with _off
         bool ordered = !scenario.ends_with( "_off" );
@@ -608,8 +608,8 @@ def test_memory_bfms():
             check(field(output, 'gaps') == '10,10,10,10,10,10,10',
                   f"{scenario}: the accesses take consecutive edges, reads included "
                   f"(edges={field(output, 'edges')})")
-            check(field(output, 'resumes_at_sample_point') == '1',
-                  f"{scenario}: every read resumes the model at the sample point before the falling edge")
+            check(field(output, 'resumes_at_offer_point') == '1',
+                  f"{scenario}: every read resumes the model at the offer point, halfway through the high phase")
 
         outputs['dst_credit'] = output = runScenario(binPath, 'dst_credit')
         check(field(output, 'done') == '1' and field(output, 'reads') == '0x102,0x100,0x103,0x101',
