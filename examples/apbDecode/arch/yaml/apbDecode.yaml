@@ -31,6 +31,12 @@ types:
   bAddrBitsT:
     width: MEMORYB_WORDS_LOG2
     desc: size of memory B address in bits
+  u3T:
+    width: 3
+    desc: three bit integral type
+  u4T:
+    width: 4
+    desc: four bit integral type
   u8T:
     width: 8
     desc: Byte integral type
@@ -62,6 +68,15 @@ structures:
     index: {varType: aSizeT, generator: register}
   arrRegSt:
     d: {varType: u16T, generator: register, desc: "Register array element payload"}
+  alignRegSt:
+    hi:  {varType: u8T, align: 24, generator: register, desc: "High byte"}
+    tag: {varType: u4T, align: 8, generator: register, desc: "Tag nibble"}
+    mid: {varType: u8T, align: 8, generator: register, desc: "Middle byte"}
+    lo:  {varType: u3T, align: 4, generator: register, desc: "Low bits"}
+  rsvdRegSt:
+    hi:   {varType: u8T, generator: register, desc: "Copy of rwAlign mid"}
+    rsvd: {entryType: Reserved, width: 4}
+    lo:   {varType: u4T, generator: register, desc: "Copy of rwAlign tag"}
   apbAddrSt:
     address: {varType: apbAddrT, generator: address}
   apbDataSt:
@@ -155,6 +170,8 @@ memories:
 registers:
   - {register: rwUn0B,   regType: rw,  block: blockB,   structure: un0BRegSt,  desc: A unaligned three bytes Read Write register}
   - {register: roB,      regType: ro,  block: blockB,   structure: aSizeRegSt, desc: A Read Only register}
+  - {register: rwAlign,  regType: rw,  block: blockB,   structure: alignRegSt, desc: "A Read Write register whose fields align pads"}
+  - {register: roRsvd,   regType: ro,  block: blockB,   structure: rsvdRegSt,  desc: "A Read Only register with a reserved field, driven from rwAlign"}
   - {register: roA,      regType: ro,  block: blockA,   structure: aRegSt,     desc: A Read Only register}
   - {register: rwUn0A,   regType: rw,  block: blockA,   structure: un0ARegSt,  defaultValue: 0x1234abcdef, desc: A unaligned Read Write register}
   - {register: roUn0A,   regType: ro,  block: blockA,   structure: un0ARegSt,  desc: A unaligned Read Only register}

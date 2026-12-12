@@ -186,8 +186,9 @@ Grouped by role:
   `widthLog2minus1`, possibly evaluated from an expression.
 - `enums` — enumerations, folded into `types`.
 - `structures` — composite payloads: ordered fields of types, sub-structures, or
-  arrays. Structures own bit layout.
-- `specialStructures` — structures with framework-defined base behaviour.
+  arrays. Structures own bit layout, including the reserved fields `align` adds.
+- `specialStructures` — a copy of a structure under another name, kept for
+  existing projects.
 - `encoders` — value encodings.
 - `variables` — typed value declarations.
 

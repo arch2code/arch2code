@@ -325,10 +325,7 @@ class ValueResolver:
             elemWidth = self._structureWidth(
                 varRow['subStructKey'], use_max=use_max)
         elif entryType == 'Reserved':
-            elemWidth = self._resolveActiveValue(
-                varRow['align'],
-                varRow['_context'],
-                f"Reserved field '{field_name}' align")
+            elemWidth = varRow['width']
         else:
             typeKey = varRow['varTypeKey'] or ''
             if typeKey:
@@ -377,11 +374,7 @@ class ValueResolver:
                             (name, width, offset + index * elemWidth + subOffset))
                 offset += elemWidth * arraySize
             elif entryType == 'Reserved':
-                width = self._resolveActiveValue(
-                    varRow['align'],
-                    varRow['_context'],
-                    f"Reserved field '{fieldName}' align")
-                width *= arraySize
+                width = varRow['width']
                 fields.append((fieldName, width, offset))
                 offset += width
             else:

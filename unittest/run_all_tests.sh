@@ -495,6 +495,18 @@ python3 test_enum_width.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: align pads structure fields from bit 0, Reserved fields emit as logic"
+echo "------------------------------------------------------------------------"
+python3 test_struct_align.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: Reserved width and align diagnostics"
+echo "------------------------------------------------------------------------"
+python3 test_error_reserved_width.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: parameterized interface across project boundaries"
 echo "------------------------------------------------------------------------"
 python3 test_param_cross_project_linkage.py || FAILED=1
