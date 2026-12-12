@@ -12,7 +12,7 @@ This plan lists what the `req_ack` BFMs (`req_ack_src_bfm`, `req_ack_dst_bfm`) m
 | Q4 | The dst BFM completes the model's `req()` with the `rdata` of the edge that takes the request, at a sample point of that clock, against an RTL completer in either ack mode. It fails the run with `HDL lowered ready after the sample point` when `ack` falls after the sample point, and with `HDL changed read data after the sample point` when `rdata` changes there. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | Q5 | No `ack` or `rdata` depends combinationally on another port's input (R13). | `rtl-interfaces` skill, section 5 |
 | Q6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
-| Q7 | In reset nothing transfers. `req` is low, except that a request already on the pins when a reset asserts stays high until the HDL takes it. A request the model makes in reset reaches the pins after the first edge out of it. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+| Q7 | In reset nothing transfers. `req` is low. The dst BFM drives `req` low in the timestep where a reset asserts, and drives the outstanding request again one step after the first edge out of it. A request the model makes in reset reaches the pins after the first edge out of it. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
 
 ## How the bench checks them
 
@@ -60,7 +60,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G3, G13 | Oracle | Q1 | One request per lane meets no clock a 16-clock stall refuses | T2; T4 | `g3_stall_unseen`; `g13_relay_stall_unseen` |
 | G15 | Oracle | Q7 | Lane A sender raises `req` in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | Q1 | Lane B: a skipped request, an extra one, a duplicate, a corrupt one, a reorder, one idle clock, one idle clock too few, a withheld done report | skip and extra in T0, T1, T3, T4; the rest in T4; `g17_corrupt_model` in T1 | `g17_skip`, `g17_extra`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_early`, `g17_nodone`, `g17_corrupt_model` |
-| G9 | Function | Q7 | Reset with a request outstanding, behind each BFM, and a request the model makes in reset behind the dst BFM; each requester gets the answer to its own request, never one a reset abandoned | unit test | `unittest/test_req_ack_reset_probe.py` |
+| G9 | Function | Q7 | Reset with a request outstanding, behind each BFM, and a request the model makes in reset behind the dst BFM; each requester gets the answer to its own request, never one a reset abandoned. With a request stalled behind the dst BFM, `req` is 0 one step after reset asserts and low on both edges in reset, and the request is acked once, in order, after it | unit test | `unittest/test_req_ack_reset_probe.py` |
 
 The RTL relay answers its input itself, so in T4 a bad answer from the receiver reaches only the relay's output check. The RTL receivers fold the relay's failed checks into their done report (push_ack plan), so `ra2_answer` in T4 fails on its exit status. In T3, where the receivers are models, a failed relay check fails a row only through the rules file.
 
@@ -98,6 +98,7 @@ Rows not built:
 
 - Fixed: a reset during the model's call left the src BFM acking the abandoned request on the first edge out of reset. The BFM now gives the HDL no ack for it (`req_ack_bfm.h`, after `waitDrivePoint`), and `unittest/test_req_ack_reset_probe.py` checks it.
 - Fixed: the dst BFM waited for reset only at start-up, so a request the model made during a later reset went on the pins at once, with `req` high in that reset. At its drive point the BFM now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`, used in `req_ack_bfm.h`). dstCall in `unittest/test_req_ack_reset_probe.py` failed before the fix, with `req` high at 90 ns, and passes after it.
+- Fixed: the dst BFM kept a request already on the pins, `req` high, across a later reset until the HDL acked it. It now drives `req` low when reset asserts and drives the request again after the reset (`bfmDrivenBeat` in `common/systemc/bfmContractCheck.h`). dstStalled in `unittest/test_req_ack_reset_probe.py` failed before the fix, with `req` high one step after the reset asserted and on both edges in it, and passes after it.
 
 ## Departures from the proposal
 

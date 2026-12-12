@@ -21,9 +21,11 @@ A second reset asserts while a transfer is outstanding:
 
 Each expects every beat to reach the other side once and in order, no
 transfer on an edge in reset, and no BFM contract report. In dstStalled the
-BFM keeps TVALID high in reset, which the probe checks. In dstCall no beat
-is on the pins when the reset asserts, so TVALID stays low on every edge in
-reset. The probe's channels have no multiCycleMode, so there is no burst
+dst BFM lowers TVALID and TDATA one time-resolution step after the reset
+asserts, keeps TVALID low on every edge in reset, as AXI4-Stream (ARM IHI
+0051) requires, and drives the stalled beat again after the reset, where the
+HDL takes it once. In dstCall no beat is on the pins when the reset asserts,
+so TVALID stays low on every edge in reset. The probe's channels have no multiCycleMode, so there is no burst
 scenario, and the reset that ends an api_list_size packet in progress is
 untested.
 """
@@ -82,7 +84,8 @@ std::string join( const std::vector<std::uint64_t> &v )
 // beats, holds TREADY low from then until the first edge out of the second
 // reset, and is ready on every edge after. In reset TREADY is low and
 // nothing transfers. With `callNs` the model sends its second beat at that
-// time.
+// time. fallMonitor() records TVALID and TDATA one time-resolution step after
+// the second reset asserts.
 SC_MODULE( dstReset )
 {
     sc_in<bool> clk, rst_n;
@@ -92,7 +95,7 @@ SC_MODULE( dstReset )
     axi4_stream_dst_bfm<wordSt, wordSt, wordSt, sc_bv<64>, sc_bv<64>, sc_bv<64>, sc_bv<8>, sc_bv<8>> bfm;
     int stallAfter;
     std::uint64_t callNs;
-    std::vector<std::uint64_t> times, vals, vldInReset;
+    std::vector<std::uint64_t> times, vals, vldInReset, vldAtFall, dataAtFall;
 
     SC_HAS_PROCESS( dstReset );
     dstReset( sc_module_name n, int stallAfter_, std::uint64_t callNs_ = 0 )
@@ -100,7 +103,7 @@ SC_MODULE( dstReset )
         callNs( callNs_ )
     {
         out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
-        SC_THREAD( model ); SC_THREAD( hdlThread );
+        SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
     }
     void model()
     {
@@ -108,6 +111,13 @@ SC_MODULE( dstReset )
             if (i == 1 && callNs) { wait( sc_time( callNs, SC_NS ) - sc_time_stamp() ); }
             streamInfo s; s.tdata.w = i; out->sendInfo( s, std::nullopt );
         }
+    }
+    void fallMonitor()
+    {
+        do { wait( rst_n.negedge_event() ); } while (nowNs() < 30);
+        wait( sc_get_time_resolution() );
+        vldAtFall.push_back( hdl.tvalid.read() );
+        dataAtFall.push_back( sc_bv<64>( hdl.tdata.read() ).to_uint64() );
     }
     void hdlThread()
     {
@@ -128,7 +138,7 @@ SC_MODULE( dstReset )
             hdl.tready = released || (int)vals.size() < stallAfter;
         }
     }
-    void print() { std::printf( "rec %s times=%s recv=%s vldInReset=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( vldInReset ).c_str() ); }
+    void print() { std::printf( "rec %s times=%s recv=%s vldInReset=%s vldAtFall=%s dataAtFall=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( vldInReset ).c_str(), join( vldAtFall ).c_str(), join( dataAtFall ).c_str() ); }
 };
 
 // An HDL sender behind a src BFM. It offers BEATS beats back to back, drops
@@ -292,13 +302,21 @@ def test_axi4_stream_reset_probe():
               f"srcPoll: the src BFM withdraws its offer in reset, so isActive() is false there "
               f"(at the falling edges in reset: {rec.get('activeInReset')})")
 
-        # The model side has no mid-run reset, so the dst BFM keeps the
-        # outstanding beat on the pins and TVALID stays high on both edges in
-        # reset, as on rdy_vld.
+        # AXI4-Stream has TVALID low in reset. The dst BFM lowers the stalled
+        # beat, with TDATA, one step after the reset asserts, so neither edge in
+        # reset sees it. The beat stays the BFM's and transfers once after the
+        # reset.
         rec = records.get('dstStalled', {})
-        check(rec.get('vldInReset') == [1, 1],
-              f"dstStalled: the dst BFM keeps TVALID high on both edges of a mid-run reset "
+        check(rec.get('vldAtFall') == [0] and rec.get('dataAtFall') == [0],
+              f"dstStalled: the dst BFM lowers TVALID and TDATA one step after the reset asserts "
+              f"(TVALID {rec.get('vldAtFall')}, TDATA {rec.get('dataAtFall')})")
+        check(rec.get('vldInReset') == [0, 0],
+              f"dstStalled: TVALID is low on both edges of the reset "
               f"(TVALID on the edges in reset: {rec.get('vldInReset')})")
+        times = rec.get('times', [])
+        check(len(times) > 3 and times[3] > RESET_EDGES[-1] and rec.get('recv', [])[3:4] == [3],
+              f"dstStalled: the beat on the pins when the reset asserted transfers once, after the reset "
+              f"(beat 3, times={times})")
         rec = records.get('dstCall', {})
         check(rec.get('vldInReset') == [0, 0],
               f"dstCall: a call made in reset drives no TVALID on an edge in reset "

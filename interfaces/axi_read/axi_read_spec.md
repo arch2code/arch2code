@@ -328,9 +328,9 @@ Rules:
 
 ## Reset
 
-- Nothing transfers on an edge in reset. `arvalid` and `rvalid` are low from the second edge in reset.
-- `axi_read_src_bfm` takes each R beat the model sends in reset at once and drives none of them. A beat waiting on its pins when reset asserts is dropped. At the first edge in reset `rvalid` may still be high, as a synchronous-reset subordinate's is.
-- `axi_read_dst_bfm` puts a model AR made in reset on the pins one step after the first edge out of reset. An AR already on the pins when a later reset asserts stays there until the HDL takes it ([test plan, Departures from the proposal](axi_read_testplan.md#departures-from-the-proposal)).
+- Nothing transfers on an edge in reset. `arvalid` and `rvalid` are low on every edge in reset, as AMBA AXI4 (ARM IHI 0022) section A3.1.2 requires.
+- `axi_read_src_bfm` takes each R beat the model sends in reset at once and drives none of them. When reset asserts it drives `rvalid` and the R payload to 0 in the same timestep and drops the beat that was waiting on its pins.
+- `axi_read_dst_bfm` drives `arvalid` and the AR payload to 0 in the timestep where a later reset asserts. It keeps the outstanding AR and drives it again one step after the first rising edge out of reset, the same way it drives a model AR made in reset. The HDL takes that AR once, in order.
 - `axi_read_src_bfm` drops only the R beats of a burst in flight that the model sends while reset is low, or that are on the pins when reset asserts. Beats of that burst sent after the reset releases go on the pins. `axi_read_dst_bfm` keeps no burst state, so beats the RTL sends after the reset reach the model in order.
 
 `axi_read_testplan.md` requirement A7 and its "Reset probe" section cover these cases, run by `unittest/test_axi_read_reset_probe.py` and `unittest/test_axi_dst_bfm_reset_hold.py`.

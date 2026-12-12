@@ -39,9 +39,10 @@ no edge out of reset has ack high without a request, and no edge in reset
 has ack high. Every scenario
 expects the HDL side to see each of its requests transfer once and in
 order, no transfer on an edge in reset, and no BFM contract report. In
-dstStalled the BFM keeps push high in reset, which the probe checks. In
-dstCall no request is on the pins when the reset asserts, so push stays low
-on every edge in reset.
+dstStalled the dst BFM lowers push one time-resolution step after the reset
+asserts, keeps it low on every edge in reset, and drives the request again
+after the reset, where the HDL takes it once. In dstCall no request is on
+the pins when the reset asserts, so push stays low on every edge in reset.
 
 test_notify_ack_reset_probe.py, test_req_ack_reset_probe.py and
 test_pop_ack_reset_probe.py run the same probe on the other _ack types.
@@ -170,6 +171,8 @@ std::string join( const std::vector<std::uint64_t> &v )
 // requests, holds ack low from then until the first edge out of the second
 // reset, and acks every request after. In reset ack is low and nothing
 // transfers. With `callNs` the model makes its second call at that time.
+// fallMonitor() records the request pin and data one time-resolution step
+// after the second reset asserts.
 SC_MODULE( dstReset )
 {
     sc_in<bool> clk, rst_n;
@@ -179,14 +182,14 @@ SC_MODULE( dstReset )
     dstBfmT bfm;
     int stallAfter;
     std::uint64_t callNs;
-    std::vector<std::uint64_t> times, vals, reqInReset, got;
+    std::vector<std::uint64_t> times, vals, reqInReset, got, reqAtFall, dataAtFall;
 
     SC_HAS_PROCESS( dstReset );
     dstReset( sc_module_name n, int stallAfter_, std::uint64_t callNs_ = 0 )
       : sc_module( n ), ch( "ch", "tb" ), out( "out" ), bfm( "bfm" ), stallAfter( stallAfter_ ), callNs( callNs_ )
     {
         out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
-        SC_THREAD( model ); SC_THREAD( hdlThread );
+        SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
     }
     void model()
     {
@@ -194,6 +197,13 @@ SC_MODULE( dstReset )
             if (i == 1 && callNs) { wait( sc_time( callNs, SC_NS ) - sc_time_stamp() ); }
             got.push_back( send( out, i ) );
         }
+    }
+    void fallMonitor()
+    {
+        do { wait( rst_n.negedge_event() ); } while (nowNs() < 30);
+        wait( sc_get_time_resolution() );
+        reqAtFall.push_back( reqOf( hdl ).read() );
+        dataAtFall.push_back( dataOf( hdl, 0 ) );
     }
     void hdlThread()
     {
@@ -216,7 +226,7 @@ SC_MODULE( dstReset )
             if (ack) { setRdata( hdl, resp( dataOf( hdl, vals.size() ) ) ); }
         }
     }
-    void print() { std::printf( "rec %s times=%s recv=%s reqInReset=%s got=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( reqInReset ).c_str(), join( got ).c_str() ); }
+    void print() { std::printf( "rec %s times=%s recv=%s reqInReset=%s got=%s reqAtFall=%s dataAtFall=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( reqInReset ).c_str(), join( got ).c_str(), join( reqAtFall ).c_str(), join( dataAtFall ).c_str() ); }
 };
 
 // What an HDL requester behind a src BFM raises after the second reset: the
@@ -372,6 +382,9 @@ IN_ORDER = list(range(BEATS))
 RESET_EDGES = (80, 90)
 # The src BFM is inside the model's call for request 3 when reset asserts.
 ABANDONED = 3
+# dstStalled's request on the pins when reset asserts. The registered ack
+# takes requests 0 and 1 at 50 and 70 ns, so request 2 is up at 75 ns.
+STALLED = 2
 # Kinds whose requests carry data, and kinds whose completer answers with rdata.
 DATA_KINDS = ('push', 'req')
 RESPOND_KINDS = ('req', 'pop')
@@ -450,14 +463,23 @@ def runAckProbe(kind, src, scenarios, check):
                     gotData, who = rec.get('rdata'), 'HDL'
                 check(gotData == wantData, f"{scenario}: the {who} gets rdata {wantData} (got {gotData})")
 
-        # The model, its channels and its BFMs have no mid-run reset
-        # (SIMULATOR_INTEGRATION.md section 10.1), so the dst BFM keeps the
-        # outstanding request on the pins in reset. The receiver ignores it
-        # there, and it transfers once after.
+        # The request is low in reset. The dst BFM lowers the stalled request
+        # one step after the reset asserts, so neither edge in reset sees it.
+        # It stays the BFM's and transfers once after the reset. push_ack
+        # idles data to 0 with push; req_ack's idle state keeps data.
         rec = records.get('dstStalled', {})
-        check(rec.get('reqInReset') == [1, 1],
-              f"dstStalled: the dst BFM keeps {kind} high on both edges of a mid-run reset "
+        check(rec.get('reqAtFall') == [0],
+              f"dstStalled: the dst BFM lowers {kind} one step after the reset asserts (got {rec.get('reqAtFall')})")
+        if kind == 'push':
+            check(rec.get('dataAtFall') == [0],
+                  f"dstStalled: the dst BFM drives data to 0 with push (got {rec.get('dataAtFall')})")
+        check(rec.get('reqInReset') == [0, 0],
+              f"dstStalled: {kind} is low on both edges of the reset "
               f"({kind} on the edges in reset: {rec.get('reqInReset')})")
+        times = rec.get('times', [])
+        check(len(times) > STALLED and times[STALLED] > RESET_EDGES[-1] and rec.get('recv', [])[STALLED:STALLED + 1] == [STALLED],
+              f"dstStalled: the request on the pins when the reset asserted transfers once, after the reset "
+              f"(request {STALLED}, times={times})")
 
         # A call made in reset waits for the first edge out of it, as the
         # boot reset's does.

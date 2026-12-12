@@ -13,10 +13,10 @@ over the 80 and 90 ns edges, while a write response waits on the pins:
   and holds BREADY low until the reset has passed, so A's B waits on the
   pins when reset asserts. AXI drops a transaction in flight at reset, so
   the BFM takes the model's B and drives it no more. After the reset the
-  master writes burst B. Expects only B's response at the master, BVALID low
-  from the second edge in reset, every model send returned, and no BFM
-  contract report. As in the axi_read probe, BVALID may still be high at
-  the first edge in reset, as from a synchronous-reset slave.
+  master writes burst B. Expects only B's response at the master, BVALID
+  and BID low one time-resolution step after the reset asserts, BVALID low
+  on every edge in reset, as AXI4 requires of a subordinate (IHI 0022,
+  A3.1.2), every model send returned, and no BFM contract report.
 - srcBTwo: an HDL master behind axi_write_src_bfm writes bursts 3 and 4
   before the second reset, with BREADY high out of reset. The model sends
   both responses at 78 ns, inside the reset. Expects the BFM to take both at
@@ -85,14 +85,21 @@ SC_MODULE( srcB )
     axi_write_in<wordSt, wordSt, strbSt> in;
     hdlT hdl;
     axi_write_src_bfm<wordSt, wordSt, strbSt, sc_bv<32>, sc_bv<32>, sc_bv<4>> bfm;
-    std::vector<std::uint64_t> bids, bvalidInReset;
+    std::vector<std::uint64_t> bids, bvalidInReset, atFall;
     int sendsReturned = 0;
 
     SC_HAS_PROCESS( srcB );
     srcB( sc_module_name n ) : sc_module( n ), ch( "ch", "tb", "api_list_size", 256, "" ), in( "in" ), bfm( "bfm" )
     {
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
-        SC_THREAD( model ); SC_THREAD( hdlThread );
+        SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
+    }
+    // BVALID or BID one time-resolution step after the second reset asserts.
+    void fallMonitor()
+    {
+        do { wait( rst_n.negedge_event() ); } while (nowNs() < 30);
+        wait( sc_get_time_resolution() );
+        atFall.push_back( hdl.bvalid.read() || sc_bv<4>( hdl.bid.read() ).to_uint() != 0 );
     }
     // The completer answers each one-beat burst with a B of its ID.
     void model()
@@ -134,7 +141,7 @@ SC_MODULE( srcB )
             hdl.bready = resetSeen;
         }
     }
-    void print() { std::printf( "rec %s bids=%s bvalidInReset=%s returned=%d\\n", name(), join( bids ).c_str(), join( bvalidInReset ).c_str(), sendsReturned ); }
+    void print() { std::printf( "rec %s bids=%s bvalidInReset=%s atFall=%s returned=%d\\n", name(), join( bids ).c_str(), join( bvalidInReset ).c_str(), join( atFall ).c_str(), sendsReturned ); }
 };
 
 SC_MODULE( srcBTwo )
@@ -329,8 +336,10 @@ def main():
                 rec = parse(output)
                 src, dst = rec.get('srcB', {}), rec.get('dstB', {})
                 check(src.get('bids') == [2], f"srcB: the master gets only burst B's response (got {src.get('bids')})")
-                check(src.get('bvalidInReset', [None])[1:] == [0],
-                      f"srcB: BVALID low from the second edge in reset (got {src.get('bvalidInReset')})")
+                check(src.get('atFall') == [0],
+                      f"srcB: BVALID and BID low one step after the reset asserts (got {src.get('atFall')})")
+                check(src.get('bvalidInReset') == [0, 0],
+                      f"srcB: BVALID low on both edges in reset (got {src.get('bvalidInReset')})")
                 check(src.get('returned') == [2], f"srcB: both model sends return (got {src.get('returned')})")
                 srcTwo = rec.get('srcBTwo', {})
                 check(srcTwo.get('bids') == [], f"srcBTwo: no B reaches the master (got {srcTwo.get('bids')})")

@@ -231,8 +231,8 @@ Rules:
 
 ## Reset
 
-- Requester RTL holds `psel` low in reset. The bench's R8 assertions check this, and the BFMs do not.
-- `apb_dst_bfm` puts a request the model makes in reset, the boot reset or a later one, on the pins one step after the first rising edge out of it. A request already on the pins when reset asserts stays there until the HDL completes it.
+- Requester RTL holds `psel` low in reset. The bench's R8 assertions check this.
+- `apb_dst_bfm` puts a request the model makes in reset, the boot reset or a later one, on the pins one step after the first rising edge out of it. When a later reset asserts during a transfer, the BFM drives `psel`, `penable`, `paddr`, `pwrite` and `pwdata` to 0 in the same timestep. It keeps the transfer and starts it again from its setup phase one step after the first rising edge out of reset, and the HDL completes it once. A call that completed at the sample point just before the reset has already returned to the model, so the BFM runs that transfer again after the reset and ignores the HDL's second answer, its `prdata` included.
 - `apb_src_bfm` takes a transfer only at an edge out of reset. A reset abandons the transfer the model is serving: the model's call completes, the HDL gets no `pready` for it, and the BFM takes the HDL's next transfer afresh, from its access phase if the setup clock passed during the call.
 
 `apb_testplan.md` requirement P6 and `unittest/test_apb_reset_probe.py` cover these cases.

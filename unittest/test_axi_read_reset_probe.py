@@ -13,11 +13,10 @@ over the 80 and 90 ns edges, while a four-beat read burst is part sent:
   beats, then holds RREADY low, so beat 2 waits on the pins when reset
   asserts. AXI drops a transaction in flight at reset, so the BFM takes the
   model's last two beats and drives none of them. After the reset the master
-  reads burst B. Expects beats A0, A1 and B0 at the master, RVALID low from
-  the second edge in reset, every model send returned, and no BFM contract
-  report. The BFM sees the reset at the first edge in reset and clears the
-  pins after it, as a synchronous-reset slave does, so RVALID may still be
-  high at that edge; the bench's R8 checks start at the second edge too.
+  reads burst B. Expects beats A0, A1 and B0 at the master, RVALID and
+  RDATA low one time-resolution step after the reset asserts, RVALID low on
+  every edge in reset, as AXI4 requires of a subordinate (IHI 0022, A3.1.2),
+  every model send returned, and no BFM contract report.
 - dstR: a model requester behind axi_read_dst_bfm reads burst A. The HDL
   completer sends two beats, idles until the reset has passed, and then
   sends the last two, as a completer that keeps its place does. Expects
@@ -84,14 +83,21 @@ SC_MODULE( srcR )
     axi_read_in<wordSt, wordSt> in;
     hdlT hdl;
     axi_read_src_bfm<wordSt, wordSt, sc_bv<32>, sc_bv<32>> bfm;
-    std::vector<std::uint64_t> recv, rvalidInReset;
+    std::vector<std::uint64_t> recv, rvalidInReset, atFall;
     int sendsReturned = 0;
 
     SC_HAS_PROCESS( srcR );
     srcR( sc_module_name n ) : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" )
     {
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
-        SC_THREAD( model ); SC_THREAD( hdlThread );
+        SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
+    }
+    // RVALID or RDATA one time-resolution step after the second reset asserts.
+    void fallMonitor()
+    {
+        do { wait( rst_n.negedge_event() ); } while (nowNs() < 30);
+        wait( sc_get_time_resolution() );
+        atFall.push_back( hdl.rvalid.read() || sc_bv<32>( hdl.rdata.read() ).to_uint64() != 0 );
     }
     // The completer answers each AR with its burst's beats.
     void model()
@@ -132,7 +138,7 @@ SC_MODULE( srcR )
             hdl.rready = recv.size() < 2 || resetSeen;
         }
     }
-    void print() { std::printf( "rec %s recv=%s rvalidInReset=%s returned=%d\\n", name(), join( recv ).c_str(), join( rvalidInReset ).c_str(), sendsReturned ); }
+    void print() { std::printf( "rec %s recv=%s rvalidInReset=%s atFall=%s returned=%d\\n", name(), join( recv ).c_str(), join( rvalidInReset ).c_str(), join( atFall ).c_str(), sendsReturned ); }
 };
 
 SC_MODULE( dstR )
@@ -260,8 +266,10 @@ def main():
                 src, dst = rec.get('srcR', {}), rec.get('dstR', {})
                 check(src.get('recv') == [0x100, 0x101, 0x200],
                       f"srcR: the master gets A0 and A1 before the reset and B0 after it (got {src.get('recv')})")
-                check(src.get('rvalidInReset', [None])[1:] == [0],
-                      f"srcR: RVALID low from the second edge in reset (got {src.get('rvalidInReset')})")
+                check(src.get('atFall') == [0],
+                      f"srcR: RVALID and RDATA low one step after the reset asserts (got {src.get('atFall')})")
+                check(src.get('rvalidInReset') == [0, 0],
+                      f"srcR: RVALID low on both edges in reset (got {src.get('rvalidInReset')})")
                 check(src.get('returned') == [5], f"srcR: every model send returns, 4 of A and 1 of B (got {src.get('returned')})")
                 check(dst.get('recv') == [0x100, 0x101, 0x102, 0x103],
                       f"dstR: the model gets all four beats once and in order (got {dst.get('recv')})")

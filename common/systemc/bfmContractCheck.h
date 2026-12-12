@@ -66,6 +66,7 @@ struct bfmContractCheck {
 };
 
 struct bfmSameClockAnswer;
+class bfmDrivenBeat;
 
 // The clock of each BFM, found through the channel its port binds. A model
 // part that stands for RTL storage clocked like one of the model's ports
@@ -361,8 +362,8 @@ struct bfmSameClockAnswer {
     bool waitLastSamplePointInClock(const sc_in<bool> &clk) {
         return measured() && waitInClock(clk, lastSamplePoint());
     }
-    // Called as a dst BFM drives a send's pins. True, with sampled set, at
-    // the first sample point where ready is high: one step after the drive or
+    // Called as a BFM drives a beat's pins. True, with sampled set, at the
+    // first sample point where ready is high: one step after the drive or
     // the offer point, whichever is later, then the last sample point. The
     // HDL's transfer is certain there, so the model's next call reaches its
     // port before the edge. Ready is not read in the drive's own timestep,
@@ -370,64 +371,20 @@ struct bfmSameClockAnswer {
     // If ready is low at both, or the send was driven at the last sample
     // point, ready is read at the next rising edge: false if it is high there,
     // otherwise again at the next clock's sample points. edge() runs at each
-    // rising edge waited on.
+    // rising edge waited on. A reset that drives the beat again restarts the
+    // wait from that drive (bfmDrivenBeat).
     template <typename READY, typename EDGE>
-    bool waitTaken(const sc_in<bool> &clk, READY ready, EDGE edge, sc_time &sampled) {
-        sc_time drove = sc_time_stamp();
-        while (true) {
-            if (measured()) {
-                const sc_time first = std::max(drove + sc_get_time_resolution(), offerPoint());
-                const sc_time last = lastSamplePoint();
-                if ((first <= last && waitInClock(clk, first) && ready()) ||
-                    (sc_time_stamp() < last && waitInClock(clk, last) && ready())) {
-                    sampled = sc_time_stamp();
-                    return true;
-                }
-            }
-            wait(clk.posedge_event());
-            rose();
-            edge();
-            if (ready()) {
-                return false;
-            }
-            drove = sc_time_stamp();
-        }
-    }
+    bool waitTaken(bfmDrivenBeat &beat, READY ready, EDGE edge, sc_time &sampled);
     // The rising edge after waitTaken() returned true. False when ready fell
     // before it, so the HDL did not take the beat; outside reset lowered
-    // fails the run. Ready sampled before the last sample point is read
-    // again there, only to name a late-settling ready in the message. The
-    // thread then waits for the same rising edge as before; a rising edge
-    // that comes before the last sample point ends the wait early.
+    // fails the run. Also false when a reset took the beat off the pins
+    // before the edge and drove it again after the reset. Ready sampled
+    // before the last sample point is read again there, only to name a
+    // late-settling ready in the message. The thread then waits for the same
+    // rising edge as before; a rising edge that comes before the last sample
+    // point ends the wait early.
     template <typename READY>
-    bool waitTakenEdge(const sc_in<bool> &clk, const sc_in<bool> &rst_n, READY ready, const sc_time &sampled,
-                       bfmReadyLowered &lowered) {
-        const sc_time last = lastSamplePoint();
-        bool lowAtLast = false;
-        bool edgeSeen = false;
-        if (clk.read() && sampled < last && sc_time_stamp() <= last) {
-            if (sc_time_stamp() < last) {
-                wait(last - sc_time_stamp(), clk.posedge_event());
-            }
-            edgeSeen = clk.posedge();
-            lowAtLast = !edgeSeen && !ready();
-        }
-        if (!edgeSeen) {
-            wait(clk.posedge_event());
-        }
-        rose();
-        if (ready()) {
-            return true;
-        }
-        if (rst_n.read()) {
-            if (lowAtLast) {
-                lowered.failLate(this, sampled, last);
-            } else {
-                lowered.fail(this, sampled);
-            }
-        }
-        return false;
-    }
+    bool waitTakenEdge(bfmDrivenBeat &beat, READY ready, const sc_time &sampled, bfmReadyLowered &lowered);
     // Called as the BFM changes its pins, for bfmPreconditionBreak(). A BFM
     // drives its next beat one step after the rising edge, so at the edge,
     // where a break asks who drove since the read, the latest drive is still
@@ -447,6 +404,9 @@ private:
         }
         return clk.read();
     }
+    // As waitInClock(), with the beat on the pins. Sets redrove, and returns
+    // false, when a reset drove the beat again.
+    bool waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove);
 };
 
 // Called by a dst BFM at its drive point. A model call that reaches the BFM
@@ -461,6 +421,192 @@ inline void bfmDriveOutOfReset(bfmSameClockAnswer &clock, const sc_in<bool> &clk
         clock.rose();
     } while (!rst_n.read());
     clock.leaveRise(clk);
+}
+
+// The valid or request a BFM drives toward the HDL, with its payload. The
+// protocols hold it low in reset, and AXI4 lets reset assert asynchronously,
+// so a reset takes the beat off the pins in the delta after rst_n falls and
+// no rising edge in reset sees it. With a drive function the beat stays the
+// BFM's and goes back on the pins one step after the first rising edge out of
+// reset, the path a call the model makes in reset takes, so the model's call
+// still completes when the HDL takes it. Without one, as for an AXI
+// subordinate's R or B beat and the AHB address phase, the reset only drives
+// the idle pins and the BFM's own reset handling carries on at the next edge.
+// The BFM waits through this class while its beat is on the pins.
+class bfmDrivenBeat {
+public:
+    bfmDrivenBeat(bfmSameClockAnswer &clock, const sc_in<bool> &clk, const sc_in<bool> &rst_n,
+                  std::function<void()> idle, std::function<void()> drive = nullptr)
+        : clock_(clock), clk_(clk), rst_n_(rst_n), idle_(std::move(idle)), drive_(std::move(drive)) {}
+    const sc_in<bool> &clk() const { return clk_; }
+    const sc_in<bool> &rst_n() const { return rst_n_; }
+    // Number of resets that drove the beat again.
+    unsigned redrives() const { return redrives_; }
+    // Puts the beat on the pins now.
+    void drive() {
+        clock_.driving();
+        drive_();
+        up_ = true;
+    }
+    // Drives the idle pins now.
+    void idle() {
+        idle_();
+        up_ = false;
+    }
+    // Puts the beat on the pins at the drive point, out of reset.
+    void raise() {
+        clock_.waitDrivePoint(clk_);
+        bfmDriveOutOfReset(clock_, clk_, rst_n_);
+        drive();
+    }
+    // Takes the beat off the pins one step after the edge that took it.
+    void lower() {
+        clock_.leaveRise(clk_);
+        idle();
+    }
+    // Waits until end. True when a reset drove the beat again, which ends the
+    // wait there.
+    bool waitUntil(const sc_time &end) {
+        if (reset()) {
+            return true;
+        }
+        while (sc_time_stamp() < end) {
+            sc_core::wait(end - sc_time_stamp(), rst_n_.negedge_event());
+            if (reset()) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // As waitUntil(), but a rising edge before end also ends the wait.
+    bool waitUntilOrEdge(const sc_time &end) {
+        if (reset()) {
+            return true;
+        }
+        while (sc_time_stamp() < end) {
+            sc_core::wait(end - sc_time_stamp(), clk_.posedge_event() | rst_n_.negedge_event());
+            if (reset()) {
+                return true;
+            }
+            if (clk_.posedge()) {
+                return false;
+            }
+        }
+        return false;
+    }
+    // Waits for the next rising edge. True, with no edge, when a reset drove
+    // the beat again.
+    bool waitEdge() {
+        if (reset()) {
+            return true;
+        }
+        while (true) {
+            sc_core::wait(clk_.posedge_event() | rst_n_.negedge_event());
+            if (reset()) {
+                return true;
+            }
+            if (clk_.posedge()) {
+                return false;
+            }
+        }
+    }
+    // Waits for the next rising edge with the beat on the pins.
+    void heldEdge() {
+        while (waitEdge()) {
+        }
+        clock_.rose();
+    }
+private:
+    bool reset() {
+        if (rst_n_.read()) {
+            return false;
+        }
+        if (!drive_) {
+            idle();
+            return false;
+        }
+        if (!up_) {
+            return false;
+        }
+        idle();
+        bfmDriveOutOfReset(clock_, clk_, rst_n_);
+        drive();
+        redrives_++;
+        return true;
+    }
+    bfmSameClockAnswer &clock_;
+    const sc_in<bool> &clk_;
+    const sc_in<bool> &rst_n_;
+    std::function<void()> idle_;
+    std::function<void()> drive_;
+    bool up_ = false;
+    unsigned redrives_ = 0;
+};
+
+inline bool bfmSameClockAnswer::waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove) {
+    if (!beat.clk().read() || sc_time_stamp() > at) {
+        return false;
+    }
+    if (beat.waitUntil(at)) {
+        redrove = true;
+        return false;
+    }
+    return beat.clk().read();
+}
+
+template <typename READY, typename EDGE>
+bool bfmSameClockAnswer::waitTaken(bfmDrivenBeat &beat, READY ready, EDGE edge, sc_time &sampled) {
+    sc_time drove = sc_time_stamp();
+    while (true) {
+        bool redrove = false;
+        if (measured()) {
+            const sc_time first = std::max(drove + sc_get_time_resolution(), offerPoint());
+            const sc_time last = lastSamplePoint();
+            if ((first <= last && waitInClock(beat, first, redrove) && ready()) ||
+                (!redrove && sc_time_stamp() < last && waitInClock(beat, last, redrove) && ready())) {
+                sampled = sc_time_stamp();
+                return true;
+            }
+        }
+        if (!redrove && !beat.waitEdge()) {
+            rose();
+            edge();
+            if (ready()) {
+                return false;
+            }
+        }
+        drove = sc_time_stamp();
+    }
+}
+
+template <typename READY>
+bool bfmSameClockAnswer::waitTakenEdge(bfmDrivenBeat &beat, READY ready, const sc_time &sampled,
+                                       bfmReadyLowered &lowered) {
+    const sc_time last = lastSamplePoint();
+    bool lowAtLast = false;
+    bool edgeSeen = false;
+    if (beat.clk().read() && sampled < last && sc_time_stamp() <= last) {
+        if (beat.waitUntilOrEdge(last)) {
+            return false;
+        }
+        edgeSeen = beat.clk().posedge();
+        lowAtLast = !edgeSeen && !ready();
+    }
+    if (!edgeSeen && beat.waitEdge()) {
+        return false;
+    }
+    rose();
+    if (ready()) {
+        return true;
+    }
+    if (beat.rst_n().read()) {
+        if (lowAtLast) {
+            lowered.failLate(this, sampled, last);
+        } else {
+            lowered.fail(this, sampled);
+        }
+    }
+    return false;
 }
 
 // Lets an ack-style, APB or LMMI dst BFM complete the model's call at the

@@ -136,34 +136,33 @@ public:
     // edge takes the push (bfmSameClockAnswer::waitTaken()), so the push
     // stays the model's outstanding write and the BFM holds no value of its
     // own. A push whose ack falls after that point stays on the pins until
-    // the HDL takes it.
+    // the HDL takes it. A reset takes the push off the pins until the first
+    // edge out of it (bfmDrivenBeat).
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         DATA_T data;
-        auto ready = [this] { return hdl_if_p->ack.read(); };
-        while (true) {
-            m_clock.leaveRise(clk);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->push = false;
             hdl_if_p->data = (VL_DATA_T) (0);
-            if_p->pushReceive(data);
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
+        }, [this, &data] {
             hdl_if_p->push = true;
             hdl_if_p->data = data.sc_pack();
+        });
+        auto ready = [this] { return hdl_if_p->ack.read(); };
+        while (true) {
+            beat.lower();
+            if_p->pushReceive(data);
+            beat.raise();
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);
+            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
             m_complete.start();
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, ready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!ready());
             }
-            m_clock.leaveRise(clk);
-            hdl_if_p->push = false;
-            hdl_if_p->data = (VL_DATA_T) (0);
+            beat.lower();
             m_complete.waitDone();
         }
     }

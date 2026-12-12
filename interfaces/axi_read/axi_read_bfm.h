@@ -122,19 +122,23 @@ public:
 
     // During ARESETn the port_socket drains outstanding AR with dummy beats.
     // The BFM takes them at once and drives none, as the DUT ignores R in
-    // reset; a beat waiting on the pins when reset asserts is dropped too.
+    // reset. A beat waiting on the pins when reset asserts is dropped too: it
+    // leaves the pins in the delta after rst_n falls (bfmDrivenBeat), and
+    // the next edge takes it.
     void bfm_driver_r_thread() {
         axiReadRespSt<DATA_T, RU, ID, IDW> r_data;
-        wait(SC_ZERO_TIME);
-        while (true) {
-            // The beat just taken leaves the pins one step after its edge.
-            m_clock.leaveRise(clk);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->rvalid = 0;
             hdl_if_p->rid = VL_ID_T(0);
             hdl_if_p->rdata = VL_DATA_T(0);
             hdl_if_p->rresp = 0;
             hdl_if_p->rlast = 0;
             if constexpr (hasOptionalPayload<RU>) { hdl_if_p->ruser = VL_RUSER_T(0); }
+        });
+        wait(SC_ZERO_TIME);
+        while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            beat.lower();
             // A burst on a multicycle channel is read when its first beat
             // goes on the pins.
             const bool bursts = m_r->isMultiCycle();
@@ -162,18 +166,16 @@ public:
             auto taken = [this] { return !rst_n.read() || hdl_if_p->rready.read(); };
             if (bursts) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!taken());
                 continue;
             }
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, taken, [] {}, sampled);
+            const bool certain = m_clock.waitTaken(beat, taken, [] {}, sampled);
             if_p->receiveDataCycle(r_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, taken, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, taken, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!taken());
             }
         }
@@ -251,14 +253,11 @@ public:
         m_lowered.report();
     }
 
+    // A reset takes the AR off the pins until the first edge out of it
+    // (bfmDrivenBeat).
     void bfm_driver_ar_thread() {
         axiReadAddressSt<ADDR_T, ARU, ID, IDW> ar_data;
-        wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
-        m_clock.rose();
-        while (true) {
-            // The beat just taken leaves the pins one step after its edge.
-            m_clock.leaveRise(clk);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->arvalid = 0;
             hdl_if_p->arid = VL_ID_T(0);
             hdl_if_p->araddr = VL_ADDR_T(0);
@@ -266,12 +265,7 @@ public:
             hdl_if_p->arsize = 0;
             hdl_if_p->arburst = 0;
             if constexpr (hasOptionalPayload<ARU>) { hdl_if_p->aruser = VL_ARUSER_T(0); }
-            while (!m_ar->offered(ar_data)) {
-                wait(m_arOffer);
-            }
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
+        }, [this, &ar_data] {
             hdl_if_p->arvalid = 1;
             hdl_if_p->arid = ar_data.arid;
             hdl_if_p->araddr = ar_data.araddr.sc_pack();
@@ -279,14 +273,24 @@ public:
             hdl_if_p->arsize = ar_data.arsize;
             hdl_if_p->arburst = ar_data.arburst;
             if constexpr (hasOptionalPayload<ARU>) { hdl_if_p->aruser = ar_data.user.sc_pack(); }
+        });
+        wait(SC_ZERO_TIME);
+        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_clock.rose();
+        while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            beat.lower();
+            while (!m_ar->offered(ar_data)) {
+                wait(m_arOffer);
+            }
+            beat.raise();
             auto arready = [this] { return hdl_if_p->arready.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, arready, [] {}, sampled);
+            const bool certain = m_clock.waitTaken(beat, arready, [] {}, sampled);
             if_p->receiveAddr(ar_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, arready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, arready, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!arready());
             }
         }

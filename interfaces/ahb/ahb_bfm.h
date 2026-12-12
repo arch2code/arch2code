@@ -432,9 +432,9 @@ public:
     // one in its address phase if the model's sendAddr() has completed or it
     // is a SEQ. The model gets an ERROR response for each, and, if the burst
     // has beats left, for every SEQ it sends after them, up to its next
-    // NONSEQ. The BFM drives IDLE with hsel and HMASTLOCK low until the first
-    // rising edge out of reset, and drives the next NONSEQ one step after that
-    // edge.
+    // NONSEQ. The BFM drives IDLE with hsel, HMASTLOCK and hwdata low from the
+    // delta after rst_n falls (m_beat) until the first rising edge out of
+    // reset, and drives the next NONSEQ one step after that edge.
     void bfm_driver_thread() {
         driveAddr();
         hdl_if_p->hwdata = VL_DATA_T(0);
@@ -453,7 +453,7 @@ public:
                 takeOffered();
             }
             driveAddr();
-            hdl_if_p->hwdata = m_dp && m_dp->addr.hwrite ? VL_DATA_T(m_dp->wdata.sc_pack()) : VL_DATA_T(0);
+            hdl_if_p->hwdata = rst_n && m_dp && m_dp->addr.hwrite ? VL_DATA_T(m_dp->wdata.sc_pack()) : VL_DATA_T(0);
             m_clock.driving();
             if (!m_ap && !m_dp) {
                 waitIdle();
@@ -489,7 +489,7 @@ public:
                 if_p->receiveAddr(addr, wdata);
             }
             if (certain) {
-                const bool taken = m_clock.waitTakenEdge(clk, rst_n, ready, m_sampled, m_lowered);
+                const bool taken = m_clock.waitTakenEdge(m_beat, ready, m_sampled, m_lowered);
                 lockEdge();
                 if (taken) {
                     if (ended && rst_n.read()) {
@@ -497,7 +497,7 @@ public:
                     }
                 } else {
                     while (rst_n && !ready()) {
-                        wait(clk.posedge_event());
+                        m_beat.waitEdge();
                         m_clock.rose();
                         lockEdge();
                     }
@@ -602,6 +602,18 @@ private:
         }
         m_beats_left = 0;
         m_edge.leaveRise();
+        driveIdle();
+        m_clock.driving();
+        do {
+            dropAbandoned();
+            wait(clk.posedge_event());
+            m_clock.rose();
+            lockEdge();
+        } while (!rst_n);
+    }
+
+    // IDLE with hsel, HMASTLOCK and hwdata low, as in reset.
+    void driveIdle() {
         hdl_if_p->hsel = false;
         hdl_if_p->haddr = VL_ADDR_T(0);
         hdl_if_p->htrans = AHBTRANS_IDLE;
@@ -612,13 +624,6 @@ private:
         hdl_if_p->hmastlock = false;
         hdl_if_p->hwdata = VL_DATA_T(0);
         m_drivenLock = false;
-        m_clock.driving();
-        do {
-            dropAbandoned();
-            wait(clk.posedge_event());
-            m_clock.rose();
-            lockEdge();
-        } while (!rst_n);
     }
 
     // An ERROR response for a transfer a reset abandoned, in order behind the
@@ -696,7 +701,7 @@ private:
     void waitIdle() {
         while (true) {
             if (!rst_n) {
-                wait(clk.posedge_event());
+                m_beat.waitEdge();
                 m_clock.rose();
                 lockEdge();
                 return;
@@ -711,7 +716,7 @@ private:
                 return;
             }
             if (has || m_drivenLock != idleLock()) {
-                wait(clk.posedge_event());
+                m_beat.waitEdge();
                 m_clock.rose();
                 lockEdge();
                 if (m_drivenLock != idleLock()) {
@@ -750,19 +755,25 @@ private:
             if (clk.read() && m_clock.measured()) {
                 const sc_time at = m_clock.lastSamplePoint();
                 while (!m_ap && sc_time_stamp() < at) {
-                    wait(at - sc_time_stamp(), m_offer);
+                    wait(at - sc_time_stamp(), m_offer | rst_n.negedge_event());
                     takeOffered();
                     if (m_ap) {
                         driveAddr();
                         m_clock.driving();
+                    } else if (!rst_n) {
+                        driveIdle();
                     }
                 }
             }
-            if (m_clock.waitLastSamplePointInClock(clk) && hdl_if_p->hreadyout && rst_n) {
-                m_sampled = sc_time_stamp();
-                return READY_SAMPLED;
+            const sc_time last = m_clock.lastSamplePoint();
+            if (clk.read() && m_clock.measured() && sc_time_stamp() <= last) {
+                m_beat.waitUntil(last);
+                if (clk.read() && hdl_if_p->hreadyout && rst_n) {
+                    m_sampled = sc_time_stamp();
+                    return READY_SAMPLED;
+                }
             }
-            wait(clk.posedge_event());
+            m_beat.waitEdge();
             m_clock.rose();
             lockEdge();
             if (!rst_n) {
@@ -839,6 +850,10 @@ private:
     }
 
     void driveAddr() {
+        if (!rst_n) {
+            driveIdle();
+            return;
+        }
         if (!m_ap && m_beats_left < 0 && m_chnl->hmastLocked() != m_burstLock) {
             m_beats_left = 0;
         }
@@ -895,6 +910,9 @@ private:
     sc_time m_lockEdge;             // the edge lockEdge() last recorded
 
     bfmSameClockAnswer m_clock;
+    // Drives IDLE from the delta after rst_n falls; resetAbandon() ends the
+    // transfers at the first edge in reset.
+    bfmDrivenBeat m_beat{m_clock, clk, rst_n, [this] { driveIdle(); }};
     sc_time m_sampled; // where waitReady() last found hreadyout high
     bfmReadyLowered m_lowered;
     bfmReadDataChanged<std::pair<VL_DATA_T, bool>> m_readChanged;

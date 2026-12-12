@@ -29,10 +29,10 @@ plus 1000.
 - dstLock: dstBurst with the INCR4 locked and a locked single at 0x84. The
   lock drops in reset, and each transfer after it carries its own lock.
 
-Each expects hsel and HMASTLOCK low on the 90 ns edge, the second in reset, no
-transfer taken on an edge in reset, no Q_ASSERT and no BFM contract report.
-The first edge in reset samples the pins the BFMs drove before the reset
-asserted, since they change pins only one step after an edge.
+Each expects IDLE with hsel, HMASTLOCK and hwdata low one time-resolution
+step after the reset asserts and IDLE with hsel and HMASTLOCK low on both
+edges in reset, as AHB has HTRANS IDLE in reset, no transfer taken on an
+edge in reset, no Q_ASSERT and no BFM contract report.
 
 In front of ahb_src_bfm an HDL manager reads addresses 0 to 7 pipelined,
 drops its transfers in reset and starts again from the first read it has
@@ -128,14 +128,24 @@ SC_MODULE( dstScen )
     ahb_dst_bfm<A, D, VA, VD> bfm;
     std::vector<xfer> script;
     std::uint32_t stallAddr;
-    std::vector<std::uint64_t> taken, takenTrans, takenAt, takenLock, wdata, hresp, rdata, selInReset, lockInReset;
+    std::vector<std::uint64_t> taken, takenTrans, takenAt, takenLock, wdata, hresp, rdata, selInReset, lockInReset,
+        transInReset, busyAtFall;
 
     SC_HAS_PROCESS( dstScen );
     dstScen( sc_module_name n, std::vector<xfer> s, std::uint32_t stall )
       : sc_module( n ), ch( "ch", "tb" ), bfm( "bfm" ), script( s ), stallAddr( stall )
     {
         bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
-        SC_THREAD( sender ); SC_THREAD( receiver ); SC_THREAD( subordinate );
+        SC_THREAD( sender ); SC_THREAD( receiver ); SC_THREAD( subordinate ); SC_THREAD( fallMonitor );
+    }
+    // 1 if anything but IDLE with hsel, HMASTLOCK and hwdata low is on the
+    // pins one time-resolution step after the second reset asserts.
+    void fallMonitor()
+    {
+        do { wait( rst_n.negedge_event() ); } while (nowNs() < 30);
+        wait( sc_get_time_resolution() );
+        busyAtFall.push_back( hdl.hsel.read() || hdl.htrans.read().to_uint() != AHBTRANS_IDLE || hdl.hmastlock.read() ||
+                              hdl.hwdata.read().to_uint64() != 0 );
     }
     void sender()
     {
@@ -174,7 +184,10 @@ SC_MODULE( dstScen )
         while (true) {
             wait( clk.posedge_event() );
             if (!rst_n) {
-                if (nowNs() > 30) { selInReset.push_back( hdl.hsel.read() ); lockInReset.push_back( hdl.hmastlock.read() ); }
+                if (nowNs() > 30) {
+                    selInReset.push_back( hdl.hsel.read() ); lockInReset.push_back( hdl.hmastlock.read() );
+                    transInReset.push_back( hdl.htrans.read().to_uint() );
+                }
                 dp = false;
                 hdl.hreadyout = true;
                 continue;
@@ -198,9 +211,11 @@ SC_MODULE( dstScen )
     }
     void print()
     {
-        std::printf( "rec %s taken=%s trans=%s takenAt=%s takenLock=%s wdata=%s hresp=%s rdata=%s selInReset=%s lockInReset=%s\\n", name(),
+        std::printf( "rec %s taken=%s trans=%s takenAt=%s takenLock=%s wdata=%s hresp=%s rdata=%s selInReset=%s lockInReset=%s "
+                     "transInReset=%s busyAtFall=%s\\n", name(),
                      join( taken ).c_str(), join( takenTrans ).c_str(), join( takenAt ).c_str(), join( takenLock ).c_str(), join( wdata ).c_str(),
-                     join( hresp ).c_str(), join( rdata ).c_str(), join( selInReset ).c_str(), join( lockInReset ).c_str() );
+                     join( hresp ).c_str(), join( rdata ).c_str(), join( selInReset ).c_str(), join( lockInReset ).c_str(),
+                     join( transInReset ).c_str(), join( busyAtFall ).c_str() );
     }
 };
 
@@ -436,10 +451,13 @@ def runScenario(binPath, scenario, check):
         takenAt = rec.get('takenAt', [])
         check(not any(t in RESET_EDGES for t in takenAt),
               f"{scenario}: no transfer is taken on an edge in reset (taken at {takenAt})")
-        sel, lock = rec.get('selInReset', []), rec.get('lockInReset', [])
-        check(sel[1:] == [0] and lock[1:] == [0],
-              f"{scenario}: hsel and HMASTLOCK are low on the second edge in reset "
-              f"(hsel {rec.get('selInReset')}, HMASTLOCK {rec.get('lockInReset')})")
+        check(rec.get('busyAtFall') == [0],
+              f"{scenario}: the dst BFM drives IDLE with hsel, HMASTLOCK and hwdata low one step after the reset "
+              f"asserts (got {rec.get('busyAtFall')})")
+        sel, lock, trans = rec.get('selInReset', []), rec.get('lockInReset', []), rec.get('transInReset', [])
+        check(sel == [0, 0] and lock == [0, 0] and trans == [0, 0],
+              f"{scenario}: IDLE with hsel and HMASTLOCK low on both edges in reset "
+              f"(hsel {sel}, HMASTLOCK {lock}, HTRANS {trans})")
     else:
         want = SRC[scenario]
         check(rec.get('recv') == want, f"{scenario}: the model receives reads of {want} (got {rec.get('recv')})")

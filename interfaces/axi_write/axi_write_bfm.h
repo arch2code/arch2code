@@ -185,18 +185,22 @@ public:
         });
     }
 
-    // A response the model sends in reset is taken at once and never driven,
-    // and one waiting on the pins when reset asserts is dropped.
+    // A response the model sends in reset is taken at once and never driven.
+    // One waiting on the pins when reset asserts is dropped: it leaves the
+    // pins in the delta after rst_n falls (bfmDrivenBeat), and the next edge
+    // takes it.
     void bfm_driver_b_thread() {
         axiWriteRespSt<BU, ID, IDW> b_data;
-        wait(SC_ZERO_TIME);
-        while (true) {
-            // The beat just taken leaves the pins one step after its edge.
-            m_clock.leaveRise(clk);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->bvalid = 0;
             hdl_if_p->bid = VL_ID_T(0);
             hdl_if_p->bresp = 0;
             if constexpr (hasOptionalPayload<BU>) { hdl_if_p->buser = VL_BUSER_T(0); }
+        });
+        wait(SC_ZERO_TIME);
+        while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            beat.lower();
             while (!m_b->offered(b_data)) {
                 wait(m_bOffer);
             }
@@ -212,12 +216,11 @@ public:
             if constexpr (hasOptionalPayload<BU>) { hdl_if_p->buser = b_data.user.sc_pack(); }
             auto taken = [this] { return !rst_n.read() || hdl_if_p->bready.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, taken, [] {}, sampled);
+            const bool certain = m_clock.waitTaken(beat, taken, [] {}, sampled);
             if_p->receiveRespCycle(b_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, taken, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, taken, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!taken());
             }
         }
@@ -305,14 +308,11 @@ public:
         m_lowered.report();
     }
 
+    // A reset takes the AW off the pins until the first edge out of it
+    // (bfmDrivenBeat).
     void bfm_driver_aw_thread() {
         axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
-        wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
-        m_clock.rose();
-        while (true) {
-            // The beat just taken leaves the pins one step after its edge.
-            m_clock.leaveRise(clk);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->awvalid = 0;
             hdl_if_p->awid = VL_ID_T(0);
             hdl_if_p->awaddr = VL_ADDR_T(0);
@@ -320,12 +320,7 @@ public:
             hdl_if_p->awsize = 0;
             hdl_if_p->awburst = 0;
             if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = VL_AWUSER_T(0); }
-            while (!m_aw->offered(aw_data)) {
-                wait(m_awOffer);
-            }
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
+        }, [this, &aw_data] {
             hdl_if_p->awvalid = 1;
             hdl_if_p->awid = aw_data.awid;
             hdl_if_p->awaddr = aw_data.awaddr.sc_pack();
@@ -333,33 +328,54 @@ public:
             hdl_if_p->awsize = aw_data.awsize;
             hdl_if_p->awburst = aw_data.awburst;
             if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = aw_data.user.sc_pack(); }
-            auto awready = [this] { return hdl_if_p->awready.read(); };
-            sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, awready, [] {}, sampled);
-            if_p->receiveAddr(aw_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, awready, sampled, m_lowered)) {
-                do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
-                } while (!awready());
-            }
-        }
-    }
-
-    void bfm_driver_w_thread() {
-        axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
+        });
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         while (true) {
             // The beat just taken leaves the pins one step after its edge.
-            m_clock.leaveRise(clk);
+            beat.lower();
+            while (!m_aw->offered(aw_data)) {
+                wait(m_awOffer);
+            }
+            beat.raise();
+            auto awready = [this] { return hdl_if_p->awready.read(); };
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(beat, awready, [] {}, sampled);
+            if_p->receiveAddr(aw_data);
+            if (certain && !m_clock.waitTakenEdge(beat, awready, sampled, m_lowered)) {
+                do {
+                    beat.heldEdge();
+                } while (!awready());
+            }
+        }
+    }
+
+    // A reset takes the W beat off the pins until the first edge out of it
+    // (bfmDrivenBeat).
+    void bfm_driver_w_thread() {
+        axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->wvalid = 0;
             hdl_if_p->wid = VL_ID_T(0);
             hdl_if_p->wdata = VL_DATA_T(0);
             hdl_if_p->wstrb = VL_STRB_T(0);
             hdl_if_p->wlast = 0;
             if constexpr (hasOptionalPayload<WU>) { hdl_if_p->wuser = VL_WUSER_T(0); }
+        }, [this, &w_data] {
+            hdl_if_p->wvalid = 1;
+            hdl_if_p->wid = w_data.wid;
+            hdl_if_p->wdata = w_data.wdata.sc_pack();
+            hdl_if_p->wstrb = w_data.wstrb.sc_pack();
+            hdl_if_p->wlast = w_data.wlast;
+            if constexpr (hasOptionalPayload<WU>) { hdl_if_p->wuser = w_data.user.sc_pack(); }
+        });
+        wait(SC_ZERO_TIME);
+        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_clock.rose();
+        while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            beat.lower();
             const bool bursts = m_w->isMultiCycle();
             if (bursts) {
                 if_p->receiveDataCycle(w_data);
@@ -368,30 +384,20 @@ public:
                     wait(m_wOffer);
                 }
             }
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
-            hdl_if_p->wvalid = 1;
-            hdl_if_p->wid = w_data.wid;
-            hdl_if_p->wdata = w_data.wdata.sc_pack();
-            hdl_if_p->wstrb = w_data.wstrb.sc_pack();
-            hdl_if_p->wlast = w_data.wlast;
-            if constexpr (hasOptionalPayload<WU>) { hdl_if_p->wuser = w_data.user.sc_pack(); }
+            beat.raise();
             if (bursts) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!hdl_if_p->wready);
                 continue;
             }
             auto wready = [this] { return hdl_if_p->wready.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, wready, [] {}, sampled);
+            const bool certain = m_clock.waitTaken(beat, wready, [] {}, sampled);
             if_p->receiveDataCycle(w_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, wready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, wready, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!wready());
             }
         }

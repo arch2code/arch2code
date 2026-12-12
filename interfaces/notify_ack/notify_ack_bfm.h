@@ -131,30 +131,27 @@ public:
     // The model's notify() blocks until ack(), which the BFM calls at a
     // sample point of the clock whose closing edge takes the notification
     // (bfmSameClockAnswer::waitTaken()), so the BFM holds no notification of
-    // its own.
+    // its own. A reset takes the notification off the pins until the first
+    // edge out of it (bfmDrivenBeat).
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] { hdl_if_p->notify = false; },
+                           [this] { hdl_if_p->notify = true; });
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
-            m_clock.leaveRise(clk);
-            hdl_if_p->notify = false;
+            beat.lower();
             if_p->waitNotify();
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
-            hdl_if_p->notify = true;
+            beat.raise();
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);
+            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
             m_complete.start();
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, ready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!ready());
             }
-            m_clock.leaveRise(clk);
-            hdl_if_p->notify = false;
+            beat.lower();
             m_complete.waitDone();
         }
     }

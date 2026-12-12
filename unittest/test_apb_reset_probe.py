@@ -42,6 +42,16 @@ asserts, so the BFM holds the call and drives psel only from one step after
 the first edge out of reset. The probe expects psel low on both edges in
 reset, the model to get each read's answer in order, and no BFM contract
 report.
+
+dstStalled puts a model requester behind the dst BFM that reads addresses 0
+to 7 back to back. The HDL completer takes reads 0 and 1, then holds read 2
+in wait states, pready low, until the first edge out of the second reset.
+APB has psel low in reset, so the dst BFM idles the pins one time-resolution
+step after the reset asserts and starts read 2 again from its setup phase
+one step after the first edge out of the reset. The probe expects psel low
+then and on both edges in reset, penable low on the first edge after the
+reset with psel high, read 2 completed once after the reset, the model to
+get each read's answer in order, and no BFM contract report.
 """
 
 import os
@@ -210,6 +220,70 @@ SC_MODULE( dstCall )
     void print() { std::printf( "rec %s times=%s got=%s selInReset=%s\\n", name(), join( times ).c_str(), join( got ).c_str(), join( selInReset ).c_str() ); }
 };
 
+// A model requester behind a dst BFM, reading addresses 0 to 7 back to back.
+// The HDL completer raises pready at the setup edge for reads 0 and 1, holds
+// read 2's access phase in wait states until the first edge out of the second
+// reset, and raises pready in every setup or access phase after it.
+// fallMonitor() records psel one time-resolution step after the second reset
+// asserts.
+SC_MODULE( dstStalled )
+{
+    sc_in<bool> clk, rst_n;
+    apb_channel<wordSt, wordSt> ch;
+    sc_port<apb_out_if<wordSt, wordSt>> out;
+    hdlT hdl;
+    dstBfmT bfm;
+    std::vector<std::uint64_t> times, addrs, got, selInReset, selAtFall, enableAfterReset;
+
+    SC_HAS_PROCESS( dstStalled );
+    dstStalled( sc_module_name n ) : sc_module( n ), ch( "ch", "tb" ), out( "out" ), bfm( "bfm" )
+    {
+        out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
+    }
+    void model()
+    {
+        for (int i = 0; i < BEATS; i++) {
+            wordSt addr, data;
+            addr.w = i;
+            out->request( false, addr, data );
+            got.push_back( data.w );
+        }
+    }
+    void hdlThread()
+    {
+        bool released = false, resetSeen = false;
+        hdl.pready = 0;
+        while (true) {
+            wait( clk.posedge_event() );
+            if (!rst_n) {
+                if (nowNs() > 30) { resetSeen = true; selInReset.push_back( hdl.psel.read() ); }
+                hdl.pready = 0;
+                continue;
+            }
+            if (resetSeen && !released && hdl.psel) {
+                enableAfterReset.push_back( hdl.penable.read() );
+                released = true;
+            }
+            const bool xfer = hdl.psel && hdl.penable && hdl.pready;
+            if (xfer) {
+                times.push_back( nowNs() );
+                addrs.push_back( hdl.paddr.read().to_uint64() );
+            }
+            const bool phase = hdl.psel && !xfer;
+            hdl.pready = phase && (released || addrs.size() < 2);
+            if (phase) { sc_bv<32> d; d = hdl.paddr.read().to_uint64() + 1000; hdl.prdata = d; }
+        }
+    }
+    void fallMonitor()
+    {
+        do { wait( rst_n.negedge_event() ); } while (nowNs() < 30);
+        wait( sc_get_time_resolution() );
+        selAtFall.push_back( hdl.psel.read() );
+    }
+    void print() { std::printf( "rec %s times=%s addrs=%s got=%s selInReset=%s selAtFall=%s enableAfterReset=%s\\n", name(), join( times ).c_str(), join( addrs ).c_str(), join( got ).c_str(), join( selInReset ).c_str(), join( selAtFall ).c_str(), join( enableAfterReset ).c_str() ); }
+};
+
 SC_MODULE( probe )
 {
     sc_clock clk;
@@ -218,15 +292,17 @@ SC_MODULE( probe )
     sc_signal<bool> rstEdge;
     srcReset srcAway, srcNone, srcOther, srcEarly, srcMidReset, srcEdgeReset;
     dstCall dstCallMid;
+    dstStalled dstStalledMid;
 
     SC_HAS_PROCESS( probe );
     probe( sc_module_name n )
       : sc_module( n ), clk( "clk", 10, SC_NS ), srcAway( "srcAway", SAME ), srcNone( "srcNone", NONE ),
         srcOther( "srcOther", OTHER ), srcEarly( "srcEarly", SAME, 85 ), srcMidReset( "srcMidReset", SAME, 83 ),
-        srcEdgeReset( "srcEdgeReset", SAME, 0 ), dstCallMid( "dstCallMid" )
+        srcEdgeReset( "srcEdgeReset", SAME, 0 ), dstCallMid( "dstCallMid" ), dstStalledMid( "dstStalled" )
     {
         for (srcReset *s : { &srcAway, &srcNone, &srcOther, &srcEarly }) { s->clk( clk ); s->rst_n( rst ); }
         dstCallMid.clk( clk ); dstCallMid.rst_n( rst );
+        dstStalledMid.clk( clk ); dstStalledMid.rst_n( rst );
         srcMidReset.clk( clk ); srcMidReset.rst_n( rstMid );
         srcEdgeReset.clk( clk ); srcEdgeReset.rst_n( rstEdge );
         SC_THREAD( run ); SC_THREAD( runMid ); SC_THREAD( runEdge );
@@ -270,7 +346,7 @@ SC_MODULE( probe )
         wait( 20, SC_NS );
         rst = 1;
         wait( 1, SC_US );
-        srcAway.print(); srcNone.print(); srcOther.print(); srcEarly.print(); srcMidReset.print(); srcEdgeReset.print(); dstCallMid.print();
+        srcAway.print(); srcNone.print(); srcOther.print(); srcEarly.print(); srcMidReset.print(); srcEdgeReset.print(); dstCallMid.print(); dstStalledMid.print();
         sc_stop();
     }
 };
@@ -345,6 +421,23 @@ def main():
                       f"dstCallMid: the HDL completes {BEATS} reads, none on an edge in reset (times={times})")
                 check(bfmLines(output, 'dstCallMid') == [],
                       f"dstCallMid: logs no BFM contract report (got {bfmLines(output, 'dstCallMid')})")
+                rec = records.get('dstStalled', {})
+                check(rec.get('got') == want, f"dstStalled: the model gets rdata {want} (got {rec.get('got')})")
+                check(rec.get('addrs') == list(range(BEATS)),
+                      f"dstStalled: the HDL completes each read once and in order (got {rec.get('addrs')})")
+                times = rec.get('times', [])
+                check(len(times) == BEATS and not any(t in RESET_EDGES for t in times) and times[2] > RESET_EDGES[-1],
+                      f"dstStalled: read 2, held when the reset asserted, completes after the reset (times={times})")
+                check(rec.get('selAtFall') == [0],
+                      f"dstStalled: the dst BFM lowers psel one step after the reset asserts (got {rec.get('selAtFall')})")
+                check(rec.get('selInReset') == [0, 0],
+                      f"dstStalled: psel is low on both edges of the reset (psel on the edges in reset: "
+                      f"{rec.get('selInReset')})")
+                check(rec.get('enableAfterReset') == [0],
+                      f"dstStalled: read 2 starts again from its setup phase after the reset "
+                      f"(penable on the first psel edge after it: {rec.get('enableAfterReset')})")
+                check(bfmLines(output, 'dstStalled') == [],
+                      f"dstStalled: logs no BFM contract report (got {bfmLines(output, 'dstStalled')})")
                 if not all(check.passed):
                     print(output)
     finally:

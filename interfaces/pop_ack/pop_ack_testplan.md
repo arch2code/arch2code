@@ -12,7 +12,7 @@ This plan lists what the `pop_ack` BFMs (`pop_ack_src_bfm`, `pop_ack_dst_bfm`) m
 | O4 | The dst BFM completes the model's `pop()` with the `rdata` of the edge that takes the pop, at a sample point of that clock, against an RTL completer in either ack mode. It fails the run with `HDL lowered ready after the sample point` when `ack` falls after the sample point, and with `HDL changed read data after the sample point` when `rdata` changes there. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | O5 | No `ack` or `rdata` depends combinationally on another port's input (R13). | `rtl-interfaces` skill, section 5 |
 | O6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
-| O7 | In reset nothing transfers. `pop` is low, except that a pop already on the pins when a reset asserts stays high until the HDL takes it. A pop the model makes in reset reaches the pins after the first edge out of it. A reset abandons the pop the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next pop afresh. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+| O7 | In reset nothing transfers. `pop` is low. The dst BFM drives `pop` low in the timestep where a reset asserts, and drives the outstanding pop again one step after the first edge out of it. A pop the model makes in reset reaches the pins after the first edge out of it. A reset abandons the pop the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next pop afresh. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
 
 ## How the bench checks them
 
@@ -57,7 +57,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G3, G13 | Oracle | O1 | One pop per lane meets no clock a 16-clock stall refuses | T2; T4 | `g3_stall_unseen`; `g13_relay_stall_unseen` |
 | G15 | Oracle | O7 | Lane A sender raises `pop` in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | O1 | Lane B: an extra pop, which the relay or model receiver reports; a skipped, duplicate, corrupt or reordered answer from the RTL receiver, which the relay output and the sender report; one idle clock and one too few, which the relay input reports; a withheld done report | extra in T0, T1, T3, T4; the rest in T4 | `g17_extra`, `g17_skip`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_early`, `g17_nodone` |
-| G9 | Function | O7 | Reset with a pop outstanding, behind each BFM, and a pop the model makes in reset behind the dst BFM; each requester gets the answer to its own pop, never one a reset abandoned | unit test | `unittest/test_pop_ack_reset_probe.py` |
+| G9 | Function | O7 | Reset with a pop outstanding, behind each BFM, and a pop the model makes in reset behind the dst BFM; each requester gets the answer to its own pop, never one a reset abandoned. With a pop stalled behind the dst BFM, `pop` is 0 one step after reset asserts and low on both edges in reset, and the pop is acked once, in order, after it | unit test | `unittest/test_pop_ack_reset_probe.py` |
 
 The RTL relay asks for n pops only, so after `+bad_extra` in T3 and T4 the receiver behind it never sees the extra pop and the run ends on the time limit with "Premature end of test detected", which the rows pin.
 
@@ -98,6 +98,7 @@ Rows not built:
 
 - Fixed: a reset during the model's call left the src BFM acking the abandoned pop on the first edge out of reset. The BFM now gives the HDL no ack for it (`pop_ack_bfm.h`, after `waitDrivePoint`), and `unittest/test_pop_ack_reset_probe.py` checks it.
 - Fixed: the dst BFM waited for reset only at start-up, so a pop the model made during a later reset went on the pins at once, with `pop` high in that reset. At its drive point the BFM now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`, used in `pop_ack_bfm.h`). dstCall in `unittest/test_pop_ack_reset_probe.py` failed before the fix, with `pop` high at 90 ns, and passes after it.
+- Fixed: the dst BFM kept a pop already on the pins, `pop` high, across a later reset until the HDL acked it. It now drives `pop` low when reset asserts and drives the pop again after the reset (`bfmDrivenBeat` in `common/systemc/bfmContractCheck.h`). dstStalled in `unittest/test_pop_ack_reset_probe.py` failed before the fix, with `pop` high one step after the reset asserted and on both edges in it, and passes after it.
 
 ## Departures from the proposal
 

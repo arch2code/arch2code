@@ -192,33 +192,23 @@ public:
     // sample point of the access phase whose closing edge PREADY completes
     // (bfmSameClockAnswer::waitTaken()), so a posted write holds the model's
     // next request() as the RTL's single APB transfer would, and the BFM
-    // holds no write of its own.
+    // holds no write of its own. A reset takes the transfer off the pins, and
+    // the BFM starts it again from its setup phase one step after the first
+    // edge out of the reset (bfmDrivenBeat).
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] { idle(); }, [this] { setupAccess(); });
         auto ready = [this] { return hdl_if_p->pready.read(); };
         while (true) {
             while (!m_chnl->offered(m_isWrite, m_addr, m_data)) {
                 wait(m_offer);
             }
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
-            hdl_if_p->psel = true;
-            hdl_if_p->paddr = m_addr.sc_pack();
-            if ( m_isWrite ) {
-                hdl_if_p->pwrite = true;
-                hdl_if_p->pwdata = m_data.sc_pack();
-            }
-            wait(clk.posedge_event());
-            m_clock.rose();
-            // The access phase starts one step after the setup edge.
-            m_clock.leaveRise(clk);
-            hdl_if_p->penable = true;
+            beat.raise();
             // Count access-phase cycles where the slave holds PREADY low (wait states).
             uint32_t wait_cycles = 0;
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, ready, [this, &wait_cycles] {
+            const bool certain = m_clock.waitTaken(beat, ready, [this, &wait_cycles] {
                 if (!hdl_if_p->pready && wait_cycles < 255u) {
                     ++wait_cycles;
                 }
@@ -230,24 +220,18 @@ public:
             m_responseChanged.sample(response());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(clk, rst_n, ready, sampled, m_lowered)) {
+                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
                     if (rst_n.read()) {
                         m_responseChanged.check(&m_clock, response());
                     }
                 } else {
                     do {
-                        wait(clk.posedge_event());
-                        m_clock.rose();
+                        beat.heldEdge();
                     } while (!ready());
                 }
             }
             // The transfer leaves the pins one step after its completing edge.
-            m_clock.leaveRise(clk);
-            hdl_if_p->penable = false;
-            hdl_if_p->psel = false;
-            hdl_if_p->paddr = VL_ADDR_T(0);
-            hdl_if_p->pwrite = false;
-            hdl_if_p->pwdata = VL_DATA_T(0);
+            beat.lower();
             m_complete.waitDone();
 
             if (!observe_ifc.empty()) {
@@ -268,6 +252,40 @@ public:
     }
 
 private:
+
+    // The setup phase, then the access phase from one step after the setup
+    // edge. A reset in the setup clock idles the pins, and the setup phase
+    // starts again one step after the first edge out of the reset.
+    void setupAccess() {
+        while (true) {
+            hdl_if_p->psel = true;
+            hdl_if_p->paddr = m_addr.sc_pack();
+            if ( m_isWrite ) {
+                hdl_if_p->pwrite = true;
+                hdl_if_p->pwdata = m_data.sc_pack();
+            }
+            do {
+                wait(clk.posedge_event() | rst_n.negedge_event());
+            } while (rst_n && !clk.posedge());
+            if (rst_n) {
+                m_clock.rose();
+                m_clock.leaveRise(clk);
+                hdl_if_p->penable = true;
+                return;
+            }
+            idle();
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
+        }
+    }
+
+    void idle() {
+        hdl_if_p->penable = false;
+        hdl_if_p->psel = false;
+        hdl_if_p->paddr = VL_ADDR_T(0);
+        hdl_if_p->pwrite = false;
+        hdl_if_p->pwdata = VL_DATA_T(0);
+    }
 
     // The response the model takes: PRDATA on a read, which a write ignores,
     // and PSLVERR on both.

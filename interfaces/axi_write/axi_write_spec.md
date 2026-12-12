@@ -330,9 +330,9 @@ Rules:
 
 ## Reset
 
-- Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low from the second edge in reset.
-- `axi_write_src_bfm` takes each response the model sends in reset at once and drives none of them. One waiting on its pins when reset asserts is dropped. At the first edge in reset `bvalid` may still be high, as a synchronous-reset subordinate's is.
-- `axi_write_dst_bfm` puts a model AW or W beat made in reset on the pins one step after the first edge out of reset. A beat already on the pins when a later reset asserts stays there until the HDL takes it ([test plan, Departures from the proposal](axi_write_testplan.md#departures-from-the-proposal)).
+- Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low on every edge in reset, as AMBA AXI4 (ARM IHI 0022) section A3.1.2 requires.
+- `axi_write_src_bfm` takes each response the model sends in reset at once and drives none of them. When reset asserts it drives `bvalid` and the B payload to 0 in the same timestep and drops the response that was waiting on its pins.
+- `axi_write_dst_bfm` drives `awvalid`, `wvalid` and their payloads to 0 in the timestep where a later reset asserts. It keeps each outstanding AW and W beat and drives it again one step after the first rising edge out of reset, the same way it drives a model AW or W beat made in reset. The HDL takes each once, in order. A W beat driven again after a reset can belong to a burst whose AW the subordinate took before the reset and lost in it. The BFM keeps no burst state and drives the beat anyway.
 - `axi_write_src_bfm` drops a B response only when the model sends it while reset is low, or it is on the pins when reset asserts. A B the model sends after the reset releases goes on the pins. `axi_write_dst_bfm` keeps no burst state, so a B the RTL sends after the reset reaches the model once.
 - When reset asserts while the HDL has sent part of a W burst whose AW the src BFM took, or none of its beats, `axi_write_src_bfm` ends the burst to the model with zero beats: `wdata` and `wstrb` 0, the burst's `wid`, and `wlast` on the last.
 

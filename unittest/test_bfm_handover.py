@@ -198,7 +198,8 @@ CASES += [Case(f, dr, m, 0, 'allowed', 0) for f in BUS for dr in ('dst', 'src') 
 LEVEL_MODES = {'dst': ('always', 'reset'), 'src': ('always', 'every3', 'reset')}
 CASES += [Case(f, dr, m, 0, 'allowed', 0) for f in LEVEL for dr in LEVEL_MODES for m in LEVEL_MODES[dr]]
 
-RESET_DST = "ends the beat on an edge with ready high whether or not reset is low"
+RESET_DST = ("returns the send at the sample point where ready is high, before reset asserts at the falling "
+             "edge. The BFM takes the beat off the pins in reset and drives it again after, where the RTL takes it")
 RESET_SRC = "delivers a beat it samples on a reset edge, and the RTL sends that beat again after reset"
 R_DRAIN = ("axi_read_bfm.h:124-156 drops the R beat on the wire at reset and returns the model's remaining "
            "sendDataCycle() calls with no handshake, to drain the burst")
@@ -263,16 +264,11 @@ MOVED_RESET = ('rv', 'axis', 'ar', 'aw', 'w')
 # failure, for example which beats are lost, and None accepts any failure.
 XFail = namedtuple('XFail', 'families dir checks applies how reason')
 EXPECTED_FAILURES = [
-    XFail(('rv',), 'dst', DST_RULE_1, inReset, None, f"rdy_vld_bfm.h:201 {RESET_DST}"),
-    XFail(('rv',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"rdy_vld_bfm.h:201 {RESET_DST}"),
-    XFail(('axis',), 'dst', DST_RULE_1, inReset, None, f"axi4_stream_bfm.h:231 {RESET_DST}"),
-    XFail(('axis',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi4_stream_bfm.h:231 {RESET_DST}"),
-    XFail(('ar',), 'dst', DST_RULE_1, inReset, None, f"axi_read_bfm.h:255 {RESET_DST}"),
-    XFail(('ar',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_read_bfm.h:255 {RESET_DST}"),
-    XFail(('aw',), 'dst', DST_RULE_1, inReset, None, f"axi_write_bfm.h:330 {RESET_DST}"),
-    XFail(('aw',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_write_bfm.h:330 {RESET_DST}"),
-    XFail(('w',), 'dst', DST_RULE_1, inReset, None, f"axi_write_bfm.h:374 {RESET_DST}"),
-    XFail(('w',), 'dst', (ORDER,), inReset, 'hs missing, model ok', f"axi_write_bfm.h:374 {RESET_DST}"),
+    XFail(('rv',), 'dst', DST_RULE_1, inReset, None, f"rdy_vld_bfm.h:206 {RESET_DST}"),
+    XFail(('axis',), 'dst', DST_RULE_1, inReset, None, f"axi4_stream_bfm.h:290 {RESET_DST}"),
+    XFail(('ar',), 'dst', DST_RULE_1, inReset, None, f"axi_read_bfm.h:289 {RESET_DST}"),
+    XFail(('aw',), 'dst', DST_RULE_1, inReset, None, f"axi_write_bfm.h:344 {RESET_DST}"),
+    XFail(('w',), 'dst', DST_RULE_1, inReset, None, f"axi_write_bfm.h:396 {RESET_DST}"),
     XFail(('r',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, R_DRAIN),
     XFail(('r',), 'dst', (ORDER,), inReset, 'hs missing, model ok', R_DRAIN),
     XFail(('b',), 'dst', DST_RULE_1 + (RESET_RETURN,), inReset, None, B_DROP),
@@ -301,15 +297,13 @@ EXPECTED_FAILURES = [
     XFail(('w',), 'src', (SRC_RETURN,), lambda c: inReset(c) or resetLate(c), 'count', DUMMY_W),
 ]
 
-# The _ack BFMs: (family, dst lines, how a dst reset run loses order, src
-# line, how a src reset run loses order).
+# The _ack BFMs: (family, dst lines, src line, how a src reset run loses
+# order).
 ACK_BFMS = (
-    ('pushack', 'push_ack_bfm.h:147-155', 'hs missing, model ok', 'push_ack_bfm.h:58',
-     'hs missing, model missing+duplicate'),
-    ('popack', 'pop_ack_bfm.h:142-158', 'hs missing, model missing+duplicate', 'pop_ack_bfm.h:57', 'hs missing, model ok'),
-    ('notifyack', 'notify_ack_bfm.h:139-147', 'hs missing, model ok', 'notify_ack_bfm.h:56', 'hs missing, model ok'),
-    ('reqack', 'req_ack_bfm.h:147-163', 'hs missing, model missing+duplicate', 'req_ack_bfm.h:59',
-     'hs missing, model missing+duplicate'),
+    ('pushack', 'push_ack_bfm.h:158-162', 'push_ack_bfm.h:58', 'hs missing, model missing+duplicate'),
+    ('popack', 'pop_ack_bfm.h:150-161', 'pop_ack_bfm.h:57', 'hs missing, model ok'),
+    ('notifyack', 'notify_ack_bfm.h:147-151', 'notify_ack_bfm.h:56', 'hs missing, model ok'),
+    ('reqack', 'req_ack_bfm.h:156-167', 'req_ack_bfm.h:59', 'hs missing, model missing+duplicate'),
 )
 # The fixture asserts the mid-run reset at a falling edge, after the offer
 # point where an _ack src BFM takes a request.
@@ -323,27 +317,16 @@ ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the requ
 # serves the RTL's repeat of it.
 ACK_SRC_ABANDONED = (f"{ACK_SRC_RESET_DELAYED}. The reset abandons that request, so the BFM gives the RTL no ack "
                      "for it and the model also serves the RTL's repeat")
-for fam, dstLines, dstOrder, srcLine, srcOrder in ACK_BFMS:
+for fam, dstLines, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'src', (ORDER,), resetDelayed, srcOrder, f"{srcLine} {ACK_SRC_ABANDONED}"),
         XFail((fam,), 'src', (ACK_RULE_1,), resetDelayed, 'count', f"{srcLine} {ACK_SRC_ABANDONED}"),
         XFail((fam,), 'dst', DST_RULE_1, lambda c: inReset(c) and c.delay == 0, None, f"{dstLines} {RESET_DST}"),
-        XFail((fam,), 'dst', (ORDER,), lambda c: inReset(c) and c.delay == 0, dstOrder, f"{dstLines} {RESET_DST}"),
         XFail((fam,), 'src', (ORDER,), lambda c: inReset(c) and c.delay == 0, srcOrder, f"{srcLine} {ACK_SRC_RESET}"),
         XFail((fam,), 'src', (ACK_RULE_1, ACK_RETURN), lambda c: inReset(c) and c.delay == 0, 'count',
               f"{srcLine} {ACK_SRC_RESET}"),
         XFail((fam,), 'src', (RESET_CALL,), resetDelayed, None, f"{srcLine} {ACK_SRC_RESET_DELAYED}"),
     ]
-
-# A send at the last sample point just before a reset edge is not ended
-# there, so its edge fallback meets the reset edge.
-SAMPLE_RESET = ("bfmContractCheck.h:361 ends a send at the first edge with ready high whether or not reset is low. "
-                "A send made at the last sample point is ended at the next edge, so the model returns on a reset "
-                "edge too")
-EXPECTED_FAILURES += [
-    XFail(('rv',), 'dst', DST_RULE_1 + (RESET_RETURN,), sampleReset, None, SAMPLE_RESET),
-    XFail(('rv',), 'dst', (ORDER,), sampleReset, 'hs missing, model ok', SAMPLE_RESET),
-]
 
 # memory_testplan.md M5: a memory has no reset, so the memory BFMs serve an
 # access on a reset edge, as memory_sp.sv does. This fixture's RTL drops
@@ -352,17 +335,16 @@ EXPECTED_FAILURES += [
 # checks M5 against a memory that keeps them.
 MEM_RESET = ("serves accesses on reset edges, which memory_testplan.md M5 requires; the fixture's RTL drops "
              "them, so this is the fixture's reset model, not a BFM defect")
-BUS_RESET = "never reads rst_n after the first reset, so a transfer in flight at the reset is lost or completes later"
 APB_SRC_RESET = ("apb_bfm.h:59-106 abandons a transfer when reset lands inside the model's call and gives the "
                  "HDL no PREADY for it. The model has already served it and cannot take it back, so it also "
                  "serves the RTL's repeat of it as the next operation")
 # The ahb dst BFM reads HREADYOUT and the response at the last sample point
 # before the edge that ends a data phase. The fixture asserts reset at the
 # falling edge after that point.
-AHB_DST_SAMPLE = ("ahb_bfm.h:462-475 reads the response at the last sample point before the edge that ends the data "
+AHB_DST_SAMPLE = ("ahb_bfm.h:753-776 reads the response at the last sample point before the edge that ends the data "
                   "phase. The transfer taken at 70 ns has HREADYOUT high at 74999 ps, before reset asserts at the "
                   "75 ns falling edge, so the model is told OKAY, while the fixture's RTL drops the transfer on the "
-                  "80 ns edge, in reset. This is SAMPLE_RESET for ahb")
+                  "80 ns edge, in reset")
 # The ahb src BFM takes a transfer at the edge that samples its address
 # phase, as ACK_SRC_RESET's BFMs take a request at the offer point.
 AHB_SRC_RESET = ("ahb_bfm.h:94-143 takes the transfer at the edge that samples its address phase, before the "
@@ -372,7 +354,6 @@ AHB_SRC_RESET = ("ahb_bfm.h:94-143 takes the transfer at the edge that samples i
 AHB_SRC_RESET_DELAYED = (f"{AHB_SRC_RESET}. With a 15 ns channel delay, the model's call for the write taken at 40 ns "
                          "returns at 74999 ps, and ahb_bfm.h:215-227 abandons it at the 80 ns reset edge")
 EXPECTED_FAILURES += [
-    XFail(('apb',), 'dst', ('served once',), lambda c: inReset(c) and c.delay == 0, None, f"apb_bfm.h:201-258 {BUS_RESET}"),
     XFail(('apb',), 'src', ('served once',), resetDelayed, 'RTL 4/3, model 4', APB_SRC_RESET),
     XFail(('apb',), 'src', ('values',), resetDelayed, None, APB_SRC_RESET),
     XFail(('apb',), 'src', ('an error reaches the RTL on its own transfer',), resetDelayed, '[0, 0, 0]', APB_SRC_RESET),

@@ -12,7 +12,7 @@ This plan lists what the `push_ack` BFMs (`push_ack_src_bfm`, `push_ack_dst_bfm`
 | P4 | The dst BFM completes the model's `push()` at a sample point of the clock whose edge takes the request, against an RTL receiver in either ack mode. It holds `push` and `data` until that edge, and fails the run with `HDL lowered ready after the sample point` when `ack` falls after the sample point. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | P5 | No `ack` depends combinationally on another port's input (R13). | `rtl-interfaces` skill, section 5 |
 | P6 | Under `--delay` the design still works. The channel's `ack()` waits out the delay after the dst BFM completes the push, so the model's `push()` returns later than the sample point. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 (`test_bfm_handshake_contract.py`) |
-| P7 | In reset nothing transfers. `push` is low, except that a request already on the pins when a reset asserts stays high until the HDL takes it. A request the model makes in reset reaches the pins after the first edge out of it. The model side has no mid-run reset. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh, so `ack` is never high without `push`, provided the HDL keeps R3 and holds `push` until its ack. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
+| P7 | In reset nothing transfers. `push` is low. The dst BFM drives `push` low in the timestep where a reset asserts, and drives the outstanding request again one step after the first edge out of it. A request the model makes in reset reaches the pins after the first edge out of it. The model side has no mid-run reset. A reset abandons the request the src BFM is serving: the model's call completes, the HDL gets no ack for it, and the BFM takes the next request afresh, so `ack` is never high without `push`, provided the HDL keeps R3 and holds `push` until its ack. | rule R8, which `verif/bfmBench/rtl/ackLanes.sv` asserts; `common/systemc/bfmContractCheck.h`, `bfmHeldRequest` |
 
 ## How the bench checks them
 
@@ -66,7 +66,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | R13 | Misuse | P5 | Lane B ack interlocked with lane C push (`+bad_comb`, `+sc_pair`): the break names lane C's BFM | T3, T5 | `r13_comb` |
 | G15 | Oracle | P7 | Lane A sender raises push in reset; the relay's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | P1 | Lane B: a skipped request, an extra one, a duplicate, a corrupt one, a reorder, one idle clock, one idle clock too few (`+bad_early` with `+gap=alt`, the relay's early-transfer check), a withheld done report | skip and extra in T0, T1, T3, T4; the rest in T4; `g17_corrupt_model` in T1 | `g17_skip`, `g17_extra`, `g17_dup`, `g17_corrupt`, `g17_reorder`, `g17_idle`, `g17_early`, `g17_nodone`, `g17_corrupt_model` |
-| G9 | Function | P7 | Reset with a request outstanding: stalled behind the dst BFM, made by the model in reset behind the dst BFM, and inside a model call on the src BFM with the receiver away or polling; after that reset the HDL raises the same request, no request, or a request with other data | unit test | `unittest/test_push_ack_reset_probe.py` |
+| G9 | Function | P7 | Reset with a request outstanding: stalled behind the dst BFM, made by the model in reset behind the dst BFM, and inside a model call on the src BFM with the receiver away or polling; after that reset the HDL raises the same request, no request, or a request with other data. With a request stalled behind the dst BFM, `push` is 0 one step after reset asserts and low on both edges in reset, and the request is acked once, in order, after it | unit test | `unittest/test_push_ack_reset_probe.py` |
 
 In T4's `g17_extra` the extra request reaches each receiver two clocks after its done report. The RTL done report then sends a second report with pass 0, and the voter fails the run on it.
 
@@ -103,6 +103,7 @@ Rows not built:
 ## BFM defects
 
 - Fixed: the dst BFM waited for reset only at start-up, so a request the model made during a later reset went on the pins at once, with `push` high in that reset. At its drive point the BFM now waits for the first rising edge out of reset (`bfmDriveOutOfReset` in `common/systemc/bfmContractCheck.h`, used in `push_ack_bfm.h`). dstCall in `unittest/test_push_ack_reset_probe.py` failed before the fix, with `push` high at 90 ns, and passes after it.
+- Fixed: the dst BFM kept a request already on the pins, `push` high, across a later reset until the HDL acked it. It now drives `push` low when reset asserts and drives the request again after the reset (`bfmDrivenBeat` in `common/systemc/bfmContractCheck.h`). dstStalled in `unittest/test_push_ack_reset_probe.py` failed before the fix, with `push` high one step after the reset asserted and on both edges in it, and passes after it.
 
 ## Departures from the proposal
 

@@ -38,7 +38,7 @@ flowchart LR
 8. An `ack` in the pop's first cycle is legal and gives one item per clock. It needs a combinational path from `pop` to `ack` and to `rdata`.
 9. The source never derives `pop` combinationally from `ack`.
 10. `ack` and `rdata` never depend combinationally on an input of another port.
-11. In reset `pop` is low, except that a pop already on the pins when the reset asserts stays high until the HDL acks it.
+11. In reset `pop` is low.
 
 Each diagram shows one value per clock. A registered signal changes just after the rising edge that starts its cycle. `^` marks each edge that transfers an item.
 
@@ -224,9 +224,9 @@ Rules the RTL follows:
 
 ## Reset
 
-- In reset `pop` is low, except that a pop already on the pins when the reset asserts stays high until the HDL acks it.
+- In reset `pop` is low.
 - `pop_ack_src_bfm` takes no pop while `rst_n` is low. A reset during the model's call abandons the pop: the call completes, the BFM drives no `ack` or `rdata` for it, and it takes the HDL's next pop afresh.
-- `pop_ack_dst_bfm` drives nothing until the first rising edge out of reset. A `pop()` the model makes during a later reset reaches the pins one step after the first rising edge out of it.
+- `pop_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `pop` to 0 in the same timestep. It keeps the outstanding pop and drives it again one step after the first rising edge out of reset, the same way it drives a `pop()` the model makes in reset. The HDL acks that pop once, in order. A call that completed at the sample point just before the reset has already returned to the model with its `rdata`. The HDL acks the pop again after the reset, and the BFM ignores that second `rdata`.
 - The model and its channels have no mid-run reset.
 - The UVM `A2C_SRC` driver drops `pop` until reset release.
 - `unittest/test_pop_ack_reset_probe.py` covers these cases. See O7 and the "BFM defects" section of the [test plan](pop_ack_testplan.md).

@@ -255,8 +255,8 @@ Rules:
 
 ## Reset
 
-- In reset nothing transfers. `tvalid` is low, except a beat already on the pins when the reset asserts.
-- `axi4_stream_dst_bfm` puts a beat the model sends in reset on the pins one step after the first edge out of reset. A beat already on the pins when a reset asserts stays high until the HDL takes it. This departs from AXI4-Stream (ARM IHI 0051), which has `tvalid` low in reset. The co-simulation wrapper asserts reset only at the start, so only `unittest/test_axi4_stream_reset_probe.py` shows it.
+- In reset nothing transfers and `tvalid` is low, as AXI4-Stream (ARM IHI 0051) requires.
+- `axi4_stream_dst_bfm` drives `tvalid` and every payload signal to 0 in the timestep where a reset asserts. It keeps the outstanding beat and drives it again one step after the first rising edge out of reset, the same way it drives a beat the model sends in reset. The HDL takes that beat once, in order. A packet that a reset splits continues after the reset from the beat that was on the pins. The co-simulation wrapper asserts reset only at the start, so only `unittest/test_axi4_stream_reset_probe.py` shows a mid-run reset.
 - `axi4_stream_src_bfm` withdraws a beat it showed a polling model when reset asserts, so the model's next `receiveInfo()` takes the next beat.
 - The model and its channels keep their state across a mid-run reset.
 

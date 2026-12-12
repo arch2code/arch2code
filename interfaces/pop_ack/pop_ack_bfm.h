@@ -135,36 +135,34 @@ public:
     // The model's pop() blocks until ack(), which the BFM calls with rdata at
     // a sample point of the clock whose closing edge takes the request
     // (bfmSameClockAnswer::waitTaken()), so the BFM holds no request of its
-    // own.
+    // own. A reset takes the pop off the pins until the first edge out of it
+    // (bfmDrivenBeat).
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] { hdl_if_p->pop = false; },
+                           [this] { hdl_if_p->pop = true; });
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
             if_p->popReceive();
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
-            hdl_if_p->pop = true;
+            beat.raise();
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, ready, [] {}, sampled);
+            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
             m_rdata.sc_unpack(hdl_if_p->rdata);
             m_rdataChanged.sample(hdl_if_p->rdata.read());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(clk, rst_n, ready, sampled, m_lowered)) {
+                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
                     if (rst_n.read()) {
                         m_rdataChanged.check(&m_clock, hdl_if_p->rdata.read());
                     }
                 } else {
                     do {
-                        wait(clk.posedge_event());
-                        m_clock.rose();
+                        beat.heldEdge();
                     } while (!ready());
                 }
             }
-            m_clock.leaveRise(clk);
-            hdl_if_p->pop = false;
+            beat.lower();
             m_complete.waitDone();
         }
     }

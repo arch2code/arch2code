@@ -34,7 +34,7 @@ flowchart LR
 6. An `ack` in the event's first cycle is legal and gives one event per clock. It needs a combinational path from `notify` to `ack`.
 7. The source never derives `notify` combinationally from `ack`.
 8. `ack` never depends combinationally on an input of another port.
-9. In reset `notify` is low, except that an event already on the pins when the reset asserts stays high until the HDL acks it.
+9. In reset `notify` is low.
 
 Each diagram shows one value per clock. A registered signal changes just after the rising edge that starts its cycle. `^` marks each edge that completes an event.
 
@@ -214,9 +214,9 @@ Rules the RTL follows:
 
 ## Reset
 
-- In reset `notify` is low, except that an event already on the pins when the reset asserts stays high until the HDL acks it.
+- In reset `notify` is low.
 - `notify_ack_src_bfm` takes no event while `rst_n` is low. A reset during the model's call abandons the event: the call completes, the BFM drives no `ack` for it, and it takes the HDL's next event afresh.
-- `notify_ack_dst_bfm` drives nothing until the first rising edge out of reset. A `notify()` the model makes during a later reset reaches the pins one step after the first rising edge out of it.
+- `notify_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `notify` to 0 in the same timestep. It keeps the outstanding event and drives it again one step after the first rising edge out of reset, the same way it drives a `notify()` the model makes in reset. The HDL acks that event once, in order.
 - The model and its channels have no mid-run reset.
 - The UVM `A2C_SRC` driver drops `notify` until reset release.
 - `unittest/test_notify_ack_reset_probe.py` covers these cases. See the "BFM defects" section of the [test plan](notify_ack_testplan.md), and P7 of the [push_ack test plan](../push_ack/push_ack_testplan.md), which notify_ack shares.

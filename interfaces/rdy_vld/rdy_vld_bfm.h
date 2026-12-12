@@ -166,29 +166,30 @@ public:
     // it (bfmSameClockAnswer::waitTaken()), so the writer blocks as it would
     // on the RTL's output register and the BFM holds no value of its own. A
     // value whose rdy falls after that read is held on the pins until the HDL
-    // takes it, as the writer's would have been. A multicycle channel's burst
-    // is read when its first beat goes on the pins.
+    // takes it, as the writer's would have been. A reset takes the value off
+    // the pins until the first edge out of it (bfmDrivenBeat). A multicycle
+    // channel's burst is read when its first beat goes on the pins.
     void bfm_driver_thread() {
         DATA_T data;
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
+            hdl_if_p->vld = 0;
+            hdl_if_p->data = VL_DATA_T(0);
+        }, [this, &data] {
+            hdl_if_p->vld = 1;
+            hdl_if_p->data = data.sc_pack();
+        });
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         while (true) {
             // The beat just taken leaves the pins one step after its edge,
             // where the next one goes on them.
-            m_clock.leaveRise(clk);
-            hdl_if_p->vld = 0;
-            hdl_if_p->data = VL_DATA_T(0);
+            beat.lower();
             if (m_chnl->isMultiCycle()) {
                 if_p->readClocked(data);
-                m_clock.waitDrivePoint(clk);
-                bfmDriveOutOfReset(m_clock, clk, rst_n);
-                m_clock.driving();
-                hdl_if_p->vld = 1;
-                hdl_if_p->data = data.sc_pack();
+                beat.raise();
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                     stallCheck();
                 } while (!hdl_if_p->rdy);
                 continue;
@@ -196,22 +197,17 @@ public:
             while (!m_chnl->offered(data)) {
                 wait(m_offer);
             }
-            m_clock.waitDrivePoint(clk);
-            bfmDriveOutOfReset(m_clock, clk, rst_n);
-            m_clock.driving();
-            hdl_if_p->vld = 1;
-            hdl_if_p->data = data.sc_pack();
+            beat.raise();
             const sc_time writeTime = m_chnl->writeEnteredTime();
             const sc_dt::uint64 writeDelta = m_chnl->writeEnteredDelta();
             const sc_object *writer = m_chnl->writeEnteredProcess();
             auto rdy = [this] { return hdl_if_p->rdy.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(clk, rdy, [this] { stallCheck(); }, sampled);
+            const bool certain = m_clock.waitTaken(beat, rdy, [this] { stallCheck(); }, sampled);
             if_p->read(data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, rdy, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, rdy, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!hdl_if_p->rdy);
             }
             m_paced.transfer(sc_time_stamp(), writeTime, writeDelta, writer);

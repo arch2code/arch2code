@@ -36,7 +36,7 @@ flowchart LR
 6. An `ack` in the request's first cycle is legal and gives one transfer per clock. It needs a combinational path from `push` to `ack`.
 7. The source never derives `push` combinationally from `ack`. With a same-cycle `ack` that would close a loop.
 8. `ack` never depends combinationally on an input of another port.
-9. In reset `push` is low, except that a request already on the pins when the reset asserts stays high until the HDL acks it.
+9. In reset `push` is low.
 
 Each diagram shows one value per clock. A registered signal changes just after the rising edge that starts its cycle. `^` marks each edge that transfers a request.
 
@@ -243,9 +243,9 @@ Rules the RTL follows:
 
 ## Reset
 
-- In reset `push` is low, except that a request already on the pins when the reset asserts stays high until the HDL acks it.
+- In reset `push` is low.
 - `push_ack_src_bfm` takes no request while `rst_n` is low. A reset during the model's call abandons the request: the call completes, the BFM drives no `ack` for it, and it takes the HDL's next request afresh. So `ack` is never high without `push`, provided the HDL holds `push` until its ack.
-- `push_ack_dst_bfm` drives nothing until the first rising edge out of reset. A `push()` the model makes during a later reset reaches the pins one step after the first rising edge out of it.
+- `push_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `push` and `data` to 0 in the same timestep. It keeps the outstanding request and drives it again one step after the first rising edge out of reset, the same way it drives a `push()` the model makes in reset. The HDL acks that request once, in order.
 - The model and its channels have no mid-run reset. The model sees the abandoned request and then each request the HDL raises after the reset.
 - The UVM `A2C_SRC` driver drops `push` until reset release.
 - `unittest/test_push_ack_reset_probe.py` covers a request stalled behind the dst BFM, a request the model makes in reset, and a reset inside a model call on the src BFM with the receiver away or polling. After that reset the HDL raises the same request, no request, or a request with other data. See P7 and G9 in the [test plan](push_ack_testplan.md).

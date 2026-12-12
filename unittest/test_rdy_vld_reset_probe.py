@@ -27,8 +27,10 @@ A second reset asserts while a transfer is outstanding:
 
 Each expects every beat to reach the other side once and in order, no
 transfer on an edge in reset, and no BFM contract report. In dstStalled and
-dstBurst the BFM keeps a stalled beat's vld high in reset, which the probe
-checks.
+dstBurst the dst BFM lowers the stalled beat's vld and data one time
+resolution step after rst_n falls, keeps vld low on every edge in reset, and
+drives the beat again after the reset, where the HDL takes it once. The probe
+checks all three.
 
 dstCall stands alone: no beat is on the pins when the reset asserts, so the
 BFM drives no vld on an edge in reset.
@@ -95,6 +97,8 @@ std::unique_ptr<rdy_vld_channel<wordSt>> channel( bool burst )
 // A model writer behind a dst BFM. The HDL receiver takes `stallAfter` beats,
 // holds rdy low from then until the first edge out of the second reset, and
 // is ready on every edge after. In reset rdy is low and nothing transfers.
+// fallMonitor() records vld and data one time-resolution step after the
+// second reset asserts.
 SC_MODULE( dstReset )
 {
     sc_in<bool> clk, rst_n;
@@ -104,14 +108,14 @@ SC_MODULE( dstReset )
     rdy_vld_dst_bfm<wordSt, sc_bv<64>> bfm;
     bool burst;
     int stallAfter;
-    std::vector<std::uint64_t> times, vals, vldInReset;
+    std::vector<std::uint64_t> times, vals, vldInReset, vldAtFall, dataAtFall;
 
     SC_HAS_PROCESS( dstReset );
     dstReset( sc_module_name n, bool burst_, int stallAfter_ )
       : sc_module( n ), ch( channel( burst_ ) ), out( "out" ), bfm( "bfm" ), burst( burst_ ), stallAfter( stallAfter_ )
     {
         out( *ch ); bfm.if_p( *ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
-        SC_THREAD( model ); SC_THREAD( hdlThread );
+        SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
     }
     void model()
     {
@@ -119,6 +123,13 @@ SC_MODULE( dstReset )
             wordSt v; v.w = i;
             if (burst) { out->writeClocked( v ); } else { out->write( v ); }
         }
+    }
+    void fallMonitor()
+    {
+        do { wait( rst_n.negedge_event() ); } while (nowNs() < 30);
+        wait( sc_get_time_resolution() );
+        vldAtFall.push_back( hdl.vld.read() );
+        dataAtFall.push_back( sc_bv<64>( hdl.data.read() ).to_uint64() );
     }
     void hdlThread()
     {
@@ -139,7 +150,7 @@ SC_MODULE( dstReset )
             hdl.rdy = released || (int)vals.size() < stallAfter;
         }
     }
-    void print() { std::printf( "rec %s times=%s recv=%s vldInReset=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( vldInReset ).c_str() ); }
+    void print() { std::printf( "rec %s times=%s recv=%s vldInReset=%s vldAtFall=%s dataAtFall=%s\\n", name(), join( times ).c_str(), join( vals ).c_str(), join( vldInReset ).c_str(), join( vldAtFall ).c_str(), join( dataAtFall ).c_str() ); }
 };
 
 // An HDL sender behind a src BFM. It offers BEATS beats back to back, drops
@@ -381,16 +392,21 @@ def test_rdy_vld_reset_probe():
               f"srcPoll: the src BFM withdraws its offer in reset, so isActive() is false there "
               f"(at the falling edges in reset: {rec.get('activeInReset')})")
 
-        # The model, its channels and its BFMs have no mid-run reset
-        # (SIMULATOR_INTEGRATION.md section 10.1), so the dst BFM keeps the
-        # outstanding beat on the pins and vld stays high on both edges in
-        # reset. This departs from R8, which holds only for the boot reset;
-        # the receiver ignores vld in reset, and the beat transfers once after.
-        for scenario in ['dstStalled', 'dstBurst']:
+        # R8: vld is low in reset. The dst BFM lowers the stalled beat, with
+        # its data, one step after rst_n falls, so neither edge in reset sees
+        # it. The beat stays the BFM's and transfers once after the reset.
+        for scenario, held in [('dstStalled', 3), ('dstBurst', 2)]:
             rec = records.get(scenario, {})
-            check(rec.get('vldInReset') == [1, 1],
-                  f"{scenario}: the dst BFM keeps vld high on both edges of a mid-run reset, as it has no mid-run "
-                  f"reset (vld on the edges in reset: {rec.get('vldInReset')})")
+            check(rec.get('vldAtFall') == [0] and rec.get('dataAtFall') == [0],
+                  f"{scenario}: the dst BFM lowers vld and data one step after rst_n falls "
+                  f"(vld {rec.get('vldAtFall')}, data {rec.get('dataAtFall')})")
+            check(rec.get('vldInReset') == [0, 0],
+                  f"{scenario}: vld is low on both edges of the reset (vld on the edges in reset: "
+                  f"{rec.get('vldInReset')})")
+            times = rec.get('times', [])
+            check(len(times) > held and times[held] > LATE_RESET_EDGES[-1] and rec.get('recv', [])[held:held + 1] == [held],
+                  f"{scenario}: the beat on the pins when the reset asserted transfers once, after the reset "
+                  f"(beat {held}, times={times})")
         rec = records.get('dstCallMid', {})
         check(rec.get('recv') == IN_ORDER, f"dstCallMid delivers all {BEATS} beats once and in order ({rec})")
         check(rec.get('vldInReset') == [],

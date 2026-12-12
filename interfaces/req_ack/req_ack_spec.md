@@ -39,7 +39,7 @@ flowchart LR
 7. An `ack` in the request's first cycle is legal and gives one request per clock. It needs a combinational path from `req` to `ack` and to `rdata`.
 8. The source never derives `req` combinationally from `ack`.
 9. `ack` and `rdata` never depend combinationally on an input of another port.
-10. In reset `req` is low, except that a request already on the pins when the reset asserts stays high until the HDL acks it.
+10. In reset `req` is low.
 
 Each diagram shows one value per clock. A registered signal changes just after the rising edge that starts its cycle. `^` marks each edge that transfers a request and its answer.
 
@@ -232,9 +232,9 @@ Rules the RTL follows:
 
 ## Reset
 
-- In reset `req` is low, except that a request already on the pins when the reset asserts stays high until the HDL acks it.
+- In reset `req` is low.
 - `req_ack_src_bfm` takes no request while `rst_n` is low. A reset during the model's call abandons the request: the call completes, the BFM drives no `ack` or `rdata` for it, and it takes the HDL's next request afresh.
-- `req_ack_dst_bfm` drives nothing until the first rising edge out of reset. A `req()` the model makes during a later reset reaches the pins one step after the first rising edge out of it.
+- `req_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `req` to 0 in the same timestep and leaves `data` as it is, as its idle state does. It keeps the outstanding request and drives it again one step after the first rising edge out of reset, the same way it drives a `req()` the model makes in reset. The HDL acks that request once, in order. A call that completed at the sample point just before the reset has already returned to the model with its `rdata`. The HDL acks the request again after the reset, and the BFM ignores that second `rdata`.
 - The model and its channels have no mid-run reset. The model sees the abandoned request and then each request the HDL raises after the reset.
 - The UVM `A2C_SRC` driver drops `req` until reset release.
 - `unittest/test_req_ack_reset_probe.py` covers these cases. See Q7 and the "BFM defects" section of the [test plan](req_ack_testplan.md).
