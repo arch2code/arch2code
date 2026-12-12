@@ -710,9 +710,18 @@ private:
             const bool has = m_chnl->offered(t.addr, t.wdata, t.hmastlock);
             if (has && !unlockFirst(t)) {
                 // An offer in the timestep of a falling edge still to come
-                // goes on the pins after the next rising edge.
+                // goes on the pins after the next rising edge. A reset before
+                // that edge idles the pins (m_beat).
                 m_edge.waitChange();
-                m_clock.waitDrivePoint(clk);
+                if (!clk.read()) {
+                    m_beat.waitEdge();
+                    m_clock.rose();
+                    lockEdge();
+                    if (!rst_n) {
+                        return;
+                    }
+                }
+                m_clock.leaveRise(clk);
                 return;
             }
             if (has || m_drivenLock != idleLock()) {

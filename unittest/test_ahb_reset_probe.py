@@ -28,6 +28,14 @@ plus 1000.
   completed at that sample point, gets ERROR.
 - dstLock: dstBurst with the INCR4 locked and a locked single at 0x84. The
   lock drops in reset, and each transfer after it carries its own lock.
+- dstLateSeq: a locked INCR4 write at 0x40 whose SEQ at 0x44 the model
+  sends at 76 ns, in the low phase, so the BFM has BUSY with hsel and
+  HMASTLOCK high on the pins. Reset asserts at 77 ns, before the 80 ns edge.
+  The model gets ERROR for 0x44 and the SEQs after it, and the first
+  transfer after the reset is the single read at 0x80.
+- dstLateIdle: a locked single write at 0x40, so the BFM drives a locked
+  IDLE, then a locked single at 0x44 the model sends at 76 ns and reset at
+  77 ns. The single at 0x44 goes on the pins after the reset.
 
 Each expects IDLE with hsel, HMASTLOCK and hwdata low one time-resolution
 step after the reset asserts and IDLE with hsel and HMASTLOCK low on both
@@ -350,6 +358,15 @@ SC_MODULE( probe )
                                             { 0x48, true, SQ, I4, 0, true }, { 0x4c, true, SQ, I4, 0, true },
                                             { 0x80, false, NS, SG, 0 }, { 0x84, true, NS, SG, 0, true },
                                             { 0x88, false, NS, SG, 0 } }, 0x44 );
+        } else if (scen == "dstLateSeq") {
+            dst = new dstScen( "dstLateSeq", { { 0x40, true, NS, I4, 0, true }, { 0x44, true, SQ, I4, 76, true },
+                                               { 0x48, true, SQ, I4, 0, true }, { 0x4c, true, SQ, I4, 0, true },
+                                               { 0x80, false, NS, SG, 0 } }, 0xffff );
+            resetAt = 77;
+        } else if (scen == "dstLateIdle") {
+            dst = new dstScen( "dstLateIdle", { { 0x40, true, NS, SG, 0, true }, { 0x44, true, NS, SG, 76, true },
+                                                { 0x80, false, NS, SG, 0 } }, 0xffff );
+            resetAt = 77;
         } else if (scen == "srcAway") {
             src = new srcScen( "srcAway", true, 120, false );
         } else if (scen == "srcNone") {
@@ -418,6 +435,14 @@ DST = {
                 'wdata': [0x140, 0x184],
                 'hresp': [0, 1, 1, 1, 0, 0, 0],
                 'rdata': [0, 0, 0, 0, 0x80 + 1000, 0, 0x88 + 1000]},
+    # The SEQ at 0x44 comes in the low phase before reset asserts at 77 ns,
+    # with BUSY on the pins; the reset ends the burst before any edge takes it.
+    'dstLateSeq': {'taken': [0x40, 0x80], 'trans': [2, 2], 'lock': [1, 0], 'wdata': [0x140],
+                   'hresp': [0, 1, 1, 1, 0], 'rdata': [0, 0, 0, 0, 0x80 + 1000]},
+    # The NONSEQ at 0x44 comes in the low phase of a locked IDLE before reset
+    # asserts at 77 ns; it stays offered and goes on the pins after the reset.
+    'dstLateIdle': {'taken': [0x40, 0x44, 0x80], 'trans': [2, 2, 2], 'lock': [1, 1, 0], 'wdata': [0x140, 0x144],
+                    'hresp': [0, 0, 0], 'rdata': [0, 0, 0x80 + 1000]},
 }
 SRC = {
     'srcAway': [0, 1] + list(range(1, 8)),
