@@ -206,13 +206,23 @@ public:
             }
             beat.raise();
             // Count access-phase cycles where the slave holds PREADY low (wait states).
+            // A reset starts the transfer again, and the count with it.
             uint32_t wait_cycles = 0;
+            unsigned redrives = beat.redrives();
+            auto restart = [&] {
+                if (beat.redrives() != redrives) {
+                    redrives = beat.redrives();
+                    wait_cycles = 0;
+                }
+            };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, ready, [this, &wait_cycles] {
+            const bool certain = m_clock.waitTaken(beat, ready, [this, &wait_cycles, &restart] {
+                restart();
                 if (!hdl_if_p->pready && wait_cycles < 255u) {
                     ++wait_cycles;
                 }
             }, sampled);
+            restart();
             m_slverr = hdl_if_p->pslverr;
             if ( !m_isWrite ) {
                 m_data.sc_unpack(hdl_if_p->prdata);
