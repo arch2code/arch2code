@@ -567,8 +567,10 @@ class RegSpecSite:
             typeCell = f'<code{typeClass}>{breakableName(f["type"])}</code>' if f['type'] else ''
             if f['enum']:
                 if f['type'] in seenEnums:
+                    resetName = next((e['name'] for e in f['enum'] if e['value'] == f['reset']), None)
+                    resetText = breakableName(resetName) if resetName else hexValue(f['reset'], f['width'])
                     desc += (f'<div class="rs-enum rs-enum-ref">Same values as '
-                             f'<code>{esc(seenEnums[f["type"]])}</code></div>')
+                             f'<code>{esc(seenEnums[f["type"]])}</code>; resets to <code>{resetText}</code></div>')
                 else:
                     seenEnums[f['type']] = f['name']
                     values = ''.join(
@@ -585,8 +587,10 @@ class RegSpecSite:
         if layout['width'] < words * BUS_BITS:
             top = words * BUS_BITS - 1
             span = f"[{top}]" if top == layout['width'] else f"[{top}:{layout['width']}]"
+            gap = top - layout['width'] + 1
+            size = f'<span class="rs-size">{gap}b</span>' if gap > 1 else ''
             rows.insert(0, ([f'<code>{wordsOf(top, layout["width"])}</code>'] if words > 1 else [])
-                        + [f'<code>{span}</code><span class="rs-size">{top - layout["width"] + 1}b</span>',
+                        + [f'<code>{span}</code>{size}',
                            '<span class="rs-reserved">reserved</span>', '', '', ''])
         headers = ([('Word', 'rs-words')] if words > 1 else []) + [
             ('Bits', 'rs-bits-col'), ('Field', 'rs-name'), ('Type', 'rs-type'),

@@ -5,6 +5,8 @@
   --rs-ink: #1d2733;
   --rs-ink-2: #4b5866;
   --rs-ink-3: #6b7785;
+  /* Muted text that keeps 4.5:1 on white, zebra, panel, row hover and the enum box. */
+  --rs-ink-muted: #626e7c;
   --rs-line: #dfe3e8;
   --rs-line-2: #c9d0d8;
   --rs-panel: #f6f7f9;
@@ -110,7 +112,7 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-table td.rs-name { white-space: nowrap; }
 /* About 7rem keeps a type name of up to 12 characters on one line; longer names break at their <wbr> points. */
 .rs-table td.rs-type { min-width: 7rem; overflow-wrap: break-word; }
-.rs-table .rs-size { margin-left: .45em; font-size: .72rem; color: var(--rs-ink-3); white-space: nowrap; }
+.rs-table .rs-size { margin-left: .45em; font-size: .72rem; color: var(--rs-ink-muted); white-space: nowrap; }
 .rs-page .doc code.rs-type-enum { color: var(--rs-enum); }
 .rs-table td.rs-desc { color: var(--rs-ink-2); min-width: 12rem; }
 .rs-reserved { color: var(--rs-ink-3); font-style: italic; }
@@ -139,7 +141,7 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
 .rs-acc-w1c, .rs-acc-w1s, .rs-acc-w1t, .rs-acc-w0c, .rs-acc-w0s, .rs-acc-w0t, .rs-acc-wc, .rs-acc-ws {
   background: #fbe7f1; color: #9b1c5a; border-color: #f1c0d8;
 }
-.rs-acc-rc, .rs-acc-rs, .rs-acc-wrc, .rs-acc-wrs { background: #fde8e8; color: #a61b1b; border-color: #f3c1c1; }
+.rs-acc-rc, .rs-acc-rs, .rs-acc-wrc, .rs-acc-wrs { background: #eaf1c8; color: #555a00; border-color: #d0dc9a; }
 .rs-acc-w1, .rs-acc-wo1 { background: #e8ebf0; color: #3b4656; border-color: #c9d0db; }
 .rs-mode { font-family: var(--rs-mono); font-size: .72rem; color: var(--rs-ink-2); }
 
@@ -183,14 +185,14 @@ code, kbd, pre, .doc code { font-family: var(--rs-mono); }
   margin: .4rem 0 .15rem; padding: .3rem .6rem .35rem; font-size: .78rem; color: var(--rs-ink-2);
   background: var(--rs-enum-soft); border-left: 3px solid var(--rs-enum-rule); border-radius: 3px;
 }
-.rs-enum-k { font-size: .7rem; color: var(--rs-ink-3); letter-spacing: .03em; margin-bottom: .15rem; }
+.rs-enum-k { font-size: .7rem; color: var(--rs-ink-muted); letter-spacing: .03em; margin-bottom: .15rem; }
 .rs-table .rs-enum table { border-collapse: collapse; width: auto; }
 .rs-table .rs-enum td { padding: .1rem .8rem .1rem 0; border: 0; background: none !important; vertical-align: baseline; }
-.rs-page .doc .rs-enum td.rs-enum-v code { color: var(--rs-ink-3); white-space: nowrap; }
+.rs-page .doc .rs-enum td.rs-enum-v code { color: var(--rs-ink-muted); white-space: nowrap; }
 .rs-page .doc code.rs-enum-name { color: var(--rs-enum); font-weight: 600; overflow-wrap: break-word; }
 .rs-tag {
   display: inline-block; margin-left: .3em; padding: 0 .35em; font-family: var(--rs-mono); font-size: .66rem;
-  line-height: 1.45; color: var(--rs-ink-3); background: var(--rs-panel); border: 1px solid var(--rs-line);
+  line-height: 1.45; color: var(--rs-ink-muted); background: var(--rs-panel); border: 1px solid var(--rs-line);
   border-radius: 3px; vertical-align: .08em;
 }
 
