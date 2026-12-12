@@ -1,0 +1,34 @@
+# One parameterized leaf assembled by two containers that live in different
+# hierarchical nodes (a/ and b/). The project's registrar for the leaf is one
+# (project, child) aggregate with one C++ module name, so it must be written
+# once, not once per assembler directory.
+
+yamlFormat: 2
+projectName: rtd
+
+projectFiles:
+    - ../../top/yaml/rtdTop.yaml
+
+topInstance: rtdTop_tb
+
+instanceGroups:
+    top:
+        varType: inst_top
+        enumPrefix: INST_TOP_
+
+addressObjects:
+    memories:
+        alignment: memsize
+        sizeRoundUpPowerOf2: true
+        sortDescending: true
+    registers:
+        alignment: 8
+        sortDescending: true
+
+dirs:
+    root: ../..
+
+fileGeneration:
+    layout: hierarchical
+    template: $a2c/templates/fileGen/fileGen.py
+    fileCopyrightStatement: ""

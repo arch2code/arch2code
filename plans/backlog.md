@@ -522,6 +522,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 - In `unittest/fixtures/variant-two-integrators`, `top/.gen/build.mk` names `ipLeaf/verif/xviMid_xviLeaf_v0_hdl_sv_wrapper.sv`, the `vMid` wrapper and `ipLeaf/registrar/xviMid_xviLeafVariantConfig.cppm`. `xviMid`'s own `make newmodule` scaffolds them under `mid/`. `make -C top/rundir all VL_DUT=1` exits 2 with "Cannot find file containing module".
 - Cause: `calcConfigModules` walks only the reachable instances. `xviTop` lists `xviMidProject.yaml` in `projectFiles:` without instantiating `xviMid`, so the `(xviMid, xviLeaf)` lookup misses and falls back to the child's directory, `parentKeys.get((declaringProject, childKey), childKey)` (`pysrc/processYaml.py:6805`).
 - Options: anchor over every instance whose container context the declaring project owns and delete the fallback (proposed), or keep today's behaviour. Open with it: should a composed manifest compile and verilate a declaring project's Config module and tops when nothing reachable uses them?
+- The same cause reaches a parameterized child reused through a project file. With `unittest/fixtures/registrar-reuse`'s `rtdLeaf` given `params: [RTD_ALGO]` and the two variants of `registrar-two-dirs`, the `use` model build stops with `fatal error: module 'rtd.rtdLeaf.config' not found` (`rtd/a/model/rtdContA.cppm`, `rtd/b/model/rtdContB.cppm`). Measured on main e0f6122e and on the #230 branch alike, 2026-12-09; the registrar module name is not involved.
 - Source: `plan-116-review-feedback.md:1622-1682` (measured 2026-09-14). Grade: ruling needed; the defect is confirmed.
 
 ### K77. Ruling needed: one stamp or two for child-variant wrappers
@@ -814,12 +815,6 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 - `_constants` derives a parameterizable constant's `maxValue` by evaluating its `eval` with every parameterizable referent at its own `maxValue` (`pysrc/processYaml.py:9097-9101`, `valueResolver.maxValue`). For `$A - $B` or `$A / $B` a variant with a smaller `B` gives a larger value than that.
 - Only the default value is checked against the derived bound (`:9126-9128`). A per-variant value above it is not, so anything sized from `maxValue` can be too small.
 - Source: found while writing `specs/spec-eval-expressions.md`. Grade: plausible; the derivation is confirmed by reading, no fixture exercises a shrinking expression.
-
-### K130. Two parents of one child in different directories get two registrars with one module name
-
-- `artifactPaths.artifactRows` emits a registrar row per `(assembler, child)` pair in `REGISTRARPAIRS`, anchored at the assembler's directory (`pysrc/artifactPaths.py:173-192`). The template names the module per owning project and child only, `<project>.<child>.registrar` (`templates/systemc/blockRegistrar.py:42`, `intf_gen_utils.cpp_child_registrar_module_name`).
-- Two assemblers of one child in different node directories of one project would therefore get two files with the same content declaring the same module. Not tested.
-- Source: found while writing `specs/spec-block-registration.md`. Grade: plausible.
 
 ### K131. The `-Wl,-u <anchor>` advice has no anchor to name
 

@@ -633,6 +633,14 @@ def cpp_child_registrar_module_name(projectName, childBlock):
     # inside the translation unit rather than multiplying physical modules.
     return f'{cpp_module_name(projectName)}.{cpp_module_name(childBlock)}.registrar'
 
+def cpp_node_registrar_module_name(projectName, node, childBlock):
+    # The (project, child) aggregate's module name when the project's assemblers
+    # of the child sit in more than one directory: one registrar per directory,
+    # `<project>.<node>.<child>.registrar`, where `<node>` is the directory's
+    # token path (projectCreate.registrarNode), so no two directories export
+    # one module.
+    return f'{cpp_module_name(projectName)}.{node}.{cpp_module_name(childBlock)}.registrar'
+
 # Template parameter of a Config emitted for a variant that sources parameters
 # from its container: the Config of the block the instance sits in.
 CONTAINER_CONFIG_PARAM = 'ContainerConfig'

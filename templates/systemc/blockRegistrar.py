@@ -38,10 +38,18 @@ def render_default(args, prj, data):
     registrarConfig = prj.getRegistrarConfigView(qualBlock, parentBlock)
     # The physical TU is one project-child aggregate, so its C++20 module name
     # has the same stable identity. Pair-qualified factory keys inside it keep
-    # parent-specific registrations distinct.
-    registrarModule = intf_gen_utils.cpp_child_registrar_module_name(
-        registrarConfig['ownerProject'],
-        registrarConfig['childModuleIdentity'])
+    # parent-specific registrations distinct. A copy sits beside each assembler
+    # directory; when the project has more than one such directory, each
+    # copy's name carries its directory.
+    if registrarConfig['registrarNodeQualified']:
+        registrarModule = intf_gen_utils.cpp_node_registrar_module_name(
+            registrarConfig['ownerProject'],
+            registrarConfig['registrarNode'],
+            registrarConfig['childModuleIdentity'])
+    else:
+        registrarModule = intf_gen_utils.cpp_child_registrar_module_name(
+            registrarConfig['ownerProject'],
+            registrarConfig['childModuleIdentity'])
 
     socketRegistrations = registrarConfig['socketRegistrations']
 

@@ -1,0 +1,15 @@
+# Second assembler of rtdLeaf, in node b/.
+
+include:
+    - ../../leaf/yaml/rtdLeaf.yaml
+
+blocks:
+    rtdContB:
+        desc: "Container in node b/"
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+        hasVl: false
+
+instances:
+    uLeafB: { container: rtdContB, instanceType: rtdLeaf, instGroup: top, variant: algoB }

@@ -116,7 +116,7 @@ Their `cond`/`condAnd` predicates test the child block's row.
 
 | fileMap key | File | Condition | Content |
 | :-- | :-- | :-- | :-- |
-| `blockRegistrar` | `<child>Registrar.cppm`, module `<owner>.<child B>.registrar`, where `<owner>` is the assembler's project and `<child B>` is `BLOCKMODULENAME[child]` (`examples/mixed/registrar/blockFRegistrar.cppm` exports `mixed.mixed_blockF.registrar`) | `hasOwnParams` and `hasMdl`; `requiresRegistrations` | Model and socket registrations |
+| `blockRegistrar` | `<child>Registrar.cppm`, module `<owner>.<child B>.registrar` (`<owner>.<node>.<child B>.registrar` when the owner's assemblers of the child span directories, below), where `<owner>` is the assembler's project and `<child B>` is `BLOCKMODULENAME[child]` (`examples/mixed/registrar/blockFRegistrar.cppm` exports `mixed.mixed_blockF.registrar`) | `hasOwnParams` and `hasMdl`; `requiresRegistrations` | Model and socket registrations |
 | `blockVlRegistrar` | `<child>VlRegistrar.cpp` | `hasVl` | `_verif` registrations of `<child>_hdl_sc_wrapper` |
 | `configModule` | `<stub>VariantConfig.cppm`, module `<declaringProject>.<child>.config` | `hasOwnParams`; `ownerQualified` | The declaring project's default and variant Config structs |
 | `vlSvWrapForeign` | Owner-qualified `<stub>_<label>_hdl_sv_wrapper.sv` | `hasOwnParams` and `hasVl`; `ownerQualified`, `variant` | SV top for a label this project declares of a block another project owns |
@@ -131,15 +131,24 @@ The Config module drops the project prefix from its module name when the block n
 already leads with the project (`examples/xprojParam/shared/registrar/xpGainRegistrar.cppm`
 imports `xpGain.config`).
 
-**One file per (owning project, child).** The owning project is the assembler's. The
-file aggregates every pair in that project that instantiates the child, so its module
-name has no parent in it. `blockRegistrar.py` and `vlRegistrar.py` read the aggregate
-through `getRegistrarConfigView`. `builder/pro/examples/inhTandem/registrar/xpInhLeafVlRegistrar.cpp`
-carries two parents, `xpInhCont` and `xpInhWrap`, in one file. This holds while the
-project's parents of that child share a directory: `artifactRows` emits one row per pair
-at that parent's directory, so two parents in different directories or nodes would
-produce two files exporting one module, and `gen_cpp_module_map.py::render_module_map`
-fails the build.
+**One aggregate per (owning project, child), one copy per assembler directory.** The
+owning project is the assembler's. The aggregate holds every pair in that project that
+instantiates the child, so its module name has no parent in it. `blockRegistrar.py` and
+`vlRegistrar.py` read the aggregate through `getRegistrarConfigView`.
+`builder/pro/examples/inhTandem/registrar/xpInhLeafVlRegistrar.cpp` carries two parents,
+`xpInhCont` and `xpInhWrap`, in one file. `artifactRows` emits one row per pair at that
+parent's directory, so each directory holding an assembler of the child gets a copy, and
+a build that reaches only some of the assemblers (another project reusing this one)
+finds the copy beside the one it reaches. When the project's assemblers of the child sit
+in more than one directory, each copy's module name carries its directory:
+`<owner>.<node>.<child B>.registrar` (`intf_gen_utils.cpp_node_registrar_module_name`),
+where `<node>` is the directory relative to the owning project's root, its path
+components joined by `.` (`processYaml.py::projectCreate.registrarNode`; `a/` gives
+`rtd.a.rtd_rtdLeaf.registrar` in `unittest/fixtures/registrar-two-dirs`). Otherwise the
+name stays `<owner>.<child B>.registrar`. `calcRegistrarPairs` decides this over every
+instance of the owning project, reachable in this build or not (`registrarNodeQualified`),
+so the name does not depend on the top being built. The copies hold the same
+registrations; `instanceFactory::registerBlock` keeps the first (`emplace`).
 
 **Placement.** `pysrc/artifactPaths.py::artifactRows` emits one row per pair and
 anchors it at the assembler block's directory in the assembler's layout:

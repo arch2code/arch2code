@@ -1,0 +1,21 @@
+# The parameterized leaf and the two variants the containers select.
+
+ipParameters:
+    constants:
+        RTD_ALGO: { value: 1, maxValue: 7, desc: "Algorithm select" }
+
+blocks:
+    rtdLeaf:
+        desc: "Parameterized leaf, assembled in node a/ and in node b/"
+        params: [RTD_ALGO]
+        hasMdl: true
+        hasTb: false
+        hasRtl: true
+        hasVl: true
+
+parameters:
+    rtdLeaf:
+        algoA:
+            RTD_ALGO: 2
+        algoB:
+            RTD_ALGO: 5
