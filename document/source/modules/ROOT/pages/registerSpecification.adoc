@@ -53,7 +53,12 @@ arch2code.py --db <project>.db -r --regspec \
 == What the site shows
 
 * The address map is the design tree from the top instance named by `topInstance` in the project file. A definitions-only project has no `topInstance`, so `--regspec` stops with an error.
-* Each register shows its bit fields as a diagram and a table, with the reset value of each field. A register wider than 32 bits gets one diagram row per 32-bit word, labeled with the word offset (`+0x0`, `+0x4`, and so on), and its field table gets a Word column.
+* Each register shows its bit fields as a diagram and a table. A register wider than 32 bits gets one diagram row per 32-bit word, labeled with the word offset (`+0x0`, `+0x4`, and so on).
+* The field table has the columns Bits, Field, Type, Reset and Description. A register wider than 32 bits adds a Word column before Bits. The Bits cell gives the bit range and, for a field wider than one bit, the width in muted text, for example `[3:2] 2b`. A reserved row shows its width the same way. Type names the field's type from the structure.
+* In the diagram, a field box shows the field name and, for a field wider than one bit, its width under the name. A field split across two words shows only its name in each of its boxes, since each box holds part of the field. The diagram shows no reset value. The Reset column gives it, and so does the tooltip of each box.
+* A field whose type has enumerated values shows its type name in violet. Its description holds a Values box that lists each value with its name and description, and tags the value equal to the field's reset with `reset`. A later field of the same type in the same table points back with "Same values as" and the first field's name instead of repeating the list.
+* `regType` accepts every name that `config/schema.yaml` lists: `rw`, `ro`, `ext`, `memory`, `wo`, `w1c`, `w1s`, `rc`, `w1p`, `w1t`, `w0c`, `w0s`, `w0t`, `wc`, `ws`, `rs`, `wrc`, `wrs`, `w1` and `wo1`. The site shows the name as written, as a badge on the register page, the register summary and the register index. The overview legend explains each type the design uses.
+* The generators build `rw`, `ro`, `ext` and `memory` natively and every other type as `ext`, so the owning block implements its behavior. `rc`, `rs`, `wrc` and `wrs` cannot clear or set on read, because `external_reg_if` has no read strobe and a read never reaches the owning block.
 * A parameterizable block gets one diagram and field table per distinct layout, labeled with the instances that have it and their parameter values. Memories show rows and row width per layout. Addresses and decode ranges are the worst case over all variants, as the firmware header gives them.
 * Each register and memory lists its absolute address in every instance, with the firmware header expression for it.
 
@@ -61,19 +66,27 @@ The `apbDecode` example builds its site as part of `make doc-build`. The generat
 
 == Example pages
 
-These pages come from the `apbDecode` and `ip_test` examples.
+These pages come from the `apbDecode` and `ip_test` examples, and from a copy of the `uvmRegs` example with one register per access type, which `unittest/test_register_access_types.py` builds.
 
 The overview page shows the design counts, the access legend and the address map:
 
 image::regspec-overview.png[Overview page of the apbDecode register specification]
 
-A 48-bit register gets two 32-bit diagram rows, with the word offset of each row and the reset value of each field:
+A 48-bit register gets two 32-bit diagram rows, with the word offset of each row. Field `fb` spans both words, so its boxes show only its name, while `fa` and `fc` show their width:
 
 image::regspec-wide-register.png[The rwUn0A register of apbDecode]
 
 A parameterizable block gets one diagram and field table per variant, labeled with the instances and parameter values that have it:
 
 image::regspec-variants.png[The ipCfg register of ip_test at two parameter variants]
+
+The `mode` field of `ipCfg` has enumerated values. Its type is violet, and the Values box tags `IP_MODE_OFF`, the value the field resets to:
+
+image::regspec-enum-field.png[The mode field of ip_test ipCfg with its enumerated values]
+
+The overview legend explains each access type the design uses, and the register summary of a block shows each register's badge. Both views come from the `uvmRegs` copy with every access type:
+
+image::regspec-access-types.png[Access type legend and register summary of a uvmRegs copy with every access type]
 
 The register index lists every register and memory in address order. The filter box keeps the rows that contain every word typed:
 
