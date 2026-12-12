@@ -10,6 +10,8 @@ module blockBRegs
         apb_if.dst apbReg,
         status_if.src rwUn0B,
         status_if.dst roB,
+        status_if.src rwAlign,
+        status_if.dst roRsvd,
         memory_if.src blockBTable,
         input clk,
         input rst_n
@@ -22,6 +24,8 @@ module blockBRegs
     localparam int unsigned REG_BLOCKB_BLOCKBTABLE_SIZE = 32'h00000150; // Decode range size
     localparam int unsigned REG_BLOCKB_RWUN0B = 32'h00000200; // A unaligned three bytes Read Write register
     localparam int unsigned REG_BLOCKB_ROB = 32'h00000208; // A Read Only register
+    localparam int unsigned REG_BLOCKB_RWALIGN = 32'h00000210; // A Read Write register whose fields align pads
+    localparam int unsigned REG_BLOCKB_RORSVD = 32'h00000218; // A Read Only register with a reserved field, driven from rwAlign
 
     un0BRegSt rwUn0B_reg;
     logic rwUn0B_reg_update_0;
@@ -30,6 +34,14 @@ module blockBRegs
 
     aSizeRegSt roB_reg;
     assign roB_reg = roB.data;
+
+    alignRegSt rwAlign_reg;
+    logic rwAlign_reg_update_0;
+    assign rwAlign.data = rwAlign_reg;
+    `DFFREN_DOM(clk, rst_n, rwAlign_reg[31:0], apbReg.pwdata[31:0], rwAlign_reg_update_0, 32'h00000000)
+
+    rsvdRegSt roRsvd_reg;
+    assign roRsvd_reg = roRsvd.data;
 
     // blockBTable
     bMemSt nxt_blockBTable_data, blockBTable_data;
@@ -64,6 +76,7 @@ module blockBRegs
     always_comb begin
         nxt_wr_ready = 1'b0;
         rwUn0B_reg_update_0 = 1'b0;
+        rwAlign_reg_update_0 = 1'b0;
         blockBTable_update_0 = 1'b0;
         blockBTable_update_1 = 1'b0;
         blockBTable_update_2 = 1'b0;
@@ -72,6 +85,9 @@ module blockBRegs
             case (apb_addr) inside
                 REG_BLOCKB_RWUN0B : begin
                     rwUn0B_reg_update_0 = 1'b1;
+                end
+                REG_BLOCKB_RWALIGN : begin
+                    rwAlign_reg_update_0 = 1'b1;
                 end
                 [REG_BLOCKB_BLOCKBTABLE:REG_BLOCKB_BLOCKBTABLE + REG_BLOCKB_BLOCKBTABLE_SIZE - 32'd4]: begin
                     case (4'(apb_addr - REG_BLOCKB_BLOCKBTABLE))
@@ -111,6 +127,14 @@ module blockBRegs
                 REG_BLOCKB_ROB : begin
                     nxt_rd_ready = 1'b1;
                     nxt_rd_data = apbDataSt'(roB_reg[28:0]);
+                end
+                REG_BLOCKB_RWALIGN : begin
+                    nxt_rd_ready = 1'b1;
+                    nxt_rd_data = apbDataSt'(rwAlign_reg[31:0]);
+                end
+                REG_BLOCKB_RORSVD : begin
+                    nxt_rd_ready = 1'b1;
+                    nxt_rd_data = apbDataSt'(roRsvd_reg[15:0]);
                 end
                 [REG_BLOCKB_BLOCKBTABLE:REG_BLOCKB_BLOCKBTABLE + REG_BLOCKB_BLOCKBTABLE_SIZE - 32'd4]: begin
                     case (4'(apb_addr - REG_BLOCKB_BLOCKBTABLE))
