@@ -36,6 +36,22 @@ def get_intf_type(ifType, block_data):
     type_mappings = block_data['interface_type_mappings']
     return type_mappings.get(ifType, ifType)
 
+def sv_intf_name(intf_type, interface_defs):
+    """The SystemVerilog interface name of an interface type: the definition's
+    svInterfaceName when it sets one (a2c_<type>_if for every type a2c ships),
+    else <type>_if.
+
+    Args:
+        intf_type: Canonical interface type (e.g. 'ahb')
+        interface_defs: A block's interface_defs (keyed by type) or the
+            project's (keyed by qualified key, each row with interface_type)
+    """
+    row = interface_defs.get(intf_type)
+    if row is None:
+        row = next((r for r in interface_defs.values()
+                    if isinstance(r, dict) and r.get('interface_type') == intf_type), None)
+    return (row or {}).get('svInterfaceName') or f"{intf_type}_if"
+
 def get_intf_data(data, prj_data):
     #ret = data.get('interfaceData', data.get('connection', {}).get('interfaceData', None))
     ret = data.get('interfaceData', None)
@@ -185,7 +201,7 @@ def sv_gen_modport_signal_blast(port_data, prj, block_data, swap_dir=False):
     intf_ports_decl = ''
 
     out['array_suffix'] = sv_array_suffix(port_data['arrayCount'])
-    out['intf_decl'] = f"{intf_type}_if #({parameters_decl}) {intf_name}{out['array_suffix']}({intf_ports_decl});"
+    out['intf_decl'] = f"{sv_intf_name(intf_type, prj.data['interface_defs'])} #({parameters_decl}) {intf_name}{out['array_suffix']}({intf_ports_decl});"
 
     out['intf_modp'] = intf_modp
 
@@ -277,7 +293,7 @@ def sv_gen_ports(data, prj, indent):
             connectionData = port_data.get('connection', {})
             intf_data = get_intf_data(connectionData, prj)
             intf_type = get_intf_type(intf_data['interfaceType'], data)
-            entries.append(f"{indent}{intf_type}_if.{port_data['direction']} {port_data['name']}{sv_array_suffix(port_data['arrayCount'])}")
+            entries.append(f"{indent}{sv_intf_name(intf_type, prj.data['interface_defs'])}.{port_data['direction']} {port_data['name']}{sv_array_suffix(port_data['arrayCount'])}")
     # A block with no clock has no clock/reset entry.
     if data['clocks']:
         entries.append(f"{indent}{sv_clock_reset_input(data)}")

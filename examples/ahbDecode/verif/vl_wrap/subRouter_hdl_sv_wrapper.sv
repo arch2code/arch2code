@@ -10,7 +10,7 @@ module subRouter_hdl_sv_wrapper
     // Generated Import package statement(s)
     import ahbDecode_package::*;
 (
-    // ahb_if.src
+    // a2c_ahb_if.src
     output bit [31:0] ahbReg_uLeafC_haddr,
     output bit ahbReg_uLeafC_hsel,
     output bit [1:0] ahbReg_uLeafC_htrans,
@@ -25,7 +25,7 @@ module subRouter_hdl_sv_wrapper
     input bit [31:0] ahbReg_uLeafC_hrdata,
     input bit ahbReg_uLeafC_hresp,
 
-    // ahb_if.dst
+    // a2c_ahb_if.dst
     input bit [31:0] ahbReg_haddr,
     input bit ahbReg_hsel,
     input bit [1:0] ahbReg_htrans,
@@ -43,8 +43,8 @@ module subRouter_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // ahb_if.src
-    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg_uLeafC();
+    // a2c_ahb_if.src
+    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg_uLeafC();
 
     assign `A2C_HDL_BOUNDARY_DLY ahbReg_uLeafC_haddr = ahbReg_uLeafC.haddr;
     assign `A2C_HDL_BOUNDARY_DLY ahbReg_uLeafC_hsel = ahbReg_uLeafC.hsel;
@@ -60,8 +60,8 @@ module subRouter_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY ahbReg_uLeafC.hrdata = ahbReg_uLeafC_hrdata;
     assign `A2C_HDL_BOUNDARY_DLY ahbReg_uLeafC.hresp = ahbReg_uLeafC_hresp;
 
-    // ahb_if.dst
-    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg();
+    // a2c_ahb_if.dst
+    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY ahbReg.haddr = ahbReg_haddr;
     assign `A2C_HDL_BOUNDARY_DLY ahbReg.hsel = ahbReg_hsel;
@@ -78,8 +78,8 @@ module subRouter_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY ahbReg_hresp = ahbReg.hresp;
 
     subRouter dut (
-        .ahbReg_uLeafC(ahbReg_uLeafC), // ahb_if.src
-        .ahbReg(ahbReg), // ahb_if.dst
+        .ahbReg_uLeafC(ahbReg_uLeafC), // a2c_ahb_if.src
+        .ahbReg(ahbReg), // a2c_ahb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

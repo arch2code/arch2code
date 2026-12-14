@@ -3,7 +3,7 @@
 
 `timescale 1ns/1ps
 
-// UVM agent for rdy_vld_if. The role (a2c_role_e) names the side of the
+// UVM agent for a2c_rdy_vld_if. The role (a2c_role_e) names the side of the
 // interface the agent plays. Pin timing follows a2c_clk_if: drive at
 // drive_edge(), sample at sample_edge().
 //
@@ -59,7 +59,7 @@ package rdy_vld_uvm_pkg;
         endfunction
     endclass : rdy_vld_item
 
-    class rdy_vld_config #(type data_t = logic) extends a2c_agent_config #(virtual rdy_vld_if #(.data_t(data_t)));
+    class rdy_vld_config #(type data_t = logic) extends a2c_agent_config #(virtual a2c_rdy_vld_if #(.data_t(data_t)));
         // The interface declares backpressure: false, so the consumer must
         // never hold rdy low while vld is high; the monitor reports it if it does.
         bit          no_backpressure = 0;
@@ -81,7 +81,7 @@ package rdy_vld_uvm_pkg;
     endclass : rdy_vld_config
 
     class rdy_vld_driver #(type data_t = logic)
-        extends a2c_lane_driver #(rdy_vld_item#(data_t), virtual rdy_vld_if #(.data_t(data_t)), rdy_vld_config#(data_t));
+        extends a2c_lane_driver #(rdy_vld_item#(data_t), virtual a2c_rdy_vld_if #(.data_t(data_t)), rdy_vld_config#(data_t));
         `uvm_component_param_utils(rdy_vld_driver#(data_t))
 
         function new(string name, uvm_component parent);
@@ -143,7 +143,7 @@ package rdy_vld_uvm_pkg;
     class rdy_vld_monitor #(type data_t = logic) extends a2c_monitor implements a2c_flow_counts;
         rdy_vld_config#(data_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual rdy_vld_if #(.data_t(data_t))      vif;
+        virtual a2c_rdy_vld_if #(.data_t(data_t))      vif;
         uvm_analysis_port #(rdy_vld_item#(data_t)) ap;
 
         // The counts a2c_rt_checker reads (a2c_flow_counts), from the reset release.
@@ -232,7 +232,7 @@ package rdy_vld_uvm_pkg;
         endfunction
     endclass : rdy_vld_monitor
 
-    class rdy_vld_agent #(type data_t = logic) extends a2c_lane_agent #(virtual rdy_vld_if #(.data_t(data_t)));
+    class rdy_vld_agent #(type data_t = logic) extends a2c_lane_agent #(virtual a2c_rdy_vld_if #(.data_t(data_t)));
         typedef rdy_vld_item#(data_t)   item_t;
         typedef rdy_vld_config#(data_t) config_t;
         typedef a2c_flow_coverage #(item_t) cov_t;

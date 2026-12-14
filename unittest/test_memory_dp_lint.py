@@ -2,7 +2,7 @@
 """Lint checks for common/systemVerilog/memory_dp.sv, memory_dp_ext.sv and
 memory_dp_2clk.sv.
 
-The memories take their widths from a parameterised memory_if and cannot be
+The memories take their widths from a parameterised a2c_memory_if and cannot be
 linted on their own, so each case writes a small top that instantiates one of
 them with real widths and lints it with the flags `make lint` uses
 (include/make/a2c-rtl.mk, common/systemVerilog/a2c.f). Every
@@ -36,8 +36,8 @@ TOP = """module memory_lint_top (
 );
     typedef logic [17:0] data_t;
     typedef logic [8:0] addr_t;
-    memory_if #(.data_t(data_t), .addr_t(addr_t)) portA();
-    memory_if #(.data_t(data_t), .addr_t(addr_t)) portB();
+    a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) portA();
+    a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) portB();
     assign portA.addr = addrA;
     assign portA.write_data = wdataA;
     assign portA.enable = enA;

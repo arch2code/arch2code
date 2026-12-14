@@ -7,10 +7,10 @@ module apbDecode
 // Generated Import package statement(s)
 import shared_types_package::*;
 (
-    apb_if.src apbReg_uBridge,
-    apb_if.src apbReg_uIp0,
-    apb_if.src apbReg_uIp1,
-    apb_if.dst cpu_main,
+    a2c_apb_if.src apbReg_uBridge,
+    a2c_apb_if.src apbReg_uIp0,
+    a2c_apb_if.src apbReg_uIp1,
+    a2c_apb_if.dst cpu_main,
     input clk, rst_n
 );
 

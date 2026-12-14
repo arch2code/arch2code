@@ -4,7 +4,7 @@
 module external_reg_xcheck (
     input logic     clk,
     input logic     rst_n,
-    external_reg_if intf
+    a2c_external_reg_if intf
 );
 `include "a2c_xcheck.svh"
 

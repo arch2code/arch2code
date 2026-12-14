@@ -10,7 +10,7 @@ module vltSrc_hdl_sv_wrapper
     // Generated Import package statement(s)
     import vlt_package::*;
 (
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out_push,
     output bit [31:0] out_data,
     input bit out_ack,
@@ -18,15 +18,15 @@ module vltSrc_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // push_ack_if.src
-    push_ack_if #(.data_t(vltSt)) out();
+    // a2c_push_ack_if.src
+    a2c_push_ack_if #(.data_t(vltSt)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_push = out.push;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.ack = out_ack;
 
     vltSrc dut (
-        .out(out), // push_ack_if.src
+        .out(out), // a2c_push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

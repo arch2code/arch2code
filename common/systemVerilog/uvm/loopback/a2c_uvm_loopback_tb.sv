@@ -1108,57 +1108,57 @@ module a2c_uvm_loopback_tb;
     a2c_clk_if clk9_if(.clk(clk9), .rst_n(rst_n));
     // clk with a reset a test can assert during the run.
     a2c_clk_if clk_rt_if(.clk(clk), .rst_n(rst_n && lb_rt_rst_n));
-    rdy_vld_if #(.data_t(lb_data_t)) rv();
-    axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis();
-    raw_if #(.data_t(lb_data_t)) raw();
-    status_if #(.data_t(lb_data_t)) st();
-    apb_if #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb();
+    a2c_rdy_vld_if #(.data_t(lb_data_t)) rv();
+    a2c_axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis();
+    a2c_raw_if #(.data_t(lb_data_t)) raw();
+    a2c_status_if #(.data_t(lb_data_t)) st();
+    a2c_apb_if #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb();
     // The model lanes of the paired-mode tests.
-    rdy_vld_if #(.data_t(lb_data_t)) rv_model();
-    axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_model();
-    raw_if #(.data_t(lb_data_t)) raw_model();
-    status_if #(.data_t(lb_data_t)) st_model();
-    apb_if #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_model();
-    push_ack_if #(.data_t(lb_data_t)) pa();
-    notify_ack_if na();
-    req_ack_if #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra();
-    pop_ack_if #(.rdata_t(lb_data_t)) po();
-    memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem();
-    memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem2();
-    external_reg_if #(.data_t(lb_data_t)) er();
-    push_ack_if #(.data_t(lb_data_t)) pa_model();
-    push_ack_if #(.data_t(lb_data_t)) pa2();
-    push_ack_if #(.data_t(lb_data_t)) pa2_model();
-    notify_ack_if na_model();
-    req_ack_if #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_model();
-    pop_ack_if #(.rdata_t(lb_data_t)) po_model();
-    memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_model();
-    memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem2_model();
+    a2c_rdy_vld_if #(.data_t(lb_data_t)) rv_model();
+    a2c_axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_model();
+    a2c_raw_if #(.data_t(lb_data_t)) raw_model();
+    a2c_status_if #(.data_t(lb_data_t)) st_model();
+    a2c_apb_if #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_model();
+    a2c_push_ack_if #(.data_t(lb_data_t)) pa();
+    a2c_notify_ack_if na();
+    a2c_req_ack_if #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra();
+    a2c_pop_ack_if #(.rdata_t(lb_data_t)) po();
+    a2c_memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem();
+    a2c_memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem2();
+    a2c_external_reg_if #(.data_t(lb_data_t)) er();
+    a2c_push_ack_if #(.data_t(lb_data_t)) pa_model();
+    a2c_push_ack_if #(.data_t(lb_data_t)) pa2();
+    a2c_push_ack_if #(.data_t(lb_data_t)) pa2_model();
+    a2c_notify_ack_if na_model();
+    a2c_req_ack_if #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_model();
+    a2c_pop_ack_if #(.rdata_t(lb_data_t)) po_model();
+    a2c_memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_model();
+    a2c_memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem2_model();
     // Paired-mode credit of mem and mem2, from the A2C_DST agent to the model lane's peer.
     a2c_credit_if mem_credit();
     a2c_credit_if mem2_credit();
-    external_reg_if #(.data_t(lb_data_t)) er_model();
-    axi_read_if #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
+    a2c_external_reg_if #(.data_t(lb_data_t)) er_model();
+    a2c_axi_read_if #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
                   .ruser_t(lb_axr_ruser_t), .id_t(lb_axr_id_t)) axr();
-    axi_write_if #(.addr_t(lb_axw_addr_t), .data_t(lb_axw_data_t), .strb_t(lb_axw_strb_t), .awuser_t(lb_axw_awuser_t),
+    a2c_axi_write_if #(.addr_t(lb_axw_addr_t), .data_t(lb_axw_data_t), .strb_t(lb_axw_strb_t), .awuser_t(lb_axw_awuser_t),
                    .wuser_t(lb_axw_wuser_t), .buser_t(lb_axw_buser_t), .id_t(lb_axw_id_t)) axw();
-    axi_read_if #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
+    a2c_axi_read_if #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
                   .ruser_t(lb_axr_ruser_t), .id_t(lb_axr_id_t)) axr_model();
-    axi_write_if #(.addr_t(lb_axw_addr_t), .data_t(lb_axw_data_t), .strb_t(lb_axw_strb_t), .awuser_t(lb_axw_awuser_t),
+    a2c_axi_write_if #(.addr_t(lb_axw_addr_t), .data_t(lb_axw_data_t), .strb_t(lb_axw_strb_t), .awuser_t(lb_axw_awuser_t),
                    .wuser_t(lb_axw_wuser_t), .buser_t(lb_axw_buser_t), .id_t(lb_axw_id_t)) axw_model();
-    ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb();
-    ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_model();
+    a2c_ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb();
+    a2c_ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_model();
 
     // The real-time checker tests' pin sets, each pair joined by an
     // lb_rt_pipe: rv_in to rv_out and axis_in to axis_out, with model twins.
-    rdy_vld_if #(.data_t(lb_data_t)) rv_in();
-    rdy_vld_if #(.data_t(lb_data_t)) rv_out();
-    rdy_vld_if #(.data_t(lb_data_t)) rv_in_model();
-    rdy_vld_if #(.data_t(lb_data_t)) rv_out_model();
-    axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_in();
-    axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_out();
-    axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_in_model();
-    axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_out_model();
+    a2c_rdy_vld_if #(.data_t(lb_data_t)) rv_in();
+    a2c_rdy_vld_if #(.data_t(lb_data_t)) rv_out();
+    a2c_rdy_vld_if #(.data_t(lb_data_t)) rv_in_model();
+    a2c_rdy_vld_if #(.data_t(lb_data_t)) rv_out_model();
+    a2c_axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_in();
+    a2c_axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_out();
+    a2c_axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_in_model();
+    a2c_axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_out_model();
     bit axis_out_clk;
     assign axis_out_clk = lb_rt_axis_clk2 ? clk2 : clk;
     bit rv_in_clk;

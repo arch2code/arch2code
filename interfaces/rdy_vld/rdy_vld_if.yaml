@@ -1,6 +1,7 @@
 
 interface_defs:
   rdy_vld : 
+    svInterfaceName: a2c_rdy_vld_if
     timing: elastic
     backpressure: { default: true, overridable: true }
     uvmAgent: true

@@ -12,17 +12,17 @@ module uvmReuseLeaf_w8_hdl_sv_wrapper
 #(
     localparam UVM_REUSE_OFF_W = 8
 )(
-    // rdy_vld_if.dst
+    // a2c_rdy_vld_if.dst
     input bit in_vld,
     input bit [16:0] in_data,
     output bit in_rdy,
 
-    // rdy_vld_if.src
+    // a2c_rdy_vld_if.src
     output bit out_vld,
     output bit [16:0] out_data,
     input bit out_rdy,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,

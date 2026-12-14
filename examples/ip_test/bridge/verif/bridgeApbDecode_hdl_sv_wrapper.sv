@@ -10,7 +10,7 @@ module bridgeApbDecode_hdl_sv_wrapper
     // Generated Import package statement(s)
     import shared_types_package::*;
 (
-    // apb_if.src
+    // a2c_apb_if.src
     output bit [31:0] apbReg_uBridgeIp0_paddr,
     output bit apbReg_uBridgeIp0_psel,
     output bit apbReg_uBridgeIp0_penable,
@@ -20,7 +20,7 @@ module bridgeApbDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uBridgeIp0_prdata,
     input bit apbReg_uBridgeIp0_pslverr,
 
-    // apb_if.src
+    // a2c_apb_if.src
     output bit [31:0] apbReg_uBridgeIp1_paddr,
     output bit apbReg_uBridgeIp1_psel,
     output bit apbReg_uBridgeIp1_penable,
@@ -30,7 +30,7 @@ module bridgeApbDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uBridgeIp1_prdata,
     input bit apbReg_uBridgeIp1_pslverr,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -43,8 +43,8 @@ module bridgeApbDecode_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // apb_if.src
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp0();
+    // a2c_apb_if.src
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp0();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp0_paddr = apbReg_uBridgeIp0.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp0_psel = apbReg_uBridgeIp0.psel;
@@ -55,8 +55,8 @@ module bridgeApbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp0.prdata = apbReg_uBridgeIp0_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp0.pslverr = apbReg_uBridgeIp0_pslverr;
 
-    // apb_if.src
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp1();
+    // a2c_apb_if.src
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp1();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp1_paddr = apbReg_uBridgeIp1.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp1_psel = apbReg_uBridgeIp1.psel;
@@ -67,8 +67,8 @@ module bridgeApbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp1.prdata = apbReg_uBridgeIp1_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridgeIp1.pslverr = apbReg_uBridgeIp1_pslverr;
 
-    // apb_if.dst
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -80,9 +80,9 @@ module bridgeApbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     bridgeApbDecode dut (
-        .apbReg_uBridgeIp0(apbReg_uBridgeIp0), // apb_if.src
-        .apbReg_uBridgeIp1(apbReg_uBridgeIp1), // apb_if.src
-        .apbReg(apbReg), // apb_if.dst
+        .apbReg_uBridgeIp0(apbReg_uBridgeIp0), // a2c_apb_if.src
+        .apbReg_uBridgeIp1(apbReg_uBridgeIp1), // a2c_apb_if.src
+        .apbReg(apbReg), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

@@ -161,10 +161,10 @@ module ahb_tb
     logic rst_n = 0;
     always #5 clk = ~clk;
 
-    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) bus();
-    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busA();
-    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busB();
-    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busD();
+    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) bus();
+    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busA();
+    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busB();
+    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) busD();
 
     ahbDecode uAHBDecode (.ahbReg(bus), .ahbReg_uLeafA(busA), .ahbReg_uLeafB(busB), .clk(clk), .rst_n(rst_n));
     leafA uLeafA (.regs(busA), .clk(clk), .rst_n(rst_n));

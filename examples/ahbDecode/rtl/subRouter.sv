@@ -7,8 +7,8 @@ module subRouter
 // Generated Import package statement(s)
 import ahbDecode_package::*;
 (
-    ahb_if.src ahbReg_uLeafC,
-    ahb_if.dst ahbReg,
+    a2c_ahb_if.src ahbReg_uLeafC,
+    a2c_ahb_if.dst ahbReg,
     input clk, rst_n
 );
 

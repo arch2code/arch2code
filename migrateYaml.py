@@ -84,6 +84,7 @@ from pysrc.migrateModuleEndlabel import (
     renderModuleEndlabelReport,
 )
 from pysrc.migrateStaleSvNames import reportStaleSvNames, renderStaleSvNameReport
+from pysrc.migrateIntfSvNames import renameIntfSvNames, renderIntfSvNameReport
 from pysrc.migrateBlockModulePort import (
     portBlockModules,
     portTbExternals,
@@ -679,6 +680,12 @@ def _sweep(args, failures):
                              reportStaleSvNames, prj)
     if svNameReport is not None:
         print(renderStaleSvNameReport(svNameReport))
+    # Rename user-code references to an interface's old SV name, <type>_if,
+    # to its svInterfaceName (a2c's own types: a2c_<type>_if).
+    intfReport = _runPhase(failures, "SV interface names", args.db,
+                           renameIntfSvNames, prj, write=args.write)
+    if intfReport is not None:
+        print(renderIntfSvNameReport(intfReport, args.write))
     _printPhaseFailures(failures)
     if failures:
         return RC_PHASE_FAILED
@@ -689,7 +696,8 @@ def _sweep(args, failures):
     return RC_CLEAN if (report.clean and paramReport.clean
                         and contextReport.clean
                         and endlabelReport.clean
-                        and svNameReport.clean) else RC_TODO
+                        and svNameReport.clean
+                        and intfReport.clean) else RC_TODO
 
 
 def main(argv=None):

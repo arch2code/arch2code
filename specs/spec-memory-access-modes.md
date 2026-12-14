@@ -189,8 +189,8 @@ module memory_dp #(
     parameter bit PORTA_READ_ONLY = 1'b0,   // 1: port A has no write path
     parameter bit PORTB_WRITE_ONLY = 1'b0)  // 1: port B has no read path, reads return zero
 (
-    memory_if.dst mem_portA,
-    memory_if.dst mem_portB,
+    a2c_memory_if.dst mem_portA,
+    a2c_memory_if.dst mem_portB,
     input clk
 );
 ```

@@ -9,7 +9,7 @@
 module ahb_xcheck (
     input logic clk,
     input logic rst_n,
-    ahb_if      intf
+    a2c_ahb_if  intf
 );
 `include "a2c_xcheck.svh"
 

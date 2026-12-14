@@ -60,7 +60,7 @@ def render(args, prj, data):
         for key, value in data["connectDouble"][channelType].items():
             intf_type = intf_gen_utils.get_intf_type(value['interfaceType'], data)
             intf_data = intf_gen_utils.get_intf_data(value, prj)
-            s = f"{indent}{intf_type}_if #("
+            s = f"{indent}{intf_gen_utils.sv_intf_name(intf_type, prj.data['interface_defs'])} #("
             params = list()
             if intf_data['structures']:
                 for item in intf_data['structures']:
@@ -82,7 +82,7 @@ def render(args, prj, data):
             ports = {port: mem_info['memory']+'_reg' if port == mem_info['regPort'] else next(blockNames)
                      for port in mem_info['portAccess']}
             for portName in ports.values():
-                out.append(f"{indent}memory_if #(.data_t({mem_info['structure']}), .addr_t({mem_info['addressStruct']})) {portName}();")
+                out.append(f"{indent}{intf_gen_utils.sv_intf_name('memory', prj.data['interface_defs'])} #(.data_t({mem_info['structure']}), .addr_t({mem_info['addressStruct']})) {portName}();")
             memory_ports[mem_key] = ports
         out.append("")
 

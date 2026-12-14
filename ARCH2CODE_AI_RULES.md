@@ -1233,7 +1233,7 @@ registers:
 4. **Memory Register Depth**: For `regType: memory`, `wordLines` is a literal integer or a constant
 5. **Worst-Case Sizing**: Parameterizable registers are allocated using the structure's worst-case `maxBitwidth`; generated `maxBytes` is internal metadata and should not be written by users. A parameterizable `rw` or `ro` register decodes every word of that allocation in every variant, in the RTL and the model. Words above the bound variant's width read 0 and drop writes
 6. **Description**: Required for documentation
-7. **Array Registers**: `count` makes an `rw`, `ro` or `ext` register an array, even at 1. It is an integer or a constant that is not parameterizable and resolves to at least 1. `make db` rejects a block parameter, and `count` on `regType: memory`. The array is one contiguous range of `count * stride` bytes, where the stride is the element's 4-byte-rounded decode size rounded up to the `addressObjects.registers` alignment. The opt-in `regAddresses` firmware header (`manage-address-space.md` section 4) defines `REG_<BLOCK>_<REG>` (element 0), `REG_<BLOCK>_<REG>_STRIDE` and `REG_<BLOCK>_<REG>_COUNT`, and firmware addresses element k at `BASE_ADDR_<INSTANCE> + REG_<BLOCK>_<REG> + k * REG_<BLOCK>_<REG>_STRIDE`. RTL ports are interface arrays (`status_if.src rwArr [REGARR_N]`), indexed only with constants or genvars. A whole-array port and a container's channels are `sc_vector`. A leaf that owns the array holds a `std::array` of `hwRegister`. See `design-architecture.md` (Register connections) and `manage-address-space.md`
+7. **Array Registers**: `count` makes an `rw`, `ro` or `ext` register an array, even at 1. It is an integer or a constant that is not parameterizable and resolves to at least 1. `make db` rejects a block parameter, and `count` on `regType: memory`. The array is one contiguous range of `count * stride` bytes, where the stride is the element's 4-byte-rounded decode size rounded up to the `addressObjects.registers` alignment. The opt-in `regAddresses` firmware header (`manage-address-space.md` section 4) defines `REG_<BLOCK>_<REG>` (element 0), `REG_<BLOCK>_<REG>_STRIDE` and `REG_<BLOCK>_<REG>_COUNT`, and firmware addresses element k at `BASE_ADDR_<INSTANCE> + REG_<BLOCK>_<REG> + k * REG_<BLOCK>_<REG>_STRIDE`. RTL ports are interface arrays (`a2c_status_if.src rwArr [REGARR_N]`), indexed only with constants or genvars. A whole-array port and a container's channels are `sc_vector`. A leaf that owns the array holds a `std::array` of `hwRegister`. See `design-architecture.md` (Register connections) and `manage-address-space.md`
 
 #### Automatic Block-Level Register Handler Generation
 
@@ -1922,7 +1922,7 @@ module blockA
 // Generated Import package statement(s)
 import apbDecode_package::*;
 (
-    apb_if.dst apbReg,
+    a2c_apb_if.dst apbReg,
     input clk, rst_n
 );
     // ... interface instances, memory interfaces, the register handler
@@ -3478,7 +3478,7 @@ All base interface definitions are in: `builder/base/interfaces/<interface_type>
 
 Each interface directory contains:
 - `<type>_if.yaml`: Interface definition
-- `<type>_if.sv`: SystemVerilog interface
+- `a2c_<type>_if.sv`: SystemVerilog interface `a2c_<type>_if` (the definition's `svInterfaceName`; file name = interface name for Verilator's `-y` search)
 - `<type>_channel.h`: SystemC channel
 - `<type>_bfm.h`: Bus functional model
 - `<type>_port_thunker.h` and `<type>_port_socket.h`: thunker and socket support, where the interface has them. `notify_ack` has no thunker. `external_reg`, `memory`, `raw`, `ahb` and `lmmi` have no socket

@@ -7,19 +7,19 @@ module twoClkTable
 // Generated Import package statement(s)
 import twoClk_package::*;
 (
-    apb_if.dst twoClkReg,
+    a2c_apb_if.dst twoClkReg,
     input clk, clkSlow, rst_n, rstSlow_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
 
     // Memory Interfaces
-    memory_if #(.data_t(twoClkTblSt), .addr_t(twoClkTblAddrSt)) tbl();
-    memory_if #(.data_t(twoClkTblSt), .addr_t(twoClkTblAddrSt)) tbl_reg();
-    memory_if #(.data_t(twoClkLutSt), .addr_t(twoClkLutAddrSt)) lut();
-    memory_if #(.data_t(twoClkLutSt), .addr_t(twoClkLutAddrSt)) lut_reg();
-    memory_if #(.data_t(twoClkStatsSt), .addr_t(twoClkLutAddrSt)) stats_reg();
-    memory_if #(.data_t(twoClkStatsSt), .addr_t(twoClkLutAddrSt)) stats();
+    a2c_memory_if #(.data_t(twoClkTblSt), .addr_t(twoClkTblAddrSt)) tbl();
+    a2c_memory_if #(.data_t(twoClkTblSt), .addr_t(twoClkTblAddrSt)) tbl_reg();
+    a2c_memory_if #(.data_t(twoClkLutSt), .addr_t(twoClkLutAddrSt)) lut();
+    a2c_memory_if #(.data_t(twoClkLutSt), .addr_t(twoClkLutAddrSt)) lut_reg();
+    a2c_memory_if #(.data_t(twoClkStatsSt), .addr_t(twoClkLutAddrSt)) stats_reg();
+    a2c_memory_if #(.data_t(twoClkStatsSt), .addr_t(twoClkLutAddrSt)) stats();
 
 // Instances
 twoClkTableRegs uTwoClkTableRegs (

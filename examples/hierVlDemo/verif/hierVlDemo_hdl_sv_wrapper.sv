@@ -10,7 +10,7 @@ module hierVlDemo_hdl_sv_wrapper
     // Generated Import package statement(s)
     import hierVlDemo_tb_package::*;
 (
-    // axi4_stream_if.dst
+    // a2c_axi4_stream_if.dst
     input bit axis4_t1_tvalid,
     output bit axis4_t1_tready,
     input bit [255:0] axis4_t1_tdata,
@@ -21,7 +21,7 @@ module hierVlDemo_hdl_sv_wrapper
     input bit [3:0] axis4_t1_tdest,
     input bit [15:0] axis4_t1_tuser,
 
-    // axi4_stream_if.src
+    // a2c_axi4_stream_if.src
     output bit axis4_t2_tvalid,
     input bit axis4_t2_tready,
     output bit [63:0] axis4_t2_tdata,
@@ -35,8 +35,8 @@ module hierVlDemo_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // axi4_stream_if.dst
-    axi4_stream_if #(.tdata_t(data_t1_t), .tid_t(tid_t1_t), .tdest_t(tdest_t1_t), .tuser_t(tuser_t1_t)) axis4_t1();
+    // a2c_axi4_stream_if.dst
+    a2c_axi4_stream_if #(.tdata_t(data_t1_t), .tid_t(tid_t1_t), .tdest_t(tdest_t1_t), .tuser_t(tuser_t1_t)) axis4_t1();
 
     assign `A2C_HDL_BOUNDARY_DLY axis4_t1.tvalid = axis4_t1_tvalid;
     assign `A2C_HDL_BOUNDARY_DLY axis4_t1_tready = axis4_t1.tready;
@@ -48,8 +48,8 @@ module hierVlDemo_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY axis4_t1.tdest = axis4_t1_tdest;
     assign `A2C_HDL_BOUNDARY_DLY axis4_t1.tuser = axis4_t1_tuser;
 
-    // axi4_stream_if.src
-    axi4_stream_if #(.tdata_t(data_t2_t), .tid_t(tid_t2_t), .tdest_t(tdest_t2_t), .tuser_t(tuser_t2_t)) axis4_t2();
+    // a2c_axi4_stream_if.src
+    a2c_axi4_stream_if #(.tdata_t(data_t2_t), .tid_t(tid_t2_t), .tdest_t(tdest_t2_t), .tuser_t(tuser_t2_t)) axis4_t2();
 
     assign `A2C_HDL_BOUNDARY_DLY axis4_t2_tvalid = axis4_t2.tvalid;
     assign `A2C_HDL_BOUNDARY_DLY axis4_t2.tready = axis4_t2_tready;
@@ -62,8 +62,8 @@ module hierVlDemo_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY axis4_t2_tuser = axis4_t2.tuser;
 
     hierVlDemo dut (
-        .axis4_t1(axis4_t1), // axi4_stream_if.dst
-        .axis4_t2(axis4_t2), // axi4_stream_if.src
+        .axis4_t1(axis4_t1), // a2c_axi4_stream_if.dst
+        .axis4_t2(axis4_t2), // a2c_axi4_stream_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

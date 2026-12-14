@@ -1,6 +1,7 @@
 
 interface_defs:
   memory : 
+    svInterfaceName: a2c_memory_if
     timing: fixed
     uvmAgent: true
     uvmModelCredit: true

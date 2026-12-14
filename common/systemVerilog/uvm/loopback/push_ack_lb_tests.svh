@@ -4,7 +4,7 @@
     typedef push_ack_agent #(.data_t(lb_data_t)) pa_agent_t;
     typedef pa_agent_t::item_t pa_item_t;
     typedef pa_agent_t::config_t pa_config_t;
-    typedef virtual push_ack_if #(.data_t(lb_data_t)) pa_vif_t;
+    typedef virtual a2c_push_ack_if #(.data_t(lb_data_t)) pa_vif_t;
 
     // Each item carries its sequence number in value, so a lost, repeated or
     // reordered transfer shows as a scoreboard mismatch.
@@ -52,7 +52,7 @@
             pa_config_t src_cfg;
             pa_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", vif)) `uvm_fatal("LB_CFG", "no virtual push_ack_if 'pa'")
+            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_push_ack_if 'pa'")
             src_cfg = pa_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -197,7 +197,7 @@
         virtual function void build_phase(uvm_phase phase);
             pa_config_t cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", vif)) `uvm_fatal("LB_CFG", "no virtual push_ack_if 'pa'")
+            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_push_ack_if 'pa'")
             cfg = pa_config_t::type_id::create("cfg");
             cfg.vif       = vif;
             cfg.clk_vif   = clk_vif;

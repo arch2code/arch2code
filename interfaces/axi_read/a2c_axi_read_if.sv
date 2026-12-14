@@ -3,7 +3,7 @@
 // `logic` placeholder, so an interface that binds no USER type carries a single
 // undriven bit per channel that nothing in the design ever references. id_t is
 // optional too, defaulting to the plain 4-bit AXI4 transaction id.
-interface axi_read_if #(
+interface a2c_axi_read_if #(
         parameter type addr_t = logic [31:0],
         parameter type data_t = logic [31:0],
         parameter type aruser_t = logic,
@@ -46,4 +46,4 @@ interface axi_read_if #(
         output rid, rdata, rresp, rlast, ruser, rvalid, input rready
     );
 
-endinterface : axi_read_if
+endinterface : a2c_axi_read_if

@@ -6,6 +6,7 @@ types:
 
 interface_defs:
   external_reg : 
+    svInterfaceName: a2c_external_reg_if
     timing: fixed
     uvmAgent: true
     parameters : 

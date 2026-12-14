@@ -5,7 +5,7 @@
     typedef notify_ack_agent na_agent_t;
     typedef na_agent_t::item_t na_item_t;
     typedef na_agent_t::config_t na_config_t;
-    typedef virtual notify_ack_if na_vif_t;
+    typedef virtual a2c_notify_ack_if na_vif_t;
 
     class na_seq extends uvm_sequence #(na_item_t);
         int unsigned              n;
@@ -49,7 +49,7 @@
             na_config_t src_cfg;
             na_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(na_vif_t)::get(this, "", "na", vif)) `uvm_fatal("LB_CFG", "no virtual notify_ack_if 'na'")
+            if (!uvm_config_db#(na_vif_t)::get(this, "", "na", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_notify_ack_if 'na'")
             src_cfg = na_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -194,7 +194,7 @@
         virtual function void build_phase(uvm_phase phase);
             na_config_t cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(na_vif_t)::get(this, "", "na", vif)) `uvm_fatal("LB_CFG", "no virtual notify_ack_if 'na'")
+            if (!uvm_config_db#(na_vif_t)::get(this, "", "na", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_notify_ack_if 'na'")
             cfg = na_config_t::type_id::create("cfg");
             cfg.vif       = vif;
             cfg.clk_vif   = clk_vif;

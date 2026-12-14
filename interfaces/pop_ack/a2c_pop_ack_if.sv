@@ -9,7 +9,7 @@
  *
  */
 
-interface pop_ack_if #(
+interface a2c_pop_ack_if #(
         parameter type rdata_t = logic
     );
 
@@ -23,4 +23,4 @@ interface pop_ack_if #(
     // Destination
     modport dst (input pop, output ack, rdata);
 
-endinterface : pop_ack_if
+endinterface : a2c_pop_ack_if

@@ -102,15 +102,15 @@ clean::
 
 # The handler and router carry interface ports, which Verilator cannot take on a
 # top module, so a harness instantiates each at its defaults and with overrides.
-# The status_if payload widths make a handler whose storage ignores WIDTH fail
+# The a2c_status_if payload widths make a handler whose storage ignores WIDTH fail
 # elaboration.
 HARNESS = """module harness;
 import arch_package::*;
 logic clk = 1'b0;
 logic rst_n = 1'b0;
-apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) upDef(), downDef(), upOvr(), downOvr();
-status_if #(.data_t(logic [11:0])) cfgDef();
-status_if #(.data_t(logic [19:0])) cfgOvr();
+a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) upDef(), downDef(), upOvr(), downOvr();
+a2c_status_if #(.data_t(logic [11:0])) cfgDef();
+a2c_status_if #(.data_t(logic [19:0])) cfgOvr();
 decode uDecodeDef (.cpu_main(upDef), .apbReg_uLeaf(downDef), .clk(clk), .rst_n(rst_n));
 decode #(.WIDTH(20), .OFFSET(-7)) uDecodeOvr (.cpu_main(upOvr), .apbReg_uLeaf(downOvr), .clk(clk), .rst_n(rst_n));
 leaf_regs uRegsDef (.apbReg(downDef), .cfg(cfgDef), .clk(clk), .rst_n(rst_n));

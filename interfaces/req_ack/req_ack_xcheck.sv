@@ -4,7 +4,7 @@
 module req_ack_xcheck (
     input logic clk,
     input logic rst_n,
-    req_ack_if  intf
+    a2c_req_ack_if  intf
 );
 `include "a2c_xcheck.svh"
 

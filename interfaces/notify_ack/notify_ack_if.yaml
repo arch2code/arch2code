@@ -1,6 +1,7 @@
 
 interface_defs:
   notify_ack : 
+    svInterfaceName: a2c_notify_ack_if
     timing: elastic
     backpressure: { default: true, overridable: false }
     uvmAgent: true

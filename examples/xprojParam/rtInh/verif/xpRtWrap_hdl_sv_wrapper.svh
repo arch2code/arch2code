@@ -13,7 +13,7 @@ module xpRtWrap_hdl_sv_wrapper
 #(
     parameter RT_WIDTH
 ) (
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -31,8 +31,8 @@ module xpRtWrap_hdl_sv_wrapper
         cfgDataT value; //xpRtLeaf configuration value
     } cfgSt;
 
-    // apb_if.dst
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -44,7 +44,7 @@ module xpRtWrap_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     xpRtWrap #(.RT_WIDTH(RT_WIDTH)) dut (
-        .apbReg(apbReg), // apb_if.dst
+        .apbReg(apbReg), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

@@ -2,7 +2,7 @@ module memory_sp #(
     parameter DEPTH  = 2 ,
     parameter type data_t = logic [1:0])
 (
-    memory_if.dst mem_port,
+    a2c_memory_if.dst mem_port,
     input clk
 );
 

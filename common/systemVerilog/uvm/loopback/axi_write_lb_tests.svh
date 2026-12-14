@@ -20,7 +20,7 @@
     typedef axw_agent_t::config_t axw_config_t;
     typedef axi_write_base_seq #(lb_axw_addr_t, lb_axw_data_t, lb_axw_strb_t, lb_axw_awuser_t, lb_axw_wuser_t,
                                  lb_axw_buser_t, lb_axw_id_t) axw_base_seq_t;
-    typedef virtual axi_write_if #(.addr_t(lb_axw_addr_t), .data_t(lb_axw_data_t), .strb_t(lb_axw_strb_t),
+    typedef virtual a2c_axi_write_if #(.addr_t(lb_axw_addr_t), .data_t(lb_axw_data_t), .strb_t(lb_axw_strb_t),
                                    .awuser_t(lb_axw_awuser_t), .wuser_t(lb_axw_wuser_t), .buser_t(lb_axw_buser_t),
                                    .id_t(lb_axw_id_t)) axw_vif_t;
 
@@ -209,7 +209,7 @@
 
         virtual function void build_phase(uvm_phase phase);
             super.build_phase(phase);
-            if (!uvm_config_db#(axw_vif_t)::get(this, "", "axw", vif)) `uvm_fatal("LB_CFG", "no virtual axi_write_if 'axw'")
+            if (!uvm_config_db#(axw_vif_t)::get(this, "", "axw", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi_write_if 'axw'")
             master_cfg = axw_config_t::type_id::create("master_cfg");
             master_cfg.vif       = vif;
             master_cfg.clk_vif   = clk_vif;
@@ -573,7 +573,7 @@
 
         virtual function void build_phase(uvm_phase phase);
             super.build_phase(phase);
-            if (!uvm_config_db#(axw_vif_t)::get(this, "", "axw", vif)) `uvm_fatal("LB_CFG", "no virtual axi_write_if 'axw'")
+            if (!uvm_config_db#(axw_vif_t)::get(this, "", "axw", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi_write_if 'axw'")
         endfunction
 
         // Set the AW, W and B pins for the next clock.

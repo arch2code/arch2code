@@ -5,7 +5,7 @@
 module apb_xcheck (
     input logic clk,
     input logic rst_n,
-    apb_if      intf
+    a2c_apb_if      intf
 );
 `include "a2c_xcheck.svh"
 

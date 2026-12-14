@@ -3,7 +3,7 @@
 module raw_xcheck (
     input logic clk,
     input logic rst_n,
-    raw_if      intf
+    a2c_raw_if      intf
 );
 `include "a2c_xcheck.svh"
 

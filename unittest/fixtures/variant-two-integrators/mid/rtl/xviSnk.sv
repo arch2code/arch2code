@@ -10,7 +10,7 @@ import xviLeaf_package::*;
     parameter XVI_WIDTH
 )
 (
-    push_ack_if.dst in,
+    a2c_push_ack_if.dst in,
     input clk, rst_n
 );
 

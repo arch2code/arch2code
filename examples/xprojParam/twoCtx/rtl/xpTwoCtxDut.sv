@@ -12,8 +12,8 @@ import xpDpLeaf_package::*;
     parameter int unsigned TC_GAIN = 32'h0000_0002
 )
 (
-    push_ack_if.dst in,
-    push_ack_if.src valOut,
+    a2c_push_ack_if.dst in,
+    a2c_push_ack_if.src valOut,
     input clk, rst_n
 );
 

@@ -18,12 +18,12 @@ module ip_hdl_sv_wrapper
     localparam IP_MEM_DEPTH_X2 = IP_MEM_DEPTH * 2,
     localparam IP_MEM_DEPTH_X4 = IP_MEM_DEPTH_X2 * 2
 ) (
-    // push_ack_if.dst
+    // a2c_push_ack_if.dst
     input bit ipDataIf_push,
     input bit [(IP_DATA_WIDTH + 1)-1:0] ipDataIf_data,
     output bit ipDataIf_ack,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] regs_paddr,
     input bit regs_psel,
     input bit regs_penable,
@@ -66,15 +66,15 @@ module ip_hdl_sv_wrapper
         ipDataSt [2-1:0] payloads; //Parameterizable nested sub-struct array
     } ipParamNestedSt;
 
-    // push_ack_if.dst
-    push_ack_if #(.data_t(ipDataSt)) ipDataIf();
+    // a2c_push_ack_if.dst
+    a2c_push_ack_if #(.data_t(ipDataSt)) ipDataIf();
 
     assign `A2C_HDL_BOUNDARY_DLY ipDataIf.push = ipDataIf_push;
     assign `A2C_HDL_BOUNDARY_DLY ipDataIf.data = ipDataIf_data;
     assign `A2C_HDL_BOUNDARY_DLY ipDataIf_ack = ipDataIf.ack;
 
-    // apb_if.dst
-    apb_if #(.addr_t(ipRegAddrSt), .data_t(ipRegDataSt)) regs();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(ipRegAddrSt), .data_t(ipRegDataSt)) regs();
 
     assign `A2C_HDL_BOUNDARY_DLY regs.paddr = regs_paddr;
     assign `A2C_HDL_BOUNDARY_DLY regs.psel = regs_psel;
@@ -86,8 +86,8 @@ module ip_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY regs_pslverr = regs.pslverr;
 
     ip #(.IP_DATA_WIDTH(IP_DATA_WIDTH), .IP_MEM_DEPTH(IP_MEM_DEPTH), .IP_NONCONST_DEPTH(IP_NONCONST_DEPTH)) dut (
-        .ipDataIf(ipDataIf), // push_ack_if.dst
-        .regs(regs), // apb_if.dst
+        .ipDataIf(ipDataIf), // a2c_push_ack_if.dst
+        .regs(regs), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

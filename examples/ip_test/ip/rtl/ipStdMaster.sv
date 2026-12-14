@@ -7,7 +7,7 @@ module ipStdMaster
 // Generated Import package statement(s)
 import ip_package::*;
 (
-    apb_if.src apbOut,
+    a2c_apb_if.src apbOut,
     input clk, rst_n
 );
 

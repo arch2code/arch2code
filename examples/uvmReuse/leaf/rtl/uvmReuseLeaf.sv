@@ -10,9 +10,9 @@ import uvmReuseLeaf_package::*;
     parameter int unsigned UVM_REUSE_OFF_W = 32'h0000_0004
 )
 (
-    rdy_vld_if.dst in,
-    rdy_vld_if.src out,
-    apb_if.dst apbReg,
+    a2c_rdy_vld_if.dst in,
+    a2c_rdy_vld_if.src out,
+    a2c_apb_if.dst apbReg,
     input clk, rst_n
 );
 
@@ -23,7 +23,7 @@ import uvmReuseLeaf_package::*;
     } uvmReuseOffSt;
 
     // Interface Instances, needed for between instanced modules inside this module
-    status_if #(.data_t(uvmReuseOffSt)) offset();
+    a2c_status_if #(.data_t(uvmReuseOffSt)) offset();
 
 // Instances
 uvmReuseLeaf_regs #(.UVM_REUSE_OFF_W(UVM_REUSE_OFF_W)) u_uvmReuseLeaf_regs (

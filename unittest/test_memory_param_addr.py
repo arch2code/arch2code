@@ -3,7 +3,7 @@
 instantiating module.
 
 unittest/fixtures/memory_param_addr_tb.sv puts memory_sp, memory_sp_ext,
-memory_dp, memory_dp_2clk and memory_dp_ext on a memory_if whose address type is
+memory_dp, memory_dp_2clk and memory_dp_ext on a a2c_memory_if whose address type is
 a packed struct sized by a parameter the parent overrides, as a parameterized
 block's generated RTL declares it. Questa 2026.3 stopped loading such a design
 when a model took $bits of the port member directly in a typedef (vsim-12078);
@@ -27,7 +27,7 @@ base_dir = os.path.dirname(test_dir)
 SV_DIR = os.path.join(base_dir, 'common', 'systemVerilog')
 MODELS = [os.path.join(SV_DIR, f'{m}.sv') for m in
           ('memory_sp', 'memory_sp_ext', 'memory_dp', 'memory_dp_2clk', 'memory_dp_ext')]
-MEMORY_IF = os.path.join(base_dir, 'interfaces', 'memory', 'memory_if.sv')
+MEMORY_IF = os.path.join(base_dir, 'interfaces', 'memory', 'a2c_memory_if.sv')
 TB_SV = os.path.join(test_dir, 'fixtures', 'memory_param_addr_tb.sv')
 TOP = 'memory_param_addr_tb'
 

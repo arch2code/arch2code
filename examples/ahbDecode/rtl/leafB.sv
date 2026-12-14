@@ -7,12 +7,12 @@ module leafB
 // Generated Import package statement(s)
 import ahbDecode_package::*;
 (
-    ahb_if.dst ahbReg,
+    a2c_ahb_if.dst ahbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    status_if #(.data_t(cfgRegSt)) cfgB();
+    a2c_status_if #(.data_t(cfgRegSt)) cfgB();
 
 // Instances
 leafBRegs uleafBRegs (

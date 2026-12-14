@@ -3,7 +3,7 @@
 
 `timescale 1ns/1ps
 
-// UVM agent for axi_write_if: an AXI4 write master driver for the A2C_SRC
+// UVM agent for a2c_axi_write_if: an AXI4 write master driver for the A2C_SRC
 // role, a slave driver for the A2C_DST role, and a monitor. AMBA 5 calls the
 // two sides Manager and Subordinate. One item is one burst with its data
 // beats. The type parameters and the defaults of the optional ones are the
@@ -221,7 +221,7 @@ package axi_write_uvm_pkg;
     class axi_write_config #(type addr_t = logic [31:0], type data_t = logic [31:0], type strb_t = logic [3:0],
                              type awuser_t = logic, type wuser_t = logic, type buser_t = logic,
                              type id_t = logic [3:0])
-        extends a2c_agent_config #(virtual axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t),
+        extends a2c_agent_config #(virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t),
                                                           .awuser_t(awuser_t), .wuser_t(wuser_t), .buser_t(buser_t),
                                                           .id_t(id_t)));
         // Bytes one burst may move, 0 for no limit. The env sets it to the
@@ -359,7 +359,7 @@ package axi_write_uvm_pkg;
                                     type strb_t = logic [3:0], type awuser_t = logic, type wuser_t = logic,
                                     type buser_t = logic, type id_t = logic [3:0])
         extends a2c_lane_driver #(axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t),
-                                  virtual axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+                                  virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                                         .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t)),
                                   axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t));
         typedef axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t) item_t;
@@ -893,7 +893,7 @@ package axi_write_uvm_pkg;
                                    type strb_t = logic [3:0], type awuser_t = logic, type wuser_t = logic,
                                    type buser_t = logic, type id_t = logic [3:0])
         extends a2c_lane_driver #(axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t),
-                                  virtual axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+                                  virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                                         .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t)),
                                   axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t),
                                   axi_write_pick #(axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t)));
@@ -1252,7 +1252,7 @@ package axi_write_uvm_pkg;
 
         axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t) cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+        virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t))  vif;
         // One item per burst, at its B, with its AW fields, beats and B.
         uvm_analysis_port #(item_t)                                                 ap;
@@ -1553,7 +1553,7 @@ package axi_write_uvm_pkg;
     class axi_write_agent #(type addr_t = logic [31:0], type data_t = logic [31:0], type strb_t = logic [3:0],
                             type awuser_t = logic, type wuser_t = logic, type buser_t = logic,
                             type id_t = logic [3:0])
-        extends a2c_lane_agent #(virtual axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+        extends a2c_lane_agent #(virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                                         .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t)));
         typedef axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t)         item_t;
         typedef axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t)       config_t;

@@ -1,4 +1,4 @@
-interface memory_if #(
+interface a2c_memory_if #(
         parameter type data_t = logic,
         parameter type addr_t = logic
     );
@@ -15,4 +15,4 @@ interface memory_if #(
     // Destination
     modport dst ( input write_data, addr, enable, wr_en, output read_data);
 
-endinterface : memory_if
+endinterface : a2c_memory_if

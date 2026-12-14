@@ -12,17 +12,17 @@ module uvmReuseLeaf_hdl_sv_wrapper
 #(
     parameter UVM_REUSE_OFF_W
 ) (
-    // rdy_vld_if.dst
+    // a2c_rdy_vld_if.dst
     input bit in_vld,
     input bit [16:0] in_data,
     output bit in_rdy,
 
-    // rdy_vld_if.src
+    // a2c_rdy_vld_if.src
     output bit out_vld,
     output bit [16:0] out_data,
     input bit out_rdy,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -40,22 +40,22 @@ module uvmReuseLeaf_hdl_sv_wrapper
         uvmReuseOffT offset; //Added to each word
     } uvmReuseOffSt;
 
-    // rdy_vld_if.dst
-    rdy_vld_if #(.data_t(uvmReuseBeatSt)) in();
+    // a2c_rdy_vld_if.dst
+    a2c_rdy_vld_if #(.data_t(uvmReuseBeatSt)) in();
 
     assign `A2C_HDL_BOUNDARY_DLY in.vld = in_vld;
     assign `A2C_HDL_BOUNDARY_DLY in.data = in_data;
     assign `A2C_HDL_BOUNDARY_DLY in_rdy = in.rdy;
 
-    // rdy_vld_if.src
-    rdy_vld_if #(.data_t(uvmReuseBeatSt)) out();
+    // a2c_rdy_vld_if.src
+    a2c_rdy_vld_if #(.data_t(uvmReuseBeatSt)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_vld = out.vld;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.rdy = out_rdy;
 
-    // apb_if.dst
-    apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -67,9 +67,9 @@ module uvmReuseLeaf_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     uvmReuseLeaf #(.UVM_REUSE_OFF_W(UVM_REUSE_OFF_W)) dut (
-        .in(in), // rdy_vld_if.dst
-        .out(out), // rdy_vld_if.src
-        .apbReg(apbReg), // apb_if.dst
+        .in(in), // a2c_rdy_vld_if.dst
+        .out(out), // a2c_rdy_vld_if.src
+        .apbReg(apbReg), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

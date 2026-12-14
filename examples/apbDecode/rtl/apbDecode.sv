@@ -5,9 +5,9 @@ module apbDecode
 // Generated Import package statement(s)
 import apbDecode_package::*;
 (
-    apb_if.src apbReg_uBlockA,
-    apb_if.src apbReg_uBlockB,
-    apb_if.dst apbReg,
+    a2c_apb_if.src apbReg_uBlockA,
+    a2c_apb_if.src apbReg_uBlockB,
+    a2c_apb_if.dst apbReg,
     input clk, rst_n
 );
 

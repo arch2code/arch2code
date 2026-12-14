@@ -48,7 +48,7 @@ def pin_decl(pin):
 def group_comment(pin):
     match pin['kind']:
         case 'port':
-            return f"// {pin['interfaceType']}_if.{pin['role']} on the DUT"
+            return f"// {pin['svInterface']}.{pin['role']} on the DUT"
         case 'credit':
             return f"// Paired-mode credit of {pin['port']}, between its agent and the model's BFM"
         case 'completion':
@@ -60,7 +60,7 @@ def intf_decl(port, variant, name):
     params = ', '.join(f".{p['param']}({p['type']['pkg']}::{p['type']['name']})"
                        for p in port['paramTypes'][variant])
     params = f" #({params})" if params else ''
-    return f"{port['interfaceType']}_if{params} {name}();"
+    return f"{port['svInterface']}{params} {name}();"
 
 
 def pin_assigns(portPins, suffix):

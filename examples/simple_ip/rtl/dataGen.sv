@@ -7,7 +7,7 @@ module dataGen
 // Generated Import package statement(s)
 import simple_ip_package::*;
 (
-    push_ack_if.src out,
+    a2c_push_ack_if.src out,
     input clk, rst_n
 );
 

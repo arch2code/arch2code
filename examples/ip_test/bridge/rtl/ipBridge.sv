@@ -9,15 +9,15 @@ import ip_package::*;
 import shared_types_package::*;
 import ipBridge_package::*;
 (
-    push_ack_if.dst data8In,
-    push_ack_if.dst data70In,
-    apb_if.dst apbReg,
+    a2c_push_ack_if.dst data8In,
+    a2c_push_ack_if.dst data70In,
+    a2c_apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp0();
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp1();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp0();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridgeIp1();
 
 // Instances
 bridgeApbDecode uBridgeAPBDecode (

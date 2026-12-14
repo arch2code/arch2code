@@ -297,8 +297,8 @@ An array register reaches its users in one of three forms. The child ports come 
 | Form | YAML | Child port | Container binds |
 | :--- | :--- | :--- | :--- |
 | Local | No row. The owner uses the array itself, as `blockA` does in `examples/apbDecode`. | none | |
-| Whole | A row without `index`. | An array port, `status_if.dst rwArr [REGARR_N]`. | `.rwArr (rwArr)` |
-| Element | A row with `index: k`. | A scalar port, `status_if.dst rwArr`. | `.rwArr (rwArr[2])` |
+| Whole | A row without `index`. | An array port, `a2c_status_if.dst rwArr [REGARR_N]`. | `.rwArr (rwArr)` |
+| Element | A row with `index: k`. | A scalar port, `a2c_status_if.dst rwArr`. | `.rwArr (rwArr[2])` |
 
 In every form the child port takes the register's name. In `examples/mixed` both `blockF` instances take the whole `rwArr`, `uBlockD` takes element 2 of it, and `uBlockD` takes the whole `ext` array `extArr`:
 

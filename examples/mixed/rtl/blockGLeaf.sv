@@ -7,7 +7,7 @@ module blockGLeaf
 // Generated Import package statement(s)
 import mixed_package::*;
 (
-    status_if.dst rwG,
+    a2c_status_if.dst rwG,
     input clk, rst_n
 );
 

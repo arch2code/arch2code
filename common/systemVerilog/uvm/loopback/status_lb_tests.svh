@@ -4,7 +4,7 @@
     typedef status_agent #(.data_t(lb_data_t)) st_agent_t;
     typedef st_agent_t::item_t st_item_t;
     typedef st_agent_t::config_t st_config_t;
-    typedef virtual status_if #(.data_t(lb_data_t)) st_vif_t;
+    typedef virtual a2c_status_if #(.data_t(lb_data_t)) st_vif_t;
 
     // A status src agent holds data at its config value and a passive dst
     // agent reports each change. The test changes the value every few clocks
@@ -25,7 +25,7 @@
             st_config_t dst_cfg;
             st_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(st_vif_t)::get(this, "", "st", vif)) `uvm_fatal("LB_CFG", "no virtual status_if 'st'")
+            if (!uvm_config_db#(st_vif_t)::get(this, "", "st", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_status_if 'st'")
             src_cfg = st_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -138,8 +138,8 @@
         virtual function void build_phase(uvm_phase phase);
             a2c_role_e peer_role = (role == A2C_SRC) ? A2C_DST : A2C_SRC;
             super.build_phase(phase);
-            if (!uvm_config_db#(st_vif_t)::get(this, "", "st", vif)) `uvm_fatal("LB_CFG", "no virtual status_if 'st'")
-            if (!uvm_config_db#(st_vif_t)::get(this, "", "st_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual status_if 'st_model'")
+            if (!uvm_config_db#(st_vif_t)::get(this, "", "st", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_status_if 'st'")
+            if (!uvm_config_db#(st_vif_t)::get(this, "", "st_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_status_if 'st_model'")
             changes = n_items / 8;
             agent_cfg = lane_cfg("agent_cfg", vif, role, "st");
             agent_cfg.model_vif = model_vif;

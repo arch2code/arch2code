@@ -7,12 +7,12 @@ module subSys
 // Generated Import package statement(s)
 import ahbDecode_package::*;
 (
-    ahb_if.dst ahbReg,
+    a2c_ahb_if.dst ahbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg_uLeafC();
+    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg_uLeafC();
 
 // Instances
 subRouter uSubRouter (

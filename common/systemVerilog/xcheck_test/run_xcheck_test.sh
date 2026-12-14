@@ -33,7 +33,7 @@ SRCS=""
 if [ $# -eq 0 ]; then
     TYPES="rdy_vld apb axi4_stream raw status push_ack notify_ack req_ack pop_ack memory external_reg axi_read axi_write ahb"
     for t in $TYPES; do
-        SRCS="$SRCS $BASE/interfaces/$t/${t}_if.sv $BASE/interfaces/$t/${t}_xcheck.sv"
+        SRCS="$SRCS $BASE/interfaces/$t/a2c_${t}_if.sv $BASE/interfaces/$t/${t}_xcheck.sv"
     done
     TB=$HERE/xcheck_tb.sv
 else

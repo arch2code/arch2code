@@ -12,7 +12,7 @@
  * for push.
  */
 
-interface push_ack_if #(
+interface a2c_push_ack_if #(
         parameter type data_t = logic
     );
 
@@ -26,4 +26,4 @@ interface push_ack_if #(
     // Destination
     modport dst (input push, data, output ack);
 
-endinterface : push_ack_if
+endinterface : a2c_push_ack_if

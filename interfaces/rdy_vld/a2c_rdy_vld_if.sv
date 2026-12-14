@@ -11,7 +11,7 @@
  * it holds vld and data until the transfer completes. rdy may wait for vld.
  */
 
-interface rdy_vld_if #(
+interface a2c_rdy_vld_if #(
         parameter type data_t = logic
     );
     logic  vld;
@@ -24,4 +24,4 @@ interface rdy_vld_if #(
     // Destination
     modport dst  (input vld, data, output rdy);
 
-endinterface : rdy_vld_if
+endinterface : a2c_rdy_vld_if

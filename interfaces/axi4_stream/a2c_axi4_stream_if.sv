@@ -5,7 +5,7 @@
 // The TUSER sideband parameter is optional. It defaults to a plain one-bit
 // `logic` placeholder, so a stream that binds no TUSER type carries a single
 // undriven bit that nothing in the design ever references.
-interface axi4_stream_if #(
+interface a2c_axi4_stream_if #(
         parameter type tdata_t = logic [31:0],
         parameter type tid_t = logic [7:0],
         parameter type tdest_t = logic [7:0],
@@ -36,4 +36,4 @@ interface axi4_stream_if #(
         output tready
     );
 
-endinterface : axi4_stream_if
+endinterface : a2c_axi4_stream_if

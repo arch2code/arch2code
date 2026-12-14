@@ -11,7 +11,7 @@ import xpRtInh_package::*;
     parameter int unsigned RT_WIDTH = 32'h0000_0008
 )
 (
-    apb_if.dst apbReg,
+    a2c_apb_if.dst apbReg,
     input clk, rst_n
 );
 
@@ -22,7 +22,7 @@ import xpRtInh_package::*;
     } cfgSt;
 
     // Interface Instances, needed for between instanced modules inside this module
-    status_if #(.data_t(cfgSt)) cfg();
+    a2c_status_if #(.data_t(cfgSt)) cfg();
 
 // Instances
 xpRtLeafRegs #(.RT_WIDTH(RT_WIDTH)) uXpRtLeafRegs (

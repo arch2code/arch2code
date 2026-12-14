@@ -223,7 +223,7 @@ def check_count_spelling_order(fixture):
     differ = [rel for rel in outputs[0] if outputs[0][rel] != outputs[1][rel]]
     if differ:
         raise AssertionError(f"child files depend on registerConnections order: {differ}")
-    port = [line for line in emitted_text(outputs[0], 'child.sv').splitlines() if 'status_if' in line]
+    port = [line for line in emitted_text(outputs[0], 'child.sv').splitlines() if 'a2c_status_if' in line]
     if not port or any('N2' in line or '[2]' not in line for line in port):
         raise AssertionError(f"child RTL port does not take the resolved count 2: {port}")
 

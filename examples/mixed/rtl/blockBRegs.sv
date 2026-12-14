@@ -9,16 +9,16 @@ module blockBRegs
         parameter bit APB_READY_1WS = 0
     )
     (
-        apb_if.dst apbReg,
-        status_if.src rwD,
-        status_if.dst roBsize,
-        memory_if.src blockBTableExt,
-        memory_if.src blockBTable37Bit,
-        status_if.src rwArr [REGARR_N],
-        external_reg_if.src extArr [REGARR_N],
-        external_reg_if.src extFArr [EXTFARR_N],
-        status_if.dst roFArr [EXTFARR_N],
-        memory_if.src blockBTable1,
+        a2c_apb_if.dst apbReg,
+        a2c_status_if.src rwD,
+        a2c_status_if.dst roBsize,
+        a2c_memory_if.src blockBTableExt,
+        a2c_memory_if.src blockBTable37Bit,
+        a2c_status_if.src rwArr [REGARR_N],
+        a2c_external_reg_if.src extArr [REGARR_N],
+        a2c_external_reg_if.src extFArr [EXTFARR_N],
+        a2c_status_if.dst roFArr [EXTFARR_N],
+        a2c_memory_if.src blockBTable1,
         input clk,
         input rst_n
     );

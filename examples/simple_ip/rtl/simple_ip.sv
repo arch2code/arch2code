@@ -9,13 +9,13 @@ import ip_package::*;
 import simple_ip_package::*;
 import shared_types_package::*;
 (
-    apb_if.dst cpu_main,
+    a2c_apb_if.dst cpu_main,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    push_ack_if #(.data_t(simpleData8St)) out();
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp();
+    a2c_push_ack_if #(.data_t(simpleData8St)) out();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp();
 
 // Instances
 apbDecode uAPBDecode (

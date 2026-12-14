@@ -1565,7 +1565,7 @@ package a2c_uvm_pkg;
     // read-only memory in map while outputs are pending is midstream too,
     // because the RTL and the model may update the value at different
     // times. A read opens no window, because nothing in the design sees a
-    // read: external_reg_if has no read strobe, and the SystemC
+    // read: a2c_external_reg_if has no read strobe, and the SystemC
     // external_reg channel gives the block no read event. A register
     // interface that gains a read strobe, or a clear-on-read access policy,
     // must make judge_read() open a window for that read.

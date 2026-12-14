@@ -6,14 +6,14 @@ module blockB
 import hierIncludeB_package::*;
 import hierInclude_package::*;
 (
-    rdy_vld_if.dst eh2b,
-    req_ack_if.src b2C,
+    a2c_rdy_vld_if.dst eh2b,
+    a2c_req_ack_if.src b2C,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    rdy_vld_if #(.data_t(bSt)) bx2y();
-    rdy_vld_if #(.data_t(bSt)) bx2z();
+    a2c_rdy_vld_if #(.data_t(bSt)) bx2y();
+    a2c_rdy_vld_if #(.data_t(bSt)) bx2z();
 
 // Instances
 blockBX uBlockBX (

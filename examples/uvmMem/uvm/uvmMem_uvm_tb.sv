@@ -16,24 +16,24 @@ module uvmMem_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // rdy_vld_if.dst on the DUT
+    // a2c_rdy_vld_if.dst on the DUT
     output bit cmd_vld,
     output bit [$bits(uvmMem_package::uvmMemCmdSt)-1:0] cmd_data,
     input  bit cmd_rdy,
 
-    // rdy_vld_if.src on the DUT
+    // a2c_rdy_vld_if.src on the DUT
     input  bit out_vld,
     input  bit [$bits(uvmMem_package::uvmMemWordSt)-1:0] out_data,
     output bit out_rdy,
 
-    // memory_if.src on the DUT
+    // a2c_memory_if.src on the DUT
     input  bit [$bits(uvmMem_package::uvmMemWordSt)-1:0] wr_write_data,
     output bit [$bits(uvmMem_package::uvmMemWordSt)-1:0] wr_read_data,
     input  bit [$bits(uvmMem_package::uvmMemAddrSt)-1:0] wr_addr,
     input  bit wr_enable,
     input  bit wr_wr_en,
 
-    // memory_if.src on the DUT
+    // a2c_memory_if.src on the DUT
     input  bit [$bits(uvmMem_package::uvmMemWordSt)-1:0] rd_write_data,
     output bit [$bits(uvmMem_package::uvmMemWordSt)-1:0] rd_read_data,
     input  bit [$bits(uvmMem_package::uvmMemAddrSt)-1:0] rd_addr,
@@ -59,17 +59,17 @@ module uvmMem_uvm_tb
     output bit uvm_reset_req
 );
 
-    rdy_vld_if #(.data_t(uvmMem_package::uvmMemCmdSt)) cmd();
-    rdy_vld_if #(.data_t(uvmMem_package::uvmMemWordSt)) out();
-    memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) wr();
-    memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) rd();
+    a2c_rdy_vld_if #(.data_t(uvmMem_package::uvmMemCmdSt)) cmd();
+    a2c_rdy_vld_if #(.data_t(uvmMem_package::uvmMemWordSt)) out();
+    a2c_memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) wr();
+    a2c_memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) rd();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    rdy_vld_if #(.data_t(uvmMem_package::uvmMemCmdSt)) cmd_model();
-    rdy_vld_if #(.data_t(uvmMem_package::uvmMemWordSt)) out_model();
-    memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) wr_model();
-    memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) rd_model();
+    a2c_rdy_vld_if #(.data_t(uvmMem_package::uvmMemCmdSt)) cmd_model();
+    a2c_rdy_vld_if #(.data_t(uvmMem_package::uvmMemWordSt)) out_model();
+    a2c_memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) wr_model();
+    a2c_memory_if #(.addr_t(uvmMem_package::uvmMemAddrSt), .data_t(uvmMem_package::uvmMemWordSt)) rd_model();
     a2c_credit_if wr_credit();
     a2c_credit_if rd_credit();
 

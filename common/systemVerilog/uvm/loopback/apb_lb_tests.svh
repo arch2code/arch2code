@@ -5,7 +5,7 @@
     typedef apb_agent #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_agent_t;
     typedef apb_agent_t::item_t apb_item_t;
     typedef apb_agent_t::config_t apb_config_t;
-    typedef virtual apb_if #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_vif_t;
+    typedef virtual a2c_apb_if #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_vif_t;
 
     // Random word-aligned reads and writes below 'h200. After each transfer
     // the sequence checks it against the slave's memory: a write must have
@@ -102,7 +102,7 @@
             apb_config_t master_cfg;
             apb_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb'")
             master_cfg = apb_config_t::type_id::create("master_cfg");
             master_cfg.vif       = vif;
             master_cfg.clk_vif   = clk_vif;
@@ -219,7 +219,7 @@
         virtual function void build_phase(uvm_phase phase);
             apb_config_t cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb'")
             cfg = apb_config_t::type_id::create("cfg");
             cfg.vif       = vif;
             cfg.clk_vif   = clk_vif;
@@ -350,8 +350,8 @@
         virtual function void build_phase(uvm_phase phase);
             apb_config_t agent_cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb'")
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb_model'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb_model'")
             agent_cfg = lb_apb_cfg("agent_cfg", vif, clk_vif, A2C_SRC, "apb");
             agent_cfg.model_vif = model_vif;
             peer_cfg       = lb_apb_cfg("peer_cfg", vif, clk_vif, A2C_DST, "apb");
@@ -543,8 +543,8 @@
 
         virtual function void build_phase(uvm_phase phase);
             super.build_phase(phase);
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb'")
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb_model'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb_model'")
             agent_cfg = lb_apb_cfg("agent_cfg", vif, clk_vif, A2C_DST, "apb");
             agent_cfg.model_vif = model_vif;
             agent_cfg.mem       = apb_mem_t::type_id::create("slave_mem");

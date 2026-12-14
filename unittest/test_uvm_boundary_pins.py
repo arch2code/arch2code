@@ -320,7 +320,7 @@ def check_variant_packages(work, design):
             expected += [f'typedef rdy_vld_agent #(.data_t({payload})) {port}_agent_t;',
                          f'typedef {port}_agent_t::item_t {port}_item_t;',
                          f'typedef {port}_agent_t::config_t {port}_config_t;',
-                         f'typedef virtual rdy_vld_if #(.data_t({payload})) {port}_vif_t;']
+                         f'typedef virtual a2c_rdy_vld_if #(.data_t({payload})) {port}_vif_t;']
         # The env: one agent per port on its own clock domain's handle, and a
         # transaction counter on every output. Neither block has registers, so
         # neither gets a register model.
@@ -438,11 +438,11 @@ def check_testbenches(work, design):
         ties = [f'assign {pin} = ' + ("'0" if vector else "1'b0") + ';'
                 for pin, direction, _, vector, *_ in portPins if direction == 'input']
         domains = clock_domains(design, block)
-        intfs = [f'rdy_vld_if #(.data_t({payloadPkg[payload]}::{payload})) {port}();'
+        intfs = [f'a2c_rdy_vld_if #(.data_t({payloadPkg[payload]}::{payload})) {port}();'
                  for port, _, payload in UVM_PORTS[block]]
         intfs += [f"a2c_clk_if {clock}_if(.clk({clock}), .rst_n({reset or NO_RESET}));"
                   for clock, reset in domains]
-        modelIntfs = [f'rdy_vld_if #(.data_t({payloadPkg[payload]}::{payload})) {port}_model();'
+        modelIntfs = [f'a2c_rdy_vld_if #(.data_t({payloadPkg[payload]}::{payload})) {port}_model();'
                       for port, _, payload in UVM_PORTS[block]]
         sets = [f'uvm_config_db#({pkg}::{port}_vif_t)::set(null, "uvm_test_top.*", "{port}", {port});'
                 for port, *_ in UVM_PORTS[block]]
@@ -497,7 +497,7 @@ def check_testbenches(work, design):
             for name, want in expected.items():
                 got = {'assigns': [line for line in sections[name] if line.startswith('assign ')],
                        'binds': [line for line in sections[name] if line.startswith('.')],
-                       'intfs': [line for line in sections[name] if line.startswith(('rdy_vld_if', 'a2c_clk_if'))],
+                       'intfs': [line for line in sections[name] if line.startswith(('a2c_rdy_vld_if', 'a2c_clk_if'))],
                        'sets': [line for line in sections[name] if line.startswith('uvm_config_db#')]}
                 for what in want:
                     problems += match(f'{tb}.sv', f'{name} {what}', got[what], want[what])

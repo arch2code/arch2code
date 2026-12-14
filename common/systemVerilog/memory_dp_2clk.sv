@@ -9,8 +9,8 @@ module memory_dp_2clk #(
     // 1: port B writes only; reads return zero.
     parameter bit PORTB_WRITE_ONLY = 1'b0)
 (
-    memory_if.dst mem_portA,
-    memory_if.dst mem_portB,
+    a2c_memory_if.dst mem_portA,
+    a2c_memory_if.dst mem_portB,
     input clkA,
     input clkB
 );

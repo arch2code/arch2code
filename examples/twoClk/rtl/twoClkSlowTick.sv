@@ -7,7 +7,7 @@ module twoClkSlowTick
 // Generated Import package statement(s)
 import twoClkIp_package::*;
 (
-    push_ack_if.src out,
+    a2c_push_ack_if.src out,
     input clkTick, rstTick_n
 );
 

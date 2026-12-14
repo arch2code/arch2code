@@ -28,7 +28,7 @@ Round-robin arbiter, used inside the others.
 *   Longest wait. A requester that holds `req` is granted after at most `NUM_ARB-1` grants to others. In the first-cycle case all of them can go to one requester. In cycles, the wait is that many grants times the longest any holder takes to pulse `next`.
 
 ### 2. `memArb`
-Several readers and writers share one `memory_if` port.
+Several readers and writers share one `a2c_memory_if` port.
 *   Parameters: `dataSt`, `addrSt`, `NUM_ARB_RD`, `NUM_ARB_WR`, `WRITE_PRIORITY` (default 1).
 *   Each requester holds `rdReq[i]` and `rdAddr[i]`, or `wrReq[i]`, `wrAddr[i]` and `wrData[i]`, until its ack.
 *   `rdAck` and `wrAck` are combinational, one-hot, and high in the cycle the memory is accessed.
@@ -59,10 +59,10 @@ memArb #(
 );
 ```
 
-`tagTable` is the block-side `memory_if` of a memory the block declares in YAML (`rtl-interfaces.md`).
+`tagTable` is the block-side `a2c_memory_if` of a memory the block declares in YAML (`rtl-interfaces.md`).
 
 ### 3. `vldAckArb`
-Several sources share one valid/ack destination, such as a `push_ack_if`.
+Several sources share one valid/ack destination, such as a `a2c_push_ack_if`.
 *   Parameters: `dataSt`, `NUM_ARB`.
 *   Each source holds `arbVld[i]` and `arbData[i]` until `arbAck[i]`.
 *   `vld` is high while any source is valid, and `data` is the granted source's data. `arbAck[i]` is high in the cycle the destination's `ack` meets `vld` for source `i`.
@@ -107,14 +107,14 @@ lockLocation #(
 ### Combinational grants and boundary readies
 `rrArb` `gnt`, `vldAckArb` `arbAck`, and `memArb` `rdAck` and `wrAck` are combinational. Each follows the requests in the same clock. Inside a block that is fine. Driving a boundary ready or ack straight from one of them breaks the boundary rule in `rtl-interfaces.md`, section 5. A request on one port could then lower the ready of another port after its beat was taken.
 
-On `rdy_vld_if` and `axi4_stream_if` ports, register the grant instead. Hold it in a flop, so a port's ready changes only at a clock edge, and keep it with one port at all times:
+On `a2c_rdy_vld_if` and `a2c_axi4_stream_if` ports, register the grant instead. Hold it in a flop, so a port's ready changes only at a clock edge, and keep it with one port at all times:
 *   Drive each port's ready from the grant flop.
 *   At each edge, hand the grant to the next waiting port. If no other port is waiting, leave it where it is.
 
-On `rdy_vld_if` and `axi4_stream_if` ports, the holder's ready is already high, so a holder that streams alone loses no clock. Ports that all wait take turns at one beat per clock. With two ports, a port that does not hold the grant waits one clock for it. Two ports need only one flop:
+On `a2c_rdy_vld_if` and `a2c_axi4_stream_if` ports, the holder's ready is already high, so a holder that streams alone loses no clock. Ports that all wait take turns at one beat per clock. With two ports, a port that does not hold the grant waits one clock for it. Two ports need only one flop:
 
 ```systemverilog
-// inA and inB are rdy_vld_if.dst ports of cmdSt. beatVld and beatData go to
+// inA and inB are a2c_rdy_vld_if.dst ports of cmdSt. beatVld and beatData go to
 // logic that accepts every cycle.
 logic beatVld;
 cmdSt beatData;
@@ -137,7 +137,7 @@ For more ports, hold the grant as a one-hot flop. Compute the next holder with `
 On `_ack` ports, the registered `ack` flops of `rtl-interfaces.md`, section 4, are the grant. At most one port's `ack` is high at a time. The arbiter picks which `ack` rises next, and the block takes the data of the port whose `ack` is high. A port holds the grant from the edge its `ack` rises to the edge that takes its request. The ports share one transfer every 2 clocks. With both ports waiting they alternate, and a request is taken within 4 clocks. A `pop_ack` or `req_ack` port must also have its `rdata` ready in the `ack` cycle. If it cannot, raise its `ack` one clock later. Two ports:
 
 ```systemverilog
-// inA and inB are push_ack_if.dst ports of cmdSt. beatVld and beatData go to
+// inA and inB are a2c_push_ack_if.dst ports of cmdSt. beatVld and beatData go to
 // logic that accepts every cycle.
 logic beatVld;
 cmdSt beatData;

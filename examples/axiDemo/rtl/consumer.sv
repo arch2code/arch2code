@@ -5,16 +5,16 @@ module consumer
 // Generated Import package statement(s)
 import axiDemo_package::*;
 (
-    axi_read_if.dst axiRd0,
-    axi_read_if.dst axiRd1,
-    axi_read_if.dst axiRd2,
-    axi_read_if.dst axiRd3,
-    axi_write_if.dst axiWr0,
-    axi_write_if.dst axiWr1,
-    axi_write_if.dst axiWr2,
-    axi_write_if.dst axiWr3,
-    axi4_stream_if.dst axiStr0,
-    axi4_stream_if.dst axiStr1,
+    a2c_axi_read_if.dst axiRd0,
+    a2c_axi_read_if.dst axiRd1,
+    a2c_axi_read_if.dst axiRd2,
+    a2c_axi_read_if.dst axiRd3,
+    a2c_axi_write_if.dst axiWr0,
+    a2c_axi_write_if.dst axiWr1,
+    a2c_axi_write_if.dst axiWr2,
+    a2c_axi_write_if.dst axiWr3,
+    a2c_axi4_stream_if.dst axiStr0,
+    a2c_axi4_stream_if.dst axiStr1,
     input clk, rst_n
 );
 

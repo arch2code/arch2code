@@ -5,7 +5,7 @@ module blockC
 // Generated Import package statement(s)
 import mixedBlockC_package::*;
 (
-    rdy_vld_if.dst see,
+    a2c_rdy_vld_if.dst see,
     input clk, rst_n
 );
 

@@ -10,9 +10,9 @@ import uvmRegs_package::*;
     parameter int unsigned UVM_REGS_SCALE_W = 32'h0000_0004
 )
 (
-    rdy_vld_if.src out,
-    rdy_vld_if.dst in,
-    apb_if.dst apbReg,
+    a2c_rdy_vld_if.src out,
+    a2c_rdy_vld_if.dst in,
+    a2c_apb_if.dst apbReg,
     input clk, rst_n
 );
 
@@ -23,7 +23,7 @@ import uvmRegs_package::*;
     } uvmRegsScaleSt;
 
     // Interface Instances, needed for between instanced modules inside this module
-    status_if #(.data_t(uvmRegsScaleSt)) offset();
+    a2c_status_if #(.data_t(uvmRegsScaleSt)) offset();
 
 // Instances
 uvmRegsScale_regs #(.UVM_REGS_SCALE_W(UVM_REGS_SCALE_W)) u_uvmRegsScale_regs (

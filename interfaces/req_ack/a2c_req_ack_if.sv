@@ -11,7 +11,7 @@
  *
  */
 
-interface req_ack_if #(
+interface a2c_req_ack_if #(
         parameter type data_t = logic,
         parameter type rdata_t = logic
     );
@@ -27,4 +27,4 @@ interface req_ack_if #(
     // Destination
     modport dst  (input req, data, output ack, rdata);
 
-endinterface : req_ack_if
+endinterface : a2c_req_ack_if

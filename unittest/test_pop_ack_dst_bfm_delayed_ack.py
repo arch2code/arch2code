@@ -2,7 +2,7 @@
 """The pop_ack dst BFM takes every one-cycle ack, and drops pop after the ack
 cycle while a delayed ack() runs, so the HDL pops each entry once.
 
-pop_ack_if.sv's waveform holds ack for one cycle and drops pop after it. Two
+a2c_pop_ack_if.sv's waveform holds ack for one cycle and drops pop after it. Two
 things in the BFM broke that:
 - It was an SC_CTHREAD that waits with wait(clk.posedge_event()). SystemC 2.3.4
   runs wait(event) in an SC_CTHREAD as wait(event) followed by wait() on the
@@ -17,7 +17,7 @@ things in the BFM broke that:
   push_ack_dst_bfm and notify_ack_dst_bfm drop push / notify.
 
 The probe drives the BFM's hdl_if signals from a SystemC thread standing in for
-the RTL, which follows only the pop_ack_if.sv waveform, on a 2.5 ns clock. It
+the RTL, which follows only the a2c_pop_ack_if.sv waveform, on a 2.5 ns clock. It
 holds a queue 0x10, 0x11, ...; it starts a pop on an edge where it is idle and
 pop is high, raises ack with the head entry on the next edge ('fast') or the
 third ('slow'), holds it for one cycle, and is idle again from the edge that

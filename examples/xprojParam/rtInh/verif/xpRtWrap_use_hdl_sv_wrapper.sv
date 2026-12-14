@@ -13,7 +13,7 @@ module xpRtWrap_use_hdl_sv_wrapper
 #(
     localparam RT_WIDTH = 32
 )(
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,

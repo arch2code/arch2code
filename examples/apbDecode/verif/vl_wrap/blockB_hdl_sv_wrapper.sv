@@ -10,7 +10,7 @@ module blockB_hdl_sv_wrapper
     // Generated Import package statement(s)
     import apbDecode_package::*;
 (
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -23,8 +23,8 @@ module blockB_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // apb_if.dst
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -36,7 +36,7 @@ module blockB_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     blockB dut (
-        .apbReg(apbReg), // apb_if.dst
+        .apbReg(apbReg), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

@@ -16,14 +16,14 @@ Instantiate the modules after `// GENERATED_CODE_END`. `.*` binds `clk` and `rst
 
 ### 1. FIFO (`rdyVldFifo`)
 *   Parameters: `dataSt`, `DEPTH` (default 16).
-*   Ports: `write` (`rdy_vld_if.dst`), `read` (`rdy_vld_if.src`), `clk`, `rst_n`.
+*   Ports: `write` (`a2c_rdy_vld_if.dst`), `read` (`a2c_rdy_vld_if.src`), `clk`, `rst_n`.
 *   `write.rdy` is low only when the FIFO is full. `read.vld` is high whenever it holds an entry, and `read.data` shows the oldest entry in the same cycle.
 *   A write and a read can complete in the same cycle. A write to a full FIFO waits even if a read completes that cycle.
 *   Entries are flops, not a RAM, so size `DEPTH` with that cost in mind.
 *   It has one clock. Neither base nor Pro has an asynchronous FIFO.
 
 ```systemverilog
-rdy_vld_if #(.data_t(cmdSt)) cmdQ();
+a2c_rdy_vld_if #(.data_t(cmdSt)) cmdQ();
 
 rdyVldFifo #(.dataSt(cmdSt), .DEPTH(8)) uCmdFifo (
     .write (cmdIn),
@@ -32,11 +32,11 @@ rdyVldFifo #(.dataSt(cmdSt), .DEPTH(8)) uCmdFifo (
 );
 ```
 
-`cmdIn` is a `rdy_vld_if.dst` port of the block. `cmdQ` is a local interface instance your logic drains.
+`cmdIn` is a `a2c_rdy_vld_if.dst` port of the block. `cmdQ` is a local interface instance your logic drains.
 
 ### 2. Capture register (`rdyVldCapture`)
-Takes one item from a `rdy_vld_if` and holds it until you release it.
-*   Ports: `captureIf` (`rdy_vld_if.dst`), `capData`, `dataVld`, `clear`.
+Takes one item from a `a2c_rdy_vld_if` and holds it until you release it.
+*   Ports: `captureIf` (`a2c_rdy_vld_if.dst`), `capData`, `dataVld`, `clear`.
 *   `captureIf.rdy` is high while it holds nothing. It captures `data` on the first valid cycle and raises `dataVld` the next cycle.
 *   Pulse `clear` to release the held item. It can capture again the cycle after, so it takes at most one item every two cycles.
 *   Use it to hold one command for a multi-cycle operation, not to stream.
@@ -80,7 +80,7 @@ Keeps `NUM_LIST` FIFO-ordered linked lists of items whose IDs index a memory, su
 *   `count[i]` counts the items in memory and excludes the one waiting in `popData[i]`.
 *   Push: hold `pushDataVld[i]` and `pushData[i]` until `pushDataAck[i]`.
 *   Pop: `popDataVld[i]` is high while list `i` has an item ready in `popData[i]`. Pulse `popDataAck[i]` to take it.
-*   `dataTable` is a `memory_if.src` to a memory of `dataSt` rows with one-cycle read latency, as the generated memories have (`rtl-interfaces.md`).
+*   `dataTable` is a `a2c_memory_if.src` to a memory of `dataSt` rows with one-cycle read latency, as the generated memories have (`rtl-interfaces.md`).
 *   One FSM serves every list, so one push or refill runs at a time. A push into a non-empty list takes four cycles.
 
 ```systemverilog

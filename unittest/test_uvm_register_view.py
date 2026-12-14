@@ -138,20 +138,20 @@ UB_D = {'v0': 16, 'v1': 32}
 # idUnbound is True on an AXI port whose interface binds no id_t: rdM's leaves
 # it unbound, rdS's binds it.
 PORTS = [
-    {'name': 'in', 'agent': 'in_agent', 'interfaceType': 'rdy_vld', 'role': 'dst', 'clock': 'clk',
+    {'name': 'in', 'agent': 'in_agent', 'interfaceType': 'rdy_vld', 'svInterface': 'a2c_rdy_vld_if', 'role': 'dst', 'clock': 'clk',
      'clockVif': 'clk_vif', 'reset': 'rst_n', 'backpressure': True,
      'backpressureOverridable': True, 'counter': None, 'digest': 'in_digest', 'maxTransferBytes': None, 'idUnbound': False},
-    {'name': 'out', 'agent': 'out_agent', 'interfaceType': 'rdy_vld', 'role': 'src', 'clock': 'clk',
+    {'name': 'out', 'agent': 'out_agent', 'interfaceType': 'rdy_vld', 'svInterface': 'a2c_rdy_vld_if', 'role': 'src', 'clock': 'clk',
      'clockVif': 'clk_vif', 'reset': 'rst_n', 'backpressure': True,
      'backpressureOverridable': True, 'counter': 'out_counter', 'digest': 'out_digest', 'maxTransferBytes': None, 'idUnbound': False},
-    {'name': 'rdM', 'agent': 'rdM_agent', 'interfaceType': 'axi_read', 'role': 'src', 'clock': 'clk',
+    {'name': 'rdM', 'agent': 'rdM_agent', 'interfaceType': 'axi_read', 'svInterface': 'a2c_axi_read_if', 'role': 'src', 'clock': 'clk',
      'clockVif': 'clk_vif', 'reset': 'rst_n', 'backpressure': True,
      'backpressureOverridable': False, 'counter': 'rdM_counter', 'digest': 'rdM_digest', 'maxTransferBytes': {'v0': 32, 'v1': 64},
      'idUnbound': True},
-    {'name': 'rdS', 'agent': 'rdS_agent', 'interfaceType': 'axi_read', 'role': 'dst', 'clock': 'clk',
+    {'name': 'rdS', 'agent': 'rdS_agent', 'interfaceType': 'axi_read', 'svInterface': 'a2c_axi_read_if', 'role': 'dst', 'clock': 'clk',
      'clockVif': 'clk_vif', 'reset': 'rst_n', 'backpressure': True,
      'backpressureOverridable': False, 'counter': None, 'digest': 'rdS_digest', 'maxTransferBytes': UB_W, 'idUnbound': False},
-    {'name': 'ubRegs', 'agent': 'ubRegs_agent', 'interfaceType': 'apb', 'role': 'dst', 'clock': 'clk',
+    {'name': 'ubRegs', 'agent': 'ubRegs_agent', 'interfaceType': 'apb', 'svInterface': 'a2c_apb_if', 'role': 'dst', 'clock': 'clk',
      'clockVif': 'clk_vif', 'reset': 'rst_n', 'backpressure': True,
      'backpressureOverridable': False, 'counter': None, 'digest': 'ubRegs_digest', 'maxTransferBytes': None, 'idUnbound': False},
 ]

@@ -7,8 +7,8 @@ module gen
 // Generated Import package statement(s)
 import core_package::*;
 (
-    push_ack_if.src dOut,
-    push_ack_if.dst dIn,
+    a2c_push_ack_if.src dOut,
+    a2c_push_ack_if.dst dIn,
     input clk, rst_n
 );
 

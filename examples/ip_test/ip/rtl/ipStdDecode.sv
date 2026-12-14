@@ -7,8 +7,8 @@ module ipStdDecode
 // Generated Import package statement(s)
 import ip_package::*;
 (
-    apb_if.dst ipReg,
-    apb_if.src ipReg_uIp,
+    a2c_apb_if.dst ipReg,
+    a2c_apb_if.src ipReg_uIp,
     input clk, rst_n
 );
 

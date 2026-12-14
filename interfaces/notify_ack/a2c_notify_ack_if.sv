@@ -7,7 +7,7 @@
  *
  */
 
-interface notify_ack_if #();
+interface a2c_notify_ack_if #();
 
     logic notify;
     logic ack;
@@ -18,4 +18,4 @@ interface notify_ack_if #();
     // Destination
     modport dst (input notify, output ack);
 
-endinterface : notify_ack_if
+endinterface : a2c_notify_ack_if

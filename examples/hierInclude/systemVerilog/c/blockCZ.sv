@@ -5,7 +5,7 @@ module blockCZ
 // Generated Import package statement(s)
 import hierIncludeC_package::*;
 (
-    rdy_vld_if.dst x,
+    a2c_rdy_vld_if.dst x,
     input clk, rst_n
 );
 

@@ -3,7 +3,7 @@
 
 `timescale 1ns/1ps
 
-// UVM agent for raw_if, which has no handshake: the src driver puts one item
+// UVM agent for a2c_raw_if, which has no handshake: the src driver puts one item
 // on data per clock and the monitor reports data on every clock. The role
 // (a2c_role_e) names the side of the interface the agent plays; a dst agent
 // has nothing to drive. Pin timing follows a2c_clk_if: drive at
@@ -58,7 +58,7 @@ package raw_uvm_pkg;
         endfunction
     endclass : raw_item
 
-    class raw_config #(type data_t = logic) extends a2c_agent_config #(virtual raw_if #(.data_t(data_t)));
+    class raw_config #(type data_t = logic) extends a2c_agent_config #(virtual a2c_raw_if #(.data_t(data_t)));
         `uvm_object_param_utils(raw_config#(data_t))
 
         function new(string name = "raw_config");
@@ -94,7 +94,7 @@ package raw_uvm_pkg;
     class raw_monitor #(type data_t = logic) extends a2c_monitor;
         raw_config#(data_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual raw_if #(.data_t(data_t))      vif;
+        virtual a2c_raw_if #(.data_t(data_t))      vif;
         uvm_analysis_port #(raw_item#(data_t)) ap;
 
         `uvm_component_param_utils(raw_monitor#(data_t))

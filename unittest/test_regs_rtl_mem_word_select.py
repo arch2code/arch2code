@@ -98,7 +98,7 @@ module word_tb
     logic rst_n = 0;
     always #5 clk = ~clk;
 
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus();
 
     leafA #(.WIDE_PDEPTH(4)) uLeafA (.regs(bus), .clk(clk), .rst_n(rst_n));
 

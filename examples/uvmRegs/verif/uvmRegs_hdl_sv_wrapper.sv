@@ -10,17 +10,17 @@ module uvmRegs_hdl_sv_wrapper
     // Generated Import package statement(s)
     import uvmRegs_package::*;
 (
-    // rdy_vld_if.dst
+    // a2c_rdy_vld_if.dst
     input bit in_vld,
     input bit [15:0] in_data,
     output bit in_rdy,
 
-    // rdy_vld_if.src
+    // a2c_rdy_vld_if.src
     output bit out_vld,
     output bit [15:0] out_data,
     input bit out_rdy,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -33,22 +33,22 @@ module uvmRegs_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // rdy_vld_if.dst
-    rdy_vld_if #(.data_t(uvmRegsWordSt)) in();
+    // a2c_rdy_vld_if.dst
+    a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) in();
 
     assign `A2C_HDL_BOUNDARY_DLY in.vld = in_vld;
     assign `A2C_HDL_BOUNDARY_DLY in.data = in_data;
     assign `A2C_HDL_BOUNDARY_DLY in_rdy = in.rdy;
 
-    // rdy_vld_if.src
-    rdy_vld_if #(.data_t(uvmRegsWordSt)) out();
+    // a2c_rdy_vld_if.src
+    a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_vld = out.vld;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.rdy = out_rdy;
 
-    // apb_if.dst
-    apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -60,9 +60,9 @@ module uvmRegs_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     uvmRegs dut (
-        .in(in), // rdy_vld_if.dst
-        .out(out), // rdy_vld_if.src
-        .apbReg(apbReg), // apb_if.dst
+        .in(in), // a2c_rdy_vld_if.dst
+        .out(out), // a2c_rdy_vld_if.src
+        .apbReg(apbReg), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

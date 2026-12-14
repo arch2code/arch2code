@@ -5,12 +5,12 @@ module inAndOut
 // Generated Import package statement(s)
 import inAndOut_package::*;
 (
-    rdy_vld_if.src aOut,
-    rdy_vld_if.dst aIn,
-    req_ack_if.src bOut,
-    req_ack_if.dst bIn,
-    pop_ack_if.src dOut,
-    pop_ack_if.dst dIn,
+    a2c_rdy_vld_if.src aOut,
+    a2c_rdy_vld_if.dst aIn,
+    a2c_req_ack_if.src bOut,
+    a2c_req_ack_if.dst bIn,
+    a2c_pop_ack_if.src dOut,
+    a2c_pop_ack_if.dst dIn,
     input clk, rst_n
 );
 

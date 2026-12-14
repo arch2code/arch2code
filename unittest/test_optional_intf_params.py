@@ -1669,17 +1669,17 @@ def test_sv_omits_unbound_by_name(proj, consumer):
 
     check_equal(
         sv_mp(proj, consumer, 'inAwGap')['intf_decl'],
-        'axi_write_if #(.addr_t(awAddrSt), .data_t(awDataSt), '
+        'a2c_axi_write_if #(.addr_t(awAddrSt), .data_t(awDataSt), '
         '.strb_t(awStrbSt), .buser_t(userSt)) inAwGap();',
         "awGap omits .awuser_t/.wuser_t even though buser_t follows them")
     check_equal(
         sv_mp(proj, consumer, 'inAwNone')['intf_decl'],
-        'axi_write_if #(.addr_t(awAddrSt), .data_t(awDataSt), '
+        'a2c_axi_write_if #(.addr_t(awAddrSt), .data_t(awDataSt), '
         '.strb_t(awStrbSt)) inAwNone();',
         "awNone omits all three optional associations")
     check_equal(
         sv_mp(proj, consumer, 'inStreamUser')['intf_decl'],
-        'axi4_stream_if #(.tdata_t(awDataSt), .tid_t(idSt), .tdest_t(idSt), '
+        'a2c_axi4_stream_if #(.tdata_t(awDataSt), .tid_t(idSt), .tdest_t(idSt), '
         '.tuser_t(userSt)) inStreamUser();',
         "a bound optional is associated by name")
     check(

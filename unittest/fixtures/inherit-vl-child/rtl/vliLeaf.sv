@@ -11,8 +11,8 @@ import vliCont_package::*;
     parameter int unsigned VLI_WIDTH = 32'h0000_0008
 )
 (
-    push_ack_if.src out,
-    push_ack_if.dst in,
+    a2c_push_ack_if.src out,
+    a2c_push_ack_if.dst in,
     input clk, rst_n
 );
 

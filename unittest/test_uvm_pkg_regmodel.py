@@ -343,7 +343,7 @@ def check_paired(pkg, lines):
         fetch = f'if (!uvm_config_db#({port}_vif_t)::get(this, "", "{port}_model", {port}_cfg.model_vif)) begin'
         if fetch not in lines or lines[lines.index(fetch) - 1] != 'if (dual_dut) begin':
             problems.append(f"{pkg}.sv does not fetch {port}_model under dual_dut")
-        elif lines[lines.index(fetch) + 1] != f'`uvm_fatal("A2C_CFG", "no virtual {intf}_if \'{port}_model\'")':
+        elif lines[lines.index(fetch) + 1] != f'`uvm_fatal("A2C_CFG", "no virtual a2c_{intf}_if \'{port}_model\'")':
             problems.append(f"{pkg}.sv does not stop with A2C_CFG when {port}_model is missing")
     guardBranch = block_after(lines, lines.index('predictor = uvm_reg_predictor#(ubRegs_item_t)::type_id::create("predictor", this);', build),
                               'if (dual_dut) begin')
@@ -454,16 +454,16 @@ def check_typedefs():
     bound = {'structureType': 'data_t', 'structure': 'ubSt', 'isNull': False}
     unbound = {'structureType': 'user_t', 'structure': None, 'isNull': True}
     cases = [
-        ({'name': 'p', 'interfaceType': 'rdy_vld', 'paramBindings': [bound, unbound]},
+        ({'name': 'p', 'interfaceType': 'rdy_vld', 'svInterface': 'a2c_rdy_vld_if', 'paramBindings': [bound, unbound]},
          ['typedef rdy_vld_agent #(.data_t(ubSt)) p_agent_t;',
           'typedef p_agent_t::item_t p_item_t;',
           'typedef p_agent_t::config_t p_config_t;',
-          'typedef virtual rdy_vld_if #(.data_t(ubSt)) p_vif_t;']),
-        ({'name': 'q', 'interfaceType': 'notify_ack', 'paramBindings': [unbound]},
+          'typedef virtual a2c_rdy_vld_if #(.data_t(ubSt)) p_vif_t;']),
+        ({'name': 'q', 'interfaceType': 'notify_ack', 'svInterface': 'a2c_notify_ack_if', 'paramBindings': [unbound]},
          ['typedef notify_ack_agent q_agent_t;',
           'typedef q_agent_t::item_t q_item_t;',
           'typedef q_agent_t::config_t q_config_t;',
-          'typedef virtual notify_ack_if q_vif_t;']),
+          'typedef virtual a2c_notify_ack_if q_vif_t;']),
     ]
     return [f"port {port['name']} typedefs\n    {uvmPkg.agent_typedefs(port)}\n  expected\n    {want}"
             for port, want in cases if uvmPkg.agent_typedefs(port) != want]

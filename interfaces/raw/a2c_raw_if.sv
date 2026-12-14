@@ -12,7 +12,7 @@
  * RTL: data only (no handshake). SystemC: blocking write/read rendezvous.
  */
 
-interface raw_if #(
+interface a2c_raw_if #(
         parameter type data_t = logic
     );
 
@@ -24,4 +24,4 @@ interface raw_if #(
     // Destination
     modport dst (input data);
 
-endinterface : raw_if
+endinterface : a2c_raw_if

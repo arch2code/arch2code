@@ -28,7 +28,7 @@ Write the hand-written SystemVerilog of an arch2code block: module structure, fl
 module twoClkSlowTick
 import twoClkIp_package::*;
 (
-    push_ack_if.src out,
+    a2c_push_ack_if.src out,
     input clkTick, rstTick_n
 );
     // Default-domain aliases: the bare flop macros expand to clk / rst_n

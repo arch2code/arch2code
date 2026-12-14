@@ -1,6 +1,7 @@
 
 interface_defs:
   apb :
+    svInterfaceName: a2c_apb_if
     timing: elastic
     backpressure: { default: true, overridable: false }
     addressBus : true

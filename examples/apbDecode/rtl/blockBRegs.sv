@@ -7,10 +7,10 @@ module blockBRegs
         parameter bit APB_READY_1WS = 0
     )
     (
-        apb_if.dst apbReg,
-        status_if.src rwUn0B,
-        status_if.dst roB,
-        memory_if.src blockBTable,
+        a2c_apb_if.dst apbReg,
+        a2c_status_if.src rwUn0B,
+        a2c_status_if.dst roB,
+        a2c_memory_if.src blockBTable,
         input clk,
         input rst_n
     );

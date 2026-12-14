@@ -9,7 +9,7 @@
 module memory_xcheck (
     input logic clk,
     input logic rst_n,
-    memory_if   intf
+    a2c_memory_if   intf
 );
 `include "a2c_xcheck.svh"
 

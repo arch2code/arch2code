@@ -3,7 +3,7 @@
 module notify_ack_xcheck (
     input logic   clk,
     input logic   rst_n,
-    notify_ack_if intf
+    a2c_notify_ack_if intf
 );
 `include "a2c_xcheck.svh"
 

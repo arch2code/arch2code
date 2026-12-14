@@ -14,22 +14,22 @@ module src_variantSrc0_hdl_sv_wrapper
     localparam OUT0_DATA_WIDTH = 8,
     localparam OUT1_DATA_WIDTH = 70
 )(
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out0_push,
     output bit [(OUT0_DATA_WIDTH + 1)-1:0] out0_data,
     input bit out0_ack,
 
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out1_push,
     output bit [(OUT1_DATA_WIDTH + 1)-1:0] out1_data,
     input bit out1_ack,
 
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out2_push,
     output bit [(OUT0_DATA_WIDTH + 1)-1:0] out2_data,
     input bit out2_ack,
 
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out3_push,
     output bit [(OUT1_DATA_WIDTH + 1)-1:0] out3_data,
     input bit out3_ack,

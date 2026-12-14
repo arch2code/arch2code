@@ -5,10 +5,10 @@ module apbDecode
 // Generated Import package statement(s)
 import mixed_package::*;
 (
-    apb_if.src apbReg_uBlockA,
-    apb_if.src apbReg_uBlockB,
-    apb_if.src apbReg_uBlockG,
-    apb_if.dst cpu_main,
+    a2c_apb_if.src apbReg_uBlockA,
+    a2c_apb_if.src apbReg_uBlockB,
+    a2c_apb_if.src apbReg_uBlockG,
+    a2c_apb_if.dst cpu_main,
     input clk, rst_n
 );
 

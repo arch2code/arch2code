@@ -669,7 +669,7 @@ python3 test_memory_dp_lint.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: axi4_stream_if tkeep/tstrb width simulation"
+echo "Test Suite ${idx}: a2c_axi4_stream_if tkeep/tstrb width simulation"
 echo "------------------------------------------------------------------------"
 python3 test_axi4_stream_if_width_sim.py || FAILED=1
 idx=$((idx+1))

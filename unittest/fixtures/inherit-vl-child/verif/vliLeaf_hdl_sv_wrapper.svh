@@ -13,12 +13,12 @@ module vliLeaf_hdl_sv_wrapper
     parameter VLI_ALGO,
     parameter VLI_WIDTH
 ) (
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out_push,
     output bit [(8 + VLI_WIDTH + 8 + 8 + 8)-1:0] out_data,
     input bit out_ack,
 
-    // push_ack_if.dst
+    // a2c_push_ack_if.dst
     input bit in_push,
     input bit [(8 + VLI_WIDTH + 8 + 8 + 8)-1:0] in_data,
     output bit in_ack,
@@ -35,23 +35,23 @@ module vliLeaf_hdl_sv_wrapper
         vliMarkT mark; //Trailing marker
     } vliSt;
 
-    // push_ack_if.src
-    push_ack_if #(.data_t(vliSt)) out();
+    // a2c_push_ack_if.src
+    a2c_push_ack_if #(.data_t(vliSt)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_push = out.push;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.ack = out_ack;
 
-    // push_ack_if.dst
-    push_ack_if #(.data_t(vliSt)) in();
+    // a2c_push_ack_if.dst
+    a2c_push_ack_if #(.data_t(vliSt)) in();
 
     assign `A2C_HDL_BOUNDARY_DLY in.push = in_push;
     assign `A2C_HDL_BOUNDARY_DLY in.data = in_data;
     assign `A2C_HDL_BOUNDARY_DLY in_ack = in.ack;
 
     vliLeaf #(.VLI_ALGO(VLI_ALGO), .VLI_WIDTH(VLI_WIDTH)) dut (
-        .out(out), // push_ack_if.src
-        .in(in), // push_ack_if.dst
+        .out(out), // a2c_push_ack_if.src
+        .in(in), // a2c_push_ack_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

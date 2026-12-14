@@ -5,7 +5,7 @@
     typedef ahb_agent #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_agent_t;
     typedef ahb_agent_t::item_t ahb_item_t;
     typedef ahb_agent_t::config_t ahb_config_t;
-    typedef virtual ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_vif_t;
+    typedef virtual a2c_ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_vif_t;
     typedef ahb_base_seq #(lb_ahb_word_t, lb_ahb_word_t) lb_ahb_seq_t;
 
     function automatic ahb_config_t lb_ahb_cfg(string name, ahb_vif_t vif, virtual a2c_clk_if clk_vif, a2c_role_e role,
@@ -157,7 +157,7 @@
         virtual function void build_phase(uvm_phase phase);
             lb_ahb_ref ref_model;
             super.build_phase(phase);
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb'")
             slave_cfg          = lb_ahb_cfg("slave_cfg", vif, clk_vif, A2C_DST, "ahb");
             slave_cfg.mem      = ahb_mem_t::type_id::create("slave_mem");
             slave_cfg.mem.fill = A2C_MEM_FILL_RANDOM;
@@ -342,7 +342,7 @@
             ahb_config_t slave_cfg;
             lb_ahb_ref   ref_model;
             super.build_phase(phase);
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb'")
             slave_cfg          = lb_ahb_cfg("slave_cfg", vif, clk_vif, A2C_DST, "ahb");
             slave_cfg.mem      = ahb_mem_t::type_id::create("slave_mem");
             slave_cfg.mem.fill = A2C_MEM_FILL_RANDOM;
@@ -505,7 +505,7 @@
         virtual function void build_phase(uvm_phase phase);
             ahb_config_t cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb'")
             cfg = lb_ahb_cfg("cfg", vif, clk_vif, A2C_DST, "ahb");
             cfg.is_active = UVM_PASSIVE;
             uvm_config_db#(ahb_config_t)::set(this, "obs", "cfg", cfg);
@@ -685,8 +685,8 @@
             ahb_config_t agent_cfg;
             lb_ahb_ref   ref_model;
             super.build_phase(phase);
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb_model'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb_model'")
             agent_cfg = lb_ahb_cfg("agent_cfg", vif, clk_vif, A2C_SRC, "ahb");
             agent_cfg.model_vif = model_vif;
             peer_cfg       = lb_ahb_cfg("peer_cfg", vif, clk_vif, A2C_DST, "ahb");
@@ -854,8 +854,8 @@
         virtual function void build_phase(uvm_phase phase);
             int unsigned bursts = 0;
             super.build_phase(phase);
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb_model'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb_model'")
             agent_cfg = lb_ahb_cfg("agent_cfg", vif, clk_vif, A2C_DST, "ahb");
             agent_cfg.model_vif = model_vif;
             agent_cfg.mem       = ahb_mem_t::type_id::create("slave_mem");
@@ -1230,9 +1230,9 @@
             ahb_config_t cfg;
             demote_id = a2c_select_str(variant == AHB_LB_JOINT, "A2C_JOINT_STALL", "A2C_SKEW");
             super.build_phase(phase);
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif[A2C_DUT_LANE])) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", vif[A2C_DUT_LANE])) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb'")
             if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb_model", vif[A2C_MODEL_LANE])) begin
-                `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb_model'")
+                `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb_model'")
             end
             cfg = lb_ahb_cfg("agent_cfg", vif[A2C_DUT_LANE], clk_vif, A2C_SRC, "ahb");
             cfg.model_vif = vif[A2C_MODEL_LANE];

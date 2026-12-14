@@ -12,8 +12,8 @@ import ip_package::*;
     parameter int unsigned IP_NONCONST_DEPTH = 32'h0000_0018
 )
 (
-    push_ack_if.dst ipDataIf,
-    apb_if.dst regs,
+    a2c_push_ack_if.dst ipDataIf,
+    a2c_apb_if.dst regs,
     input clk, rst_n
 );
 
@@ -53,18 +53,18 @@ import ip_package::*;
     } ipParamNestedSt;
 
     // Interface Instances, needed for between instanced modules inside this module
-    status_if #(.data_t(ipCfgSt)) ipCfg();
-    status_if #(.data_t(ipDataSt)) ipLastData();
+    a2c_status_if #(.data_t(ipCfgSt)) ipCfg();
+    a2c_status_if #(.data_t(ipDataSt)) ipLastData();
 
     // Memory Interfaces
-    memory_if #(.data_t(ipMemSt), .addr_t(ipMemAddrSt)) ipMem();
-    memory_if #(.data_t(ipMemSt), .addr_t(ipMemAddrSt)) ipMem_reg();
-    memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipFixedMem();
-    memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipFixedMem_reg();
-    memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipNonConstMem();
-    memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipNonConstMem_reg();
-    memory_if #(.data_t(ipMemSt), .addr_t(ipDerivedMemAddrSt)) ipDerivedDepthMem();
-    memory_if #(.data_t(ipMemSt), .addr_t(ipDerivedMemAddrSt)) ipDerivedDepthMem_unused();
+    a2c_memory_if #(.data_t(ipMemSt), .addr_t(ipMemAddrSt)) ipMem();
+    a2c_memory_if #(.data_t(ipMemSt), .addr_t(ipMemAddrSt)) ipMem_reg();
+    a2c_memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipFixedMem();
+    a2c_memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipFixedMem_reg();
+    a2c_memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipNonConstMem();
+    a2c_memory_if #(.data_t(ipFixedSt), .addr_t(ipFixedAddrSt)) ipNonConstMem_reg();
+    a2c_memory_if #(.data_t(ipMemSt), .addr_t(ipDerivedMemAddrSt)) ipDerivedDepthMem();
+    a2c_memory_if #(.data_t(ipMemSt), .addr_t(ipDerivedMemAddrSt)) ipDerivedDepthMem_unused();
 
 // Instances
 ipRegs #(.IP_DATA_WIDTH(IP_DATA_WIDTH), .IP_MEM_DEPTH(IP_MEM_DEPTH), .IP_NONCONST_DEPTH(IP_NONCONST_DEPTH)) uIpRegs (
@@ -105,7 +105,7 @@ memory_dp #(.DEPTH(IP_MEM_DEPTH_X4), .data_t(ipMemSt), .PORTA_READ_ONLY(1'b0), .
 
 // GENERATED_CODE_END
 
-    // Capture incoming push data into ipLastData (status_if to ipRegs).
+    // Capture incoming push data into ipLastData (a2c_status_if to ipRegs).
     // Ack on the same cycle a push is observed.
     `DFF_INST(ipDataSt, lastData)
 

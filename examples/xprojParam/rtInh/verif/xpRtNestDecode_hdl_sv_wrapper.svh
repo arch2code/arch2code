@@ -13,7 +13,7 @@ module xpRtNestDecode_hdl_sv_wrapper
 #(
     parameter RT_WIDTH
 ) (
-    // apb_if.src
+    // a2c_apb_if.src
     output bit [31:0] apbReg_uLeaf_paddr,
     output bit apbReg_uLeaf_psel,
     output bit apbReg_uLeaf_penable,
@@ -23,7 +23,7 @@ module xpRtNestDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uLeaf_prdata,
     input bit apbReg_uLeaf_pslverr,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -41,8 +41,8 @@ module xpRtNestDecode_hdl_sv_wrapper
         cfgDataT value; //xpRtLeaf configuration value
     } cfgSt;
 
-    // apb_if.src
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uLeaf();
+    // a2c_apb_if.src
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uLeaf();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uLeaf_paddr = apbReg_uLeaf.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uLeaf_psel = apbReg_uLeaf.psel;
@@ -53,8 +53,8 @@ module xpRtNestDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uLeaf.prdata = apbReg_uLeaf_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uLeaf.pslverr = apbReg_uLeaf_pslverr;
 
-    // apb_if.dst
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -66,8 +66,8 @@ module xpRtNestDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     xpRtNestDecode #(.RT_WIDTH(RT_WIDTH)) dut (
-        .apbReg_uLeaf(apbReg_uLeaf), // apb_if.src
-        .apbReg(apbReg), // apb_if.dst
+        .apbReg_uLeaf(apbReg_uLeaf), // a2c_apb_if.src
+        .apbReg(apbReg), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

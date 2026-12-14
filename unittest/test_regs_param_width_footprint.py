@@ -152,8 +152,8 @@ module footprint_tb
     logic rst_n = 0;
     always #5 clk = ~clk;
 
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus_wide();
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus_narrow();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus_wide();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus_narrow();
 
     leafA #(.DW(96)) uWide (.regs(bus_wide), .clk(clk), .rst_n(rst_n));
     leafA #(.DW(8)) uNarrow (.regs(bus_narrow), .clk(clk), .rst_n(rst_n));

@@ -44,10 +44,10 @@ logic clkB = 1'b0;
 always #(A_HALF_PERIOD) clk = ~clk;
 always #(B_HALF_PERIOD) clkB = ~clkB;
 
-memory_if #(.data_t(data_t), .addr_t(addr_t)) rw_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) rw_B();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) ro_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) ro_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) rw_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) rw_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) ro_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) ro_B();
 
 memory_dp_2clk #(.DEPTH(DEPTH), .data_t(data_t), .PORTA_READ_ONLY(1'b0)) u_rw (
     .mem_portA (rw_A), .mem_portB (rw_B), .clkA (clk), .clkB (clkB));
@@ -57,8 +57,8 @@ memory_dp_2clk #(.DEPTH(DEPTH), .data_t(data_t), .PORTA_READ_ONLY(1'b1)) u_ro (
 
 // Port A reads only and port B writes only. Storage must behave exactly as
 // above on port A, while port B read-back reads zero instead of contents.
-memory_if #(.data_t(data_t), .addr_t(addr_t)) wo_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) wo_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) wo_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) wo_B();
 
 memory_dp_2clk #(.DEPTH(DEPTH), .data_t(data_t),
                  .PORTA_READ_ONLY(1'b1), .PORTB_WRITE_ONLY(1'b1)) u_wo (
@@ -74,8 +74,8 @@ assign wo_B.wr_en      = rw_B.wr_en;
 assign wo_B.write_data = rw_B.write_data;
 
 // Port A keeps both paths and port B writes only.
-memory_if #(.data_t(data_t), .addr_t(addr_t)) bw_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) bw_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) bw_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) bw_B();
 
 memory_dp_2clk #(.DEPTH(DEPTH), .data_t(data_t), .PORTB_WRITE_ONLY(1'b1)) u_bw (
     .mem_portA (bw_A), .mem_portB (bw_B), .clkA (clk), .clkB (clkB));
@@ -103,14 +103,14 @@ assign ro_B.write_data = rw_B.write_data;
 assign ro_A.wr_en = rw_A.wr_en;
 
 // Single-clock set: us_rw is the reference, the others take its stimulus.
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_rw_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_rw_B();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_ro_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_ro_B();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_bw_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_bw_B();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_wo_A();
-memory_if #(.data_t(data_t), .addr_t(addr_t)) s_wo_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_rw_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_rw_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_ro_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_ro_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_bw_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_bw_B();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_wo_A();
+a2c_memory_if #(.data_t(data_t), .addr_t(addr_t)) s_wo_B();
 
 memory_dp #(.DEPTH(DEPTH), .data_t(data_t)) us_rw (
     .mem_portA (s_rw_A), .mem_portB (s_rw_B), .clk (clk));
@@ -137,14 +137,14 @@ assign s_wo_B.wr_en = s_rw_B.wr_en; assign s_wo_B.write_data = s_rw_B.write_data
 
 // Multi-dimensional packed data, port A only. ms_A drives every copy.
 typedef logic [3:0][7:0] bytes_t;
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_A();
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_B();
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) m_A();
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) m_B();
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_sp();
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_sp_ext();
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_ext_A();
-memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_ext_B();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_A();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_B();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) m_A();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) m_B();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_sp();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_sp_ext();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_ext_A();
+a2c_memory_if #(.data_t(bytes_t), .addr_t(addr_t)) ms_ext_B();
 
 // The _ext modules expose their array, declared as the generated code does.
 bytes_t ms_sp_ext_mem [DEPTH-1:0];

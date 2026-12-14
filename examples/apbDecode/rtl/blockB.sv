@@ -5,17 +5,17 @@ module blockB
 // Generated Import package statement(s)
 import apbDecode_package::*;
 (
-    apb_if.dst apbReg,
+    a2c_apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    status_if #(.data_t(un0BRegSt)) rwUn0B();
-    status_if #(.data_t(aSizeRegSt)) roB();
+    a2c_status_if #(.data_t(un0BRegSt)) rwUn0B();
+    a2c_status_if #(.data_t(aSizeRegSt)) roB();
 
     // Memory Interfaces
-    memory_if #(.data_t(bMemSt), .addr_t(bMemAddrSt)) blockBTable();
-    memory_if #(.data_t(bMemSt), .addr_t(bMemAddrSt)) blockBTable_reg();
+    a2c_memory_if #(.data_t(bMemSt), .addr_t(bMemAddrSt)) blockBTable();
+    a2c_memory_if #(.data_t(bMemSt), .addr_t(bMemAddrSt)) blockBTable_reg();
 
 // Instances
 blockBRegs ublockBRegs (

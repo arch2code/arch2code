@@ -1,4 +1,4 @@
-interface status_if #(
+interface a2c_status_if #(
         parameter type data_t = logic
     );
 
@@ -10,4 +10,4 @@ interface status_if #(
     // Destination
     modport dst (input data);
 
-endinterface : status_if
+endinterface : a2c_status_if

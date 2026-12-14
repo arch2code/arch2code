@@ -123,7 +123,7 @@ def port_decl_block(prj, data, mp_sig, sc_bv):
     groups = []
     for port_type in data['ports']:
         for port, port_data in data['ports'][port_type].items():
-            intf_type = port_intf(prj, data, port_data)[1] + '_if'
+            intf_type = intf_gen_utils.sv_intf_name(port_intf(prj, data, port_data)[1], prj.data['interface_defs'])
             intf_dir = port_data['direction']
             groups.append(f"// {intf_type}.{intf_dir}{mp_sig[port]['array_suffix']}\n"
                           + ',\n'.join(f"{decl} /*verilator sc_bv*/" if name in sc_bv else decl
@@ -144,7 +144,7 @@ def intf_reconstruction(prj, data, mp_sig):
     s = ''
     for port_type in data['ports']:
         for port, port_data in data['ports'][port_type].items():
-            intf_type = port_intf(prj, data, port_data)[1] + '_if'
+            intf_type = intf_gen_utils.sv_intf_name(port_intf(prj, data, port_data)[1], prj.data['interface_defs'])
             intf_dir = port_data['direction']
             s += f"// {intf_type}.{intf_dir}{mp_sig[port]['array_suffix']}\n"
             s += mp_sig[port]['intf_decl'] + '\n'*2
@@ -159,7 +159,7 @@ def dut_instantiation(prj, data, mp_sig, blk_name, blk_param):
     for port_type in data['ports']:
         for port, port_data in data['ports'][port_type].items():
             intf_name = port_data['name']
-            intf_type = port_intf(prj, data, port_data)[1] + '_if'
+            intf_type = intf_gen_utils.sv_intf_name(port_intf(prj, data, port_data)[1], prj.data['interface_defs'])
             intf_dir = port_data['direction']
             binds.append((f".{intf_name}({intf_name})", f" // {intf_type}.{intf_dir}{mp_sig[port]['array_suffix']}"))
     binds += [(bind, '') for bind in intf_gen_utils.sv_clock_reset_binds(data)]

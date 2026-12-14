@@ -10,7 +10,7 @@ module apbDecode_hdl_sv_wrapper
     // Generated Import package statement(s)
     import shared_types_package::*;
 (
-    // apb_if.src
+    // a2c_apb_if.src
     output bit [31:0] apbReg_uBridge_paddr,
     output bit apbReg_uBridge_psel,
     output bit apbReg_uBridge_penable,
@@ -20,7 +20,7 @@ module apbDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uBridge_prdata,
     input bit apbReg_uBridge_pslverr,
 
-    // apb_if.src
+    // a2c_apb_if.src
     output bit [31:0] apbReg_uIp0_paddr,
     output bit apbReg_uIp0_psel,
     output bit apbReg_uIp0_penable,
@@ -30,7 +30,7 @@ module apbDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uIp0_prdata,
     input bit apbReg_uIp0_pslverr,
 
-    // apb_if.src
+    // a2c_apb_if.src
     output bit [31:0] apbReg_uIp1_paddr,
     output bit apbReg_uIp1_psel,
     output bit apbReg_uIp1_penable,
@@ -40,7 +40,7 @@ module apbDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uIp1_prdata,
     input bit apbReg_uIp1_pslverr,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] cpu_main_paddr,
     input bit cpu_main_psel,
     input bit cpu_main_penable,
@@ -53,8 +53,8 @@ module apbDecode_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // apb_if.src
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridge();
+    // a2c_apb_if.src
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridge();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridge_paddr = apbReg_uBridge.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridge_psel = apbReg_uBridge.psel;
@@ -65,8 +65,8 @@ module apbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridge.prdata = apbReg_uBridge_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBridge.pslverr = apbReg_uBridge_pslverr;
 
-    // apb_if.src
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp0();
+    // a2c_apb_if.src
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp0();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp0_paddr = apbReg_uIp0.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp0_psel = apbReg_uIp0.psel;
@@ -77,8 +77,8 @@ module apbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp0.prdata = apbReg_uIp0_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp0.pslverr = apbReg_uIp0_pslverr;
 
-    // apb_if.src
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp1();
+    // a2c_apb_if.src
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp1();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp1_paddr = apbReg_uIp1.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp1_psel = apbReg_uIp1.psel;
@@ -89,8 +89,8 @@ module apbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp1.prdata = apbReg_uIp1_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uIp1.pslverr = apbReg_uIp1_pslverr;
 
-    // apb_if.dst
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) cpu_main();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) cpu_main();
 
     assign `A2C_HDL_BOUNDARY_DLY cpu_main.paddr = cpu_main_paddr;
     assign `A2C_HDL_BOUNDARY_DLY cpu_main.psel = cpu_main_psel;
@@ -102,10 +102,10 @@ module apbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY cpu_main_pslverr = cpu_main.pslverr;
 
     apbDecode dut (
-        .apbReg_uBridge(apbReg_uBridge), // apb_if.src
-        .apbReg_uIp0(apbReg_uIp0), // apb_if.src
-        .apbReg_uIp1(apbReg_uIp1), // apb_if.src
-        .cpu_main(cpu_main), // apb_if.dst
+        .apbReg_uBridge(apbReg_uBridge), // a2c_apb_if.src
+        .apbReg_uIp0(apbReg_uIp0), // a2c_apb_if.src
+        .apbReg_uIp1(apbReg_uIp1), // a2c_apb_if.src
+        .cpu_main(cpu_main), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

@@ -3,7 +3,7 @@
 module push_ack_xcheck (
     input logic clk,
     input logic rst_n,
-    push_ack_if intf
+    a2c_push_ack_if intf
 );
 `include "a2c_xcheck.svh"
 

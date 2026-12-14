@@ -5,8 +5,8 @@ module blockA
 // Generated Import package statement(s)
 import hierInclude_package::*;
 (
-    rdy_vld_if.src anInterfaceB,
-    rdy_vld_if.src anInterfaceC,
+    a2c_rdy_vld_if.src anInterfaceB,
+    a2c_rdy_vld_if.src anInterfaceC,
     input clk, rst_n
 );
 

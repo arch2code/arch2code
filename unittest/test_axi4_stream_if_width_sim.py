@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulation test for interfaces/axi4_stream/axi4_stream_if.sv sideband widths.
+"""Simulation test for interfaces/axi4_stream/a2c_axi4_stream_if.sv sideband widths.
 
 Builds unittest/fixtures/axi4_stream_if_width_tb.sv with Verilator
 `--binary --timing` in a temporary directory and runs it. The bench checks
@@ -18,7 +18,7 @@ import tempfile
 test_dir = os.path.dirname(os.path.abspath(__file__))
 base_dir = os.path.dirname(test_dir)
 
-AXI4_STREAM_IF_SV = os.path.join(base_dir, 'interfaces', 'axi4_stream', 'axi4_stream_if.sv')
+AXI4_STREAM_IF_SV = os.path.join(base_dir, 'interfaces', 'axi4_stream', 'a2c_axi4_stream_if.sv')
 TB_SV = os.path.join(test_dir, 'fixtures', 'axi4_stream_if_width_tb.sv')
 
 
@@ -56,16 +56,16 @@ def run_tb():
 
 def main():
     print("=" * 72)
-    print("axi4_stream_if tkeep/tstrb width simulation")
+    print("a2c_axi4_stream_if tkeep/tstrb width simulation")
     print("=" * 72)
     try:
         run_tb()
     except Exception as exc:
-        print(f"FAIL: axi4_stream_if sideband widths: {exc}")
-        print("RESULT: axi4_stream_if width simulation check failed")
+        print(f"FAIL: a2c_axi4_stream_if sideband widths: {exc}")
+        print("RESULT: a2c_axi4_stream_if width simulation check failed")
         return 1
-    print("PASS: axi4_stream_if sideband widths")
-    print("RESULT: axi4_stream_if width simulation check passed")
+    print("PASS: a2c_axi4_stream_if sideband widths")
+    print("RESULT: a2c_axi4_stream_if width simulation check passed")
     return 0
 
 

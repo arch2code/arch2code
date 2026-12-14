@@ -4,7 +4,7 @@
     typedef pop_ack_agent #(.rdata_t(lb_data_t)) po_agent_t;
     typedef po_agent_t::item_t po_item_t;
     typedef po_agent_t::config_t po_config_t;
-    typedef virtual pop_ack_if #(.rdata_t(lb_data_t)) po_vif_t;
+    typedef virtual a2c_pop_ack_if #(.rdata_t(lb_data_t)) po_vif_t;
     typedef pop_ack_responder_seq #(lb_data_t) po_responder_t;
 
     // The rdata the test responders return for pop number seq. salt tells
@@ -126,7 +126,7 @@
             po_config_t src_cfg;
             po_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(po_vif_t)::get(this, "", "po", vif)) `uvm_fatal("LB_CFG", "no virtual pop_ack_if 'po'")
+            if (!uvm_config_db#(po_vif_t)::get(this, "", "po", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_pop_ack_if 'po'")
             src_cfg = po_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -345,7 +345,7 @@
         virtual function void build_phase(uvm_phase phase);
             po_config_t cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(po_vif_t)::get(this, "", "po", vif)) `uvm_fatal("LB_CFG", "no virtual pop_ack_if 'po'")
+            if (!uvm_config_db#(po_vif_t)::get(this, "", "po", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_pop_ack_if 'po'")
             cfg = po_config_t::type_id::create("cfg");
             cfg.vif       = vif;
             cfg.clk_vif   = clk_vif;

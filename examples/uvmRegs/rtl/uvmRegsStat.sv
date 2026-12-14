@@ -10,9 +10,9 @@ import uvmRegs_package::*;
     parameter int unsigned UVM_REGS_TAB_W = 32'h0000_000C
 )
 (
-    rdy_vld_if.dst in,
-    apb_if.dst apbReg,
-    rdy_vld_if.src out,
+    a2c_rdy_vld_if.dst in,
+    a2c_apb_if.dst apbReg,
+    a2c_rdy_vld_if.src out,
     input clk, rst_n
 );
 
@@ -23,14 +23,14 @@ import uvmRegs_package::*;
     } uvmRegsTabSt;
 
     // Interface Instances, needed for between instanced modules inside this module
-    status_if #(.data_t(uvmRegsModeSt)) mode();
-    status_if #(.data_t(uvmRegsCountSt)) count();
-    external_reg_if #(.data_t(uvmRegsScratchSt)) scratch();
-    memory_if #(.data_t(uvmRegsTabSt), .addr_t(uvmRegsIdxSt)) tab();
+    a2c_status_if #(.data_t(uvmRegsModeSt)) mode();
+    a2c_status_if #(.data_t(uvmRegsCountSt)) count();
+    a2c_external_reg_if #(.data_t(uvmRegsScratchSt)) scratch();
+    a2c_memory_if #(.data_t(uvmRegsTabSt), .addr_t(uvmRegsIdxSt)) tab();
 
     // Memory Interfaces
-    memory_if #(.data_t(uvmRegsWordSt), .addr_t(uvmRegsIdxSt)) hist_reg();
-    memory_if #(.data_t(uvmRegsWordSt), .addr_t(uvmRegsIdxSt)) hist();
+    a2c_memory_if #(.data_t(uvmRegsWordSt), .addr_t(uvmRegsIdxSt)) hist_reg();
+    a2c_memory_if #(.data_t(uvmRegsWordSt), .addr_t(uvmRegsIdxSt)) hist();
 
 // Instances
 uvmRegsStat_regs #(.UVM_REGS_TAB_W(UVM_REGS_TAB_W)) u_uvmRegsStat_regs (

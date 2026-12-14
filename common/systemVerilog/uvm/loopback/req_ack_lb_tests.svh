@@ -5,7 +5,7 @@
     typedef req_ack_agent #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_agent_t;
     typedef ra_agent_t::item_t ra_item_t;
     typedef ra_agent_t::config_t ra_config_t;
-    typedef virtual req_ack_if #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_vif_t;
+    typedef virtual a2c_req_ack_if #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_vif_t;
     typedef req_ack_responder_seq #(lb_data_t, lb_rdata_t) ra_responder_t;
 
     // The rdata the test responders return for a request. salt tells the
@@ -103,7 +103,7 @@
             ra_config_t src_cfg;
             ra_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(ra_vif_t)::get(this, "", "ra", vif)) `uvm_fatal("LB_CFG", "no virtual req_ack_if 'ra'")
+            if (!uvm_config_db#(ra_vif_t)::get(this, "", "ra", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_req_ack_if 'ra'")
             src_cfg = ra_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -325,7 +325,7 @@
         virtual function void build_phase(uvm_phase phase);
             ra_config_t cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(ra_vif_t)::get(this, "", "ra", vif)) `uvm_fatal("LB_CFG", "no virtual req_ack_if 'ra'")
+            if (!uvm_config_db#(ra_vif_t)::get(this, "", "ra", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_req_ack_if 'ra'")
             cfg = ra_config_t::type_id::create("cfg");
             cfg.vif       = vif;
             cfg.clk_vif   = clk_vif;

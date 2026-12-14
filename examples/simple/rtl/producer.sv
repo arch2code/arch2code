@@ -7,8 +7,8 @@ module producer
 // Generated Import package statement(s)
 import simple_package::*;
 (
-    push_ack_if.src tag0,
-    push_ack_if.src tag1,
+    a2c_push_ack_if.src tag0,
+    a2c_push_ack_if.src tag1,
     input clk, rst_n
 );
 

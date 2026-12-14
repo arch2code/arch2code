@@ -16,7 +16,7 @@
     typedef axr_agent_t::item_t axr_item_t;
     typedef axr_agent_t::config_t axr_config_t;
     typedef axi_read_base_seq #(lb_axr_addr_t, lb_axr_data_t, lb_axr_aruser_t, lb_axr_ruser_t, lb_axr_id_t) axr_base_seq_t;
-    typedef virtual axi_read_if #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
+    typedef virtual a2c_axi_read_if #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
                                   .ruser_t(lb_axr_ruser_t), .id_t(lb_axr_id_t)) axr_vif_t;
 
     // Sends n bursts and checks each response: its AR fields against the
@@ -156,7 +156,7 @@
 
         virtual function void build_phase(uvm_phase phase);
             super.build_phase(phase);
-            if (!uvm_config_db#(axr_vif_t)::get(this, "", "axr", vif)) `uvm_fatal("LB_CFG", "no virtual axi_read_if 'axr'")
+            if (!uvm_config_db#(axr_vif_t)::get(this, "", "axr", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi_read_if 'axr'")
             master_cfg = axr_config_t::type_id::create("master_cfg");
             master_cfg.vif       = vif;
             master_cfg.clk_vif   = clk_vif;
@@ -490,7 +490,7 @@
         virtual function void build_phase(uvm_phase phase);
             axr_config_t cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(axr_vif_t)::get(this, "", "axr", vif)) `uvm_fatal("LB_CFG", "no virtual axi_read_if 'axr'")
+            if (!uvm_config_db#(axr_vif_t)::get(this, "", "axr", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi_read_if 'axr'")
             cfg = axr_config_t::type_id::create("cfg");
             cfg.vif       = vif;
             cfg.clk_vif   = clk_vif;

@@ -10,7 +10,7 @@ module xpRtPrimeDecode_hdl_sv_wrapper
     // Generated Import package statement(s)
     import shared_types_package::*;
 (
-    // apb_if.src
+    // a2c_apb_if.src
     output bit [31:0] apbReg_uWrap_paddr,
     output bit apbReg_uWrap_psel,
     output bit apbReg_uWrap_penable,
@@ -20,7 +20,7 @@ module xpRtPrimeDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uWrap_prdata,
     input bit apbReg_uWrap_pslverr,
 
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] cpu_main_paddr,
     input bit cpu_main_psel,
     input bit cpu_main_penable,
@@ -33,8 +33,8 @@ module xpRtPrimeDecode_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // apb_if.src
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uWrap();
+    // a2c_apb_if.src
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uWrap();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uWrap_paddr = apbReg_uWrap.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uWrap_psel = apbReg_uWrap.psel;
@@ -45,8 +45,8 @@ module xpRtPrimeDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uWrap.prdata = apbReg_uWrap_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uWrap.pslverr = apbReg_uWrap_pslverr;
 
-    // apb_if.dst
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) cpu_main();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) cpu_main();
 
     assign `A2C_HDL_BOUNDARY_DLY cpu_main.paddr = cpu_main_paddr;
     assign `A2C_HDL_BOUNDARY_DLY cpu_main.psel = cpu_main_psel;
@@ -58,8 +58,8 @@ module xpRtPrimeDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY cpu_main_pslverr = cpu_main.pslverr;
 
     xpRtPrimeDecode dut (
-        .apbReg_uWrap(apbReg_uWrap), // apb_if.src
-        .cpu_main(cpu_main), // apb_if.dst
+        .apbReg_uWrap(apbReg_uWrap), // a2c_apb_if.src
+        .cpu_main(cpu_main), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

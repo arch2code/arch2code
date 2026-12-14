@@ -8,12 +8,12 @@ module xpRtInhTop
 import xpRtInh_package::*;
 import shared_types_package::*;
 (
-    apb_if.dst cpu_main,
+    a2c_apb_if.dst cpu_main,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uWrap();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uWrap();
 
 // Instances
 xpRtPrimeDecode uPrimeDecode (

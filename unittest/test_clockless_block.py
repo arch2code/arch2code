@@ -220,7 +220,7 @@ def check_module_has_no_clock_or_reset(texts):
     """The clockless module's port list ends at its last interface port, and
     it declares no clk/rst_n alias."""
     text = texts['pass']
-    if 'rdy_vld_if.src sOut\n);' not in text:
+    if 'a2c_rdy_vld_if.src sOut\n);' not in text:
         raise AssertionError(f"pass.sv's port list does not end at sOut:\n{text}")
     for word in ('clk', 'rst_n', 'input'):
         if word in text:
@@ -250,7 +250,7 @@ def check_sv_wrapper_has_no_clock_pins(texts):
     text = texts['svWrapper']
     if 'input bit sOut_rdy\n);' not in text:
         raise AssertionError(f"the SV wrapper's port list does not end at sOut_rdy:\n{text}")
-    if '.sOut(sOut) // rdy_vld_if.src\n    );' not in text:
+    if '.sOut(sOut) // a2c_rdy_vld_if.src\n    );' not in text:
         raise AssertionError(f"the SV wrapper's DUT instantiation does not end at sOut:\n{text}")
     for word in ('clk', 'rst_n'):
         if word in text:

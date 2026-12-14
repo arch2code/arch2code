@@ -17,7 +17,7 @@ module axi_write_xcheck #(
 ) (
     input logic clk,
     input logic rst_n,
-    axi_write_if intf
+    a2c_axi_write_if intf
 );
 `include "a2c_xcheck.svh"
 

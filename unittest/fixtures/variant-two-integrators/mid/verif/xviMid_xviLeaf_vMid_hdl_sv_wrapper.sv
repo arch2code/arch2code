@@ -13,12 +13,12 @@ module xviMid_xviLeaf_vMid_hdl_sv_wrapper
     localparam XVI_WIDTH = 8,
     localparam XVI_GAIN = 5
 )(
-    // push_ack_if.dst
+    // a2c_push_ack_if.dst
     input bit in_push,
     input bit [(XVI_WIDTH + 8)-1:0] in_data,
     output bit in_ack,
 
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out_push,
     output bit [(XVI_WIDTH + 8)-1:0] out_data,
     input bit out_ack,

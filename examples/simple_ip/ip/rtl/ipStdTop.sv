@@ -12,9 +12,9 @@ import ip_package::*;
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    apb_if #(.addr_t(ipRegAddrSt), .data_t(ipRegDataSt)) apbOut();
-    push_ack_if #(.data_t(ipStdData8St)) out0();
-    apb_if #(.addr_t(ipRegAddrSt), .data_t(ipRegDataSt)) ipReg_uIp();
+    a2c_apb_if #(.addr_t(ipRegAddrSt), .data_t(ipRegDataSt)) apbOut();
+    a2c_push_ack_if #(.data_t(ipStdData8St)) out0();
+    a2c_apb_if #(.addr_t(ipRegAddrSt), .data_t(ipRegDataSt)) ipReg_uIp();
 
 // Instances
 ipStdMaster uIpStdMaster (

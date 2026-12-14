@@ -14,41 +14,41 @@ module blockF_variant1_hdl_sv_wrapper
     localparam bob = 15,
     localparam fred = 1
 )(
-    // rdy_vld_if.src
+    // a2c_rdy_vld_if.src
     output bit cStuffIf_vld,
     output bit [4:0] cStuffIf_data,
     input bit cStuffIf_rdy,
 
-    // rdy_vld_if.dst
+    // a2c_rdy_vld_if.dst
     input bit dStuffIf_vld,
     input bit [6:0] dStuffIf_data,
     output bit dStuffIf_rdy,
 
-    // rdy_vld_if.dst
+    // a2c_rdy_vld_if.dst
     input bit dSin_vld,
     input bit [6:0] dSin_data,
     output bit dSin_rdy,
 
-    // rdy_vld_if.src
+    // a2c_rdy_vld_if.src
     output bit dSout_vld,
     output bit [6:0] dSout_data,
     input bit dSout_rdy,
 
-    // status_if.dst
+    // a2c_status_if.dst
     input bit [6:0] rwD_data,
 
-    // status_if.dst [REGARR_N]
+    // a2c_status_if.dst [REGARR_N]
     input bit [6:0] rwArr_0_data,
     input bit [6:0] rwArr_1_data,
     input bit [6:0] rwArr_2_data,
     input bit [6:0] rwArr_3_data,
 
-    // external_reg_if.dst
+    // a2c_external_reg_if.dst
     input bit [6:0] extFArr_wdata,
     output bit [6:0] extFArr_rdata,
     input bit [1:0] extFArr_write,
 
-    // status_if.src
+    // a2c_status_if.src
     output bit [6:0] roFArr_data,
 
     input clk,

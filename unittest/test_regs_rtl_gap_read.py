@@ -65,7 +65,7 @@ module gap_tb
     logic rst_n = 0;
     always #5 clk = ~clk;
 
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus();
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus();
 
     leafA uLeafA (.regs(bus), .clk(clk), .rst_n(rst_n));
 

@@ -3,7 +3,7 @@
 
 `timescale 1ns/1ps
 
-// UVM agent for ahb_if, AMBA AHB-Lite: a master driver for the A2C_SRC role,
+// UVM agent for a2c_ahb_if, AMBA AHB-Lite: a master driver for the A2C_SRC role,
 // a slave driver for the A2C_DST role, a monitor and a comparator. AMBA 5
 // calls the two sides Manager and Subordinate. The type parameters and their
 // defaults are the interface's. Pin timing follows a2c_clk_if: drive at
@@ -53,7 +53,7 @@
 //     what the model sends and receives, and paired mode compares the two
 //     lanes transfer by transfer.
 //   - hsel and the subordinate's hready input are pins of the manager side,
-//     driven by the master and checked by the monitor. ahb_if is a
+//     driven by the master and checked by the monitor. a2c_ahb_if is a
 //     point-to-point link with no decoder or response mux, so the master
 //     drives hready = hreadyout, and the monitor reports an hready that
 //     differs from hreadyout.
@@ -249,7 +249,7 @@ package ahb_uvm_pkg;
     endclass : ahb_item
 
     class ahb_config #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_agent_config #(virtual ahb_if #(.addr_t(addr_t), .data_t(data_t)));
+        extends a2c_agent_config #(virtual a2c_ahb_if #(.addr_t(addr_t), .data_t(data_t)));
         // A2C_DST role. Byte k of a transfer is the byte at haddr + k in mem,
         // which the agent creates when the test leaves it null. Each transfer
         // gets 0 to max_wait wait states, drawn per transfer. A transfer whose
@@ -352,7 +352,7 @@ package ahb_uvm_pkg;
     // Each lane's done counts a transfer at the sample point that ends its
     // data phase.
     class ahb_master_driver #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_lane_driver #(ahb_item#(addr_t, data_t), virtual ahb_if #(.addr_t(addr_t), .data_t(data_t)),
+        extends a2c_lane_driver #(ahb_item#(addr_t, data_t), virtual a2c_ahb_if #(.addr_t(addr_t), .data_t(data_t)),
                                   ahb_config#(addr_t, data_t));
         typedef ahb_item#(addr_t, data_t) item_t;
         localparam int unsigned ADDR_W = $bits(addr_t);
@@ -653,7 +653,7 @@ package ahb_uvm_pkg;
     // replays it on the clock the DUT lane takes it. Each lane's done counts
     // a transfer at the sample point that ends its data phase.
     class ahb_slave_driver #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_lane_driver #(ahb_item#(addr_t, data_t), virtual ahb_if #(.addr_t(addr_t), .data_t(data_t)),
+        extends a2c_lane_driver #(ahb_item#(addr_t, data_t), virtual a2c_ahb_if #(.addr_t(addr_t), .data_t(data_t)),
                                   ahb_config#(addr_t, data_t), logic [$bits(data_t):0]);
         localparam int unsigned DATA_W     = $bits(data_t);
         localparam int unsigned DATA_BYTES = DATA_W / 8;
@@ -824,7 +824,7 @@ package ahb_uvm_pkg;
 
         ahb_config#(addr_t, data_t) cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual ahb_if #(.addr_t(addr_t), .data_t(data_t)) vif;
+        virtual a2c_ahb_if #(.addr_t(addr_t), .data_t(data_t)) vif;
         // One item per transfer, in transfer order, written at the clock
         // that ends its data phase.
         uvm_analysis_port #(item_t) ap;
@@ -1074,7 +1074,7 @@ package ahb_uvm_pkg;
     endclass : ahb_coverage
 
     class ahb_agent #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_lane_agent #(virtual ahb_if #(.addr_t(addr_t), .data_t(data_t)));
+        extends a2c_lane_agent #(virtual a2c_ahb_if #(.addr_t(addr_t), .data_t(data_t)));
         typedef ahb_item#(addr_t, data_t)     item_t;
         typedef ahb_config#(addr_t, data_t)   config_t;
         typedef ahb_coverage#(addr_t, data_t) cov_t;

@@ -9,11 +9,11 @@ module leafARegs
         parameter bit AHB_READY_1WS = 0
     )
     (
-        ahb_if.dst ahbReg,
-        status_if.src cfgA,
-        status_if.dst statA,
-        external_reg_if.src cmdA,
-        memory_if.src tblA,
+        a2c_ahb_if.dst ahbReg,
+        a2c_status_if.src cfgA,
+        a2c_status_if.dst statA,
+        a2c_external_reg_if.src cmdA,
+        a2c_memory_if.src tblA,
         input clk,
         input rst_n
     );

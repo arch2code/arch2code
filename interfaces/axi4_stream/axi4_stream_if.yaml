@@ -1,6 +1,7 @@
 
 interface_defs:
   axi4_stream : 
+    svInterfaceName: a2c_axi4_stream_if
     timing: elastic
     backpressure: { default: true, overridable: true }
     uvmAgent: true

@@ -10,7 +10,7 @@ module twoClkSlowTick_hdl_sv_wrapper
     // Generated Import package statement(s)
     import twoClkIp_package::*;
 (
-    // push_ack_if.src
+    // a2c_push_ack_if.src
     output bit out_push,
     output bit [7:0] out_data,
     input bit out_ack,
@@ -18,15 +18,15 @@ module twoClkSlowTick_hdl_sv_wrapper
     input clkTick,
     input rstTick_n
 );
-    // push_ack_if.src
-    push_ack_if #(.data_t(twoClkDataSt)) out();
+    // a2c_push_ack_if.src
+    a2c_push_ack_if #(.data_t(twoClkDataSt)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_push = out.push;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.ack = out_ack;
 
     twoClkSlowTick dut (
-        .out(out), // push_ack_if.src
+        .out(out), // a2c_push_ack_if.src
         .clkTick(clkTick),
         .rstTick_n(rstTick_n)
     );

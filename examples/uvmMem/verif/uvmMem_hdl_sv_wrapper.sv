@@ -10,24 +10,24 @@ module uvmMem_hdl_sv_wrapper
     // Generated Import package statement(s)
     import uvmMem_package::*;
 (
-    // rdy_vld_if.dst
+    // a2c_rdy_vld_if.dst
     input bit cmd_vld,
     input bit [39:0] cmd_data,
     output bit cmd_rdy,
 
-    // rdy_vld_if.src
+    // a2c_rdy_vld_if.src
     output bit out_vld,
     output bit [31:0] out_data,
     input bit out_rdy,
 
-    // memory_if.src
+    // a2c_memory_if.src
     output bit [31:0] wr_write_data,
     input bit [31:0] wr_read_data,
     output bit [3:0] wr_addr,
     output bit wr_enable,
     output bit wr_wr_en,
 
-    // memory_if.src
+    // a2c_memory_if.src
     output bit [31:0] rd_write_data,
     input bit [31:0] rd_read_data,
     output bit [3:0] rd_addr,
@@ -37,22 +37,22 @@ module uvmMem_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // rdy_vld_if.dst
-    rdy_vld_if #(.data_t(uvmMemCmdSt)) cmd();
+    // a2c_rdy_vld_if.dst
+    a2c_rdy_vld_if #(.data_t(uvmMemCmdSt)) cmd();
 
     assign `A2C_HDL_BOUNDARY_DLY cmd.vld = cmd_vld;
     assign `A2C_HDL_BOUNDARY_DLY cmd.data = cmd_data;
     assign `A2C_HDL_BOUNDARY_DLY cmd_rdy = cmd.rdy;
 
-    // rdy_vld_if.src
-    rdy_vld_if #(.data_t(uvmMemWordSt)) out();
+    // a2c_rdy_vld_if.src
+    a2c_rdy_vld_if #(.data_t(uvmMemWordSt)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_vld = out.vld;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.rdy = out_rdy;
 
-    // memory_if.src
-    memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) wr();
+    // a2c_memory_if.src
+    a2c_memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) wr();
 
     assign `A2C_HDL_BOUNDARY_DLY wr_write_data = wr.write_data;
     assign `A2C_HDL_BOUNDARY_DLY wr.read_data = wr_read_data;
@@ -60,8 +60,8 @@ module uvmMem_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY wr_enable = wr.enable;
     assign `A2C_HDL_BOUNDARY_DLY wr_wr_en = wr.wr_en;
 
-    // memory_if.src
-    memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) rd();
+    // a2c_memory_if.src
+    a2c_memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) rd();
 
     assign `A2C_HDL_BOUNDARY_DLY rd_write_data = rd.write_data;
     assign `A2C_HDL_BOUNDARY_DLY rd.read_data = rd_read_data;
@@ -70,10 +70,10 @@ module uvmMem_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY rd_wr_en = rd.wr_en;
 
     uvmMem dut (
-        .cmd(cmd), // rdy_vld_if.dst
-        .out(out), // rdy_vld_if.src
-        .wr(wr), // memory_if.src
-        .rd(rd), // memory_if.src
+        .cmd(cmd), // a2c_rdy_vld_if.dst
+        .out(out), // a2c_rdy_vld_if.src
+        .wr(wr), // a2c_memory_if.src
+        .rd(rd), // a2c_memory_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

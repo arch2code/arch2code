@@ -2047,6 +2047,7 @@ class projectOpen:
                     'name': portData['name'],
                     'agent': f"{portData['name']}_agent",
                     'interfaceType': intfType,
+                    'svInterface': intf_gen_utils.sv_intf_name(intfType, ret['interface_defs']),
                     'role': portData['direction'],
                     'clock': portData['domainClock'],
                     'clockVif': clockVifs[portData['domainClock']],
@@ -2194,6 +2195,7 @@ class projectOpen:
                 continue
             monitors.append({
                 'name': name, 'agent': f"{name}_agent", 'interfaceType': intfType,
+                'svInterface': intf_gen_utils.sv_intf_name(intfType, ret['interface_defs']),
                 'clockVif': clockVifs[clock], 'digest': f"{name}_digest",
                 'paramBindings': paramBindings,
             })
@@ -4543,7 +4545,7 @@ class projectOpen:
                 continue
             port = uvmPorts[pin['port']]
             pins.append(dict(pin, kind='port', direction=inverse[pin['direction']], type=pinType,
-                             interfaceType=port['interfaceType'], role=port['role']))
+                             interfaceType=port['interfaceType'], svInterface=port['svInterface'], role=port['role']))
         # A credited port's paired-mode rendezvous pins, toward the model's BFM
         # (section 9.12 of specs/SIMULATOR_INTEGRATION.md).
         for port in ret['uvm']['ports']:
@@ -7201,6 +7203,14 @@ class projectCreate:
                 uvmPackages[('uvmPkg', blockKey, v)] = top['pkgName']
             uvmPackages[('uvmTest', blockKey)] = names['testPkgName']
 
+        # Every SV interface the interface types name. An interface shares the
+        # definitions name space with modules (IEEE 1800-2017 3.13), so a block
+        # or wrapper module and an interface may not share a name either.
+        import pysrc.intf_gen_utils as intf_gen_utils
+        intfDefs = self.flatData['interface_defs']
+        interfaces = {('interface', row['interface_type']): intf_gen_utils.sv_intf_name(row['interface_type'], intfDefs)
+                      for row in intfDefs.values()}
+
         def describeBlock(blockKey):
             row = blockByKey[blockKey]
             return f"block '{row['block']}' (project '{self.contextOwningProject[row['_context']]}')"
@@ -7230,6 +7240,8 @@ class projectCreate:
             prefixNote = f", svFilePrefix '{prefix}'" if prefix else ''
             return f"context '{key[1]}' (project '{owner}'{prefixNote})"
         def describe(key):
+            if key[0] == 'interface':
+                return f"the SV interface of interface type '{key[1]}'"
             if key[0] == 'package':
                 return (f"the package of context '{key[1]}' "
                         f"(project '{self.contextOwningProject[key[1]]}')")
@@ -7242,10 +7254,16 @@ class projectCreate:
                             "set includeName in that file or rename the file")
         rejectIllegalSvName(uvmPackages, "package", describeUvmPackage,
                             "rename the block or change its project's svFilePrefix")
+        rejectIllegalSvName(interfaces, "interface", lambda key: describe(key),
+                            "set the interface type's svInterfaceName to a legal SV identifier")
         rejectSharedName(modules | packages | uvmPackages, "SystemVerilog module or package name",
                          "design units", describe,
                          "rename one block, give one context a distinct includeName, or "
                          "give one project a distinct svFilePrefix")
+        rejectSharedName(modules | interfaces, "SystemVerilog module or interface name",
+                         "definitions", describe,
+                         "rename the block, give its project a distinct svFilePrefix, or set the "
+                         "interface type's svInterfaceName")
 
     def _resolveDirMacros(self, dirsDict, baseDir):
         # Resolve a project's dirs: block into an absolute macro dict, seeded

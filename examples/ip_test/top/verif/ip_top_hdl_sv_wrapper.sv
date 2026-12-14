@@ -14,7 +14,7 @@ module ip_top_hdl_sv_wrapper
     import ip_top_package::*;
     import shared_types_package::*;
 (
-    // apb_if.dst
+    // a2c_apb_if.dst
     input bit [31:0] cpu_main_paddr,
     input bit cpu_main_psel,
     input bit cpu_main_penable,
@@ -27,8 +27,8 @@ module ip_top_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // apb_if.dst
-    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) cpu_main();
+    // a2c_apb_if.dst
+    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) cpu_main();
 
     assign `A2C_HDL_BOUNDARY_DLY cpu_main.paddr = cpu_main_paddr;
     assign `A2C_HDL_BOUNDARY_DLY cpu_main.psel = cpu_main_psel;
@@ -40,7 +40,7 @@ module ip_top_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY cpu_main_pslverr = cpu_main.pslverr;
 
     ip_top dut (
-        .cpu_main(cpu_main), // apb_if.dst
+        .cpu_main(cpu_main), // a2c_apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );
