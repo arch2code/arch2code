@@ -93,7 +93,7 @@ def sv_struct_width_expression(struct_key, prj):
         elif var_data['entryType'] == 'NamedStruct':
             expr = sv_struct_width_expression(var_data['subStructKey'], prj)
         elif var_data['entryType'] == 'Reserved':
-            expr = str(var_data['bitwidth'])
+            expr = str(var_data['width'])
         else:
             expr = str(var_data['bitwidth'])
 

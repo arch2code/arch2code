@@ -173,8 +173,8 @@ def bitfieldSvg(reg, layout, svgId):
     """One layout of a register as rows of 32 equal bit cells, the most
     significant word on top, each field a box over its bits. A name that does
     not fit inside its field (an array element may put its index on a second
-    line) is written below the row, joined to the field by a leader; bits
-    above the layout's width are reserved."""
+    line) is written below the row, joined to the field by a leader. Bits
+    above the layout's width and Reserved fields are hatched."""
     words = registerWords(layout)
     cellW, boxH, numH, rowGap, lineH = 24, 40, 15, 14, 16
     labelW = int(len(f"{wordOffset(words - 1)} [{words * BUS_BITS - 1}:{(words - 1) * BUS_BITS}]") * 6.2 + 14) \
@@ -210,7 +210,8 @@ def bitfieldSvg(reg, layout, svgId):
                 partial = '' if (msb, lsb) == (field['msb'], field['lsb']) else f" (bits {span})"
                 title = (f"{field['name']} {fieldBits(field)}{partial}, reset {hexValue(field['reset'], field['width'])}"
                          + (f": {field['desc']}" if field['desc'] else ''))
-                cls, fill = f"rs-fld rs-fld-{index % 2}", ''
+                cls, fill = (('rs-fld rs-res', f' fill="url(#{svgId}-hatch)"') if field['reserved']
+                             else (f"rs-fld rs-fld-{index % 2}", ''))
             body.append(f'<g class="rs-seg"><title>{attr(title)}</title>'
                         f'<rect class="{cls}" x="{x}" y="{top}" width="{w}" height="{boxH}"{fill}/>')
             for bit in range(1, msb - lsb + 1):
@@ -581,8 +582,10 @@ class RegSpecSite:
                     desc += (f'<div class="rs-enum"><div class="rs-enum-k">Values</div>'
                              f'<table><tbody>{values}</tbody></table></div>')
             size = f'<span class="rs-size">{f["width"]}b</span>' if f['width'] > 1 else ''
+            nameClass = ' class="rs-reserved"' if f['reserved'] else ''
             rows.append(([f'<code>{wordsOf(f["msb"], f["lsb"])}</code>'] if words > 1 else [])
-                        + [f'<code>{fieldBits(f)}</code>{size}', f'<code>{esc(f["name"])}</code>', typeCell,
+                        + [f'<code>{fieldBits(f)}</code>{size}',
+                           f'<code{nameClass}>{esc(f["name"])}</code>', typeCell,
                            f'<code>{resetValue(f["reset"], f["width"])}</code>', desc])
         if layout['width'] < words * BUS_BITS:
             top = words * BUS_BITS - 1

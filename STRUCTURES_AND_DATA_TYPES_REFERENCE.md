@@ -555,6 +555,15 @@ representation rules belong here:
   internally so its `_packedSt` has the same bit layout.
 * Use `arraySize` only for fixed architectural repetition. Each element
   contributes its declared bit width to the packed representation.
+* Place a field on a bit boundary with `align: N`. Its least-significant bit
+  then sits on a multiple of N, counted from bit 0, the last field. arch2code
+  adds reserved fields named `reserved0`, `reserved1`, ... directly below it,
+  each at most 64 bits wide.
+* Declare reserved bits by hand only for a gap `align` cannot make:
+  `{entryType: Reserved, width: N}`, with N from 1 to 64 and no `varType`,
+  `subStruct`, `arraySize` or `align`. Every reserved field is stored like
+  any other field. It keeps a `desc` written on it and is otherwise described
+  as "Reserved".
 * Do not hand-write generated structure metadata such as `isParameterizable`,
   `maxBitwidth`, `_bitWidth`, `_byteWidth`, or `_packedSt`.
 * For parameterizable structures, define the parameterizable constants and
