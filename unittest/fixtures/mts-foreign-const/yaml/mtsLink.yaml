@@ -1,0 +1,28 @@
+# The context that owns the interface and the constant its maxTransferSize
+# names. Its payload structure comes from mtsShared, so a block that only uses
+# this interface needs nothing else from this context.
+
+include:
+    - mtsShared.yaml
+
+constants:
+    MTS_LINK_BYTES: { value: 64, desc: "Largest transfer on mtsLinkIf, in bytes" }
+
+interfaces:
+    mtsLinkIf:
+        interfaceType: rdy_vld
+        desc: "Multi-cycle link sized by a named constant"
+        maxTransferSize: MTS_LINK_BYTES
+        multiCycleMode: api_list_size
+        structures:
+            - { structure: mtsDataSt, structureType: data_t }
+
+blocks:
+    mtsSink:
+        desc: "Receiver, in the interface's own context"
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+        hasVl: false
+        ports:
+            dIn: { interface: mtsLinkIf, direction: dst }
