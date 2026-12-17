@@ -100,12 +100,13 @@ def render_default(args, prj, data):
     if registerDecode:
         out.append('    void regHandler(void);')
         out.append('    addressMap _a2cRegs;')
-    if data['addressDecode']['isApbRouter']:
+    if data['addressDecode']['isRegBusRouter']:
         busStructs = ', '.join(
             intf_gen_utils.sc_structure_field_type(entry, 'structure', 'structureKey', prj)
             for entry in data["addressDecode"]["registerBusStructs"].values())
         out.append('    void routerDecode(void);')
-        out.append(f'    abpBusDecode< {busStructs} > decoder;')
+        channelType = data['addressDecode']['registerBusChannelType']
+        out.append(f'    regBusDecode< {busStructs}, {channelType}_in_if, {channelType}_out_if > decoder;')
     out.append('')
     indent = ' '*4
     # Registration moved out of the class body. Parameterized and
@@ -247,6 +248,22 @@ def render_default(args, prj, data):
             addrStruct = intf_gen_utils.sc_structure_field_type(memData, 'addressStruct', 'addressStructKey', prj)
             dataStruct = intf_gen_utils.sc_structure_field_type(memData, 'structure', 'structureKey', prj)
             out.append( indent + f'memory_channel<{addrStruct}, {dataStruct}> {channelName};')
+
+    if data['timeouts']:
+        # C++ builds members in declaration order, and each timeout reads the
+        # locks as it is built.
+        out.append('')
+        out.append(indent + '// timeouts, all sharing the block\'s one a2cTimeoutLocks')
+        out.append(indent + 'a2cTimeoutLocks timeoutLocks{ *this, getAltName() };')
+        for timeout in data['timeouts']:
+            name = timeout['timeout']
+            # A line comment ends at the first newline of a multi-line desc.
+            comment = f' // {" ".join(timeout["desc"].split())}' if timeout['desc'] else ''
+            if timeout['isArray']:
+                out.append(indent + f'sc_vector<a2cTimeout> {name}{{ "{name}", {timeout["count"]}, [this](const char *n, size_t) '
+                           f'{{ return new a2cTimeout(n, timeoutLocks); }} }};{comment}')
+            else:
+                out.append(indent + f'a2cTimeout {name}{{ "{name}", timeoutLocks }};{comment}')
 
     # Re-import inherited parameterized types from the templated base so block
     # code uses the bare type name (no <Config>). Two-phase lookup does not

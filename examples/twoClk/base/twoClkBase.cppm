@@ -5,7 +5,7 @@
 module;
 #include "systemc.h"
 #include "apb_channel.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 
 export module twoClk.base;
 import twoClk;

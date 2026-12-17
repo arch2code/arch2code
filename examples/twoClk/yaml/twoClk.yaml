@@ -102,8 +102,6 @@ blocks:
         hasMdl: true
         hasTb: false
         hasRtl: true
-        ports:
-            in: { interface: twoClkDataIf, direction: dst }
     twoClkSlowTick:
         desc: "clkSlow tick counter streaming its count out; declares its own clock as a block port named clkTick, distinct from the container's clkSlow, bound to it by its instance map"
         hasVl: true
@@ -114,10 +112,8 @@ blocks:
             clkTick: { period: 3, timeUnit: ns }
         resets:
             rstTick_n: { clock: clkTick }
-        ports:
-            out: { interface: twoClkDataIf, direction: src }
     twoClkSlowSink:
-        desc: "Slow-domain consumer: checks tick values and their clkSlow cadence; declares the same clkSlow/rstSlow_n block port names so its ports (block default clock) sit in the slow domain without a connection clock: override"
+        desc: "Slow-domain consumer: checks tick values and their clkSlow cadence. Its only clock is clkSlow, and its in port takes the clkSlow domain from its connection's clock:"
         hasVl: true
         hasMdl: true
         hasTb: false
@@ -126,8 +122,6 @@ blocks:
             clkSlow: { period: 3, timeUnit: ns }
         resets:
             rstSlow_n: { clock: clkSlow }
-        ports:
-            in: { interface: twoClkDataIf, direction: dst }
     twoClkCpu:
         desc: "Register-bus master: writes and reads back every row of twoClkTable's tbl memory, loads lut and checks stats, over twoClkReg"
         hasVl: false

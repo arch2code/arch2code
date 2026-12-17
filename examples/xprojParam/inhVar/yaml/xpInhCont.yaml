@@ -87,12 +87,6 @@ blocks:
         hasTb: false
         hasVl: false
         hasRtl: false
-        ports:
-            # Not named in/out: a connectionMap's channel name is the container
-            # PORT name and a plain connection's is the source PORT name, and the
-            # two share one namespace.
-            contIn:  { interface: inhIf, direction: dst }
-            contOut: { interface: inhIf, direction: src }
     xpInhLeaf:
         desc: "Leaf whose Config IS its container's: stamps the resolved INH_ALGO and forwards"
         # Every param is a by-name subset of xpInhCont's, which
@@ -102,9 +96,6 @@ blocks:
         hasTb: false
         hasVl: false
         hasRtl: false
-        ports:
-            in:  { interface: inhIf, direction: dst }
-            out: { interface: inhIf, direction: src }
     xpInhDrv:
         desc: "Stimulus for both chains"
         params: [INH_WIDTH]
@@ -112,9 +103,6 @@ blocks:
         hasTb: false
         hasVl: false
         hasRtl: false
-        ports:
-            out:  { interface: inhIf, direction: src }
-            out2: { interface: inhIf, direction: src }
     xpInhChk:
         desc: "Checker: asserts the algorithm the leaf stamped is the one its own Config declares"
         params: [INH_ALGO, INH_WIDTH]
@@ -122,8 +110,6 @@ blocks:
         hasTb: false
         hasVl: false
         hasRtl: false
-        ports:
-            in: { interface: inhIf, direction: dst }
 
 instances:
     xpInhTop_tb: { container: xpInhTop_tb, instanceType: xpInhTop_tb, instGroup: top }
@@ -151,6 +137,9 @@ connections:
     - { interface: inhIf, src: uContAlt, srcport: contOut, dst: uChkAlt,  dstport: in }
 
 connectionMaps:
+    # The container ports are not named in/out: a connectionMap's channel name
+    # is the container PORT name and a plain connection's is the source PORT
+    # name, and the two share one namespace.
     - { interface: inhIf, block: xpInhCont, port: contIn,  direction: dst, instance: uLeafA, instancePort: in }
     - { interface: inhIf, block: xpInhCont, port: contOut, direction: src, instance: uLeafB, instancePort: out }
 

@@ -4,10 +4,10 @@ description: Guide for writing and running tests on a generated arch2code UVM te
 ---
 # Skill: Verify with the UVM testbench
 
-A block with `hasUvm: true` gets a generated UVM testbench that runs its SystemC model, its RTL, or both side by side (paired mode). `specs/SIMULATOR_INTEGRATION.md` section 9 is the reference. Its "Terms" table defines single mode, paired mode, lane, pair, unit and the other words this skill uses, and its "A first test" walks `examples/uvmMem` from generation to a new test. Read both before writing a first bench.
+A block with `hasUvm: true` gets a generated UVM testbench that runs its SystemC model, its RTL, or both side by side (paired mode). `specs/SIMULATOR_INTEGRATION.md` section 9 is the reference. Its "Terms" table defines single mode, paired mode, lane, pair, unit and the other words this skill uses, and its "A first test" walks `examples/uvmMem` from generation to a new test. Read both before writing a first bench. **verify-test-plan** decides when a case needs a UVM test rather than a SystemC test.
 
 ## Where code goes
-1.  The block needs `hasVl: true` as well as `hasUvm: true`. Run `make newmodule`, then `make gen`; see `manage-build`. `make db` names any rule the block breaks (spec section 9.1).
+1.  The block needs `hasVl: true` as well as `hasUvm: true`, and declares every interface port in `ports:` and its register bus in `registerPorts:`. `make db` does not warn that such a `ports:` list repeats the connections. Run `make newmodule`, then `make gen`; see `manage-build`. `make db` names any rule the block breaks (spec section 9.1).
 2.  Never edit between `GENERATED_CODE_BEGIN` and `GENERATED_CODE_END`. `make gen` rewrites those sections and keeps everything else.
 3.  The project's code goes in `uvm/<block>_uvm_test_pkg.sv`:
     *   user span 1, after the `header` section: `<block>_tb_env extends <block>_env`, scoreboards, sequences and helpers;

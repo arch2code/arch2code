@@ -51,9 +51,12 @@ public:
         DATA_T data;
         RDATA_T rdata;
         while (true) {
+            // ack falls one step after the edge that completed the request.
+            m_clock.leaveRise(clk);
             hdl_if_p->ack = false;
             hdl_if_p->rdata = VL_RDATA_T(0);
-            if (!m_clock.waitSamplePoint(clk) || !hdl_if_p->req) {
+            // No request is taken while reset is asserted.
+            if (!m_clock.waitOfferPoint(clk) || !hdl_if_p->req || !rst_n) {
                 wait(clk.posedge_event());
                 continue;
             }
@@ -61,8 +64,16 @@ public:
             m_held.take(hdl_if_p->data.read());
             m_held.inCall_ = true;
             if_p->req(data, rdata);
-            m_held.inCall_ = false;
+            // The request must stay up on an edge that passes while the BFM
+            // waits for its drive point, so the check runs until then.
             m_clock.waitDrivePoint(clk);
+            m_held.inCall_ = false;
+            // A reset during the call abandoned the request, so the HDL gets
+            // no ack for it, and the next request is taken afresh.
+            if (m_held.abandoned_ || !rst_n) {
+                continue;
+            }
+            m_clock.driving();
             hdl_if_p->ack = true;
             hdl_if_p->rdata = rdata.sc_pack();
             wait(clk.posedge_event());
@@ -76,6 +87,8 @@ public:
         m_clock.rose();
         if (rst_n) {
             m_held.monitor(hdl_if_p->req, hdl_if_p->data.read());
+        } else {
+            m_held.reset();
         }
     }
 
@@ -123,39 +136,40 @@ public:
     }
 
     // The model's req() blocks until ack(), which the BFM calls with rdata at
-    // the sample point of the clock whose closing edge takes the request
+    // a sample point of the clock whose closing edge takes the request
     // (bfmSameClockAnswer::waitTaken()), so the BFM holds no request of its
-    // own.
+    // own. A reset lowers req until the first edge out of it (bfmDrivenBeat).
+    // data keeps its value while req is low.
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
-        auto ready = [this] { return hdl_if_p->ack.read(); };
-        while (true) {
-            DATA_T data;
-            if_p->reqReceive(data);
-            m_clock.waitDrivePoint(clk);
+        DATA_T data;
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] { hdl_if_p->req = false; }, [this, &data] {
             hdl_if_p->req = true;
             hdl_if_p->data = data.sc_pack();
-            const bool certain = m_clock.waitTaken(clk, ready, [] {});
+        });
+        auto ready = [this] { return hdl_if_p->ack.read(); };
+        while (true) {
+            if_p->reqReceive(data);
+            beat.raise();
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
             m_rdata.sc_unpack(hdl_if_p->rdata);
             m_rdataChanged.sample(hdl_if_p->rdata.read());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered)) {
+                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
                     if (rst_n.read()) {
                         m_rdataChanged.check(&m_clock, hdl_if_p->rdata.read());
                     }
                 } else {
                     do {
-                        wait(clk.posedge_event());
-                        m_clock.rose();
+                        beat.heldEdge();
                     } while (!ready());
                 }
             }
-            hdl_if_p->req = false;
+            beat.lower();
             m_complete.waitDone();
-            wait(clk.posedge_event());
-            m_clock.rose();
         }
     }
 

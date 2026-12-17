@@ -7,7 +7,7 @@ module;
 #include "logging.h"
 #include "instanceFactory.h"
 #include "apb_channel.h"
-#include "apbBusDecode.h"
+#include "regBusDecode.h"
 // GENERATED_CODE_END
 // user #includes here (global module fragment - attaches to the global module)
 // Plain non-modular headers, including any whose definitions live in a .cpp.
@@ -25,7 +25,7 @@ export SC_MODULE(uvmReuseLeafRouter), public blockBase, public uvmReuseLeafRoute
 {
 private:
     void routerDecode(void);
-    abpBusDecode< uvmReuseAddrSt, uvmReuseDataSt > decoder;
+    regBusDecode< uvmReuseAddrSt, uvmReuseDataSt, apb_in_if, apb_out_if > decoder;
 
 public:
 

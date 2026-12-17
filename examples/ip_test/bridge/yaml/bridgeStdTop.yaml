@@ -49,9 +49,6 @@ blocks:
         hasMdl: true
         hasTb: false
         hasRtl: false
-        ports:
-            out8:  { interface: data8If,  direction: src }
-            out70: { interface: data70If, direction: src }
 
 instances:
     bridgeStdTop_tb:   { container: bridgeStdTop_tb, instanceType: bridgeStdTop_tb, instGroup: top }

@@ -7,7 +7,12 @@ module memory_sp_ext #(
     input clk
 );
 
-    typedef logic [$bits(mem_port.addr)-1:0] _addr_t;
+    // The width goes through a localparam: Questa 2026.3 rejects $bits of an
+    // interface port member in this typedef (vsim-12078) when the member's
+    // type is a packed struct sized by a parameter of the instantiating
+    // module.
+    localparam int ADDR_W = $bits(mem_port.addr);
+    typedef logic [ADDR_W-1:0] _addr_t;
     typedef logic [$bits(data_t)-1:0] _data_t;
 
     _addr_t addr;
