@@ -48,11 +48,14 @@ def launch(work, name, regr, build):
 
 
 def alive(pid):
+    """True while pid runs. A killed orphan stays a zombie when PID 1 does not reap it, as in a CI job
+    container, so a zombie counts as gone."""
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
+        with open(f'/proc/{pid}/stat') as fh:
+            state = fh.read().rsplit(')', 1)[1].split()[0]
+    except FileNotFoundError:
         return False
-    return True
+    return state != 'Z'
 
 
 def check(work, name, build):
