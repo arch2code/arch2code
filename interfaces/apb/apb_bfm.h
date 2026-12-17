@@ -39,7 +39,7 @@ public:
     SC_HAS_PROCESS (apb_src_bfm);
 
     apb_src_bfm(sc_module_name modulename) : m_held(name()) {
-        bfmClocks::add(if_p, clk);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         SC_METHOD(request_monitor);
         sensitive << clk.pos();
@@ -61,13 +61,17 @@ public:
         hdl_if_p->pready = false;
         hdl_if_p->prdata = VL_DATA_T(0);
         do { wait(clk.posedge_event()); } while (!rst_n);
+        // While the BFM was in an abandoned call, the HDL may have passed
+        // the setup phase of its next transfer, so an access phase starts one.
+        bool afterAbandon = false;
         while (true) {
             // Only an edge out of reset that samples a setup phase starts a
             // transfer.
-            if (!(rst_n && hdl_if_p->psel && !hdl_if_p->penable)) {
+            if (!(rst_n && hdl_if_p->psel && (!hdl_if_p->penable || afterAbandon))) {
                 wait(clk.posedge_event());
                 continue;
             }
+            afterAbandon = false;
             ADDR_T addr;
             DATA_T data;
             const bool is_write = hdl_if_p->pwrite;
@@ -75,19 +79,29 @@ public:
             if( is_write ) {
                 data.sc_unpack(hdl_if_p->pwdata);
             }
-            m_edge = sc_time_stamp();
+            m_clock.rose();
             m_held.take(pins());
             m_held.inCall_ = true;
             const bool slverr = if_p->requestWithResponse(is_write, addr, data);
+            // The transfer must stay up on an edge that passes while the BFM
+            // waits for its drive point, so the check runs until then.
+            m_clock.waitDrivePoint(clk);
             m_held.inCall_ = false;
-            waitDrivePoint();
+            // A reset during the call abandoned the transfer, so the HDL gets
+            // no PREADY for it.
+            if (m_held.abandoned_ || !rst_n) {
+                afterAbandon = true;
+                wait(clk.posedge_event());
+                continue;
+            }
+            m_clock.driving();
             hdl_if_p->pready = true;
             hdl_if_p->pslverr = slverr;
             if( !is_write ) {
                 hdl_if_p->prdata = VL_DATA_T(data.sc_pack());
             }
             waitEdge();
-            bfmLeaveRise(clk, m_edge);
+            m_clock.leaveRise(clk);
             hdl_if_p->pslverr = false;
             hdl_if_p->pready = false;
             hdl_if_p->prdata = VL_DATA_T(0);
@@ -96,9 +110,11 @@ public:
     }
 
     void request_monitor() {
-        m_edge = sc_time_stamp();
+        m_clock.rose();
         if (rst_n) {
             m_held.monitor(selected(), pins());
+        } else {
+            m_held.reset();
         }
     }
 
@@ -115,29 +131,18 @@ private:
     bool selected() const { return hdl_if_p->psel; }
     void waitEdge() {
         wait(clk.posedge_event());
-        m_edge = sc_time_stamp();
+        m_clock.rose();
         if (rst_n) {
             m_held.check(selected(), pins());
         }
     }
-    // Returns at the first drive point, one time resolution step after an
-    // edge, after the model's complete() has answered the transfer. A model
-    // that answers later than the drive point, between edges, is answered at
-    // the next edge's.
-    void waitDrivePoint() {
-        while (sc_time_stamp() > m_edge + sc_get_time_resolution()) {
-            waitEdge();
-        }
-        const sc_time point = m_edge + sc_get_time_resolution();
-        if (sc_time_stamp() < point) {
-            wait(point - sc_time_stamp());
-        }
-    }
-
     bfmHeldRequest<pinsT> m_held;
-    // The last rising edge, seen by the driver or, while the driver is in
-    // the model's call, by request_monitor().
-    sc_time m_edge;
+    // Holds the last rising edge, seen by the driver or, while the driver is
+    // in the model's call, by request_monitor(), and when the BFM last drove
+    // PREADY, for bfmPreconditionBreak(). An answer the model gives while the
+    // clock is high goes on the pins at once, so the transfer completes at
+    // the next edge, as with a slave whose PREADY follows its own answer.
+    bfmSameClockAnswer m_clock;
 
 };
 
@@ -183,38 +188,41 @@ public:
     }
 
     // A request stays the model's until the HDL completes it. The BFM shows
-    // the offered request on the pins and takes it with reqReceive() at the
+    // the offered request on the pins and takes it with reqReceive() at a
     // sample point of the access phase whose closing edge PREADY completes
     // (bfmSameClockAnswer::waitTaken()), so a posted write holds the model's
     // next request() as the RTL's single APB transfer would, and the BFM
-    // holds no write of its own.
+    // holds no write of its own. A reset takes the transfer off the pins, and
+    // the BFM starts it again from its setup phase one step after the first
+    // edge out of the reset (bfmDrivenBeat).
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] { idle(); }, [this] { setupAccess(); });
         auto ready = [this] { return hdl_if_p->pready.read(); };
         while (true) {
             while (!m_chnl->offered(m_isWrite, m_addr, m_data)) {
                 wait(m_offer);
             }
-            m_clock.waitDrivePoint(clk);
-            hdl_if_p->psel = true;
-            hdl_if_p->paddr = m_addr.sc_pack();
-            if ( m_isWrite ) {
-                hdl_if_p->pwrite = true;
-                hdl_if_p->pwdata = m_data.sc_pack();
-            }
-            wait(clk.posedge_event());
-            m_clock.rose();
-            // The access phase starts one step after the setup edge.
-            m_clock.leaveRise(clk);
-            hdl_if_p->penable = true;
+            beat.raise();
             // Count access-phase cycles where the slave holds PREADY low (wait states).
+            // A reset starts the transfer again, and the count with it.
             uint32_t wait_cycles = 0;
-            const bool certain = m_clock.waitTaken(clk, ready, [this, &wait_cycles] {
+            unsigned redrives = beat.redrives();
+            auto restart = [&] {
+                if (beat.redrives() != redrives) {
+                    redrives = beat.redrives();
+                    wait_cycles = 0;
+                }
+            };
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(beat, ready, [this, &wait_cycles, &restart] {
+                restart();
                 if (!hdl_if_p->pready && wait_cycles < 255u) {
                     ++wait_cycles;
                 }
-            });
+            }, sampled);
+            restart();
             m_slverr = hdl_if_p->pslverr;
             if ( !m_isWrite ) {
                 m_data.sc_unpack(hdl_if_p->prdata);
@@ -222,24 +230,18 @@ public:
             m_responseChanged.sample(response());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(clk, rst_n, ready, m_lowered)) {
+                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
                     if (rst_n.read()) {
                         m_responseChanged.check(&m_clock, response());
                     }
                 } else {
                     do {
-                        wait(clk.posedge_event());
-                        m_clock.rose();
+                        beat.heldEdge();
                     } while (!ready());
                 }
             }
             // The transfer leaves the pins one step after its completing edge.
-            m_clock.leaveRise(clk);
-            hdl_if_p->penable = false;
-            hdl_if_p->psel = false;
-            hdl_if_p->paddr = VL_ADDR_T(0);
-            hdl_if_p->pwrite = false;
-            hdl_if_p->pwdata = VL_DATA_T(0);
+            beat.lower();
             m_complete.waitDone();
 
             if (!observe_ifc.empty()) {
@@ -260,6 +262,40 @@ public:
     }
 
 private:
+
+    // The setup phase, then the access phase from one step after the setup
+    // edge. A reset in the setup clock idles the pins, and the setup phase
+    // starts again one step after the first edge out of the reset.
+    void setupAccess() {
+        while (true) {
+            hdl_if_p->psel = true;
+            hdl_if_p->paddr = m_addr.sc_pack();
+            if ( m_isWrite ) {
+                hdl_if_p->pwrite = true;
+                hdl_if_p->pwdata = m_data.sc_pack();
+            }
+            do {
+                wait(clk.posedge_event() | rst_n.negedge_event());
+            } while (rst_n && !clk.posedge());
+            if (rst_n) {
+                m_clock.rose();
+                m_clock.leaveRise(clk);
+                hdl_if_p->penable = true;
+                return;
+            }
+            idle();
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
+            m_clock.driving();
+        }
+    }
+
+    void idle() {
+        hdl_if_p->penable = false;
+        hdl_if_p->psel = false;
+        hdl_if_p->paddr = VL_ADDR_T(0);
+        hdl_if_p->pwrite = false;
+        hdl_if_p->pwdata = VL_DATA_T(0);
+    }
 
     // The response the model takes: PRDATA on a read, which a write ignores,
     // and PSLVERR on both.

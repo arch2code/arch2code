@@ -17,9 +17,8 @@ drives the strobe and wdata at falling edges.
     edge.
   * slow: strobes once. The owner takes 5 ns before it publishes, so the BFM
     must assert with its fixed-timing message.
-  * resetEdge: a strobe held at the reset-ending edge, 30 ns. Today the BFM
-    skips that edge and the strobe never reaches the owner. The check is an
-    expected failure, so it reports when the BFM changes.
+  * resetEdge: a strobe held at the first edge out of reset, 30 ns, must
+    reach the owner at that edge.
 """
 
 import os
@@ -144,41 +143,28 @@ int sc_main( int argc, char* argv[] )
 }
 """
 
-SRC_BFM_RESET_SKIP = ("a strobe held at the reset-ending edge is not sampled: external_reg_bfm.h:47-49 "
-                      "takes that edge in its reset wait, and the main loop waits for the next one")
-
-# (mode, output that must be present, output that must be absent, output that
-# should be present but is missing today, with the reason)
-Case = namedtuple('Case', 'mode present absent xfail reason')
+# (mode, output that must be present, output that must be absent)
+Case = namedtuple('Case', 'mode present absent')
 CASES = [
     Case('zero', ('owner=0x1@50 ns\nowner=0x2@60 ns\nowner=0x3@70 ns\nowner=0x4@80 ns\n', 'rtlDone=1'),
-         ('[Q_ASSERT]',), (), None),
+         ('[Q_ASSERT]',)),
     # The owner answers in the strobe's edge timestep, so rdata changes one
     # step after that edge.
     Case('delta', ('owner=0x1@50 ns\nrdata=0x2@50001 ps\nowner=0x2@60 ns\nrdata=0x3@60001 ps\n'
                    'owner=0x3@70 ns\nrdata=0x4@70001 ps\nowner=0x4@80 ns\nrdata=0x5@80001 ps\n', 'rtlDone=1'),
-         ('[Q_ASSERT]',), (), None),
+         ('[Q_ASSERT]',)),
     Case('slow', ('owner=0x1@50 ns', '[Q_ASSERT][probe.bfm] external_reg has fixed timing', 'but it took 5 ns'),
-         ('rtlDone=1',), (), None),
-    Case('resetEdge', ('rtlDone=1',), ('[Q_ASSERT]',), ('owner=0x5@30 ns',), SRC_BFM_RESET_SKIP),
+         ('rtlDone=1',)),
+    Case('resetEdge', ('owner=0x5@30 ns', 'rtlDone=1'), ('[Q_ASSERT]',)),
 ]
 
 FAILURES = []
-XFAILS = []
 
 
-def check(condition, message, xfail=None):
-    """Records a check. A check marked xfail passes the suite only by failing."""
-    if xfail is None:
-        print(f"  {'PASS' if condition else 'FAIL'}: {message}")
-        if not condition:
-            FAILURES.append(message)
-    elif condition:
-        print(f"  XPASS: {message}; marked expected failure: {xfail}")
-        FAILURES.append(f"unexpected pass, {message}")
-    else:
-        print(f"  XFAIL: {message}; {xfail}")
-        XFAILS.append(message)
+def check(condition, message):
+    print(f"  {'PASS' if condition else 'FAIL'}: {message}")
+    if not condition:
+        FAILURES.append(message)
 
 
 def test_external_reg_src_bfm():
@@ -195,8 +181,6 @@ def test_external_reg_src_bfm():
             before = len(FAILURES)
             for needle in case.present:
                 check(needle in output, f"{case.mode} prints {needle!r}")
-            for needle in case.xfail:
-                check(needle in output, f"{case.mode} prints {needle!r}", case.reason)
             for needle in case.absent:
                 check(needle not in output, f"{case.mode} does not print {needle!r}")
             if len(FAILURES) > before:
@@ -210,7 +194,6 @@ if __name__ == '__main__':
     print("TESTING EXTERNAL_REG SRC BFM")
     print("=" * 72)
     test_external_reg_src_bfm()
-    print(f"\n  {len(XFAILS)} expected failures")
     if FAILURES:
         print(f"\nRESULT: {len(FAILURES)} check(s) FAILED")
         sys.exit(1)

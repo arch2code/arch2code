@@ -48,7 +48,7 @@ class status_out_if
 public:
     // non-blocking
     virtual void write( const T& val_ ) = 0;
-    virtual void reg_write( const T& val_ ) = 0; // triggers event to reader
+    virtual void reg_write( const T& val_ ) = 0; // sets the value, raises no event
     // CPU write command: update value and notify blocking readers (status has
     // no separate APB mirror; parallels external_reg::reg_write_cmd notify).
     virtual void reg_write_cmd( const T& val_ ) = 0;
