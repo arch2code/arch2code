@@ -1107,6 +1107,12 @@ python3 test_regr_rules_uvm.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: regrLauncher fails an interrupted run session"
+echo "------------------------------------------------------------------------"
+python3 test_regr_interrupt_status.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: combo-source diagnostics (missing/empty combo sources)"
 echo "------------------------------------------------------------------------"
 python3 test_error_combo_sources.py || FAILED=1
@@ -1278,6 +1284,12 @@ echo ""
 echo "Test Suite ${idx}: stale registrar file cleanup"
 echo "------------------------------------------------------------------------"
 python3 test_stale_registrar_cleanup.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a named maxTransferSize imports the constant's context"
+echo "------------------------------------------------------------------------"
+python3 test_mts_foreign_const.py || FAILED=1
 idx=$((idx+1))
 
 echo ""

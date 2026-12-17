@@ -329,6 +329,8 @@ The outcome of each run command execution is reported in the status report files
 
 Currently, only the JUnit xml status report file is generated , summarizing the status of each test executed, under ``<DIR>/<session.name>.<username>.<date>-<time>.<pid>/test-reports/junit.xml``
 
+The launcher exits 0 when every run passed and 1 when a run failed. A session interrupted with Ctrl-C (SIGINT) exits 130 and reports ``Run session interrupted``, whatever the runs that finished did; the JUnit report still lists those runs.
+
 [NOTE]
 ====
 JUnit xml report is a commonly used format for reporting unit tests reports from traditional JUnit testing framework, and consumed by build automation platforms such as Jenkins CI or Bitbucket pipeline to publish the test results metrics
