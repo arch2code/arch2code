@@ -397,6 +397,7 @@ ADDRCTL_TESTS=(
     "unresolved address group reference"        "test_error_addrgroup_unresolved_reference.py"
     "registerPorts independent of ports"        "test_register_ports_independent_of_ports.py"
     "migrated ip_test view"                     "test_addrctl_ip_test_view.py"
+    "register specification site"               "test_regspec.py"
     "zero-instance exported leaf ports"         "test_zero_instance_ported_block.py"
     "socket catalog view"                       "test_socket_catalog_view.py"
 )
@@ -491,6 +492,18 @@ echo ""
 echo "Test Suite ${idx}: enum width from width, widthLog2 or widthLog2minus1"
 echo "------------------------------------------------------------------------"
 python3 test_enum_width.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: align pads structure fields from bit 0, Reserved fields emit as logic"
+echo "------------------------------------------------------------------------"
+python3 test_struct_align.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: Reserved width and align diagnostics"
+echo "------------------------------------------------------------------------"
+python3 test_error_reserved_width.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1052,6 +1065,12 @@ python3 test_register_array_generation.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: every regType name generates as its implemented type and shows its own name on the register specification"
+echo "------------------------------------------------------------------------"
+python3 test_register_access_types.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: generated model declares a read-only register read-only"
 echo "------------------------------------------------------------------------"
 python3 test_hw_register_ro_render.py || FAILED=1
@@ -1187,6 +1206,12 @@ echo ""
 echo "Test Suite ${idx}: a step that times out leaves none of its processes behind"
 echo "------------------------------------------------------------------------"
 python3 test_regr_launcher_timeout.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: regrLauncher fails an interrupted run session"
+echo "------------------------------------------------------------------------"
+python3 test_regr_interrupt_status.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1394,6 +1419,12 @@ python3 test_stale_registrar_cleanup.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a named maxTransferSize imports the constant's context"
+echo "------------------------------------------------------------------------"
+python3 test_mts_foreign_const.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: stale vl_wrap file cleanup"
 echo "------------------------------------------------------------------------"
 python3 test_stale_vl_wrap_cleanup.py || FAILED=1
@@ -1505,6 +1536,12 @@ echo ""
 echo "Test Suite ${idx}: each EXTRA_* user hook reaches its own tool command only"
 echo "------------------------------------------------------------------------"
 python3 test_make_user_hooks.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: simulator commands above 128 KiB run from a script"
+echo "------------------------------------------------------------------------"
+python3 test_long_command_scripts.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
