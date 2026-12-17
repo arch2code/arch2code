@@ -6,7 +6,7 @@ module;
 #include "systemc.h"
 #include "logging.h"
 #include "instanceFactory.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 // GENERATED_CODE_END
 // user #includes here
 #include "watchDog.h"
@@ -32,7 +32,7 @@ public:
     // block implementation members
 
 private:
-    // push() is blocking, so returning from the last one proves the sink acked
+    // write() is blocking, so returning from the last one proves the sink took
     // every word - which is what the end-of-test vote reports.
     void driveOut(void);
     endOfTest eot_{true};
@@ -74,14 +74,14 @@ void twoClkIpSrc::driveOut(void)
     for (unsigned i = 0; i < TWO_CLK_BURST_WORDS; ++i) {
         twoClkDataSt d;
         d.data = (twoClkDataT)(TWO_CLK_BURST_BASE + i);
-        log_.logPrint(std::format("{} pushing word {} = 0x{:02x} on out",
+        log_.logPrint(std::format("{} writing word {} = 0x{:02x} on out",
                                   this->name(), i, (uint64_t)d.data), LOG_IMPORTANT);
-        out->push(d);
-        // push() returns only once the word was acked, so this is a completed
-        // handshake, not merely an attempt to send one.
+        out->write(d);
+        // write() returns only once the sink took the word, so this is a
+        // completed handshake, not merely an attempt to send one.
         watchDog::tickleWatchdog();
     }
-    log_.logPrint(std::format("{} burst of {} words acked, voting end-of-test",
+    log_.logPrint(std::format("{} burst of {} words taken, voting end-of-test",
                               this->name(), TWO_CLK_BURST_WORDS), LOG_IMPORTANT);
     eot_.setEndOfTest(true);
 };

@@ -70,6 +70,8 @@ blocks:
         hasMdl: true
         hasTb: false
         hasRtl: true
+        # A reusable IP boundary owns its port shape.
+        ownsPorts: true
         ports:
             data8In:  { interface: data8If,  direction: dst }
             data70In: { interface: data70If, direction: dst }

@@ -63,6 +63,9 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
+        # Kept on purpose: make db raises the rejection on this declared port,
+        # through the declared-port layout check in validatePorts
+        # ("... declared as ...").
         ports:
             out: { interface: cpIf, direction: src }
     xpCpBadLeaf:
@@ -72,6 +75,9 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
+        # Kept on purpose: this end takes the declared-port layout check in
+        # validatePorts ("... declared as ..."), not the inferred-port one
+        # ("... undeclared and inferred from the connection").
         ports:
             in: { interface: cpIf, direction: dst }
 

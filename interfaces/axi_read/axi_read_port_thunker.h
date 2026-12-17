@@ -3,7 +3,7 @@
 #define AXI_READ_PORT_THUNKER_H
 
 #include "axi_read_channel.h"
-#include "../../common/systemc/bitTwiddling.h"
+#include "bitTwiddling.h"
 #include <memory>
 #include <optional>
 #include <queue>
@@ -278,6 +278,7 @@ private:
                 return reinterpret_cast<uint8_t*>( m_shadow.data() );
             }
         }
+        uint32_t getReceiveBeatCount( void ) override { return this->m_up->getReceiveBeatCount(); }
         void push_burst( uint32_t burstCount ) override { this->m_up->push_burst( burstCount ); }
         void setCycleTransaction( portType type_ ) override
         {

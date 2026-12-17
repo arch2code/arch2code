@@ -50,11 +50,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            out:  { interface: dpIf, direction: src }
-            out2: { interface: dpIf, direction: src }
-            out3: { interface: dpIf, direction: src }
-            out4: { interface: dpIf, direction: src }
     xpDpTbPeer:
         desc: "Peer of the DUT, held by the testbench container: drives its own algorithm and checks the one it receives"
         # Instantiated only inside the testbench container, which is where a
@@ -64,9 +59,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            out: { interface: dpIf, direction: src }
-            in:  { interface: dpIf, direction: dst }
     xpDpChk:
         desc: "Customer checker: asserts the algorithm the leaf stamped is the one this customer asked for"
         params: [DP_ALGO, DP_WIDTH]
@@ -74,8 +66,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            in: { interface: dpIf, direction: dst }
 
 instances:
     xpDpTop_tb: { container: xpDpTop_tb, instanceType: xpDpTop_tb, instGroup: top }

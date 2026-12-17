@@ -41,6 +41,9 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
+        # Kept on purpose: this end takes the declared-port layout check in
+        # validatePorts, so only the undeclared ends reach the inferred-port
+        # check under test.
         ports:
             out: { interface: ipbIf, direction: src }
     xpIpbWrap:

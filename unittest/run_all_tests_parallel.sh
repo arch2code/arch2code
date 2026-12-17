@@ -46,6 +46,7 @@ EXAMPLE_READERS=(
     test_eval_cpp_emit.py             # reads examples/ip_test
     test_eval_sv_emit.py              # reads examples/ip_test (copytree)
     test_addrctl_ip_test_view.py      # reads examples/ip_test
+    test_regspec.py                   # reads examples/apbDecode, mixed, ip_test (db to a temp dir)
     test_boundary_signals.py          # reads examples/ip_test
     test_layout_nested.py             # reads examples/nested (copytree)
     test_migrate_layout.py            # reads examples/simple + examples/hierInclude
@@ -57,6 +58,7 @@ EXAMPLE_READERS=(
     test_rundir_o3_context_src.py     # reads examples/simple_ip (copytree)
     test_make_user_hooks.py           # reads examples/simple_ip (copytree)
     test_xcelium_boost_libs.py        # reads examples/simple_ip (copytree)
+    test_questa_flow.py               # reads examples/simple_ip (copytree)
     test_sv_names_match_file_stem.py  # reads every examples/ tree
     test_payload_direct_copy.py       # reads examples/xprojParam/cppAxis + ip_test + simple_ip
     test_container_param_cross_project_vl.py  # reads examples/xprojParam (copytree)
@@ -73,6 +75,7 @@ EXAMPLE_READERS=(
     test_sv_string_select.py                  # reads every examples/ tree
     test_uvm_sv_parse.py                      # reads examples/uvmMem, uvmRegs, uvmReuse
     test_uvm_reuse.py                         # reads examples/uvmReuse (copytree)
+    test_register_access_types.py             # reads examples/uvmRegs (copytree)
 )
 
 # Sole in-place WRITER of all examples/ trees. Runs exclusive of the readers.

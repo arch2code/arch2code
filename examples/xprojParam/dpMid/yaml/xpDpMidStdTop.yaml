@@ -32,8 +32,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            out: { interface: dpIf, direction: src }
     xpDpMidSnk:
         desc: "Harness sink for the mid-level IP boundary"
         params: [DP_WIDTH]
@@ -41,8 +39,6 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
-        ports:
-            in: { interface: dpIf, direction: dst }
 
 instances:
     xpDpMidStdTop_tb: { container: xpDpMidStdTop_tb, instanceType: xpDpMidStdTop_tb, instGroup: top }

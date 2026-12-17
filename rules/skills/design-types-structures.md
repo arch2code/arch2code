@@ -78,6 +78,8 @@ Every key under a structure's name is a field. A structure has no `desc:` key. I
 | `arraySize` | Element count, an integer or a constant. The default `0` means a scalar. Any value of 1 or more makes an array, so `1` gives a one-element array. |
 | `desc` | Optional. |
 | `generator` | Optional tag that adds generated accessors (see below). |
+| `align` | Optional. Puts the field's least-significant bit on a multiple of this many bits. See "Placing a field". |
+| `entryType: Reserved` | A reserved field. Give its size in `width`, and no `varType`, `subStruct`, `arraySize` or `align`. |
 
 A field may give neither `varType` nor `subStruct` when a `variables:` entry of the same name is visible. The field then takes that variable's type and `desc`.
 
@@ -115,6 +117,43 @@ struct packet_header_t {
 
 Read bit positions from those comments, not from either declaration order. A range is an absolute bit index into the packed value, so in an 80-bit structure `[79:64]` is bits 15:0 of `_packedSt[1]`. An array field's range covers every element, with element 0 at the low end. A parameterizable structure gets no ranges, because its widths depend on the variant.
 
+### Placing a field
+
+Use `align` when a field must start on a bit boundary. `make db` counts from bit 0, the last field, and adds a reserved field directly below each field that is not already on its boundary. It names them `reserved0`, `reserved1` and so on from bit 0 upward, and adds nothing above the first field. A padding field is at most 64 bits wide, so a wider gap gets several.
+
+```yaml
+structures:
+  padSt:
+    mode:  {varType: u3T, desc: "mode"}
+    count: {varType: u8T, align: 8, desc: "count"}
+    flag:  {varType: u1T, desc: "flag"}
+```
+
+`flag` is bit 0, so `make db` adds a 7-bit `reserved0` at `[7:1]` and `count` lands at `[15:8]`. The SV package declares:
+
+```systemverilog
+typedef struct packed {
+    u3T mode; //mode
+    u8T count; //count
+    logic [6:0] reserved0; //Reserved
+    u1T flag; //flag
+} padSt;
+```
+
+Declare a reserved field yourself only for a gap that `align` cannot make, such as spare bits above the first field:
+
+```yaml
+    rsvd: {entryType: Reserved, width: 4}
+```
+
+`width` is an integer from 1 to 64, so split a wider gap into several fields. `make db` rejects a `Reserved` field with no `width`, or with `align`, `varType`, `subStruct` or `arraySize`, and `width` on any other field.
+
+A reserved field keeps a `desc` you write on it and is otherwise described as "Reserved". Every reserved field, added or declared, appears in the SystemVerilog, SystemC, firmware header and documentation output. Its bits are stored like any other field's, so a register keeps what firmware writes there, and the register's `defaultValue` sets these bits too.
+
+An aligned field's position cannot depend on a parameterizable width. `make db` rejects `align` on a field that has a parameterizable field below it, so declare parameterizable fields above the aligned ones.
+
+Existing projects may keep `specialStructures` entries. Each one is a copy of its `baseStruct` under its own name.
+
 ### Generator tags
 
 *   `address` adds `_getAddress()` to the C++ struct. Address-bus payloads such as the APB address use it.
@@ -129,6 +168,7 @@ Read bit positions from those comments, not from either declaration order. A ran
 4.  Writing `arraySize: 1` for a scalar. Omit `arraySize`.
 5.  Missing `desc` on a constant or type.
 6.  Sizing a per-instance width with a regular constant. Declare it under `ipParameters:` and list it in the block's `params:` (`design-parameterizable-blocks.md`).
+7.  Sizing a `Reserved` field with `align`. Its size is `width`.
 
 ## Validation
 Run `make db` to parse and validate the YAML.

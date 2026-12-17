@@ -22,6 +22,7 @@ import pysrc.evalExpr as evalExpr
 import pysrc.yamlReadCache as yamlReadCache
 import pysrc.clockTree as clockTree
 from pysrc.memoryPortAccess import memoryRegisterPort
+from pysrc.regAccessTypes import ACCESS_TYPES
 
 # Current user-YAML authoring format. A migrated project carries a single
 # top-level `yamlFormat:` field in its project.yaml equal to this value; its
@@ -38,9 +39,12 @@ REG_BUS_WIDTH_BYTES = 4
 UVM_REG_DATA_WIDTH = 64
 
 # DRIVE_SKEW of common/systemVerilog/uvm/a2c_clk_if.sv. A UVM agent drives
-# this long after a rising edge and samples at the falling edge, so the skew
-# must end before the falling edge.
+# this long after a rising edge, and a SystemC BFM reads the agent's pins from
+# the offer point on, halfway through the clock's high phase. On a clock with
+# a 50% duty cycle the offer point is period // 4 ps after the edge, so the
+# shortest period that puts it after the skew is 4 * (skew + 1).
 UVM_DRIVE_SKEW_PS = 100
+UVM_MIN_PERIOD_PS = 4 * (UVM_DRIVE_SKEW_PS + 1)
 PS_PER_TIME_UNIT = {'ps': 1, 'ns': 1000, 'us': 1000000}
 
 # Names a register, memory or field of the generated register model cannot
@@ -162,7 +166,13 @@ def existsLoad(myFile):
     # Read via the shared byte cache so a closure file the scan-all pre-pass
     # already read parses from memory instead of a second disk read; the parse
     # is identical to reading from disk.
-    return yaml.load(io.BytesIO(yamlReadCache.read(modFile)))
+    try:
+        return yaml.load(io.BytesIO(yamlReadCache.read(modFile)))
+    except YAMLRAW.constructor.DuplicateKeyError as e:
+        printError(f"In file {modFile}:{e.problem_mark.line + 1}, {e.problem}, in the mapping that "
+                   f"starts at line {e.context_mark.line + 1}. A key appears once in a mapping; rename "
+                   f"or remove one of the two.")
+        exit(warningAndErrorReport())
 
 dirMacros = None
 # Normalized layout-keyed directory representation (fileGeneration.layout). Built
@@ -668,6 +678,8 @@ class projectOpen:
         self.defaultConfigDescriptors = self.config.getConfig('DEFAULTCONFIGDESCRIPTORS')
         self.instanceVariantDeclarers = self.config.getConfig('INSTANCEVARIANTDECLARERS')
         self.registrarPairs = self.config.getConfig('REGISTRARPAIRS')
+        self.tandemStatusPolicy = self.config.getConfig('TANDEMSTATUSPOLICY')
+        self.tandemRegisterReads = self.config.getConfig('TANDEMREGISTERREADS')
         self.vlTops = self.config.getConfig('VLTOPS')
         self.pairFactoryProjects = self.config.getConfig('PAIRFACTORYPROJECTS')
         self.structureParamDeps = self.config.getConfig('STRUCTUREPARAMDEPS')
@@ -1158,6 +1170,104 @@ class projectOpen:
         return [dict(row, countValue=self.registerArrayValue(row, 'count'))
                 for row in self.data['registers'].values()]
 
+    @staticmethod
+    def baseAddrDefine(instance):
+        """The firmware header define of an instance's base address."""
+        return f"BASE_ADDR_{instance.upper()}"
+
+    @staticmethod
+    def regAddrDefine(block, name):
+        """The firmware header define of a register's or memory's offset in
+        its block, or of a register array's _STRIDE or _COUNT."""
+        return f"REG_{block.upper()}_{name.upper()}"
+
+    def getRegSpecView(self):
+        """The firmware-visible registers and memories of the design and the
+        windows that hold them, for the register specification, from the
+        address map and layouts projectCreate stores (calcRegisterSpec). A
+        register or memory carries one layout per distinct result over its
+        block's windows, with the instances that have it, and each field its
+        share of the register's defaultValue. Every row keeps declaration
+        order.
+        """
+        spec = self.config.getConfig('REGISTERSPEC')
+        if spec is None:
+            printError(f"Project '{self.config.getConfig('PROJECTNAME')}' has no topInstance (a definitions-only "
+                       f"project), so it has no design tree and no address map.")
+            exit(warningAndErrorReport())
+        top = self.data['instances'][spec['top']]
+        windows = [dict(w, block=self.data['blocks'][w['blockKey']]['block'],
+                        baseDefines=[self.baseAddrDefine(name) for name in w['headerPath']])
+                   for w in spec['windows']]
+
+        def fieldRow(field, reset):
+            typeRow = self.data['types'][field['typeKey']] if field['typeKey'] else None
+            return {'name': field['name'], 'base': field['base'], 'index': field['index'], 'msb': field['msb'],
+                    'lsb': field['lsb'], 'width': field['width'], 'reserved': field['reserved'],
+                    'desc': field['desc'] or (typeRow['desc'] if typeRow else ''),
+                    'type': typeRow['type'] if typeRow else '',
+                    'enum': [{'name': item['enumName'], 'value': item['value'], 'desc': item['desc']}
+                             for item in (typeRow['enum'] if typeRow else None) or []],
+                    'reset': (reset >> field['lsb']) & ((1 << field['width']) - 1)}
+
+        def layouts(blockWindows, objKey, reset):
+            # One entry per distinct resolved layout, with the instances at it
+            # in window order.
+            found = dict()
+            for w in blockWindows:
+                obj = w['objects'][objKey]
+                signature = (obj['width'], obj['depth'], tuple((f['name'], f['msb'], f['lsb']) for f in obj['fields']))
+                entry = found.setdefault(signature, {
+                    'width': obj['width'], 'depth': obj['depth'], 'reset': reset & ((1 << obj['width']) - 1),
+                    'fields': [fieldRow(f, reset) for f in obj['fields']], 'instances': []})
+                entry['instances'].append({'instance': w['instance'], 'path': w['path'], 'values': w['values']})
+            return list(found.values())
+
+        blocks = list()
+        for blockKey, blockRow in self.data['blocks'].items():
+            # A block outside this build's design tree has no window.
+            blockWindows = [w for w in windows if w['blockKey'] == blockKey]
+            if not blockWindows:
+                continue
+            registers = list()
+            for key, row in self.data['registers'].items():
+                if row['blockKey'] != blockKey:
+                    continue
+                reset = self.getConst(row['defaultValue'], require_int=True, context_msg="a register defaultValue")
+                registers.append({
+                    'name': row['register'], 'regType': row['regType'], 'accessType': row['accessType'],
+                    'desc': row['desc'],
+                    'define': self.regAddrDefine(blockRow['block'], row['register']),
+                    'strideDefine': self.regAddrDefine(blockRow['block'], row['register'] + '_STRIDE'),
+                    'offset': int(row['offset']), 'decodeSize': int(row['decodeSize']), 'stride': int(row['stride']),
+                    'count': self.registerArrayValue(row, 'count'), 'countName': row['count'],
+                    'structure': self.data['structures'][row['structureKey']]['structure'],
+                    'isParameterizable': bool(row['isParameterizable']), 'depthName': row['wordLines'],
+                    'layouts': layouts(blockWindows, key, reset),
+                })
+            memories = list()
+            for key, row in self.data['memories'].items():
+                if row['blockKey'] != blockKey or not row['regAccess']:
+                    continue
+                struct = self.data['structures'][row['structureKey']]
+                memories.append({
+                    'name': row['memory'], 'access': row['regAccess'], 'desc': row['desc'],
+                    'define': self.regAddrDefine(blockRow['block'], row['memory']),
+                    'offset': int(row['offset']), 'size': int(row['decodeSize']),
+                    'rowBytes': memoryRowBytes(struct), 'structure': struct['structure'], 'depthName': row['wordLines'],
+                    'isParameterizable': bool(row['isParameterizable']),
+                    'layouts': layouts(blockWindows, key, 0),
+                })
+            blocks.append({'blockKey': blockKey, 'block': blockRow['block'], 'desc': blockRow['desc'],
+                           'context': blockRow['_context'], 'registers': registers, 'memories': memories,
+                           'windows': blockWindows})
+
+        return {'project': self.config.getConfig('PROJECTNAME'),
+                'top': {'instance': top['instance'], 'block': top['instanceType'],
+                        'desc': self.data['blocks'][top['instanceTypeKey']]['desc']},
+                'baseDefinePattern': self.baseAddrDefine('<instance>'),
+                'windows': windows, 'blocks': blocks}
+
     def registerArrayValue(self, row, field):
         """The integer a register's count or a registerConnections row's index
         resolves to, or None when the row leaves the field out."""
@@ -1264,11 +1374,9 @@ class projectOpen:
             if entryType == 'NamedStruct':
                 storage = self.structureStorageSignature(varData['subStructKey'])
             elif entryType == 'Reserved':
-                # A padding field is emitted as one unsigned container of its
-                # alignment width, never as a word array.
-                storageBits, _ = self.storageBucket(
-                    self.getConst(varData['align'], require_int=True,
-                                  context_msg="a reserved field width"))
+                # A reserved field is emitted as one unsigned container of its
+                # width, never as a word array.
+                storageBits, _ = self.storageBucket(varData['width'])
                 storage = ('int', storageBits, False, 1)
             else:
                 typeInfo = self.data['types'][varData['varTypeKey']]
@@ -1389,16 +1497,12 @@ class projectOpen:
             for k in self.yamlContext[context]:
                 ret['includeContext'][k] = 0
         objects = ['constants', 'types', 'structures', 'encoders']
-        ret['specialStructures'] = OrderedDict()
         for object in objects:
             ret[object] = OrderedDict()
             for key, value in self.data[object].items():
                 if value['_context'] in contexts:
                     if object=='structures':
-                        if key in self.data['specialStructures']:
-                            ret['specialStructures'][key] = value
-                        else:
-                            ret[object][key] = value
+                        ret[object][key] = value
                     if object=='constants':
                         ret[object][key] = value
                         safeValue = self.getConst(value["value"])
@@ -1429,6 +1533,7 @@ class projectOpen:
                         if value['enum']:
                             enums[key] = value
                             enums[key]['descSpaces'] = max(0, 20-len(value['type']))
+                            enums[key]['realwidth'] = self.resolveTypeWidth(value)
                             for myEnum in value['enum']:
                                 enumLen = len(myEnum['enumName'])+len(str(myEnum['value']))
                                 myEnum['descSpaces'] = max(0, 20-enumLen)
@@ -1583,6 +1688,8 @@ class projectOpen:
         ret['includeFiles'] = self.config.getConfig('INCLUDEFILES')
         ret['qualBlock'] = qualBlock
         ret['blockInfo'] = self.data['blocks'][qualBlock]
+        # Tandem status-compare policy by port name, for the ports that set one
+        ret['tandemStatusPolicy'] = self.tandemStatusPolicy.get(qualBlock, dict())
         ret['temp'] = dict()
         ret['temp']['structs'] = dict()
         ret['temp']['typeContexts'] = dict()
@@ -1608,6 +1715,7 @@ class projectOpen:
         self.getBDAddressDecode(ret)
         # address bus info
         self.getBDAddressBus(ret)
+        self.getBDTandemRegisterReads(ret)
         # memory connections
         self.getBDMemoryConnections(ret)
         # register connections
@@ -1643,10 +1751,14 @@ class projectOpen:
         # so the include computation can pull in contexts transitively referenced
         # by the emitted decl set.
         self.getBDParameterizedDecls(ret)
+        # Before getBDIncludes, which imports the context of each count constant.
+        self.getBDTimeouts(ret)
         # figure out includes
         self.getBDIncludes(ret)
         # collect interface definitions for all interface types used in the block
         self.getBDInterfaceDefs(ret)
+        # Tandem ports whose tee is a module the wrapper builds, not a thread: the external_reg ports
+        self.getBDTandemModuleTees(ret)
         # which generated channels ignore setTimed
         self.getBDEffectiveBackpressure(ret)
         self.getBDConfigInfo(ret)
@@ -1752,12 +1864,18 @@ class projectOpen:
 
     def getBDClocksResets(self, ret):
         # The block's declared clocks then resets, in declaration order, from
-        # the blockClocksResets table. Every block has at least one clock row.
+        # the blockClocksResets table. A block declaring clocks: {} has no row
+        # and no register-bus role.
         ret['clocks'] = list()
         ret['resets'] = list()
         ret['defaultClock'] = None
         ret['defaultReset'] = None
-        for row in self.data['blockClocksResets'][ret['qualBlock']]:
+        ret['registerClock'] = None
+        ret['registerReset'] = None
+        ret['registerBusPort'] = None
+        ret['busClockPort'] = None
+        ret['busResetPort'] = None
+        for row in self.data['blockClocksResets'].get(ret['qualBlock'], []):
             # The register-bus fields are block-level, repeated on every row.
             ret['registerClock'] = row['registerClock']
             ret['registerReset'] = row['registerReset']
@@ -1783,6 +1901,23 @@ class projectOpen:
                                       'clock': row['clock'] or ret['defaultClock'],
                                       'async': bool(row['async']),
                                       'releaseCycles': row['releaseCycles']})
+        # The clocks and resets the co-simulation wrapper declares and drives.
+        # A block with no clock gets the default testbench clock and reset of
+        # its own project, which only its BFMs sample.
+        if ret['clocks']:
+            ret['wrapperClocks'] = ret['clocks']
+            ret['wrapperResets'] = ret['resets']
+        else:
+            owner = self.contextOwningProject[ret['blockInfo']['_context']]
+            clockRow = next(row for row in self.data['clocks'].values()
+                            if row['_context'] == owner and row['default'])
+            resetRow = next(row for row in self.data['resets'].values()
+                            if row['_context'] == owner and row['default'])
+            ret['wrapperClocks'] = [{'clock': clockRow['clock'], 'direction': 'input',
+                                     'period': clockRow['period'], 'timeUnit': clockRow['timeUnit']}]
+            ret['wrapperResets'] = [{'reset': resetRow['reset'], 'direction': 'input',
+                                     'clock': clockRow['clock'],
+                                     'releaseCycles': resetRow['releaseCycles']}]
 
     def getBDBusClockReset(self, ret):
         # Called for every block. busClock is the block's register-bus
@@ -1866,6 +2001,10 @@ class projectOpen:
             # <top>_xcelium.h (a2c-owned name; Xcelium generates nothing here).
             'xceliumDutHeader': f'{bodyModule}_xcelium.h',
             'variantXceliumDutHeaders': {v: f'{t}_xcelium.h' for v, t in variantTops.items()},
+            # Questa foreign-module shell: the same class name, header
+            # <top>_questa.h (a2c-owned name; Questa generates nothing here).
+            'questaDutHeader': f'{bodyModule}_questa.h',
+            'variantQuestaDutHeaders': {v: f'{t}_questa.h' for v, t in variantTops.items()},
         }
 
     def getBDUvm(self, ret):
@@ -1916,7 +2055,8 @@ class projectOpen:
                     # A DUT data output with a handshake delivers a countable
                     # number of transactions, so the env counts them.
                     'counter': f"{portData['name']}_counter"
-                               if isOutput and elastic and not intfDef['addressBus'] else None,
+                               if isOutput and elastic
+                               and not self.isRegisterBusPort(ret['qualBlock'], portData['name']) else None,
                     # Every port's monitors feed a transaction digest.
                     'digest': f"{portData['name']}_digest",
                     'maxTransferBytes': maxTransferBytes,
@@ -1983,11 +2123,28 @@ class projectOpen:
                       'internalMonitors': internalMonitors, 'unmonitored': unmonitored,
                       'failTest': failTest, 'rtFireTest': rtFireTest, 'modelMismatchTest': modelMismatchTest}
 
+    def isRegisterBusPort(self, blockKey, portName):
+        """A port of an address-bus type can carry data as well as registers.
+        It carries the register bus when its block is a router, every port
+        of which is on the bus, or when it is the register-bus port a leaf or
+        a passthrough container is given."""
+        if self.data['blocks'][blockKey].get('addressBlock'):
+            return True
+        return any(row['registerBusPort'] == portName for row in self.data['blockClocksResets'].get(blockKey, []))
+
+    def isRegisterBusConnection(self, connVal):
+        """A connection between two children carries the register bus when
+        either end is a register-bus port of its child."""
+        return any(self.isRegisterBusPort(self.data['instances'][instKey]['instanceTypeKey'], port)
+                   for instKey, port in ((connVal['srcKey'], connVal['srcport']),
+                                         (connVal['dstKey'], connVal['dstport'])))
+
     def getUvmInternalMonitors(self, ret, clocks, portNames):
         """The connections between a block's children that its env watches
         with a passive agent on the RTL's own interface instance, named as
         the RTL names it. A connection is watched when its type has a UVM
-        agent and is not a register bus, which the register model covers.
+        agent and it does not carry the register bus, which the register
+        model covers.
         Returns the watched ones and, with a reason, the ones it cannot
         watch: a payload local to the block's module, which no package
         declares, a clock that is not one of the block's clock ports, or a
@@ -2001,7 +2158,8 @@ class projectOpen:
 
         def connectionClock(connVal):
             # The block's clock a connection runs on: its clock:, else the
-            # source port's own clock bound through the source instance.
+            # source port's own clock bound through the source instance, or
+            # None when the source block has no clock.
             if connVal['clock']:
                 return connVal['clock']
             childKey = self.data['instances'][connVal['srcKey']]['instanceTypeKey']
@@ -2013,7 +2171,7 @@ class projectOpen:
             intfData = intf_gen_utils.get_intf_data(connVal, self)
             intfType = intf_gen_utils.get_intf_type(intfData['interfaceType'], ret)
             intfDef = ret['interface_defs'][intfType]
-            if not intfDef['uvmAgent'] or intfDef['addressBus']:
+            if not intfDef['uvmAgent'] or self.isRegisterBusConnection(connVal):
                 continue
             name = intf_gen_utils.get_channel_name(connVal)
             paramBindings = self.getIntfParamBindings(intfDef, intfData['structures'])
@@ -2022,6 +2180,8 @@ class projectOpen:
             if any(self.datatypeRef(b['kind'], b['structureKey'])['isParameterizable']
                    for b in paramBindings if not b['isNull']):
                 reason = 'its payload is local to the module'
+            elif clock is None:
+                reason = 'its source block has no clock'
             elif clock not in clockVifs:
                 reason = 'its clock is not a clock port of the block'
             elif name in portNames:
@@ -2573,6 +2733,11 @@ class projectOpen:
                     ret['temp']['typeContexts'][self.datatypeRef('types', structInfo['structureKey'])['context']] = 0
                 else:
                     ret['temp']['structs'][structInfo['structureKey']] = 0
+        # A maxTransferSize naming a constant is spelled by that name in the
+        # channel constructor, so the constant's context is imported even when
+        # the block uses nothing else of it.
+        if intfData['maxTransferSizeKey']:
+            ret['temp']['consts'][intfData['maxTransferSizeKey']] = 0
         # Store qualified interface type key for direct lookup later. The parser
         # validates interfaceType against interface_defs and writes the
         # qualified key onto every interfaces row, so it is always present.
@@ -2849,20 +3014,52 @@ class projectOpen:
             ret['addressDecode']['addressBits'] = (self.data['blocks'][decodeBlock]['maxAddress']).bit_length()
             ret['addressDecode']['addressGroup'] = addressGroup
 
+    def getBDTandemModuleTees(self, ret):
+        import pysrc.intf_gen_utils as intf_gen_utils
+        ret['tandemModuleTees'] = [
+            portData['name'] for ports in ret['ports'].values() for portData in ports.values()
+            if intf_gen_utils.get_intf_type(intf_gen_utils.get_intf_data(portData['connection'], self)['interfaceType'],
+                                            ret) == 'external_reg']
+
+    def getBDTandemRegisterReads(self, ret):
+        # The registers whose firmware reads a Tandem run compares by their
+        # tandem: policy, at the offsets and address mask the block's register
+        # handler decodes (blockRegs.py), or None when the block has none.
+        # Each element of an array register is its own entry, <reg>[k].
+        policies = self.tandemRegisterReads.get(ret['qualBlock'])
+        if policies is None:
+            ret['tandemRegisterReads'] = None
+            return
+        registers = []
+        for reg in ret['registers'].values():
+            if reg['register'] not in policies:
+                continue
+            if reg['countValue'] is None:
+                elements = [(reg['register'], reg['offset'])]
+            else:
+                elements = [(f"{reg['register']}[{k}]", reg['offset'] + k * reg['stride'])
+                            for k in range(reg['countValue'])]
+            registers.extend({'register': name, 'offset': offset, 'size': reg['maxBytes'],
+                              'policy': policies[reg['register']]} for name, offset in elements)
+        ret['tandemRegisterReads'] = {
+            'port': ret['addressDecode']['registerBusPort'],
+            'addressMask': (1 << ret['addressDecode']['addressBits']) - 1,
+            'registers': registers}
+
     def getBDAddressDecode(self, ret):
         # Is this block an apbDecode router that performs APB bus routing?
         # The router's own block row carries `addressBlock:`. The router
         # instance is resolved by post-parse container-locality (see
         # postParseRegisterPorts.py) and is the single instance of this
         # block type, so any element of ret['instances'] identifies it.
-        isApbRouter = False
+        isRegBusRouter = False
         qualBlock = ret['qualBlock']
         blockRow = self.data['blocks'][qualBlock]
         addressBlock = blockRow.get('addressBlock')
         if addressBlock:
             qualDecoder = next(iter(ret['instances']))
             instanceWithRegApb = self.config.getConfig('INSTANCES_WITH_REGAPB')
-            isApbRouter = True
+            isRegBusRouter = True
             ret['addressDecode']['addressGroupData'] = dict(addressBlock)
             ret['addressDecode']['addressGroup'] = addressBlock['addressGroup']
             ret['addressDecode']['containerBlock'] = self.instanceContainer[qualDecoder]
@@ -2889,7 +3086,7 @@ class projectOpen:
             # A referenced child project's standalone harness router is outside
             # this build's tree; its view renders with no channels.
             ret['addressDecode']['routedInstances'] = routed
-        ret['addressDecode']['isApbRouter'] = isApbRouter
+        ret['addressDecode']['isRegBusRouter'] = isRegBusRouter
 
     # memory connections
     def getBDMemoryConnections(self, ret):
@@ -3174,6 +3371,10 @@ class projectOpen:
             connVal['interfaceName'] = connectionChannelName(connVal)
             intfInfo = self.data['interfaces'][connVal['interfaceKey']]
             self.getBDGetIntfStructs(ret, intfData=intfInfo)
+            # So is a connection's maxTransferSize override, in this block's
+            # constructor.
+            if connVal['maxTransferSizeKey']:
+                ret['temp']['consts'][connVal['maxTransferSizeKey']] = 0
             connVal['interfaceType'] = intfInfo['interfaceType']
             for end, endVal in connVal['ends'].items():
                 endVal['name'] = endVal['portName']
@@ -3749,12 +3950,15 @@ class projectOpen:
         one of its ports takes busClockPort/busResetPort, which honour an
         addressBlock: reset: that differs from the clock's selected reset.
         """
-        if ret['addressDecode']['isApbRouter']:
+        if ret['addressDecode']['isRegBusRouter']:
             portRow['domainClock'] = ret['busClockPort']
             portRow['domainReset'] = ret['busResetPort']
         elif portRow['name'] == ret['registerBusPort']:
             portRow['domainClock'] = ret['registerClock']
             portRow['domainReset'] = ret['registerReset']
+        elif not ret['clocks']:
+            portRow['domainClock'] = ret['wrapperClocks'][0]['clock']
+            portRow['domainReset'] = ret['wrapperResets'][0]['reset']
         else:
             portRow['domainClock'] = domainClock
             portRow['domainReset'] = self.getBDPortDomainReset(ret, domainClock)
@@ -3791,6 +3995,9 @@ class projectOpen:
                            for row in self.data['portDomains'].get(blockKey, [])}
         if portName in persistedClocks:
             return persistedClocks[portName]
+        # A block with no clock has no blockClocksResets row and no default.
+        if blockKey not in self.data['blockClocksResets']:
+            return None
         return next(row['itemKey'] for row in self.data['blockClocksResets'][blockKey]
                     if row['kind'] == 'clock' and row['isDefault'])
 
@@ -3873,7 +4080,7 @@ class projectOpen:
         blockRow = self.data['blocks'][qualBlock]
         addressBlock = blockRow.get('addressBlock')
 
-        if ret['addressDecode']['isApbRouter'] and addressBlock:
+        if ret['addressDecode']['isRegBusRouter'] and addressBlock:
             port = addressBlock['upstreamPort']
             interface = self._resolveRouterUpstreamInterface(blockRow, port)
             return interface, port
@@ -3914,25 +4121,19 @@ class projectOpen:
 
     def _leafRegisterBusFromHandlerMap(self, qualBlock):
         # Read the (interface, port) the post-parse pass resolved onto a
-        # routed leaf's leaf-to-handler connectionMap (the map whose
-        # `block:` is this leaf). The resolved interface row must be
-        # addressBus: true so a datapath cross-interface map on the same leaf
-        # is not mistaken for the register bus. Returns None when the leaf has
-        # no synthesised register handler.
-        addressBusTypes = set()
-        for row in self.data.get('interface_defs', {}).values():
-            if isinstance(row, dict) and row.get('addressBus'):
-                addressBusTypes.add(row.get('interface_type'))
-        for cm in self.data.get('connectionMaps', {}).values():
-            if cm.get('blockKey') != qualBlock:
+        # routed leaf's leaf-to-handler connectionMap: the map whose `block:`
+        # is this leaf and whose instance is its synthesised register
+        # handler. A leaf can also map an address-bus data path to a child,
+        # so the handler instance, not the interface type, picks the map.
+        # Returns None when the leaf has no synthesised register handler.
+        for cm in self.data['connectionMaps'].values():
+            if cm['blockKey'] != qualBlock or not cm['instanceKey']:
                 continue
-            interfaceKey = cm.get('interfaceKey')
-            if not interfaceKey:
+            instRow = self.data['instances'][cm['instanceKey']]
+            if not self.data['blocks'][instRow['instanceTypeKey']]['isRegHandler']:
                 continue
-            ifaceRow = self.data['interfaces'][interfaceKey]
-            if ifaceRow.get('interfaceType') in addressBusTypes:
-                interface = ifaceRow['interface']
-                return interface, cm.get('port') or interface
+            interface = self.data['interfaces'][cm['interfaceKey']]['interface']
+            return interface, cm['port'] or interface
         return None
 
     def getBDAddressBlockView(self, ret):
@@ -3940,15 +4141,15 @@ class projectOpen:
         blockRow = self.data['blocks'][qualBlock]
 
         # Router blocks expose their authored addressBlock through this view;
-        # isApbRouter is true only when the block authors addressBlock:.
+        # isRegBusRouter is true only when the block authors addressBlock:.
         # Non-router blocks see no addressBlock.
-        if not ret['addressDecode'].get('isApbRouter'):
+        if not ret['addressDecode'].get('isRegBusRouter'):
             return
 
         ret['addressBlock'] = dict(blockRow['addressBlock'])
 
     def getBDAddressBus(self, ret):
-        if ret['addressDecode']['isApbRouter'] or ret['addressDecode']['hasDecoder']:
+        if ret['addressDecode']['isRegBusRouter'] or ret['addressDecode']['hasDecoder']:
             ret['addressDecode']['registerBusStructs'] = dict()
             (interfaceName, portName) = self._registerBusInterfacePort(ret)
             # registerBusInterface names the interface definition used
@@ -3966,6 +4167,17 @@ class projectOpen:
                     ret['addressDecode']['registerBusStructs'].update(
                         { item['structureType'] :
                           {'structure': item['structure'], 'structureKey': item['structureKey']} } )
+                # The protocol facts the router and handler templates need:
+                # the SystemC channel name prefix and the SV front end.
+                intfDef = self.data['interface_defs'][regIf['interfaceTypeKey']]
+                ret['addressDecode']['registerBusChannelType'] = intfDef['sc_channel']['type']
+                ret['addressDecode']['registerBusSvFrontEnd'] = intfDef['svRegBusFrontEnd']
+
+    def getBDTimeouts(self, ret):
+        # The block's timeouts: rows, in declaration order. A count that names
+        # a constant or exceeds 1 makes the row an array of timers.
+        ret['timeouts'] = [dict(row, isArray=row['count'] != '' and (bool(row['countKey']) or row['count'] > 1))
+                           for row in (ret['blockInfo']['timeouts'] or {}).values()]
 
     def getBDIncludes(self, ret):
         sourceContexts = self.extractContext(ret['temp']['structs'], ret['temp']['consts'])
@@ -4039,6 +4251,9 @@ class projectOpen:
             addStructKey(memData.get('structureKey'))
             addStructKey(memData.get('addressStructKey'))
 
+        for timeout in ret['timeouts']:
+            addConstKey(timeout['countKey'])
+
         for channelGroup in ret.get('connectDouble', {}).values():
             for connData in channelGroup.values():
                 addInterfaceStructs(connData.get('interfaceKey'))
@@ -4053,7 +4268,7 @@ class projectOpen:
                 for payload in crossBind['thunker']['payloads']:
                     addStructOrTypeKey(payload['kind'], payload['structureKey'])
 
-        if ret['addressDecode'].get('isApbRouter') or ret['addressDecode'].get('hasDecoder'):
+        if ret['addressDecode'].get('isRegBusRouter') or ret['addressDecode'].get('hasDecoder'):
             # The router's upstream interface determines the register-bus
             # structures pulled into the class declaration. Walk the resolved
             # interface rather than the global table directly.
@@ -4968,13 +5183,13 @@ class projectCreate:
         # deriveParameterizedDeclSets and ValueResolver override evaluation.
         # Transient to this projectCreate; only the canonical string persists.
         self._evalNodes = {}
-        # Blocks whose resets: was authored as an explicitly empty {} or [],
-        # keyed by (yamlFile, block name) the same way _evalNodes is.
-        # Populated by _normalizeClockResetShortForm and consumed by
-        # clockTree.build(), which is the only reader of "no resets at
-        # all" versus "resets: omitted"; transient to this
-        # projectCreate.
+        # Blocks whose resets: or clocks: was authored as an explicitly empty
+        # {} or [], keyed by (yamlFile, block name) the same way _evalNodes
+        # is. Populated by _normalizeClockResetShortForm and consumed by
+        # clockTree.build(), which is the only reader of "none at all"
+        # versus "omitted"; transient to this projectCreate.
         self._blocksDeclaringNoResets = set()
+        self._blocksDeclaringNoClocks = set()
         # Per referenced child project file, its raw content and the absolute
         # directory of the child project file (so its dirs: resolve relative to
         # the child file, mirroring the root's relative-to-project-file rule).
@@ -5061,6 +5276,7 @@ class projectCreate:
         if 'topInstance' in self.proj:
             self.topInstance = self.proj['topInstance']
         self.validateLayout()
+        self.validateRegBusErrorResponses()
         self.buildLayout()
         self.configTemplates()
         #anything except for specific keys in the project file are all saved to the config for later use
@@ -5120,6 +5336,7 @@ class projectCreate:
         self.validateBlockParamScopeUniqueness()
         self.resolveInstanceVariantDeclarers()
         self._validateTopInstanceDeclared()
+        self._validateChannelStructureNames()
         self._validateTopInstanceBlockNotRouter()
         self._validateTopInstanceBlockNotContained()
         # reject a block that contains itself before anything descends the
@@ -5134,6 +5351,7 @@ class projectCreate:
         # run any user provided post processing
         self.postYamlExternalScript()
         self._validateRegisterConnectionForms()
+        self._validateExtRegisterWrapperPslverr()
         # create database indexes
         self.generateIndexes()
         # perform all address calculations
@@ -5160,7 +5378,7 @@ class projectCreate:
              for key, row in self.flatData['memoryConnections'].items()},
             {key: memoryChannelName(row['memory'], 'reg') for key, row in self.flatData['memories'].items()},
             registerBusPassthroughs,
-            self._blocksDeclaringNoResets,
+            self._blocksDeclaringNoResets, self._blocksDeclaringNoClocks,
             self.data['clocks'][rootProjectName], self.data['resets'][rootProjectName],
             self.contextOwningProject, rootProjectName, self)
         # a memory of a block with no default clock must name its own clock
@@ -5189,6 +5407,8 @@ class projectCreate:
         self.validateParameterizedSocketHasModel()
         # reject a hasUvm block the UVM testbench cannot drive
         self.validateUvmBlocks(tree)
+        self.calcRegisterSpec()
+        self.validateBlockTimeouts(tree)
         self.calcForeignConfigHeaders()
         self.deriveSvWrapperNames()
         self.deriveUvmNames()
@@ -5219,6 +5439,7 @@ class projectCreate:
         self.runCreateArtifacts()
         # save the schema as well to the config
         self.validatePorts()
+        self.calcTandemStatusPolicy()
         self.schema.save()
         self.config.setConfig('YAMLCONTEXT', self.yamlContext, bin=True) # save the structure of the yaml contexts for header usages
         self.config.setConfig('INCLUDENAME', self.includeName, bin=True) # save the structure of the yaml contexts for header usages
@@ -5902,6 +6123,8 @@ class projectCreate:
                                 'vcsDutHeader': f'{topModule}.h',
                                 'xceliumDutClass': topModule,
                                 'xceliumDutHeader': f'{topModule}_xcelium.h',
+                                'questaDutClass': topModule,
+                                'questaDutHeader': f'{topModule}_questa.h',
                             }, parent['block'], child['block'])
         for pair in pairs.values():
             pair['modelRegistrations'].sort(key=lambda entry: entry['variant'])
@@ -6093,6 +6316,58 @@ class projectCreate:
                 f"registered. Set hasMdl: true on '{blockRow['block']}' or clear hasSkt.")
             exit(warningAndErrorReport())
 
+    def validateBlockTimeouts(self, tree):
+        """Checks each timeouts: row of a block. The model declares count
+        timers, so count is one integer of at least 1 in every variant. value,
+        when given, is a positive integer: a literal, a constant, an enum
+        member or one of the block's params, which an ipParameters constant
+        backs. A wait counted in cycles names the block clock that counts it,
+        and only such a wait names a clock. tree is the project's clockTree: it holds every block's
+        clocks, the implicit clk included, and the names the block's generated
+        class already declares.
+        """
+        resolver = ValueResolver(self)
+        for blockKey, blockRow in self.flatData['blocks'].items():
+            if 'timeouts' not in blockRow:
+                continue
+            domain = tree.blocks[blockKey]
+            for name, row in blockRow['timeouts'].items():
+                where = (f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, timeout "
+                         f"'{name}' of block '{blockRow['block']}'")
+                if name == 'timeoutLocks':
+                    self.logError(f"{where} takes the name of the a2cTimeoutLocks member the "
+                                  f"generated class declares for the block's timeouts. Rename the timeout.")
+                if name in domain.names:
+                    self.logError(f"{where} takes the name of the block's {domain.names[name]} "
+                                  f"'{name}', which the generated class also declares. Rename the timeout.")
+                if row['count'] != '':
+                    self._validateFixedCount(where, blockRow['block'], row, row['_context'],
+                                             "The model declares the same number of timers in every variant",
+                                             "remove count for one timer")
+                value = row['value']
+                if value != '':
+                    valueKey = resolver.qualifyKey(value, row['_context'], fatal=False)
+                    if valueKey is None:
+                        self.logError(f"{where} sets value: {value}, which is not a number, a parameter of "
+                                      f"block '{blockRow['block']}', or a constant or enum declared in "
+                                      f"'{row['_context']}' or any file it includes.")
+                    resolved = resolver.lookupNamedRow(valueKey, 'value')['value'] if valueKey else value
+                    if isinstance(resolved, bool) or not isinstance(resolved, int) or resolved < 1:
+                        self.logError(f"{where} sets value: {value}, which resolves to {resolved!r}. value "
+                                      f"must be a positive integer; give a fraction in a smaller timeUnit.")
+                clock = row['clock']
+                if row['timeUnit'] == 'cycles' and clock == '':
+                    self.logError(f"{where} sets timeUnit: cycles but no clock. A wait counted in "
+                                  f"cycles names the block clock that counts it; add clock:.")
+                if row['timeUnit'] != 'cycles' and clock != '':
+                    self.logError(f"{where} sets clock: {clock} with timeUnit: {row['timeUnit']}. Only "
+                                  f"a wait counted in cycles names a clock; remove clock:, or set "
+                                  f"timeUnit: cycles.")
+                if clock != '' and clock not in domain.clocks:
+                    self.logError(f"{where} sets clock: {clock}, which is not a clock of block "
+                                  f"'{blockRow['block']}'. Its clocks are: "
+                                  f"{', '.join(domain.clocks) or 'none'}.")
+
     def validateUvmBlocks(self, tree):
         """Rejects a hasUvm block whose boundary the UVM testbench cannot drive.
 
@@ -6199,14 +6474,21 @@ class projectCreate:
                     f"drives every clock and reset of the block and samples none. "
                     f"Make them inputs of '{block}', or clear hasUvm.")
                 failed = True
+            if not domain.clocks:
+                printError(
+                    f"{where} but declares clocks: {{}}, so it has no clock. The UVM testbench "
+                    f"drives the block's clock ports and runs each agent on one of them. "
+                    f"Give '{block}' a clock, or clear hasUvm.")
+                failed = True
             for name in [name for name, decl in domain.clocks.items() if decl.direction == 'input']:
                 periodPs = domain.resolvedPeriod[name] * PS_PER_TIME_UNIT[domain.resolvedTimeUnit[name]]
-                if periodPs <= 2 * UVM_DRIVE_SKEW_PS:
+                if periodPs < UVM_MIN_PERIOD_PS:
                     printError(
                         f"{where} but its clock '{name}' has a period of "
                         f"{domain.resolvedPeriod[name]} {domain.resolvedTimeUnit[name]}. A UVM agent "
-                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge and samples at the "
-                        f"falling edge, so the period must exceed {2 * UVM_DRIVE_SKEW_PS} ps. "
+                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge, and the SystemC BFMs "
+                        f"read its pins from halfway through the clock's high phase, so the period "
+                        f"must be at least {UVM_MIN_PERIOD_PS} ps. "
                         f"Lengthen the period of '{name}', or clear hasUvm.")
                     failed = True
             # Each boundary port's interface type key, how the agent check
@@ -6772,31 +7054,119 @@ class projectCreate:
             }
         self.config.setConfig('UVMNAMES', self.uvmNames, bin=True)
 
+    def resolvedMembers(self, resolver, structKey):
+        """Each member of a structure, in declaration order, with its element
+        width and array count at the resolver's parameter values."""
+        members = dict()
+        for name, varRow in self.flatData['structures'][structKey]['vars'].items():
+            count = resolver.arraySize(varRow, field_name=f"field '{name}' arraySize")
+            members[name] = {'width': resolver.varWidth(varRow, field_name=name) // count, 'count': count}
+        return members
+
+    @staticmethod
+    def resolvedWordLines(resolver, key, objRow):
+        return resolver.value(objRow['wordLinesKey'] or objRow['wordLines'], label=f"wordLines of '{key}'")
+
     def resolveUvmRegisterWidths(self, blockKey, resolver):
         # A parameter can size a register field or a memory depth, and only
         # the create-time resolver evaluates one at a variant's values. Per
         # register and per memory with regAccess, by qualified key: each
         # structure member in declaration order, and the depth of a memory or
-        # regType memory register. Members come from flatData, which holds
-        # the padding a specialStructures entry adds beside the members it
-        # copies from its base structure.
+        # regType memory register.
         widths = {'registers': dict(), 'memories': dict()}
         for section, rows in widths.items():
             for key, objRow in self.flatData[section].items():
                 if objRow['blockKey'] != blockKey or (section == 'memories' and not objRow['regAccess']):
                     continue
-                structVars = self.flatData['structures'][objRow['structureKey']]['vars']
                 # A bare block param name resolves through the block's own
                 # include chain, which is where its backing constant lives.
                 isMemory = section == 'memories' or objRow['regType'] == 'memory'
-                fields = [{'name': name, 'width': resolver.varWidth(varRow, field_name=name)}
-                          for name, varRow in structVars.items()]
+                fields = [{'name': name, 'width': member['width'] * member['count']}
+                          for name, member in self.resolvedMembers(resolver, objRow['structureKey']).items()]
                 rows[key] = {
                     'fields': fields,
-                    'wordLines': resolver.value(objRow['wordLinesKey'] or objRow['wordLines'],
-                                                label=f"wordLines of '{key}'") if isMemory else None,
+                    'wordLines': self.resolvedWordLines(resolver, key, objRow) if isMemory else None,
                 }
         return widths
+
+    def calcRegisterSpec(self):
+        # The register specification's address map, from this build's top
+        # instance: one window per instance of a block with registers or
+        # regAccess memories, with its base (the sum of the instance offsets on
+        # its path), its size (set by the routed instance nearest it) and, per
+        # register and memory, the fields at the instance's parameter values.
+        # A definitions-only project has no top instance and stores None.
+        instances = self.flatData['instances']
+        top = next((row for row in instances.values() if row['container'] == '_topInstance'), None)
+        if top is None:
+            self.config.setConfig('REGISTERSPEC', None, bin=True)
+            return
+        reachable = self.config.getConfig('REACHABLEINSTANCES')
+        blocks = self.flatData['blocks']
+        routers = {(self.contextOwningProject[row['_context']], row['addressBlock']['addressGroup']): row['addressBlock']
+                   for row in blocks.values() if row.get('addressBlock')}
+        owned = dict()
+        for section in ('registers', 'memories'):
+            for key, row in self.flatData[section].items():
+                if section == 'registers' or row['regAccess']:
+                    owned.setdefault(row['blockKey'], []).append((section, key, row))
+        paramsByBlock, childrenOf, instanceValues = self.uvmInstanceTree()
+        windows = list()
+
+        def fields(resolver, structKey, msb, prefix):
+            rows = list()
+            members = self.resolvedMembers(resolver, structKey)
+            for name, var in self.flatData['structures'][structKey]['vars'].items():
+                width, count = members[name]['width'], members[name]['count']
+                isArray = bool(var['arraySizeKey']) or var['arraySize'] not in (0, '0')
+                for index in (range(count - 1, -1, -1) if isArray else [None]):
+                    base = prefix + name
+                    fullName = base if index is None else f"{base}[{index}]"
+                    if var['entryType'] == 'NamedStruct':
+                        rows += fields(resolver, var['subStructKey'], msb, fullName + '.')
+                    else:
+                        rows.append({'name': fullName, 'base': base, 'index': index, 'msb': msb,
+                                     'lsb': msb - width + 1, 'width': width, 'desc': var['desc'],
+                                     'typeKey': var['varTypeKey'], 'reserved': var['entryType'] == 'Reserved'})
+                    msb -= width
+            return rows
+
+        def visit(inst, path, base, slot, containerValues):
+            values = instanceValues(inst, containerValues)
+            blockKey = inst['instanceTypeKey']
+            base += int(inst['offset'])
+            path = path + [inst['instance']]
+            if inst['addressGroup']:
+                router = routers[(self.contextOwningProject[inst['_context']], inst['addressGroup'])]
+                slot = {'size': router['addressIncrement'] * inst['addressMultiples'],
+                        'headerPath': slot['headerPath'] + [inst['instance']] if slot else [inst['instance']]}
+            if blockKey in owned:
+                resolver = ValueResolver(self, values={p['paramSourceKey']: values[p['param']]
+                                                       for p in paramsByBlock.get(blockKey, [])},
+                                         context=blocks[blockKey]['_context'])
+                objects = dict()
+                for section, key, row in owned[blockKey]:
+                    members = self.resolvedMembers(resolver, row['structureKey'])
+                    width = sum(m['width'] * m['count'] for m in members.values())
+                    objFields = fields(resolver, row['structureKey'], width - 1, '')
+                    if objFields[-1]['lsb'] != 0:
+                        printError(f"Internal error: the fields of structure '{row['structureKey']}' end at bit "
+                                   f"{objFields[-1]['lsb']}, not 0.")
+                        exit(warningAndErrorReport())
+                    isMemory = section == 'memories' or row['regType'] == 'memory'
+                    objects[key] = {'width': width, 'fields': objFields,
+                                    'depth': self.resolvedWordLines(resolver, key, row) if isMemory else None}
+                windows.append({'instance': inst['instance'], 'instanceKey': inst['instanceKey'], 'path': path,
+                                'blockKey': blockKey, 'base': base, 'size': slot['size'],
+                                'headerPath': slot['headerPath'], 'values': values, 'objects': objects})
+            for child in childrenOf.get(blockKey, []):
+                # A composed child's own root declaration is kept as an
+                # instance its block contains; it is not part of the tree.
+                if child['instanceKey'] in reachable and child['instanceTypeKey'] != blockKey:
+                    visit(child, path, base, slot, values)
+
+        visit(top, [], 0, None, dict())
+        self.config.setConfig('REGISTERSPEC', {'top': top['instanceKey'], 'windows': windows}, bin=True)
 
     def validateSvDesignUnitNames(self):
         # Every SV module and package a build emits. Verilator keeps modules
@@ -6968,6 +7338,38 @@ class projectCreate:
                 self.logError(
                     f"fileGeneration.layout must be one of {self.LAYOUT_MODES}, "
                     f"got '{mode}'")
+
+    def validateRegBusErrorResponses(self):
+        # The base config supplies the default, so the merged config carries it.
+        value = self.proj['fileGeneration']['regBusErrorResponses']
+        if not isinstance(value, bool):
+            self.logError(f"In {self.projFile}, fileGeneration.regBusErrorResponses must be true or false, "
+                          f"got '{value}'")
+
+    def _validateExtRegisterWrapperPslverr(self):
+        """A model/RTL wrapper drops pslverr, so an ext register owner behind
+        one cannot refuse a write (arch2code#222). A registerConnections row
+        names a child of the register's block, and register handlers never
+        have hasVl, so the connection crosses a wrapper exactly when the
+        child's block has hasVl."""
+        if not self.proj['fileGeneration']['regBusErrorResponses']:
+            return
+        flat = self.flatData
+        for row in flat['registerConnections'].values():
+            register = flat['registers'][row['registerBlockKey']]
+            if register['regType'] != 'ext':
+                continue
+            owner = flat['instances'][row['instanceKey']]
+            ownerBlock = flat['blocks'][owner['instanceTypeKey']]
+            if not ownerBlock['hasVl']:
+                continue
+            self.logError(
+                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, {register['accessType']} register "
+                f"'{row['register']}' of block '{row['block']}' goes to instance "
+                f"'{row['instance']}' of hasVl block '{ownerBlock['block']}', whose model/RTL "
+                f"wrapper does not carry pslverr yet. Set fileGeneration.regBusErrorResponses: "
+                f"false, clear hasVl on '{ownerBlock['block']}', or remove the registerConnections "
+                f"row so that '{row['block']}' owns the register itself.{self._builtAs(register)}")
 
     # Keys in hierarchicalDirs that locate project-scope artifacts rather than a
     # fileMap basePath segment: the authored-YAML subdir of a node (yaml), the
@@ -9272,9 +9674,18 @@ class projectCreate:
             })
 
         regMapBlock = {'rw': 'dst', 'ro': 'src', 'ext': 'dst', 'memory': 'dst'}
+        projectName = self.config.getConfig('PROJECTNAME')
+        repeated = dict()
 
         for blockKey, blockRow in blocks_flat.items():
             if 'ports' not in blockRow:
+                if blockRow['ownsPorts']:
+                    self.logError(
+                        f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, "
+                        f"block '{blockRow['block']}' sets ownsPorts: true but declares "
+                        f"no ports:. ownsPorts keeps a ports: list that repeats the "
+                        f"connections, so it means nothing without one. Remove "
+                        f"ownsPorts, or declare the block's ports.")
                 continue
             declared = blockRow['ports']
 
@@ -9427,6 +9838,23 @@ class projectCreate:
                         f"{inferredDir} }}' to the ports: map, or remove the "
                         f"partial declaration to fall back to top-down inference.")
                 exit(warningAndErrorReport())
+
+            # Inference gives these ports the same interface and direction, so
+            # the list adds nothing unless a row sets its own clock or
+            # backpressure. validatePorts drops a block whose port binds at
+            # another Config, which inference would not adapt. A block another
+            # project owns is judged in that project's build. A hasUvm block
+            # must declare ports: (validateUvmBlocks), so it owns its port
+            # shape whether or not it sets ownsPorts.
+            ownedHere = self.contextOwningProject[blockRow['_context']] == projectName
+            ownsShape = blockRow['ownsPorts'] or blockRow['hasUvm']
+            if ownedHere and not ownsShape and all(
+                    portRow['clock'] == '' and portRow['backpressure'] == ''
+                    and inferred[portName]['_context'] != '_global'
+                    and inferred[portName]['interfaceKey'] == portRow['interfaceKey']
+                    for portName, portRow in declared.items()):
+                repeated[blockKey] = blockRow
+        return repeated
 
     def validateRtlHierarchy(self, blocks_flat, instances_flat):
         for instName, instRow in instances_flat.items():
@@ -9771,7 +10199,7 @@ class projectCreate:
         memories_flat = self.flatData['memories']
         registers_flat = self.flatData['registers']
 
-        self.validateDeclaredPorts(
+        repeated = self.validateDeclaredPorts(
             blocks_flat,
             instances_flat,
             interfaces_flat,
@@ -9929,6 +10357,12 @@ class projectCreate:
                         f"interface {parentIfaceName} to child "
                         f"{instRow['instance']}.{portName} declared as "
                         f"{portIface} (file {blockRow['_context']})")
+                # A port adapted to another interface or Config needs its
+                # declaration.
+                if childIfaceKey != parentIfaceKey or (
+                        conn['isParameterizable']
+                        and any(site != childSite for site in parentBindings)):
+                    repeated.pop(instTypeKey, None)
                 for parentSite in parentBindings:
                     for (parentBindingMap, childBindingMap, parentContainerSite,
                          childContainerSite) in siteIndex.junctionBindings(
@@ -10000,7 +10434,12 @@ class projectCreate:
             # A connectionMap's up side is the container's own boundary port,
             # typed by the container's class template parameter and never by the
             # child instance the map routes to; there are no ends to elect from.
-            for parentSite in _containerBindings(cm['blockKey']):
+            parentSites = _containerBindings(cm['blockKey'])
+            if childIfaceKey != parentIfaceKey or (
+                    cm['isParameterizable']
+                    and any(site != childSite for site in parentSites)):
+                repeated.pop(instTypeKey, None)
+            for parentSite in parentSites:
                 for (parentBindingMap, childBindingMap, parentContainerSite,
                      childContainerSite) in siteIndex.junctionBindings(
                             parentSite, childSite, cm['blockKey']):
@@ -10010,6 +10449,15 @@ class projectCreate:
                         childContext, parentSite,
                         parentBindingMap, childBindingMap, siteIndex,
                         parentContainerSite, childContainerSite)
+
+        for blockRow in repeated.values():
+            printWarning(
+                f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, "
+                f"block '{blockRow['block']}' declares ports: "
+                f"({', '.join(blockRow['ports'])}) that only repeat what its "
+                f"connections give it. Remove ports: so the ports are inferred, "
+                f"or set ownsPorts: true if the block owns its port shape or "
+                f"another project instantiates it.")
 
     def processYamls(self):
         # main outer loop for processing
@@ -10251,12 +10699,15 @@ class projectCreate:
         into several clocks with none marked default, which clockTree rejects.
 
         An explicitly empty `resets:` means "no reset", distinct from omitting
-        it (implicit rst_n). Generic field processing treats both as falsy, so
-        the distinction is recorded in parse-time state keyed by
-        (yamlFile, block name).
+        it (implicit rst_n), and an explicitly empty `clocks:` means "no clock",
+        distinct from omitting it (implicit clk). Generic field processing
+        treats both as falsy, so the distinction is recorded in parse-time
+        state keyed by (yamlFile, block name).
         """
         if 'resets' in item and not item['resets']:
             self._blocksDeclaringNoResets.add((yamlFile, anchor))
+        if 'clocks' in item and not item['clocks']:
+            self._blocksDeclaringNoClocks.add((yamlFile, anchor))
         for field in ('clocks', 'resets'):
             value = item.get(field)
             if isinstance(value, list):
@@ -10549,7 +11000,7 @@ class projectCreate:
                 if 'values' in validator:
                     # the validator can be a simple list of valid options
                     if ret[field] not in validator['values']:
-                        self.logError(f"In file {self.diagnosticLocation(yamlFile, ret.get('lc'))}, section {section}, key:{anchor} field {field}, {item[field]} is not in the allowed values, check schema for valid valued")
+                        self.logError(f"In file {self.diagnosticLocation(yamlFile, ret.get('lc'))}, section {section}, key:{anchor} field {field}, {item[field]} is not in the allowed values: {', '.join(str(v).lower() if isinstance(v, bool) else str(v) for v in validator['values'])}")
                 else:
                     # more complex validation necessary
                     # however we do have to avoid some special cases (for example _topInstance) which will by definition fail validation
@@ -10924,6 +11375,27 @@ class projectCreate:
             self._validateBackpressureOverride(
                 f"interface '{itemkey}'", item, item['interfaceType'],
                 self.flatData['interface_defs'][item['interfaceTypeKey']], yamlFile)
+        if item['multiCycleMode'] != '' and 'interfaceTypeKey' in item:
+            # multicycle_types is optional, and an empty list is stored as absent.
+            supported = self.flatData['interface_defs'][item['interfaceTypeKey']]['sc_channel'].get('multicycle_types', [])
+            if not supported:
+                # The channel of a type with no modes takes no mode argument,
+                # so generation drops the setting.
+                self.logWarning(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                                f"sets multiCycleMode: {item['multiCycleMode']}, which has no effect on "
+                                f"interfaceType '{item['interfaceType']}', because it has no multi-cycle modes. "
+                                f"Remove the setting.")
+            elif item['multiCycleMode'] not in supported:
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']}, but interfaceType "
+                              f"'{item['interfaceType']}' does not support it. "
+                              f"Its multicycle_types are: {', '.join(supported)}.")
+            elif item['multiCycleMode'] == 'api_list_tracker' and item['trackerType'] == '':
+                # An api_list_tracker channel finds the tracker that holds
+                # each burst only through trackerType.
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']} with no trackerType. This mode "
+                              f"keeps each burst in a tracker's buffers, so it needs trackerType to name the tracker.")
         return item
 
     def _post_validatePortBackpressure(self, itemkey, item, yamlFile):
@@ -11077,53 +11549,78 @@ class projectCreate:
             #self.addRecord('interfacesstructures', yamlFile, itemkey, ret, self.schema['interfacesstructures'])
         return ret
 
+    def _post_alignStructure(self, itemkey, item, yamlFile):
+        # A field with align N starts on a multiple of N counted from bit 0, the
+        # last field. Padding goes directly below it, numbered from bit 0 upward.
+        varsNode = self.schema.get_node('structuresvars')
+        varschema = varsNode.get_fields_dict()
+        placed = []
+        bitpos = 0
+        padCount = 0
+        padWidth = 0
+        belowIsParameterizable = False
+        for var, varData in reversed(item['vars'].items()):
+            where = f"In {self.diagnosticLocation(yamlFile, varData.get('lc'))}, structure '{itemkey}' field '{var}'"
+            if not str(varData['align']).isdigit():
+                self.logError(f"{where}: align {varData['align']!r} must be a non-negative integer bit count.")
+            align = int(varData['align'])
+            if align > 1:
+                if belowIsParameterizable:
+                    self.logError(f"{where}: align {align} cannot place this field, because a field below it has a "
+                                  f"parameterizable width and moves it with the variant. Declare the "
+                                  f"parameterizable fields above this one, or remove align.")
+                # A padding field is at most 64 bits, so a wider gap takes several.
+                pad = -bitpos % align
+                while pad:
+                    padName = f"reserved{padCount}"
+                    if padName in item['vars']:
+                        self.logError(f"{where}: align {align} adds padding field '{padName}', which the structure "
+                                      f"already declares. Rename the declared field.")
+                    chunk = min(pad, 64)
+                    padItem = {'entryType': 'Reserved', 'width': chunk}
+                    padRow = self.processSimple('vars', padName, padItem, yamlFile, schema=varschema,
+                                                context='structures', outer=item)
+                    self.data['structuresvars'][yamlFile][padRow[varsNode.storage_key_field]] = padRow
+                    self.addFlatRecord('structuresvars', padRow)
+                    placed.append((padName, padRow))
+                    padCount += 1
+                    padWidth += chunk
+                    bitpos += chunk
+                    pad -= chunk
+            placed.append((var, varData))
+            bitpos += self._parserResolver.varWidth(varData, field_name=f"structure '{itemkey}' field '{var}'")
+            belowIsParameterizable = (belowIsParameterizable
+                                      or self._structVarIsParameterizable(itemkey, var, varData, yamlFile, item))
+        if padWidth:
+            item['vars'] = OrderedDict(reversed(placed))
+            item['width'] += padWidth
+            if item['isParameterizable']:
+                item['maxBitwidth'] += padWidth
+        return item
+
     def _specialStructures(self, itemkey, item, yamlFile):
+        # A copy of the base structure, padding included, under the entry's own name.
         ret = self.processSimple('specialStructures', itemkey, item, yamlFile)
         (varInfo, varContext) = self.lookupInScope('structures', yamlFile, ret['baseStruct'])
         if not varInfo:
             self.logError(f"Processing specialStructures in {yamlFile} and entry:{itemkey} does not reference valid baseStruct")
             exit(warningAndErrorReport())
 
-        varschema = self.schema.get_node('structuresvars').get_fields_dict() if self.schema.get_node('structuresvars') else {}
-        newStruct = OrderedDict()
-        newStructVars = OrderedDict()
-        reserved = 0
-        for k, v in varInfo.items():
-            if k == 'structure':
-                v = ret['structure']
-            if k == 'structureKey':
-                v = ret['structureKey']
-            if k != 'vars':
-                newStruct[k] = v
-
-        # now handle alignment
-        bitpos = 0
-        for var, varData in varInfo['vars'].items():
-            # convert 0 to 1
-            align = max(int(varData['align']), 1)
-            # from the alignment calculate the correctly aligned position by rounding up to next aligned spot
-            newBitpos = ((bitpos + align - 1) // align) * align
-            if newBitpos != bitpos:
-                # we are not naturally aligned so we need to add a reserved field for padding
-                varName = 'reserved'+str(reserved)
-                reserved = reserved + 1
-                newItem = {
-                    'structure':    ret['structure'],
-                    'variable':     varName,
-                    'entryType':    'Reserved',
-                    'desc':         'Reserved Field for padding',
-                    'align':        newBitpos-bitpos
-                }
-                # use process simple here to reduce maintenance if more fields added to schema
-                newVar = self.processSimple("vars", varName, newItem, yamlFile, schema = varschema, context="structures", outer=newStruct)
-                bitpos = newBitpos
-                newStructVars[varName] = newVar
-            newStructVars[var] = varData
-            bitpos = bitpos + self._parserResolver.varWidth(varData)
-        newStruct['vars'] = newStructVars
-        newStruct['width'] = bitpos
-        # add our newly constructed struct to the tables and db
-        self.data["structures"][yamlFile][itemkey] = newStruct
+        newStruct = OrderedDict(varInfo)
+        newStruct['_context'] = yamlFile
+        newStruct['structure'] = ret['structure']
+        newStruct['structureKey'] = ret['structureKey']
+        varsNode = self.schema.get_node('structuresvars')
+        keyField = varsNode.storage_key_field
+        newStruct['vars'] = OrderedDict()
+        for var, varRow in varInfo['vars'].items():
+            varCopy = dict(varRow, structure=ret['structure'], structureKey=ret['structureKey'])
+            varCopy[keyField] = ''.join(varCopy[source] for source in varsNode.combo_key_sources_qualified)
+            varCopy[varsNode.storage_key_field_qualified] = varCopy[keyField] + '/' + yamlFile
+            newStruct['vars'][var] = varCopy
+            self.data['structuresvars'].setdefault(yamlFile, OrderedDict())[varCopy[keyField]] = varCopy
+            self.addFlatRecord('structuresvars', varCopy)
+        self.data["structures"].setdefault(yamlFile, OrderedDict())[itemkey] = newStruct
         self.addFlatRecord("structures", newStruct)
         self.addRecord("structures", yamlFile, itemkey, newStruct, self.schema.data['schema']["structures"])
         return ret
@@ -11239,8 +11736,24 @@ class projectCreate:
         subStruct = item.get("subStruct", "")
         varType = item.get("varType", "")
         entryType = item.get("entryType", "")
+        where = (f"In {self.diagnosticLocation(yamlFile, processed.get('lc'))}, "
+                 f"structure '{processed['structure']}' field '{itemkey}'")
         if entryType == "Reserved":
-            return "Reserved"
+            for sizing in ('align', 'varType', 'subStruct', 'arraySize'):
+                if sizing in item:
+                    self.logError(f"{where}: a Reserved field takes its size from width alone, not {sizing}. "
+                                  f"Remove {sizing} and give the bit count in width.")
+            width = item.get('width')
+            if not isinstance(width, int) or isinstance(width, bool) or width <= 0:
+                self.logError(f"{where}: a Reserved field needs width, a positive integer bit count, "
+                              f"for example {{entryType: Reserved, width: 4}}.")
+            if width > 64:
+                self.logError(f"{where}: Reserved width {width} is over 64 bits. Split it into "
+                              f"several Reserved fields of at most 64 bits each.")
+            return {'entryType': 'Reserved', 'desc': item.get('desc', 'Reserved')}
+        if 'width' in item:
+            self.logError(f"{where}: width sizes a Reserved field only. Size this field with varType "
+                          f"or subStruct, and place it with align.")
         # need to figure out what has been specified
         if subStruct:
             ret = "NamedStruct"
@@ -11464,6 +11977,9 @@ class projectCreate:
 
         if computedWidth == 0:
             self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, type '{itemkey}' {widthField} resolves to zero width, which is not valid")
+        elif enum and computedWidth < int(enumMax).bit_length():
+            self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, type '{itemkey}' {widthField} resolves to a {computedWidth}-bit width, "
+                          f"but its largest enum value {enumMax} needs {int(enumMax).bit_length()} bits")
 
         # Parameterizable type propagation.
         # Two paths to be parameterizable:
@@ -11588,40 +12104,43 @@ class projectCreate:
     def _auto_structIsParameterizable(self, section, itemkey, item, field, yamlFile, processed):
         # A structure is parameterizable iff any field references a
         # parameterizable type, sub-structure, or array-size constant.
-        for var, varinfo in processed['vars'].items():
-            # Type field
-            varTypeKey = varinfo['varTypeKey']
-            if varTypeKey and '/' in varTypeKey:
-                tEntry = self._rowByQualifiedKey('types', varTypeKey)
-                if tEntry['isParameterizable']:
-                    return True
-            elif varTypeKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed varTypeKey '{varTypeKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
-            # Sub-structure
-            subKey = varinfo['subStructKey']
-            if subKey and '/' in subKey:
-                sEntry = self._rowByQualifiedKey('structures', subKey)
-                if sEntry['isParameterizable']:
-                    return True
-            elif subKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed subStructKey '{subKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
-            # Array size: arraySizeKey may be qualified ('NAME/file')
-            arrKey = varinfo['arraySizeKey']
-            if arrKey and '/' in arrKey:
-                cEntry = self._parserResolver.lookupNamedRow(arrKey, 'constant')
-                if cEntry['isParameterizable']:
-                    return True
-            elif arrKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed arraySizeKey '{arrKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
+        return any(self._structVarIsParameterizable(itemkey, var, varinfo, yamlFile, processed)
+                   for var, varinfo in processed['vars'].items())
+
+    def _structVarIsParameterizable(self, itemkey, var, varinfo, yamlFile, processed):
+        # Type field
+        varTypeKey = varinfo['varTypeKey']
+        if varTypeKey and '/' in varTypeKey:
+            tEntry = self._rowByQualifiedKey('types', varTypeKey)
+            if tEntry['isParameterizable']:
+                return True
+        elif varTypeKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed varTypeKey '{varTypeKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
+        # Sub-structure
+        subKey = varinfo['subStructKey']
+        if subKey and '/' in subKey:
+            sEntry = self._rowByQualifiedKey('structures', subKey)
+            if sEntry['isParameterizable']:
+                return True
+        elif subKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed subStructKey '{subKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
+        # Array size: arraySizeKey may be qualified ('NAME/file')
+        arrKey = varinfo['arraySizeKey']
+        if arrKey and '/' in arrKey:
+            cEntry = self._parserResolver.lookupNamedRow(arrKey, 'constant')
+            if cEntry['isParameterizable']:
+                return True
+        elif arrKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed arraySizeKey '{arrKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
         return False
 
     def _rowByQualifiedKey(self, section, qualifiedKey):
@@ -11712,6 +12231,22 @@ class projectCreate:
         wlIsParam = bool(wlConst and wlConst['isParameterizable'])
         return structIsParam or wlIsParam
 
+    def _auto_regAccessType(self, section, itemkey, item, field, yamlFile, processed):
+        if 'accessType' in item:
+            self.logError(f"In {self.diagnosticLocation(yamlFile, processed.get('lc'))}, register "
+                          f"'{processed['register']}' sets accessType. accessType is derived from regType and "
+                          f"must not be written; remove it and give the access type in regType.")
+        authored = processed['regType']
+        return {'accessType': authored, 'regType': ACCESS_TYPES[authored].regType}
+
+    @staticmethod
+    def _builtAs(register):
+        """A sentence naming the type a register is built as when it differs
+        from the regType written, else ''."""
+        if register['accessType'] == register['regType']:
+            return ''
+        return f" The generators build {register['accessType']} registers as {register['regType']}."
+
     def _auto_regIsParameterizable(self, section, itemkey, item, field, yamlFile, processed):
         # Register is parameterizable iff its structure is parameterizable,
         # plus (for memory-type registers) its wordLines constant.
@@ -11798,18 +12333,19 @@ class projectCreate:
             width = self._regWorstWidth(item['structureKey'])
             limit = REG_BUS_WIDTH_BYTES * 8
             if width > limit:
-                where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, ext register "
+                where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, {item['accessType']} register "
                          f"'{registerName}' of block '{item['block']}'")
                 if item['isParameterizable']:
                     self.logError(f"{where} can be up to {width} bits wide, the width of structure "
                                   f"'{item['structure']}' with its parameterizable fields at their maximum, wider "
                                   f"than the {limit}-bit register bus. Narrow its fixed fields, or lower the "
                                   f"maxBitwidth of its field types and the maxValue of any parameterizable "
-                                  f"constant that sets their width, so the structure fits in {limit} bits.")
+                                  f"constant that sets their width, so the structure fits in {limit} bits."
+                                  f"{self._builtAs(item)}")
                 else:
                     self.logError(f"{where} is {width} bits wide, wider than the {limit}-bit register bus. "
                                   f"An ext register must fit one bus access, so narrow it to {limit} bits or "
-                                  f"split it into several ext registers.")
+                                  f"split it into several ext registers.{self._builtAs(item)}")
                 return item
 
         if regType == 'memory':
@@ -11845,24 +12381,30 @@ class projectCreate:
     def _validateRegisterCount(self, item, yamlFile):
         where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, register "
                  f"'{item['register']}' of block '{item['block']}'")
-        count = item['count']
         if item['regType'] == 'memory':
             self.logError(f"{where} is a regType: memory register and sets count. A memory register "
                           f"already spans wordLines rows; remove count, or use a regType rw, ro or "
                           f"ext register for an array.")
-        if self.checkIsParam(item['block'], count, yamlFile):
-            self.logError(f"{where} sets count: {count}, a parameter of block '{item['block']}'. "
-                          f"An array register has one size in every variant, so count must be an "
-                          f"integer or a constant that is not parameterizable.")
-        countConst = self._registerArrayConst(item, 'count')
+        self._validateFixedCount(where, item['block'], item, yamlFile,
+                                 "An array register has one size in every variant",
+                                 "remove count for a scalar register")
+
+    def _validateFixedCount(self, where, block, row, yamlFile, sizeRule, scalarFix):
+        """A count that sizes an array the generated code declares: an integer
+        of at least 1, the same in every variant."""
+        count = row['count']
+        if self.checkIsParam(block, count, yamlFile):
+            self.logError(f"{where} sets count: {count}, a parameter of block '{block}'. "
+                          f"{sizeRule}, so count must be an integer or a constant that is not "
+                          f"parameterizable.")
+        countConst = self._registerArrayConst(row, 'count')
         if countConst['isParameterizable']:
-            self.logError(f"{where} sets count: {count}, a parameterizable constant. An array "
-                          f"register has one size in every variant, so count must be an integer or "
-                          f"a constant that is not parameterizable.")
+            self.logError(f"{where} sets count: {count}, a parameterizable constant. {sizeRule}, so "
+                          f"count must be an integer or a constant that is not parameterizable.")
         value = countConst['value']
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             self.logError(f"{where} sets count: {count}, which resolves to {value!r}. count must "
-                          f"resolve to an integer of at least 1; remove count for a scalar register.")
+                          f"resolve to an integer of at least 1; {scalarFix}.")
 
     def _post_validateRegisterConnection(self, itemkey, item, yamlFile):
         where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, registerConnections "
@@ -12064,28 +12606,31 @@ class projectCreate:
         if register['regType'] not in ('ro', 'ext'):
             return
         owner = "drives" if register['regType'] == 'ro' else "answers"
+        written = register['accessType']
+        article = 'An' if written[0] in 'aefhilmnorsx' else 'A'
+        builtAs = self._builtAs(register)
         if register['count'] == '':
             if len(rows) > 1:
                 self.logError(
                     f"{where(rows[1])}: instances {', '.join(row['instance'] for row in rows)} "
-                    f"each take the {register['regType']} register. An {register['regType']} "
-                    f"register has one consumer, which {owner} it. Connect it to one instance.")
+                    f"each take the {written} register. {article} {written} "
+                    f"register has one consumer, which {owner} it. Connect it to one instance.{builtAs}")
             return
         whole = [row for row in rows if row['index'] == '']
         indexed = [row for row in rows if row['index'] != '']
         if whole and indexed:
             self.logError(
                 f"{where(whole[0])}: instance '{whole[0]['instance']}' takes the whole "
-                f"{register['regType']} array and instance '{indexed[0]['instance']}' takes an "
-                f"element of it. Each element of an {register['regType']} register has one "
+                f"{written} array and instance '{indexed[0]['instance']}' takes an "
+                f"element of it. Each element of {article.lower()} {written} register has one "
                 f"consumer, which {owner} it. Connect the whole array to one instance, or "
-                f"give each element its own index row.")
+                f"give each element its own index row.{builtAs}")
         if len(whole) > 1:
             self.logError(
                 f"{where(whole[1])}: instances {', '.join(row['instance'] for row in whole)} "
-                f"each take the whole {register['regType']} array. Each element of an "
-                f"{register['regType']} register has one consumer, which {owner} it. Connect "
-                f"the array to one instance, or give each instance its own elements with index.")
+                f"each take the whole {written} array. Each element of "
+                f"{article.lower()} {written} register has one consumer, which {owner} it. Connect "
+                f"the array to one instance, or give each instance its own elements with index.{builtAs}")
         if not indexed:
             return
         count = self._registerArrayConst(register, 'count')['value']
@@ -12096,16 +12641,16 @@ class projectCreate:
             if len(indexRows) > 1:
                 self.logError(
                     f"{where(indexRows[1])}: element {index} goes to instances "
-                    f"{', '.join(row['instance'] for row in indexRows)}. Each element of an "
-                    f"{register['regType']} register has one consumer, which {owner} it. Give "
-                    f"element {index} to one instance.")
+                    f"{', '.join(row['instance'] for row in indexRows)}. Each element of "
+                    f"{article.lower()} {written} register has one consumer, which {owner} it. Give "
+                    f"element {index} to one instance.{builtAs}")
         uncovered = [str(index) for index in range(count) if index not in byIndex]
         if uncovered:
             self.logError(
                 f"{where(indexed[0])}: element(s) {', '.join(uncovered)} of the "
-                f"{register['regType']} array have no index row. Each element of an "
-                f"{register['regType']} register has one consumer, which {owner} it. Give each "
-                f"of them an index row, or connect the whole array to one instance.")
+                f"{written} array have no index row. Each element of "
+                f"{article.lower()} {written} register has one consumer, which {owner} it. Give each "
+                f"of them an index row, or connect the whole array to one instance.{builtAs}")
 
     def _validateRegisterArrayNames(self, register, rows):
         """The firmware header spells an array's stride and count as
@@ -12312,6 +12857,22 @@ class projectCreate:
             f"'{projectName}' (container: its own block). Its block may be a testbench "
             f"block from a composed child project.")
 
+    # Payload templates ahb_channel.h declares, which a generated structure of
+    # the same name would collide with in the model.
+    CHANNEL_STRUCTURE_NAMES = {'ahbAddrSt': 'ahb_channel.h', 'ahbRespSt': 'ahb_channel.h',
+                               'ahbXferSt': 'ahb_channel.h'}
+
+    def _validateChannelStructureNames(self):
+        for row in self.flatData['structures'].values():
+            header = self.CHANNEL_STRUCTURE_NAMES.get(row['structure'])
+            if header is None:
+                continue
+            self.logError(
+                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, structure "
+                f"'{row['structure']}' has the name of a payload template that {header} declares "
+                f"for the channel itself, and the generated model would not compile with both. "
+                f"Rename the structure.")
+
     def _validateTopInstanceBlockNotRouter(self):
         # A project's top block is its testbench: nothing contains it, so a
         # decode router there has no container to decode for. A composed
@@ -12456,6 +13017,178 @@ class projectCreate:
                 f"its child instances; name an instance declared with container: "
                 f"{connMap['block']}, or join sibling instances with a connections: "
                 f"entry instead.")
+
+    TANDEM_STATUS_POLICIES = ('fatal', 'warn', 'final', 'off')
+
+    def _tandemPolicy(self, value, label):
+        # A policy word, a level window in ns as a float, or None when unset.
+        if value == '':
+            return None
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if value > 0 and math.isfinite(value):
+                return float(value)
+            self.logError(f"{label} sets tandem: {value}. A level window must be a positive number of ns.")
+        if isinstance(value, str) and value in self.TANDEM_STATUS_POLICIES:
+            return str(value)
+        self.logError(f"{label} sets tandem: {value}, which is not a tandem status-compare policy. "
+                      f"Use one of {', '.join(self.TANDEM_STATUS_POLICIES)}, or a positive level window in ns.")
+
+    def calcTandemStatusPolicy(self):
+        """A Tandem run compares each status output of a leaf block, and the
+        value the leaf publishes on the external_reg port of an ext register
+        it owns, by the policy the tandem: key of the row defining that port
+        names. The Tandem wrapper is generated once per block, so every row
+        that defines one port of a block, across instances and fan-out, must
+        agree, set or unset. Persists {blockKey: {portName: policy}} for the
+        ports that set one.
+        """
+        flat = self.flatData
+        blocks = flat['blocks']
+        children = dict()
+        for row in flat['instances'].values():
+            if row['container'] == '_topInstance' or self.isComposedChildRootRow(row):
+                continue
+            if not blocks[row['instanceTypeKey']]['isRegHandler']:
+                children.setdefault(row['containerKey'], []).append(row['instance'])
+
+        def notTandem(blockKey):
+            # Why the block never runs in Tandem, or None when it can.
+            row = blocks[blockKey]
+            if not (row['hasMdl'] and row['hasRtl']):
+                return "it does not have both hasMdl and hasRtl"
+            if blockKey in children:
+                return f"it contains instances ({', '.join(children[blockKey])}), and Tandem runs leaf blocks only"
+            return None
+
+        def isStatus(interfaceKey):
+            return flat['interfaces'][interfaceKey]['interfaceType'] == 'status'
+
+        def where(row):
+            return self.diagnosticLocation(row['_context'], row.get('lc'))
+
+        # (blockKey, portName) -> [(policy, row label)] for every row that
+        # defines a status output or an ext register port of a block that can
+        # run in Tandem
+        ports = dict()
+
+        for conn in flat['connections'].values():
+            label = (f"In {where(conn)}, connection {conn['interface']} from '{conn['src']}' to '{conn['dst']}'"
+                     + (f" named '{conn['name']}'" if conn['name'] else ""))
+            policy = self._tandemPolicy(conn['tandem'], label)
+            src = next(end for end in conn['ends'].values() if end['direction'] == 'src')
+            why = notTandem(src['instanceTypeKey'])
+            if policy is not None:
+                if not isStatus(conn['interfaceKey']):
+                    self.logError(f"{label} sets tandem:, but interface {conn['interface']} is of type "
+                                  f"{flat['interfaces'][conn['interfaceKey']]['interfaceType']}. tandem: sets "
+                                  f"how a Tandem run compares a status output. On an external_reg port, "
+                                  f"the value the owner publishes compares under the run-wide default "
+                                  f"(--tandemStatusFatal, --tandemLevelWindow), and only a registers or "
+                                  f"registerConnections row of an ext register can set it. Other interfaces "
+                                  f"always compare.")
+                if why:
+                    self.logError(f"{label} sets tandem:, but its src '{conn['src']}' is an instance of block "
+                                  f"'{src['instanceType']}', and {why}. tandem: sets how a Tandem run compares "
+                                  f"a leaf block's status output, and the dst end is a status input, which is not "
+                                  f"compared. For an output a container forwards from a child, set it on the "
+                                  f"connectionMaps row that names the child.")
+            if isStatus(conn['interfaceKey']) and not why:
+                ports.setdefault((src['instanceTypeKey'], src['portName']), []).append((policy, label))
+
+        for connMap in flat['connectionMaps'].values():
+            label = (f"In {where(connMap)}, connectionMaps entry for port '{connMap['portName']}' of block "
+                     f"'{connMap['block']}' to instance '{connMap['instance']}'")
+            policy = self._tandemPolicy(connMap['tandem'], label)
+            child = flat['instances'][connMap['instanceKey']]
+            why = notTandem(child['instanceTypeKey'])
+            if policy is not None:
+                if not isStatus(connMap['interfaceKey']):
+                    self.logError(f"{label} sets tandem:, but interface {connMap['interface']} is of type "
+                                  f"{flat['interfaces'][connMap['interfaceKey']]['interfaceType']}. tandem: sets "
+                                  f"how a Tandem run compares a status output. On an external_reg port, "
+                                  f"the value the owner publishes compares under the run-wide default "
+                                  f"(--tandemStatusFatal, --tandemLevelWindow), and only a registers or "
+                                  f"registerConnections row of an ext register can set it. Other interfaces "
+                                  f"always compare.")
+                if connMap['direction'] != 'src':
+                    self.logError(f"{label} sets tandem:, but the entry has direction: dst, so the port of "
+                                  f"'{connMap['instance']}' is a status input, which a Tandem run does not compare.")
+                if why:
+                    self.logError(f"{label} sets tandem:, but '{connMap['instance']}' is an instance of block "
+                                  f"'{child['instanceType']}', and {why}.")
+            if isStatus(connMap['interfaceKey']) and connMap['direction'] == 'src' and not why:
+                ports.setdefault((child['instanceTypeKey'], connMap['instancePortName']), []).append((policy, label))
+
+        registerLabels = dict()
+        registerPolicies = dict()
+        for regKey, reg in flat['registers'].items():
+            label = f"In {where(reg)}, register '{reg['register']}' of block '{reg['block']}'"
+            registerLabels[regKey] = label
+            registerPolicies[regKey] = self._tandemPolicy(reg['tandem'], label)
+            if registerPolicies[regKey] is not None and reg['regType'] not in ('ro', 'ext'):
+                self.logError(f"{label} sets tandem:, but it is regType: {reg['regType']}. Only an ro or ext "
+                              f"register takes the key. Firmware writes an rw register, so both sides read back "
+                              f"the same data, and a Tandem run always compares the reads of a memory register.")
+        # An ro or ext register no registerConnections row connects stays inside
+        # its own block, so a Tandem run sees it only through firmware reads on
+        # the block's register bus. The key sets how the register-bus tee
+        # compares those reads.
+        connectedRegisters = {rc['registerBlockKey'] for rc in flat['registerConnections'].values()}
+        registerReads = dict()
+        for regKey, policy in registerPolicies.items():
+            if policy is None or regKey in connectedRegisters:
+                continue
+            reg = flat['registers'][regKey]
+            why = notTandem(reg['blockKey'])
+            if why:
+                self.logError(f"{registerLabels[regKey]} sets tandem:, but block '{reg['block']}' owns it, and "
+                              f"{why}. On a register no registerConnections row connects, tandem: sets how a "
+                              f"Tandem run of the owning block compares firmware reads of it.")
+            else:
+                registerReads.setdefault(reg['blockKey'], dict())[reg['register']] = policy
+        self.config.setConfig('TANDEMREGISTERREADS', registerReads, bin=True)
+
+        for rc in flat['registerConnections'].values():
+            label = (f"In {where(rc)}, registerConnections entry for register '{rc['register']}' of block "
+                     f"'{rc['block']}' to instance '{rc['instance']}'")
+            policy = self._tandemPolicy(rc['tandem'], label)
+            reg = flat['registers'][rc['registerBlockKey']]
+            regPolicy = registerPolicies[rc['registerBlockKey']]
+            if policy is not None and regPolicy is not None and policy != regPolicy:
+                self.logError(f"{label} sets tandem: {rc['tandem']}, but {registerLabels[rc['registerBlockKey']]} "
+                              f"sets tandem: {reg['tandem']}. Set it in one place, or give both the same value.")
+            if policy is None:
+                policy, label = regPolicy, (label if regPolicy is None else
+                                            f"{label} (tandem: from register '{reg['register']}')")
+            instance = flat['instances'][rc['instanceKey']]
+            why = notTandem(instance['instanceTypeKey'])
+            if policy is not None:
+                if reg['regType'] not in ('ro', 'ext'):
+                    self.logError(f"{label} sets tandem:, but register '{reg['register']}' is regType: "
+                                  f"{reg['regType']}. Only an ro or ext register reaches a leaf as an output a "
+                                  f"Tandem run compares by level: an ro register as a status output, and an ext "
+                                  f"register as the value the leaf publishes for firmware to read. An rw register "
+                                  f"reaches it as a status input, and a memory register is not a status port.")
+                if why:
+                    self.logError(f"{label} sets tandem:, but '{rc['instance']}' is an instance of block "
+                                  f"'{instance['instanceType']}', and {why}.")
+            if reg['regType'] in ('ro', 'ext') and not why:
+                ports.setdefault((instance['instanceTypeKey'], reg['register']), []).append((policy, label))
+
+        policies = dict()
+        for (blockKey, portName), rows in ports.items():
+            values = {policy for policy, _ in rows}
+            if values == {None}:
+                continue
+            if len(values) > 1:
+                listing = '\n'.join(f"  {label}: tandem: {'unset' if policy is None else f'{policy:g}' if isinstance(policy, float) else policy}"
+                                    for policy, label in rows)
+                self.logError(f"Port '{portName}' of block '{blocks[blockKey]['block']}' is defined by rows that "
+                              f"disagree on tandem:. A block's Tandem wrapper is shared by all its instances, so "
+                              f"every row defining the port must give it the same value, or all leave it unset:\n"
+                              f"{listing}")
+            policies.setdefault(blockKey, dict())[portName] = values.pop()
+        self.config.setConfig('TANDEMSTATUSPOLICY', policies, bin=True)
 
     def _post_validateVariantBindingSizing(self, itemkey, item, yamlFile):
         # Per-binding-row check: the backing ipParameters const's maxValue must be

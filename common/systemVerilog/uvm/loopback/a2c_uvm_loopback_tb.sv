@@ -23,6 +23,7 @@ package a2c_uvm_loopback_pkg;
     import external_reg_uvm_pkg::*;
     import axi_read_uvm_pkg::*;
     import axi_write_uvm_pkg::*;
+    import ahb_uvm_pkg::*;
 
     typedef struct packed {
         logic [3:0]  tag;
@@ -864,6 +865,7 @@ package a2c_uvm_loopback_pkg;
     `include "external_reg_lb_tests.svh"
     `include "axi_read_lb_tests.svh"
     `include "axi_write_lb_tests.svh"
+    `include "ahb_lb_tests.svh"
     `include "a2c_txn_digest_lb_tests.svh"
     `include "axi_paired_lb_tests.svh"
     `include "a2c_lane_watchdog_lb_tests.svh"
@@ -1144,6 +1146,8 @@ module a2c_uvm_loopback_tb;
                   .ruser_t(lb_axr_ruser_t), .id_t(lb_axr_id_t)) axr_model();
     axi_write_if #(.addr_t(lb_axw_addr_t), .data_t(lb_axw_data_t), .strb_t(lb_axw_strb_t), .awuser_t(lb_axw_awuser_t),
                    .wuser_t(lb_axw_wuser_t), .buser_t(lb_axw_buser_t), .id_t(lb_axw_id_t)) axw_model();
+    ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb();
+    ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_model();
 
     // The real-time checker tests' pin sets, each pair joined by an
     // lb_rt_pipe: rv_in to rv_out and axis_in to axis_out, with model twins.
@@ -1210,6 +1214,8 @@ module a2c_uvm_loopback_tb;
         uvm_config_db#(axw_vif_t)::set(null, "uvm_test_top", "axw", axw);
         uvm_config_db#(axr_vif_t)::set(null, "uvm_test_top", "axr_model", axr_model);
         uvm_config_db#(axw_vif_t)::set(null, "uvm_test_top", "axw_model", axw_model);
+        uvm_config_db#(ahb_vif_t)::set(null, "uvm_test_top", "ahb", ahb);
+        uvm_config_db#(ahb_vif_t)::set(null, "uvm_test_top", "ahb_model", ahb_model);
         uvm_config_db#(rv_vif_t)::set(null, "uvm_test_top", "rv_in", rv_in);
         uvm_config_db#(rv_vif_t)::set(null, "uvm_test_top", "rv_out", rv_out);
         uvm_config_db#(rv_vif_t)::set(null, "uvm_test_top", "rv_in_model", rv_in_model);

@@ -110,6 +110,18 @@ txn_count_model_without_dual_test
 # a2c_txn_digest_lb_tests.svh
 txn_digest_test
 
+# ahb_lb_tests.svh
+ahb_random_test
+ahb_monitor_checks_test
+# the only test to print the master's A2C_CFG lock refusal
+ahb_lock_refusal_test
+ahb_paired_test
+ahb_paired_mismatch_test
+ahb_paired_slave_test
+ahb_paired_slave_passive_test
+# the only test to end with a data phase open on a dead lane
+ahb_paired_both_dead_test
+
 # apb_lb_tests.svh
 apb_random_test
 apb_monitor_checks_test
@@ -236,6 +248,7 @@ status_paired_dst_test
 status_paired_mismatch_test
 status_paired_bounds_xz_test
 # The model throttle rule: one A2C_MODEL_THROTTLE per lock-step master family and both AXI masters.
+ahb_paired_throttle_test
 apb_paired_throttle_test
 axi4_stream_paired_throttle_test
 notify_ack_paired_throttle_test

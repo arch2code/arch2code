@@ -7,7 +7,7 @@ module twoClkSlowSink
 // Generated Import package statement(s)
 import twoClkIp_package::*;
 (
-    push_ack_if.dst in,
+    rdy_vld_if.dst in,
     input clkSlow, rstSlow_n
 );
 
@@ -22,17 +22,18 @@ import twoClkIp_package::*;
 
     import twoClk_package::*;
 
-    // Mirrors the model: accept every pushed word in one cycle. lastData and
-    // received are kept only so the handshake is observable in a waveform.
+    // Mirrors the model: accept a word on every clock, so rdy is tied high.
+    // lastData and received are kept only so the handshake is observable in
+    // a waveform.
     `DFF_INST(logic[$clog2(TWO_CLK_TICK_WORDS+1)-1:0], received)
     `DFF_INST(twoClkDataT, lastData)
+
+    assign in.rdy = 1'b1;
 
     always_comb begin
         n_received = received;
         n_lastData = lastData;
-        in.ack = 1'b0;
-        if (in.push) begin
-            in.ack = 1'b1;
+        if (in.vld) begin
             n_lastData = in.data.data;
             if (32'(received) < TWO_CLK_TICK_WORDS) begin
                 n_received = received + 1'b1;

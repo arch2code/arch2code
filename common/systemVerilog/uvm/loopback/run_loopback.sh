@@ -22,7 +22,8 @@
 # that include them, which compile after this testbench.
 #
 # The build and the logs go to ./loopback_<sim> under the current directory,
-# which the script empties first. The simulator setup must already be sourced.
+# which the script empties first. Each test's log, <test>.log, holds all the
+# simulator printed to stdout and stderr. The simulator setup must already be sourced.
 #
 # With UVM_COV=1 in the environment the build defines A2C_UVM_COV, so every
 # agent builds its coverage subscriber, and each test writes its covergroups
@@ -125,7 +126,7 @@ case $SIM in
             -top a2c_uvm_loopback_tb ${COV_DEFINE:+$COV_DEFINE -coverage u} -l build.log > /dev/null
         BUILD=$?
         run() { xrun -64bit -R +UVM_TESTNAME=$1 -svseed $SEED "${@:2}" \
-                ${COV_DEFINE:+-covworkdir cov -covscope loopback -covtest $1.$SEED -covoverwrite} -l $1.log > /dev/null; }
+                ${COV_DEFINE:+-covworkdir cov -covscope loopback -covtest $1.$SEED -covoverwrite} -nolog > $1.log 2>&1; }
         SEED_ARG=-svseed
         # A check's two runs share one database name, which xrun would refuse to overwrite.
         seed_cmd() { echo "xrun -64bit -R +UVM_TESTNAME=$1 -svseed $2 ${*:3}" \
@@ -136,7 +137,7 @@ case $SIM in
             -top a2c_uvm_loopback_tb $COV_DEFINE -o simv -l build.log > /dev/null
         BUILD=$?
         run() { ./simv +UVM_TESTNAME=$1 +ntb_random_seed=$SEED "${@:2}" \
-                ${COV_DEFINE:+-cm_dir cov/$1.$SEED.vdb -cm_name $1.$SEED} -l $1.log > /dev/null; }
+                ${COV_DEFINE:+-cm_dir cov/$1.$SEED.vdb -cm_name $1.$SEED} > $1.log 2>&1; }
         SEED_ARG=+ntb_random_seed
         seed_cmd() { echo "./simv +UVM_TESTNAME=$1 +ntb_random_seed=$2 ${*:3}"; }
         ;;

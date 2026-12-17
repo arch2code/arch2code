@@ -116,7 +116,12 @@ def parameterizedDeclLines(parameterizedDecls, prj, blockParams):
             for var, varData in body['vars'].items():
                 arrayExpr = arraySizeExpression(varData)
                 arraySize = '' if arrayExpr == '' else f"[{arrayExpr}-1:0] "
-                typeName = varData['subStruct'] if varData['entryType'] == 'NamedStruct' else varData['varType']
+                if varData['entryType'] == 'Reserved':
+                    typeName = f"logic [{varData['width'] - 1}:0]"
+                elif varData['entryType'] == 'NamedStruct':
+                    typeName = varData['subStruct']
+                else:
+                    typeName = varData['varType']
                 out.append({'declKind': 'structure',
                             'line': f"    {typeName} {arraySize}{varData['variable']}; //{varData['desc']}"})
             out.append({'declKind': 'structure', 'line': f"}} {body['structure']};"})
@@ -165,13 +170,8 @@ def render(args, prj, data):
     for unusedKey, value in data['enums'].items():
         if value['isParameterizable']:
             continue
-        try:
-            width = max(int(value['width']), 1)
-        except (ValueError, TypeError):
-            width = value['width']
-            if value['width'] in prj.data['constants']:
-                width = prj.data['constants'][value['width']]['constant']
-        out += f"typedef enum logic[{width}-1:0] {{ {' '*value['descSpaces']}//{value['desc']}\n"
+        widthExpr = typeWidthExpression_sv(value, prj.data['constants'])
+        out += f"typedef enum logic[{widthExpr}-1:0] {{ {' '*value['descSpaces']}//{value['desc']}\n"
         # below loop processes enums and puts a comma after them for all in the list but the last one
         for enumData in value['enum'][:-1]:
             out += f"{indent}{enumData['enumName']} = {enumData['value']}, {' '*enumData['descSpaces']}// {enumData['desc']}\n"
@@ -194,6 +194,8 @@ def render(args, prj, data):
                 arraySize = f"[{varData['arraySize']}-1:0] "
             if varData['entryType'] == 'NamedVar' or varData['entryType'] == 'NamedType':
                 out += f"{indent}{varData['varType']} {arraySize}{varData['variable']}; //{varData['desc']}\n"
+            elif varData['entryType'] == 'Reserved':
+                out += f"{indent}logic [{varData['width'] - 1}:0] {varData['variable']}; //{varData['desc']}\n"
             else: # varData['entryType'] == 'NamedStruct'
                 out += f"{indent}{varData['subStruct']} {arraySize}{varData['variable']}; //{varData['desc']}\n"
         out += f"}} {value['structure']};\n\n"

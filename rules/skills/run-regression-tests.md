@@ -1,6 +1,6 @@
 ---
 name: run-regression-tests
-description: Authoritative Arch2Code workflow for creating, editing, running, filtering, and triaging regression tests with regrLauncher.py and project make targets, including the VCS and Xcelium snapshot regressions. Use when the user mentions regression tests, regrLauncher.py, regression JSON files, make regr, simulator snapshots, DUT_TOPOLOGIES, CI regressions, labels, seeds, or JUnit regression reports.
+description: Authoritative Arch2Code workflow for creating, editing, running, filtering, and triaging regression tests with regrLauncher.py and project make targets, including the VCS, Xcelium and Questa snapshot regressions. Use when the user mentions regression tests, regrLauncher.py, regression JSON files, make regr, simulator snapshots, DUT_TOPOLOGIES, CI regressions, labels, seeds, or JUnit regression reports.
 ---
 # Skill: Run regression tests
 
@@ -83,10 +83,10 @@ A regression file is JSON with three sections: `session`, `build` and `run`.
 5.  An RTL test needs `VL_DUT=1` in the build command and `--vlInst <path>` in its arguments; see `verify-cosimulation`. A tandem test also needs `--vlType model|verif` and `--vlTandem`; see `run-tandem` (A2C Pro).
 6.  Give tests labels to select them by. `examples/apbDecode` uses `mdl` and `hdl`.
 
-## Simulator regressions (VCS, Xcelium)
-The Verilator flow runs every test on one binary. VCS and Xcelium fix the SystemC/HDL topology when they elaborate the snapshot, so these flows build one snapshot per DUT topology, and a dispatcher picks the snapshot from each test's arguments. The builder has the snapshot build targets but no simulator regression target. A project writes its own regression file per simulator, for example `regr_<project>_vcs.json`, and `regrLauncher.py` runs it like any other regression file. A project may wrap that launch in a target of its own `rundir/Makefile`.
+## Simulator regressions (VCS, Xcelium, Questa)
+The Verilator flow runs every test on one binary. VCS, Xcelium and Questa fix the SystemC/HDL topology (Questa its HDL side only) when they elaborate the snapshot, so these flows build one snapshot per DUT topology, and a dispatcher picks the snapshot from each test's arguments. The builder has the snapshot build targets but no simulator regression target. A project writes its own regression file per simulator, for example `regr_<project>_vcs.json`, and `regrLauncher.py` runs it like any other regression file. A project may wrap that launch in a target of its own `rundir/Makefile`.
 
-1.  **Environment.** Set the simulator environment before `make`. The builder requires `VCS_HOME` and the `SYSTEMC_*` roots under `USE_VCS`, `XCELIUM_TOOLS` and `XRUN_GCC_VERS` under `USE_XCELIUM`, and the Boost settings under both. A builder layer or site setup can require more. `manage-build` lists the variables per flow and the single-snapshot build targets.
+1.  **Environment.** Set the simulator environment before `make`. The builder requires `VCS_HOME` and the `SYSTEMC_*` roots under `USE_VCS`, `XCELIUM_TOOLS` and `XRUN_GCC_VERS` under `USE_XCELIUM`, `QUESTA_HOME` under `USE_QUESTA`, and the Boost settings under each. A builder layer or site setup can require more. `manage-build` lists the variables per flow and the single-snapshot build targets.
 2.  **Build command.** The session builds `run_model` plus one snapshot per listed topology. The regression file holds the topology list, one `build.command+` entry per block:
 
     ```json
@@ -100,10 +100,10 @@ The Verilator flow runs every test on one binary. VCS and Xcelium fix the System
     }
     ```
 
-    Xcelium uses `make -j8 USE_XCELIUM=1 xrun_snapshots`. An entry is `<inst>:<cfg>[,<cfg>]...`, where `<inst>` is the `--vlInst` path and `<cfg>` is `verif`, `verif:tandem` or `model:tandem`. The builder default is `$(HDL_TOP_MODULE):verif,verif:tandem`, and the regression file's `DUT_TOPOLOGIES+=` entries replace it. The project `rundir/Makefile` must not define `DUT_TOPOLOGIES`.
-3.  **Configurations a block needs.** Take them from the block's tests. `--vlType verif` needs `verif`. `--vlType verif --vlTandem` needs `verif:tandem`. `--vlType model --vlTandem` needs `model:tandem`, because the tandem wrapper constructs a second model instance that the plain model snapshot does not hold. Tests without `--vlInst`, and model tests without `--vlTandem`, run on `run_model` and need no entry. Leave out the configurations a block's tests do not use.
-4.  **Run command.** Keep one run command that names the base binary through the dispatcher: `../builder/dutRun.py build/run <testbench>` for VCS and `../builder/dutRun.py build_xrun/run <testbench>` for Xcelium. The dispatcher maps the test's `--vlInst`, `--vlType` and `--vlTandem` to `<base>_<inst>_<type>[_tandem]` or `<base>_model`. A test whose snapshot is missing fails with `dutRun: no snapshot <binary>`. Fix it by adding the configuration to the block's `DUT_TOPOLOGIES+=` line, never by building the snapshot by hand.
-5.  **Rules.** Add the simulator rules file after `default.json`. `vcs.json` classifies `Error-[...]` and `Fatal-[...]` lines, and `xcelium.json` classifies `*E,` and `*F,` lines. Keep them in `rundir/` next to `default.json`.
+    Xcelium uses `make -j8 USE_XCELIUM=1 xrun_snapshots`, Questa `make -j8 USE_QUESTA=1 questa_snapshots`. An entry is `<inst>:<cfg>[,<cfg>]...`, where `<inst>` is the `--vlInst` path and `<cfg>` is `verif`, `verif:tandem` or `model:tandem`. The builder default is `$(HDL_TOP_MODULE):verif,verif:tandem` (`verif:tandem` needs A2C Pro), and the regression file's `DUT_TOPOLOGIES+=` entries replace it. The project `rundir/Makefile` must not define `DUT_TOPOLOGIES`.
+3.  **Configurations a block needs.** Take them from the block's tests. `--vlType verif` needs `verif`. `--vlType verif --vlTandem` needs `verif:tandem`. `--vlType model --vlTandem` needs `model:tandem`, because the tandem wrapper constructs a second model instance that the plain model snapshot does not hold. Tests without `--vlInst`, and model tests without `--vlTandem`, run on `run_model` and need no entry. Leave out the configurations a block's tests do not use. The `:tandem` configurations need A2C Pro (**run-tandem**).
+4.  **Run command.** Keep one run command that names the base binary through the dispatcher: `../builder/dutRun.py build/run <testbench>` for VCS, `../builder/dutRun.py build_xrun/run <testbench>` for Xcelium and `../builder/dutRun.py build_questa/run <testbench>` for Questa. The dispatcher maps the test's `--vlInst`, `--vlType` and `--vlTandem` to `<base>_<inst>_<type>[_tandem]` or `<base>_model`. A test whose snapshot is missing fails with `dutRun: no snapshot <binary>`. Fix it by adding the configuration to the block's `DUT_TOPOLOGIES+=` line, never by building the snapshot by hand.
+5.  **Rules.** Base and Pro ship no simulator rules file. Copy the sample `vcs.json`, `xcelium.json` or `questa.json` from section 5.6 of `builder/base/specs/SIMULATOR_INTEGRATION.md` into `rundir/` beside `default.json`, then list it after `default.json` in `run.rules`. `vcs.json` classifies `Error-[...]` and `Fatal-[...]` lines, `xcelium.json` classifies `*E,` and `*F,` lines, and `questa.json` classifies `** Error`, `** Fatal` and `** Failure` lines.
 6.  **Jobs.** Set `session.jobs` to the number of simulator runtime licences available. A run beyond that waits for a licence until the test times out. Do not pass `-j` to `regrLauncher.py` for a simulator regression, because `-j` overrides `session.jobs`.
 7.  **Adding a block.** Add its test groups under `model_tests` and `hdl_tests` as for the Verilator regression, then add one `DUT_TOPOLOGIES+=<inst>:<cfg>,...` line to `build.command+` in each simulator regression file. A new `unstable` label or delay variant needs no topology change.
 
@@ -118,17 +118,43 @@ The Verilator flow runs every test on one binary. VCS and Xcelium fix the System
 *   `--seq` queues all runs of one test before the next test. The default is round-robin.
 *   `--attr <section>.<key>=<value>` overrides a key that already exists at the top level of `session`, `build` or `run`, and `<key>+=` appends to it. It ignores an unknown key with a warning. `--attr` takes every argument after it up to the next option but applies only the first. Give one assignment per `--attr`, and never put the regression file or group directly after it.
 
+## Choosing what to run
+Run only what a change can break. A run that cannot fail adds time and finds nothing.
+
+1.  **Pick the runs from what changed.**
+
+    | What changed | What to run |
+    | :--- | :--- |
+    | Only files no build reads, such as `.md` and skill files | Nothing. Check with `git diff --stat`, and cite the last passing run on the same code. |
+    | Only `lint_off` and `lint_on` pragmas in an RTL file | `make lint` from `rtl/`. |
+    | One block's model | The tests, co-simulation, Tandem and `--uvmDut model` and `both` UVM runs of that block, of each container that holds it, and of every block that receives its traffic, directly or through other models. |
+    | One block's RTL | `make lint` from `rtl/`, then the tests, co-simulation, Tandem and `--uvmDut rtl` and `both` UVM runs of that block and of each container that holds it. |
+    | Anything else, including any YAML change | The full regression. |
+
+    A comment in YAML, a template or source code is a change to that file, because the build reads it. A change that fits several rows runs all their sets. Say in the commit or report which set ran and why.
+2.  **Three levels.**
+    *   Per change: the set from rule 1.
+    *   Before a commit: that set, one model run of the whole design and, once the top block has RTL, one RTL run of it.
+    *   Before merge: the full regression, once, on the commit being merged. That is every regression file: `make regr`, each simulator file and each UVM file.
+3.  **One instance per block type and Config**, per change and before a commit. Add another instance only where its parameters, clocks, boundary connections or traffic differ. The full regression keeps every instance.
+4.  **Run co-simulation and Tandem with and without `--delay`** (**verify-cosimulation**, "Build and run"; **review-model-tandem** section 1). Give every Tandem run `--tandemStatusFatal`, so its exit status is the verdict and the mismatch count needs no reading (**run-tandem**, "Build and run").
+5.  **Run a negative control when its check is written or the code it guards changes** (**review-model** section 4).
+6.  **Build once.** One `make VL_DUT=1` binary runs the model, co-simulation and Tandem. VCS, Xcelium and Questa build one snapshot per topology ("Simulator regressions").
+7.  **Set jobs to the CPUs you may use.** A container's CPU quota can be lower than `nproc`. Read `cpu.max` (cgroup v2) or `cpu.cfs_quota_us` and `cpu.cfs_period_us` (v1) for your group and its parents. Set `REGR_JOBS` and the `-j` in `build.command` to the smallest quota divided by its period, rounded down. Builds that run at the same time share those CPUs. Simulator files set `session.jobs` instead ("Simulator regressions").
+8.  **Seeds.** Use a fixed seed list with `--count 0` per change and before a commit. Add a random sweep, such as `--attr run.seed=random --count 20`, before merge or when the change touches random timing. `run.args` must pass `--seed ${RL_SEED}`, or every run uses the default seed ("Seeds, counts and filters").
+9.  **Put every test in a regression file**, with a label or group per block type, so a rule 1 set is one filter: `--labels <block>`, or a group such as `/*/block[AB]/*` for two blocks.
+
 ## Rules and failure triage
 Rules files parse each run's log. `examples/apbDecode/rundir/default.json` is a working rules file to copy.
 
 *   A rules file has `name`, `filters` and `modifiers`. All three are required, and `modifiers` may be `{}`. Each filter has `re`, `msg`, `file` and `sev`.
 *   `sev` is `info`, `warning`, `error` or `fatal`. An `error` or `fatal` match fails the run even when the process exits 0. `info` and `warning` matches never fail it.
-*   A nonzero exit, a timeout at `run.timeout`, or a missing command always fails the run, whatever the filters say. A run that hangs ends at its timeout and fails.
+*   A nonzero exit, a timeout at `run.timeout`, or a missing command always fails the run, whatever the filters say, unless the test sets `expect_exit` (next section). A run that hangs ends at its timeout and fails. The launcher then kills the run's whole process group, so a simulator its run script started, such as `vsim` under the Questa run script's log check, stops and frees its licence.
 *   `modifiers` rewrite failure messages so repeated failures group together.
 *   `"rules": []` is accepted. The run's result then comes from its exit status alone.
 *   A relative `rules` entry resolves against the directory of the regression file, not the directory the launcher runs from. The same holds for files given with `--attr run.rules=<file>` or `--attr run.rules+=<file>`.
 *   The launcher merges the rules files by their `name` field and the filters by their filter name. A file or filter whose name repeats an earlier one replaces that entry but keeps its position, so give a project rules file and its filters names of their own.
-*   The JUnit report keeps one failure per run: the first `error` or `fatal` filter that matched, in rules-file order, then in filter order within the file. A run that failed on its exit status or timeout with no such match gets the entry `Test execution error`, whose text carries the exit status or the timeout. The launcher writes nothing about a timeout into the run's log, which shows what the run printed before it.
+*   The JUnit report keeps one failure per run: the first `error` or `fatal` filter that matched, in rules-file order, then in filter order within the file. With no such match, a failed expectation comes next, then `Test execution error`, whose text carries the exit status or the timeout. The launcher writes nothing about a timeout into the run's log, which shows what the run printed before it.
 
 After a run, inspect:
 
@@ -143,6 +169,23 @@ With `lrp` set to 1 or above, some of those logs are deleted or gzipped; see `se
 `<date-time>` is `%Y-%d-%m-%H%M%S`, year then day then month, so session directories do not sort by date. Find the latest session by modification time, for example `ls -td regr/*/ | head -1`.
 
 A test that fails in elaboration, in under a second, with `Error: (E549) uncaught exception: Resource temporarily unavailable` hit a host process or thread limit while many runs started at once. It is not a design failure. Report it and rerun the failed tests.
+
+## Expected outcomes
+A negative control passes only when the check it provokes fires. Two run attributes say what that looks like. They inherit like `args` and `rules`, and `expect_lines+` appends to the inherited list.
+
+```json
+"lowered_ready": {
+  "args+": "--test test_lowered_ready",
+  "expect_exit": "nonzero",
+  "expect_lines": [{ "regex": "HDL lowered ready", "count": 1 }]
+}
+```
+
+*   `expect_exit` is `0`, the default, or `"nonzero"`. With `"nonzero"`, a non-zero exit passes and exit 0 fails. A timeout or a missing command still fails.
+*   Each `expect_lines` entry needs exactly `regex` and `count`. The regex must match exactly `count` log lines. `count` 0 forbids the line. The default is `[]`.
+*   A rules-file failure on a line that an `expect_lines` regex matches does not fail the run. Any other `error` or `fatal` match still does.
+*   The launcher stops before the build on any other `expect_exit` value or a malformed `expect_lines` entry.
+*   A failed expectation prints under the run's `FAIL` line and goes in the JUnit report as failure type `expect`, for example `expected 1 line(s) matching 'HDL lowered ready', observed 0` or `expected a non-zero exit, observed exit 0`.
 
 ## UVM regressions
 `specs/SIMULATOR_INTEGRATION.md` section 9.7 has the group layout, the `seed_repro` group and its verdicts. `examples/uvmMem/rundir/regr_uvmMem_uvm_xcelium.json` is a working file.

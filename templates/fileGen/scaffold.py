@@ -3,16 +3,16 @@
 # These four files (top Makefile, include/make/shared.mk, rundir/Makefile,
 # rtl/Makefile) carry NO GENERATED_CODE regions: newModule writes each only if
 # absent and never rewrites it, and `make gen` never touches them. They are thin
-# wrappers around the shared make logic in include/make/a2c-*.mk, emitted in the
-# USER-TREE form (REPO_ROOT is the git top level, A2C_ROOT is the builder/
-# submodule beneath it). Project identity is parameterized from the project.
+# wrappers around the shared make logic in include/make/a2c-*.mk. REPO_ROOT is
+# the project root and A2C_ROOT the builder, each spelled from the git top level.
+# Project identity is parameterized from the project.
 # shared.mk always emits the pro a2cPro.mk `-include` line: the leading dash
 # makes it conditional at make time (a missing file is silently skipped), so a
 # base-only project ignores it and a pro project picks it up with no scaffold
 # machinery.
 #
 # data fields (set by newModule.scaffold_create): target (file key), projectName,
-# tbTop, hdlTop.
+# tbTop, hdlTop, prjYaml, hasFirmware, repoSubdir, a2cSubdir.
 
 from pysrc.arch2codeHelper import printError, warningAndErrorReport
 
@@ -32,9 +32,33 @@ def render(args, prj, data):
             exit(warningAndErrorReport())
 
 
+GIT_TOP = "$(shell git rev-parse --show-toplevel)"
+
+
+def repoRoot(data):
+    if data['repoSubdir']:
+        return f"REPO_ROOT = {GIT_TOP}/{data['repoSubdir']}\n"
+    return f"REPO_ROOT = {GIT_TOP}\n"
+
+
+def a2cRoot(data):
+    if data['a2cSubdir'] is None:
+        return (
+            "# newmodule found no git repository holding both this project and\n"
+            "# the builder. Check that A2C_ROOT names the builder directory.\n"
+            "A2C_ROOT = $(REPO_ROOT)/builder\n"
+        )
+    # A project at the git top level reaches the builder through REPO_ROOT; a
+    # nested one reaches it from the git top level directly.
+    top = GIT_TOP if data['repoSubdir'] else "$(REPO_ROOT)"
+    if data['a2cSubdir']:
+        return f"A2C_ROOT = {top}/{data['a2cSubdir']}\n"
+    return f"A2C_ROOT = {top}\n"
+
+
 def topMakefile(data):
     return (
-        "REPO_ROOT = $(shell git rev-parse --show-toplevel)\n"
+        f"{repoRoot(data)}"
         "\n"
         "include $(REPO_ROOT)/include/make/shared.mk\n"
         "\n"
@@ -59,8 +83,8 @@ def sharedMk(data):
             f"A2C_PRJ_YAML = $(REPO_ROOT)/{data['prjYaml']}\n"
         )
     return (
-        "REPO_ROOT = $(shell git rev-parse --show-toplevel)\n"
-        "A2C_ROOT = $(REPO_ROOT)/builder\n"
+        f"{repoRoot(data)}"
+        f"{a2cRoot(data)}"
         "\n"
         "# Project identity. TB_TOP_MODULE is the testbench top passed to the run\n"
         "# binary and HDL_TOP_MODULE is the verilated DUT top; both are best-effort\n"
@@ -97,7 +121,7 @@ def rundirMk(data):
             "\n"
         )
     return (
-        "REPO_ROOT = $(shell git rev-parse --show-toplevel)\n"
+        f"{repoRoot(data)}"
         "include $(REPO_ROOT)/include/make/shared.mk\n"
         "\n"
         f"{firmware}"
@@ -125,7 +149,7 @@ def rundirMk(data):
 
 def rtlMk(data):
     return (
-        "REPO_ROOT = $(shell git rev-parse --show-toplevel)\n"
+        f"{repoRoot(data)}"
         "include $(REPO_ROOT)/include/make/shared.mk\n"
         "\n"
         "include $(A2C_ROOT)/include/make/a2c-rtl.mk\n"
