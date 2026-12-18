@@ -5,22 +5,27 @@ once, in the SVD terms templates/svd/svd.py gives it.
 
 For apbDecode, mixed, ip_test and a copy of uvmRegs (copy_fixture: one
 register of each access type as test_register_access_types.py adds them, a
-one-bit w1c register, an enum register array, a 70-bit register with an enum
-field across a word boundary, the wrapper uWrap placed a second time as
-uWrap2, and hasUvm cleared, since a UVM register holds at most 64 bits), the
-test builds the database, writes the SVD with arch2code.py --svd, parses it
-and checks:
+one-bit w1c register, an enum register array, a 34-bit and a 70-bit register
+with an enum field across a word boundary, an array of two 64-bit
+registers, an instance uMemOnly that holds only a memory, the wrapper uWrap
+placed a second time as uWrap2, and hasUvm cleared, since a UVM register
+holds at most 64 bits), the test builds the database, writes the SVD with
+arch2code.py --svd, parses it and checks:
 
-- One peripheral per instance window, in window order, at the window base,
-  named by the window's headerPath joined with _ (the instances whose
-  BASE_ADDR_ defines the firmware header adds up), and no two alike. A window
-  whose block and layouts repeat an earlier window derives from it, and the
-  view gives the two the same registers and memories. In the uvmRegs copy,
-  uWrap2 derives from uWrap.
-- Each register is one SVD register of 32 or 64 bits as its width needs, or
-  32-bit words <register>_0, <register>_1, ... when it is wider than 64 bits,
-  at offset + 4 per word, each with a resetMask of its whole size. A register
-  array is a dim list with the count and stride of the view.
+- One peripheral per instance window that holds registers, in window order,
+  at the window base, and no two alike. Its name is the window's headerPath
+  joined with _ in upper case, and equals the BASE_ADDR_ defines that the
+  firmware header (templates/systemc/includes.py) writes for the window's
+  baseDefines, with the prefix dropped and joined with _; those defines add
+  up to the base. A window that holds only memories gets an XML comment and
+  no peripheral. A window whose block and layouts repeat an earlier window
+  derives from it, and the view gives the two the same registers and
+  memories. In the uvmRegs copy, UWRAP2 derives from UWRAP.
+- Each register of up to 32 bits is one 32-bit SVD register; a wider one is
+  32-bit words <register>_0, <register>_1, ... at offset + 4 per word. Each
+  has a resetMask of its whole size, and no SVD register is wider than 32
+  bits. A register array is a dim list with the count and stride of the
+  view. In apbDecode, roA and rwUn0A are split, with the reset of each word.
 - Each field that is not Reserved covers its bits exactly once over those
   words and lies inside its word, with its description, and its enumerated
   values when it is not split. No other field or register appears.
@@ -33,10 +38,11 @@ and checks:
   offset and size, and every register lies in a registers address block.
 
 It also checks that svd.ACCESS gives every regType name but memory the SVD
-terms in EXPECTED_ACCESS, the mapping the SVD export documents, and that
-make db rejects two register windows whose headerPath joins to one name
-(uBridge.uDeep and an instance named uBridge_uDeep), in a project without
-hasUvm.
+terms in EXPECTED_ACCESS, the mapping the SVD export documents; that make db
+rejects two register windows whose headerPath joins to one name in upper
+case (uBridge.uDeep and an instance named uBridge_uDeep, or one named
+UBridge_uDeep), in a project without hasUvm; and that --svd stops on twoClk,
+whose only window holds only a memory.
 """
 
 import importlib.util
@@ -58,6 +64,17 @@ PROJECTS = {
     'ip_test': os.path.join(base_dir, 'examples', 'ip_test', 'prj', 'yaml', 'ip_testProject.yaml'),
 }
 
+
+# Peripherals of windows behind a nested router, named by both instances.
+NESTED_NAMES = {'ip_test': ['UBRIDGE_UBRIDGEIP0', 'UBRIDGE_UBRIDGEIP1'], 'uvmRegs': ['UBRIDGE_UDEEP']}
+# The 32-bit words and their resets of registers wider than 32 bits, beyond
+# what the view gives: apbDecode's 37-bit roA (reset 0) and 48-bit rwUn0A
+# (defaultValue 0x1234abcdef), and the fixture's 34-bit svd_mid and 64-bit
+# register array svd_arr64.
+SPLIT_WORDS = {
+    'apbDecode': {'roA_0': 0, 'roA_1': 0, 'rwUn0A_0': 0x34ABCDEF, 'rwUn0A_1': 0x12},
+    'uvmRegs': {'svd_mid_0': 0x40000001, 'svd_mid_1': 0x2, 'svd_arr64%s_0': 0x3, 'svd_arr64%s_1': 0x5},
+}
 
 # regType: (access, modifiedWriteValues, readAction, reset is 0, description
 # ends with "<regType>: <behavior>.")
@@ -98,10 +115,17 @@ FIXTURE_TYPES = """    svdModeT:
     svdHiT: { width: 36, desc: "High part" }
     svdLoT: { width: 30, desc: "Low part" }
 """
+# svdMidSt is 34 bits: op [33:30] across words 0 and 1, lo [29:0].
 # svdWideEnumSt is 70 bits: hi [69:34], op [33:30] across words 0 and 1, lo [29:0].
 FIXTURE_STRUCTURES = """    svdEnumSt:
         mode: { varType: svdModeT, desc: "Mode field" }
         flag: { varType: uvmRegsBitT, desc: "Flag" }
+    svdMidSt:
+        op: { varType: svdOpT, desc: "Opcode across a word boundary" }
+        lo: { varType: svdLoT, desc: "Low part" }
+    svdPairSt:
+        hi: { varType: uvmRegsBusT, desc: "High word" }
+        lo: { varType: uvmRegsBusT, desc: "Low word" }
     svdWideEnumSt:
         hi: { varType: svdHiT, desc: "High part" }
         op: { varType: svdOpT, desc: "Opcode across a word boundary" }
@@ -112,21 +136,36 @@ FIXTURE_REGISTERS = (
     'desc: "One w1c bit" }\n'
     '    - { register: svd_enum_arr, regType: rw, block: uvmRegsStat, structure: svdEnumSt, count: 3, '
     'defaultValue: 2, desc: "Enum register array" }\n'
+    '    - { register: svd_mid, regType: rw, block: uvmRegsStat, structure: svdMidSt, '
+    'defaultValue: 0x240000001, desc: "Register of 34 bits" }\n'
+    '    - { register: svd_mem, regType: memory, block: svdMemOnly, structure: uvmRegsWordSt, '
+    'addressStruct: uvmRegsIdxSt, wordLines: UVM_REGS_TAB_ROWS, desc: "Table the block serves" }\n'
     '    - { register: svd_wide_enum, regType: rw, block: uvmRegsStat, structure: svdWideEnumSt, '
-    'defaultValue: 0x2400000001, desc: "Register wider than 64 bits" }\n')
+    'defaultValue: 0x2400000001, desc: "Register wider than 64 bits" }\n'
+    '    - { register: svd_arr64, regType: rw, block: uvmRegsStat, structure: svdPairSt, count: 2, '
+    'defaultValue: 0x500000003, desc: "Array of 64-bit registers" }\n')
 SECOND_WRAP = '    uWrap2: { container: uvmRegs, instanceType: uvmRegsWrap, addressGroup: regs }\n'
+MEMORY_ONLY_BLOCK = """    svdMemOnly:
+        desc: "Holds only a memory"
+        hasVl: false
+        hasRtl: true
+        hasMdl: true
+        hasTb: false
+"""
+MEMORY_ONLY = '    uMemOnly: { container: uvmRegs, instanceType: svdMemOnly, addressGroup: regs }\n'
 
 
 def add_fixture(text):
     # A UVM register model holds at most 64 bits, and svd_wide_enum has 70.
     assert text.count('        hasUvm: true\n') == 1
     text = text.replace('        hasUvm: true\n', '        hasUvm: false\n')
-    for anchor, added in (('\nstructures:\n', FIXTURE_TYPES), ('\ninterfaces:\n', FIXTURE_STRUCTURES)):
+    for anchor, added in (('\nstructures:\n', FIXTURE_TYPES), ('\ninterfaces:\n', FIXTURE_STRUCTURES),
+                          ('\ninstances:\n', MEMORY_ONLY_BLOCK)):
         assert text.count(anchor) == 1
         text = text.replace(anchor, '\n' + added + anchor.lstrip('\n'))
     anchor = '    uWrap: { container: uvmRegs, instanceType: uvmRegsWrap, addressGroup: regs }\n'
     assert text.count(anchor) == 1
-    return text.replace(anchor, anchor + SECOND_WRAP)
+    return text.replace(anchor, anchor + SECOND_WRAP + MEMORY_ONLY)
 
 
 def copy_fixture(project):
@@ -135,14 +174,15 @@ def copy_fixture(project):
     return os.path.join(project, PRJ_YAML)
 
 
-def load_template():
-    spec = importlib.util.spec_from_file_location('svd', os.path.join(base_dir, 'templates', 'svd', 'svd.py'))
+def load_template(name, *path):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(base_dir, 'templates', *path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-svd = load_template()
+svd = load_template('svd', 'svd', 'svd.py')
+includes = load_template('includes', 'systemc', 'includes.py')
 
 
 def text(node, tag):
@@ -155,7 +195,8 @@ def number(node, tag):
     return None if value is None else int(value, 0)
 
 
-def write_svd(project_yaml, tmp, name):
+def run_svd(project_yaml, tmp, name):
+    """Build the database and run --svd: (database path, --svd result, output directory)."""
     db = os.path.join(tmp, f"{name}.db")
     result = run_arch2code(project_yaml, db, timeout=300)
     if result.returncode != 0:
@@ -165,18 +206,26 @@ def write_svd(project_yaml, tmp, name):
                              '--svd', '--svdOut', out],
                             capture_output=True, text=True, timeout=300, cwd=base_dir,
                             env=dict(os.environ, NO_COLOR='1'))
+    return db, result, out
+
+
+def write_svd(project_yaml, tmp, name):
+    db, result, out = run_svd(project_yaml, tmp, name)
     if result.returncode != 0:
         raise AssertionError(f"--svd failed:\n{result.stdout}\n{result.stderr}")
-    view = projectOpen(db).getRegisterMapView()
-    return view, ET.parse(os.path.join(out, f"{view['project']}.svd")).getroot()
+    prj = projectOpen(db)
+    view = prj.getRegisterMapView()
+    with open(os.path.join(out, f"{view['project']}.svd")) as f:
+        source = f.read()
+    return prj, view, source, ET.fromstring(source)
 
 
 def word_names(reg):
     """The SVD register names of a view register, with each word's lowest bit
     and size in bits."""
     name = reg['name'] + ('%s' if reg['count'] is not None else '')
-    if reg['width'] <= 64:
-        return {name: (0, 32 if reg['width'] <= 32 else 64)}
+    if reg['width'] <= 32:
+        return {name: (0, 32)}
     return {f"{name}_{k}": (32 * k, 32) for k in range((reg['width'] + 31) // 32)}
 
 
@@ -276,23 +325,67 @@ def check_peripheral(where, inst, node):
     return errors
 
 
-def check_project(label, project_yaml, tmp, derivations=None):
-    """derivations: {peripheral: the peripheral it must derive from}."""
-    view, root = write_svd(project_yaml, tmp, label)
+def header_defines(prj):
+    """{define: value} of the BASE_ADDR_ defines the firmware header writes."""
+    defines = dict()
+    for line in includes.includeAddresses(None, prj, None).splitlines():
+        if line.startswith('#define '):
+            name, value = line.split()[1:3]
+            defines[name] = int(value, 0)
+    return defines
+
+
+def check_project(label, project_yaml, tmp, derivations=None, words=None):
+    """derivations: {peripheral: the peripheral it must derive from}.
+    words: {SVD register: reset value} of split words, each 32 bits."""
+    prj, view, source, root = write_svd(project_yaml, tmp, label)
+    windows = prj.getRegSpecView()['windows']
     errors = []
+    if [w['headerPath'] for w in windows] != [inst['headerPath'] for inst in view['instances']]:
+        return [f"{label}: the register map view does not list the register specification windows in order"], 0
+    defines = header_defines(prj)
+    held = [(inst, w) for inst, w in zip(view['instances'], windows) if inst['registers']]
     peripherals = root.findall('./peripherals/peripheral')
     names = [text(p, 'name') for p in peripherals]
-    expected = ['_'.join(inst['headerPath']) for inst in view['instances']]
+    expected = ['_'.join(inst['headerPath']).upper() for inst, _ in held]
     if names != expected:
-        return [f"{label}: peripherals {names}, expected the windows' headerPath names {expected}"], 0
+        return [f"{label}: peripherals {names}, expected the upper-case headerPath names of the windows that "
+                f"hold registers {expected}"], 0
     if len(set(names)) != len(names):
         return [f"{label}: two peripherals share a name: {names}"], 0
+    absent = [name for name in NESTED_NAMES.get(label, []) if name not in names]
+    if absent:
+        errors.append(f"{label}: no peripheral {absent} for the windows behind a nested router")
+    for (inst, w), name in zip(held, names):
+        missing = [d for d in w['baseDefines'] if d not in defines]
+        if missing:
+            errors.append(f"{label} {name}: the firmware header has no {missing}")
+        elif sum(defines[d] for d in w['baseDefines']) != inst['base']:
+            errors.append(f"{label} {name}: {' + '.join(w['baseDefines'])} is not the base {inst['base']:#x}")
+        if '_'.join(d.removeprefix('BASE_ADDR_') for d in w['baseDefines']) != name:
+            errors.append(f"{label} {name}: the firmware header spells it with {w['baseDefines']}")
+    for inst in view['instances']:
+        if not inst['registers']:
+            name = '_'.join(inst['headerPath']).upper()
+            comment = f"<!-- {name} at 0x{inst['base']:X} holds only memories and has no peripheral;"
+            if comment not in source:
+                errors.append(f"{label}: no comment {comment!r} for the memory-only window {name}")
+    wide = [text(r, 'name') for r in root.iter('register') if number(r, 'size') > 32]
+    if wide:
+        errors.append(f"{label}: registers wider than 32 bits: {wide}")
+    svdWords = {text(r, 'name'): r for r in root.iter('register')}
+    for name, reset in (words or {}).items():
+        node = svdWords.get(name)
+        if node is None or (number(node, 'size'), number(node, 'resetValue')) != (32, reset):
+            errors.append(f"{label}: word {name} is " + ('missing' if node is None else
+                          f"{text(node, 'size')} bits resetting to {text(node, 'resetValue')}") +
+                          f", expected 32 bits resetting to {reset:#x}")
     derivedFrom = {name: p.get('derivedFrom') for name, p in zip(names, peripherals)}
     for name, base in (derivations or {}).items():
         if derivedFrom.get(name) != base:
             errors.append(f"{label}: {name} derives from {derivedFrom.get(name)}, expected {base}")
     registers = 0
-    for inst, node, name in zip(view['instances'], peripherals, names):
+    for (inst, _), node, name in zip(held, peripherals, names):
         where = f"{label} {name}"
         if number(node, 'baseAddress') != inst['base']:
             errors.append(f"{where}: base {text(node, 'baseAddress')}, expected {inst['base']:#x}")
@@ -304,7 +397,7 @@ def check_project(label, project_yaml, tmp, derivations=None):
             registers += len(inst['registers'])
             continue
         first = view['instances'][inst['sameAs']]
-        firstName = '_'.join(first['headerPath'])
+        firstName = '_'.join(first['headerPath']).upper()
         if derived != firstName:
             errors.append(f"{where}: derives from {derived}, expected {firstName}")
         if (first['block'], first['registers'], first['memories']) != \
@@ -325,24 +418,36 @@ def check_access_table():
             for name, row in EXPECTED_ACCESS.items() if tuple(svd.ACCESS[name]) != row]
 
 
-CLASH = '    uBridge_uDeep: { container: uvmRegs, instanceType: uvmRegsDeep, addressGroup: regs }\n'
-
-
-def check_name_clash(tmp):
-    project = os.path.join(tmp, 'uvmRegs_clash')
+def check_name_clash(tmp, instance):
+    """make db rejects an instance named instance placed beside uBridge, whose
+    window uBridge.uDeep joins to the same name in upper case."""
+    project = os.path.join(tmp, f"uvmRegs_{instance}")
 
     def add_clash(text):
         anchor = '    uWrap: { container: uvmRegs, instanceType: uvmRegsWrap, addressGroup: regs }\n'
         assert text.count(anchor) == 1 and text.count('        hasUvm: true\n') == 1
-        return text.replace(anchor, anchor + CLASH).replace('        hasUvm: true\n', '        hasUvm: false\n')
+        clash = f'    {instance}: {{ container: uvmRegs, instanceType: uvmRegsDeep, addressGroup: regs }}\n'
+        return text.replace(anchor, anchor + clash).replace('        hasUvm: true\n', '        hasUvm: false\n')
     copy_example(project, '', add_clash)
-    result = run_arch2code(os.path.join(project, PRJ_YAML), os.path.join(tmp, 'clash.db'), timeout=300)
+    result = run_arch2code(os.path.join(project, PRJ_YAML), os.path.join(tmp, f"{instance}.db"), timeout=300)
     out = result.stdout + result.stderr
     expected = ("the register windows of instances uvmRegs_tb.u_uvmRegs.uBridge.uDeep and "
-                "uvmRegs_tb.u_uvmRegs.uBridge_uDeep get the same name 'uBridge_uDeep'")
+                f"uvmRegs_tb.u_uvmRegs.{instance} get the same name 'UBRIDGE_UDEEP'")
     if result.returncode == 0 or expected not in out or 'uvmRegs.yaml:' not in out:
         return [f"the database build returned {result.returncode}; expected an error naming the YAML line and "
                 f"{expected!r}:\n{out}"]
+    return []
+
+
+def check_memory_only_design(tmp):
+    """--svd stops on twoClk, whose only window holds only a memory."""
+    project_yaml = os.path.join(base_dir, 'examples', 'twoClk', 'prj', 'yaml', 'project.yaml')
+    _, result, out = run_svd(project_yaml, tmp, 'twoClk')
+    output = result.stdout + result.stderr
+    expected = "Design 'twoClk' has no firmware-visible register in its design tree, so there is no SVD file to write."
+    if result.returncode == 0 or expected not in output or os.path.exists(out):
+        return [f"--svd returned {result.returncode} and wrote {out}: {os.path.exists(out)}; expected it to stop "
+                f"with {expected!r}:\n{output}"]
     return []
 
 
@@ -365,13 +470,17 @@ def run_all_tests():
         results = [run_case("svd.ACCESS gives every register type the documented SVD terms", check_access_table)]
         for label, project_yaml in PROJECTS.items():
             results.append(run_case(f"{label}: the SVD file holds the register map view", check_project,
-                                    label, project_yaml, tmp))
+                                    label, project_yaml, tmp, None, SPLIT_WORDS.get(label)))
         project_yaml = copy_fixture(os.path.join(tmp, 'uvmRegs'))
-        results.append(run_case("uvmRegs with every access type, enums, a count and uWrap placed twice: "
-                                "the SVD file holds the register map view",
-                                check_project, 'uvmRegs', project_yaml, tmp, {'uWrap2': 'uWrap'}))
-        results.append(run_case("make db rejects two register windows whose headerPath joins to the same name",
-                                check_name_clash, tmp))
+        results.append(run_case("uvmRegs with every access type, enums, a count, split registers, a memory-only "
+                                "instance and uWrap placed twice: the SVD file holds the register map view",
+                                check_project, 'uvmRegs', project_yaml, tmp, {'UWRAP2': 'UWRAP'},
+                                SPLIT_WORDS['uvmRegs']))
+        for instance in ('uBridge_uDeep', 'UBridge_uDeep'):
+            results.append(run_case(f"make db rejects an instance {instance} beside the window uBridge.uDeep",
+                                    check_name_clash, tmp, instance))
+        results.append(run_case("--svd stops on a design whose windows hold only memories",
+                                check_memory_only_design, tmp))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return 0 if all(results) else 1

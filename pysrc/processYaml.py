@@ -7201,10 +7201,11 @@ class projectCreate:
 
         visit(top, [], 0, None, dict())
         # The CMSIS-SVD file names each window's peripheral by its headerPath
-        # joined with '_', so two windows must not join to the same name.
+        # joined with '_' in upper case, as the C headers spell BASE_ADDR_
+        # defines, so two windows must not get the same name.
         named = dict()
         for w in windows:
-            name = '_'.join(w['headerPath'])
+            name = '_'.join(w['headerPath']).upper()
             if name in named:
                 inst = instances[w['instanceKey']]
                 self.logError(
@@ -7212,7 +7213,7 @@ class projectCreate:
                     f"instances {'.'.join(named[name]['path'])} and {'.'.join(w['path'])} get the same name "
                     f"'{name}'. A window is named by the routed instances its base address adds up "
                     f"({' + '.join(named[name]['headerPath'])} and {' + '.join(w['headerPath'])}) joined with "
-                    f"'_'. Rename one of the instances.")
+                    f"'_' in upper case. Rename one of the instances.")
             named[name] = w
         self.config.setConfig('REGISTERSPEC', {'top': top['instanceKey'], 'windows': windows}, bin=True)
 

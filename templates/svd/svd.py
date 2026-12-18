@@ -1,6 +1,6 @@
 """CMSIS-SVD spelling of getRegisterMapView: one device with one peripheral
-per instance window, for svd2rust and other SVD readers. ACCESS gives the SVD
-terms for each regType name."""
+per instance window that holds registers, for svd2rust and other SVD readers.
+ACCESS gives the SVD terms for each regType name."""
 
 from collections import namedtuple
 from xml.sax.saxutils import escape
@@ -33,10 +33,11 @@ ACCESS = {
     'w1p': SvdAccess('write-only', None, None, True, True),
 }
 
+# A register wider than the bus becomes 32-bit words named <register>_0,
+# <register>_1, ... at 4-byte steps. On a 32-bit CPU a 64-bit access is two
+# 32-bit accesses in no set order, which a register with side effects cannot
+# take.
 BUS_BITS = 32
-# svd2rust reads registers of at most 64 bits, so a wider register becomes
-# 32-bit words named <register>_0, <register>_1, ... at 4-byte steps.
-MAX_REGISTER_BITS = 64
 # A register array is a dim list (<register>%s), not a dim array
 # (<register>[%s]). SVDConv takes a dim array only when its stride equals the
 # register size, and register arrays are spaced at the register alignment.
@@ -64,8 +65,8 @@ def registerWords(reg):
     """(name, byte offset, size in bits, lowest register bit) of each SVD
     register that spells reg."""
     name = reg['name'] + (DIM_LIST if reg['count'] is not None else '')
-    if reg['width'] <= MAX_REGISTER_BITS:
-        return [(name, 0, BUS_BITS if reg['width'] <= BUS_BITS else MAX_REGISTER_BITS, 0)]
+    if reg['width'] <= BUS_BITS:
+        return [(name, 0, BUS_BITS, 0)]
     words = (reg['width'] + BUS_BITS - 1) // BUS_BITS
     return [(f"{name}_{k}", k * BUS_BITS // 8, BUS_BITS, k * BUS_BITS) for k in range(words)]
 
@@ -152,12 +153,17 @@ def addressBlocks(inst):
 
 
 def peripheralName(inst):
-    """The instance names the firmware header adds up to the base address
-    (BASE_ADDR_<name> each), joined."""
-    return '_'.join(inst['headerPath'])
+    """The <NAME> of each BASE_ADDR_<NAME> define the firmware header adds up
+    to the base address, joined with '_'."""
+    return '_'.join(inst['headerPath']).upper()
 
 
 def peripheralLines(view, inst):
+    # An SVD peripheral needs a register; the C headers still give a
+    # memory-only instance its base address.
+    if not inst['registers']:
+        return [f"    <!-- {escape(peripheralName(inst))} at {hexValue(inst['base'])} holds only memories and has "
+                f"no peripheral; the C headers give its base address. -->"]
     if inst['sameAs'] is not None:
         base = peripheralName(view['instances'][inst['sameAs']])
         return [f'    <peripheral derivedFrom="{escape(base)}">',
@@ -171,11 +177,10 @@ def peripheralLines(view, inst):
     for offset, size, usage in addressBlocks(inst):
         out += ['      <addressBlock>', element(4, 'offset', hexValue(offset)), element(4, 'size', hexValue(size)),
                 element(4, 'usage', usage), '      </addressBlock>']
-    if inst['registers']:
-        out.append('      <registers>')
-        for reg in inst['registers']:
-            out += registerLines(4, reg)
-        out.append('      </registers>')
+    out.append('      <registers>')
+    for reg in inst['registers']:
+        out += registerLines(4, reg)
+    out.append('      </registers>')
     out.append('    </peripheral>')
     return out
 

@@ -8,17 +8,25 @@ suite does not run this script. Run it by hand:
 svdconv, svd2rust and cargo must be on PATH; a missing tool fails the check.
 cargo fetches the vcell crate from crates.io on the first run.
 
-For apbDecode (register arrays), mixed, ip_test (enumerated values, registers
-wider than 64 bits, derived peripherals) and the uvmRegs copy test_svd.py
-builds (every access type, a one-bit w1c register, an enum register array, an
-enum field split across words, and a wrapper placed twice), it checks:
+For apbDecode (register arrays, 37- and 48-bit registers split into words), mixed,
+ip_test (enumerated values, registers wider than 64 bits, derived
+peripherals) and the uvmRegs copy test_svd.py builds (every access type, a
+one-bit w1c register, an enum register array, enum fields split across
+words of a 34-bit and a 70-bit register, an array of 64-bit registers, a
+memory-only instance, and a wrapper placed twice), it checks:
 
 - svdconv --strict reports no error.
 - svd2rust --target none writes the crate source, and cargo build of the
   crate has no warning (RUSTFLAGS=-D warnings).
-- In the uvmRegs crate, the w1c field writer has clear_bit_by_one(), and a
-  modify of a w1c register writes 0 to its w1c bits and keeps the rest
-  (cargo test of a host test that maps the register block onto memory).
+- In the uvmRegs crate, the w1c field writer has clear_bit_by_one(), a
+  modify of a w1c register writes 0 to its w1c bits and keeps the rest, and
+  the u32 words of the 34-bit svd_mid and of the second element of the
+  64-bit array svd_arr64 read the memory at the offsets the register map view
+  gives (cargo test of a host test that maps the register block onto memory).
+
+twoClk is not checked: its only window holds only a memory, so --svd writes
+no file for it (test_svd.py checks that it stops). The uvmRegs copy covers a
+memory-only instance beside peripherals.
 """
 
 import os
@@ -28,7 +36,7 @@ import subprocess
 import sys
 import tempfile
 
-from _addrctl_helpers import base_dir, run_arch2code
+from _addrctl_helpers import base_dir, projectOpen, run_arch2code
 from test_svd import copy_fixture
 
 TOOLS = ('svdconv', 'svd2rust', 'cargo')
@@ -51,9 +59,11 @@ vcell = "0.1.2"
 rt = []
 """
 
-# uStat is the uvmRegsStat window. acc_w1c has one 16-bit field, acc_w1cbit
-# the 1-bit field invert, so modify must write 0 to bits [15:0] and to bit 0.
-W1C_TEST = """use pac::u_stat::RegisterBlock;
+# USTAT (module ustat) is the uvmRegsStat window. acc_w1c has one 16-bit
+# field, acc_w1cbit the 1-bit field invert, so modify must write 0 to bits
+# [15:0] and to bit 0. offset_constants() gives the offsets of svd_mid and
+# svd_arr64 from the register map view.
+W1C_TEST = """use pac::ustat::RegisterBlock;
 
 fn block(memory: &mut [u32]) -> &RegisterBlock {
     unsafe { &*(memory.as_mut_ptr() as *const RegisterBlock) }
@@ -80,6 +90,23 @@ fn clear_bit_by_one_writes_one() {
     regs.acc_w1cbit().write(|w| w.invert().clear_bit_by_one());
     assert_eq!(regs.acc_w1cbit().read().bits(), 1);
 }
+
+#[test]
+fn split_words_sit_at_their_offsets() {
+    let mut memory = vec![0u32; 0x1000 / 4];
+    memory[SVD_MID / 4] = 0x1111_1111;
+    memory[SVD_MID / 4 + 1] = 0x2222_2222;
+    memory[(SVD_ARR64 + SVD_ARR64_STRIDE) / 4] = 0x3333_3333;
+    memory[(SVD_ARR64 + SVD_ARR64_STRIDE) / 4 + 1] = 0x4444_4444;
+    let regs = block(&mut memory);
+    let low: u32 = regs.svd_mid_0().read().bits();
+    let high: u32 = regs.svd_mid_1().read().bits();
+    assert_eq!((low, high), (0x1111_1111, 0x2222_2222));
+    let low: u32 = regs.svd_arr64_0(1).read().bits();
+    let high: u32 = regs.svd_arr64_1(1).read().bits();
+    assert_eq!((low, high), (0x3333_3333, 0x4444_4444));
+    assert_eq!(regs.svd_arr64_0(0).read().bits(), 0);
+}
 """
 
 
@@ -88,6 +115,15 @@ def run(cmd, cwd, env=None):
                             env=dict(os.environ, NO_COLOR='1', **(env or {})))
     print(f"  {' '.join(cmd)}: exit {result.returncode}")
     return result
+
+
+def offset_constants(db):
+    """Rust constants of the view's offsets of svd_mid and svd_arr64 in uStat."""
+    inst = next(i for i in projectOpen(db).getRegisterMapView()['instances'] if i['headerPath'] == ['uStat'])
+    regs = {reg['name']: reg for reg in inst['registers']}
+    return (f"const SVD_MID: usize = {regs['svd_mid']['offset']:#x};\n"
+            f"const SVD_ARR64: usize = {regs['svd_arr64']['offset']:#x};\n"
+            f"const SVD_ARR64_STRIDE: usize = {regs['svd_arr64']['stride']:#x};\n")
 
 
 def write_svd(project_yaml, work):
@@ -130,10 +166,10 @@ def check_tools(label, project_yaml, work, w1cTest=False):
     if w1cTest:
         os.makedirs(os.path.join(crate, 'tests'))
         with open(os.path.join(crate, 'tests', 'w1c.rs'), 'w') as f:
-            f.write(W1C_TEST)
+            f.write(W1C_TEST + offset_constants(os.path.join(work, 'project.db')))
         result = run(['cargo', 'test', '--test', 'w1c'], crate, strict)
         passed = re.search(r'test result: ok\. (\d+) passed', result.stdout)
-        if result.returncode != 0 or not passed or passed.group(1) != '2':
+        if result.returncode != 0 or not passed or passed.group(1) != '3':
             errors.append(f"the w1c test failed:\n{result.stdout}{result.stderr}")
         else:
             print(f"  cargo test: {passed.group(0)}")
@@ -164,8 +200,9 @@ def run_all_tests():
                             label, project_yaml, os.path.join(tmp, label))
                    for label, project_yaml in PROJECTS.items()]
         project_yaml = copy_fixture(os.path.join(tmp, 'uvmRegs_src'))
-        results.append(run_case("uvmRegs with every access type, enums, a count and uWrap placed twice: SVDConv, "
-                                "svd2rust and cargo accept the SVD file, and a modify writes 0 to w1c bits",
+        results.append(run_case("uvmRegs with every access type, enums, a count, split registers, a memory-only "
+                                "instance and uWrap placed twice: SVDConv, svd2rust and cargo accept the SVD file, "
+                                "and a modify writes 0 to w1c bits",
                                 check_tools, 'uvmRegs', project_yaml, os.path.join(tmp, 'uvmRegs'), True))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
