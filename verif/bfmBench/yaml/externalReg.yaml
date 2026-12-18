@@ -1,0 +1,47 @@
+# external_reg bench, selected with +bench=external_reg. uSnd strobes the
+# writes a register handler makes and checks rdata; uRcv owns the register,
+# on two lanes. external_reg has fixed timing, so the bench has no relay and
+# no T3 or T5. Plan: interfaces/external_reg/external_reg_testplan.md.
+
+include:
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
+
+constants:
+    ER_LANE_A: { value: 0, desc: "Lane A, 37-bit register; carries the oracle and misuse faults" }
+    ER_LANE_B: { value: 1, desc: "Lane B, 130-bit struct register" }
+    ER_LANES:  { value: 2, desc: "Lanes in the external_reg bench" }
+
+interfaces:
+    erReg37If:
+        interfaceType: external_reg
+        desc: "Lane A, 37-bit register"
+        structures:
+            - { structure: pay37St, structureType: data_t }
+    erReg130If:
+        interfaceType: external_reg
+        desc: "Lane B, 130-bit struct register"
+        structures:
+            - { structure: pay130St, structureType: data_t }
+
+blocks:
+    externalRegSnd:
+        desc: "Strobes the seeded writes on each lane, checks rdata on every clock, then reports done"
+        hasVl: true
+    externalRegRcv:
+        desc: "Owns each lane's register: takes each write, checks it against the sequence, publishes its value, then reports done"
+        hasVl: true
+    externalRegBench:
+        desc: "The external_reg lanes"
+        hasVl: true
+
+instances:
+    uSnd: { container: externalRegBench, instanceType: externalRegSnd }
+    uRcv: { container: externalRegBench, instanceType: externalRegRcv }
+
+connections:
+    - { interface: erReg37If,  src: uSnd, srcport: outA, dst: uRcv, dstport: inA, interfaceName: sndRcvA }
+    - { interface: erReg130If, src: uSnd, srcport: outB, dst: uRcv, dstport: inB, interfaceName: sndRcvB }
+
+connectionMaps:
+    - { interface: benchDoneIf, block: externalRegBench, direction: src, instance: uSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: externalRegBench, direction: src, instance: uRcv, port: rcvDone, instancePort: done }

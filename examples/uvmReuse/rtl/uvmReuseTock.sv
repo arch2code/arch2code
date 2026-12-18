@@ -20,6 +20,11 @@ import uvmReuse_package::*;
 // Instances
 // GENERATED_CODE_END
 
-    assign in.ack = in.push;
+    // ack is registered: it rises the cycle after push and drops for a cycle
+    // after each transfer, so the port takes one count every 2 clkTock clocks.
+    `DFF_INST(logic, inAck)
+
+    assign n_inAck = in.push && !inAck;
+    assign in.ack = inAck;
 
 endmodule: uvmReuseTock

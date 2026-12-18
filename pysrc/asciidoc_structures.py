@@ -70,8 +70,7 @@ def get_field_width(prj: Any, field_data: Dict[str, Any], yamlFile: str) -> int:
         struct_info = prj.data['structures'][struct_key]
         width = struct_info['width']
     elif entry_type == 'Reserved':
-        # Reserved field has explicit width in 'align'
-        width = field_data['align']
+        width = field_data['width']
     else:  # NamedVar or NamedType
         # Look up type width using resolveTypeWidth to handle width/widthLog2/widthLog2minus1
         type_key = field_data['varTypeKey']
@@ -175,7 +174,7 @@ def render_structure_table(
         elif entry_type == 'Reserved':
             field_display = field_data['variable']
             type_or_struct = "Reserved"
-            desc = field_data.get('desc', 'Reserved for alignment')
+            desc = field_data['desc']
         else:  # NamedVar or NamedType
             var_type_key = field_data['varTypeKey']
             type_name = prj.data['types'][var_type_key]['type']

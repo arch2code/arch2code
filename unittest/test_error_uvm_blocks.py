@@ -6,8 +6,8 @@ boundary port an agent of its interface type, and drives every clock and reset
 of the block. `validateUvmBlocks` (`pysrc/processYaml.py`) rejects a block
 that breaks one of those assumptions, naming the block and, where one is at
 fault, the port and its interface type. An agent drives 100 ps after a rising
-edge and samples at the falling edge, so a clock period of 200 ps or less is
-rejected; 202 ps, the shortest even period above it, is accepted. A block with
+edge, and the SystemC BFMs read its pins from halfway through the clock's high
+phase, so a clock period under 404 ps is rejected; 404 ps is accepted. A block with
 no input clock is already rejected by the clock and reset rules every hasVl
 block meets, which the arm with only an output clock pins. The boundary covers more than ports:.
 A connectionMaps boundary port, a memoryConnections port and a
@@ -336,10 +336,10 @@ REJECTED = [
     ('a port named like the reset request pin', ROOT_PROJECT,
      [(ARCH, [('            out: {', '            uvm_reset_req: {'), ('srcport: out,', 'srcport: uvm_reset_req,')])],
      [WHERE, "its port 'uvm_reset_req' has the name of the reset request pin 'uvm_reset_req'"]),
-    ('a clock period of 200 ps', ROOT_PROJECT,
+    ('a clock period of 402 ps', ROOT_PROJECT,
      [(ROOT_PROJECT, [('topInstance: ubTb\n',
-                       'topInstance: ubTb\n\nclocks:\n    clk: { desc: "Main clock", period: 200, timeUnit: ps }\n')])],
-     [WHERE, "its clock 'clk' has a period of 200 ps", "the period must exceed 200 ps"]),
+                       'topInstance: ubTb\n\nclocks:\n    clk: { desc: "Main clock", period: 402, timeUnit: ps }\n')])],
+     [WHERE, "its clock 'clk' has a period of 402 ps", "the period must be at least 404 ps"]),
     ('only an output clock', ROOT_PROJECT,
      [(ARCH, [('        hasUvm: true\n',
                '        hasUvm: true\n'
@@ -491,9 +491,9 @@ REJECTED = [
 ACCEPTED = [
     ('rdy_vld ports and an apb register bus', ROOT_PROJECT, []),
     ('a child-owned block with rdy_vld ports', CHILD_ROOT_PROJECT, []),
-    ('a clock period of 202 ps', ROOT_PROJECT,
+    ('a clock period of 404 ps', ROOT_PROJECT,
      [(ROOT_PROJECT, [('topInstance: ubTb\n',
-                       'topInstance: ubTb\n\nclocks:\n    clk: { desc: "Main clock", period: 202, timeUnit: ps }\n')])]),
+                       'topInstance: ubTb\n\nclocks:\n    clk: { desc: "Main clock", period: 404, timeUnit: ps }\n')])]),
     ('a block without a model with a port named like another port\'s model interface', ROOT_PROJECT,
      [(ARCH, [('        desc: "DUT under the UVM testbench"\n        hasMdl: true\n',
                '        desc: "DUT under the UVM testbench"\n        hasMdl: false\n'),

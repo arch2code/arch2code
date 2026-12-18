@@ -39,9 +39,12 @@ REG_BUS_WIDTH_BYTES = 4
 UVM_REG_DATA_WIDTH = 64
 
 # DRIVE_SKEW of common/systemVerilog/uvm/a2c_clk_if.sv. A UVM agent drives
-# this long after a rising edge and samples at the falling edge, so the skew
-# must end before the falling edge.
+# this long after a rising edge, and a SystemC BFM reads the agent's pins from
+# the offer point on, halfway through the clock's high phase. On a clock with
+# a 50% duty cycle the offer point is period // 4 ps after the edge, so the
+# shortest period that puts it after the skew is 4 * (skew + 1).
 UVM_DRIVE_SKEW_PS = 100
+UVM_MIN_PERIOD_PS = 4 * (UVM_DRIVE_SKEW_PS + 1)
 PS_PER_TIME_UNIT = {'ps': 1, 'ns': 1000, 'us': 1000000}
 
 # Names a register, memory or field of the generated register model cannot
@@ -1200,7 +1203,7 @@ class projectOpen:
         def fieldRow(field, reset):
             typeRow = self.data['types'][field['typeKey']] if field['typeKey'] else None
             return {'name': field['name'], 'base': field['base'], 'index': field['index'], 'msb': field['msb'],
-                    'lsb': field['lsb'], 'width': field['width'],
+                    'lsb': field['lsb'], 'width': field['width'], 'reserved': field['reserved'],
                     'desc': field['desc'] or (typeRow['desc'] if typeRow else ''),
                     'type': typeRow['type'] if typeRow else '',
                     'enum': [{'name': item['enumName'], 'value': item['value'], 'desc': item['desc']}
@@ -1371,11 +1374,9 @@ class projectOpen:
             if entryType == 'NamedStruct':
                 storage = self.structureStorageSignature(varData['subStructKey'])
             elif entryType == 'Reserved':
-                # A padding field is emitted as one unsigned container of its
-                # alignment width, never as a word array.
-                storageBits, _ = self.storageBucket(
-                    self.getConst(varData['align'], require_int=True,
-                                  context_msg="a reserved field width"))
+                # A reserved field is emitted as one unsigned container of its
+                # width, never as a word array.
+                storageBits, _ = self.storageBucket(varData['width'])
                 storage = ('int', storageBits, False, 1)
             else:
                 typeInfo = self.data['types'][varData['varTypeKey']]
@@ -1496,16 +1497,12 @@ class projectOpen:
             for k in self.yamlContext[context]:
                 ret['includeContext'][k] = 0
         objects = ['constants', 'types', 'structures', 'encoders']
-        ret['specialStructures'] = OrderedDict()
         for object in objects:
             ret[object] = OrderedDict()
             for key, value in self.data[object].items():
                 if value['_context'] in contexts:
                     if object=='structures':
-                        if key in self.data['specialStructures']:
-                            ret['specialStructures'][key] = value
-                        else:
-                            ret[object][key] = value
+                        ret[object][key] = value
                     if object=='constants':
                         ret[object][key] = value
                         safeValue = self.getConst(value["value"])
@@ -2738,6 +2735,11 @@ class projectOpen:
                     ret['temp']['typeContexts'][self.datatypeRef('types', structInfo['structureKey'])['context']] = 0
                 else:
                     ret['temp']['structs'][structInfo['structureKey']] = 0
+        # A maxTransferSize naming a constant is spelled by that name in the
+        # channel constructor, so the constant's context is imported even when
+        # the block uses nothing else of it.
+        if intfData['maxTransferSizeKey']:
+            ret['temp']['consts'][intfData['maxTransferSizeKey']] = 0
         # Store qualified interface type key for direct lookup later. The parser
         # validates interfaceType against interface_defs and writes the
         # qualified key onto every interfaces row, so it is always present.
@@ -3371,6 +3373,10 @@ class projectOpen:
             connVal['interfaceName'] = connectionChannelName(connVal)
             intfInfo = self.data['interfaces'][connVal['interfaceKey']]
             self.getBDGetIntfStructs(ret, intfData=intfInfo)
+            # So is a connection's maxTransferSize override, in this block's
+            # constructor.
+            if connVal['maxTransferSizeKey']:
+                ret['temp']['consts'][connVal['maxTransferSizeKey']] = 0
             connVal['interfaceType'] = intfInfo['interfaceType']
             for end, endVal in connVal['ends'].items():
                 endVal['name'] = endVal['portName']
@@ -6468,12 +6474,13 @@ class projectCreate:
                 failed = True
             for name in [name for name, decl in domain.clocks.items() if decl.direction == 'input']:
                 periodPs = domain.resolvedPeriod[name] * PS_PER_TIME_UNIT[domain.resolvedTimeUnit[name]]
-                if periodPs <= 2 * UVM_DRIVE_SKEW_PS:
+                if periodPs < UVM_MIN_PERIOD_PS:
                     printError(
                         f"{where} but its clock '{name}' has a period of "
                         f"{domain.resolvedPeriod[name]} {domain.resolvedTimeUnit[name]}. A UVM agent "
-                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge and samples at the "
-                        f"falling edge, so the period must exceed {2 * UVM_DRIVE_SKEW_PS} ps. "
+                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge, and the SystemC BFMs "
+                        f"read its pins from halfway through the clock's high phase, so the period "
+                        f"must be at least {UVM_MIN_PERIOD_PS} ps. "
                         f"Lengthen the period of '{name}', or clear hasUvm.")
                     failed = True
             # Each boundary port's interface type key, how the agent check
@@ -7057,9 +7064,7 @@ class projectCreate:
         # the create-time resolver evaluates one at a variant's values. Per
         # register and per memory with regAccess, by qualified key: each
         # structure member in declaration order, and the depth of a memory or
-        # regType memory register. Members come from flatData, which holds
-        # the padding a specialStructures entry adds beside the members it
-        # copies from its base structure.
+        # regType memory register.
         widths = {'registers': dict(), 'memories': dict()}
         for section, rows in widths.items():
             for key, objRow in self.flatData[section].items():
@@ -7082,8 +7087,7 @@ class projectCreate:
         # regAccess memories, with its base (the sum of the instance offsets on
         # its path), its size (set by the routed instance nearest it) and, per
         # register and memory, the fields at the instance's parameter values.
-        # flatData holds the padding a specialStructures entry adds. A
-        # definitions-only project has no top instance and stores None.
+        # A definitions-only project has no top instance and stores None.
         instances = self.flatData['instances']
         top = next((row for row in instances.values() if row['container'] == '_topInstance'), None)
         if top is None:
@@ -7115,7 +7119,7 @@ class projectCreate:
                     else:
                         rows.append({'name': fullName, 'base': base, 'index': index, 'msb': msb,
                                      'lsb': msb - width + 1, 'width': width, 'desc': var['desc'],
-                                     'typeKey': var['varTypeKey']})
+                                     'typeKey': var['varTypeKey'], 'reserved': var['entryType'] == 'Reserved'})
                     msb -= width
             return rows
 
@@ -11362,6 +11366,27 @@ class projectCreate:
             self._validateBackpressureOverride(
                 f"interface '{itemkey}'", item, item['interfaceType'],
                 self.flatData['interface_defs'][item['interfaceTypeKey']], yamlFile)
+        if item['multiCycleMode'] != '' and 'interfaceTypeKey' in item:
+            # multicycle_types is optional, and an empty list is stored as absent.
+            supported = self.flatData['interface_defs'][item['interfaceTypeKey']]['sc_channel'].get('multicycle_types', [])
+            if not supported:
+                # The channel of a type with no modes takes no mode argument,
+                # so generation drops the setting.
+                self.logWarning(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                                f"sets multiCycleMode: {item['multiCycleMode']}, which has no effect on "
+                                f"interfaceType '{item['interfaceType']}', because it has no multi-cycle modes. "
+                                f"Remove the setting.")
+            elif item['multiCycleMode'] not in supported:
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']}, but interfaceType "
+                              f"'{item['interfaceType']}' does not support it. "
+                              f"Its multicycle_types are: {', '.join(supported)}.")
+            elif item['multiCycleMode'] == 'api_list_tracker' and item['trackerType'] == '':
+                # An api_list_tracker channel finds the tracker that holds
+                # each burst only through trackerType.
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']} with no trackerType. This mode "
+                              f"keeps each burst in a tracker's buffers, so it needs trackerType to name the tracker.")
         return item
 
     def _post_validatePortBackpressure(self, itemkey, item, yamlFile):
@@ -11515,53 +11540,78 @@ class projectCreate:
             #self.addRecord('interfacesstructures', yamlFile, itemkey, ret, self.schema['interfacesstructures'])
         return ret
 
+    def _post_alignStructure(self, itemkey, item, yamlFile):
+        # A field with align N starts on a multiple of N counted from bit 0, the
+        # last field. Padding goes directly below it, numbered from bit 0 upward.
+        varsNode = self.schema.get_node('structuresvars')
+        varschema = varsNode.get_fields_dict()
+        placed = []
+        bitpos = 0
+        padCount = 0
+        padWidth = 0
+        belowIsParameterizable = False
+        for var, varData in reversed(item['vars'].items()):
+            where = f"In {self.diagnosticLocation(yamlFile, varData.get('lc'))}, structure '{itemkey}' field '{var}'"
+            if not str(varData['align']).isdigit():
+                self.logError(f"{where}: align {varData['align']!r} must be a non-negative integer bit count.")
+            align = int(varData['align'])
+            if align > 1:
+                if belowIsParameterizable:
+                    self.logError(f"{where}: align {align} cannot place this field, because a field below it has a "
+                                  f"parameterizable width and moves it with the variant. Declare the "
+                                  f"parameterizable fields above this one, or remove align.")
+                # A padding field is at most 64 bits, so a wider gap takes several.
+                pad = -bitpos % align
+                while pad:
+                    padName = f"reserved{padCount}"
+                    if padName in item['vars']:
+                        self.logError(f"{where}: align {align} adds padding field '{padName}', which the structure "
+                                      f"already declares. Rename the declared field.")
+                    chunk = min(pad, 64)
+                    padItem = {'entryType': 'Reserved', 'width': chunk}
+                    padRow = self.processSimple('vars', padName, padItem, yamlFile, schema=varschema,
+                                                context='structures', outer=item)
+                    self.data['structuresvars'][yamlFile][padRow[varsNode.storage_key_field]] = padRow
+                    self.addFlatRecord('structuresvars', padRow)
+                    placed.append((padName, padRow))
+                    padCount += 1
+                    padWidth += chunk
+                    bitpos += chunk
+                    pad -= chunk
+            placed.append((var, varData))
+            bitpos += self._parserResolver.varWidth(varData, field_name=f"structure '{itemkey}' field '{var}'")
+            belowIsParameterizable = (belowIsParameterizable
+                                      or self._structVarIsParameterizable(itemkey, var, varData, yamlFile, item))
+        if padWidth:
+            item['vars'] = OrderedDict(reversed(placed))
+            item['width'] += padWidth
+            if item['isParameterizable']:
+                item['maxBitwidth'] += padWidth
+        return item
+
     def _specialStructures(self, itemkey, item, yamlFile):
+        # A copy of the base structure, padding included, under the entry's own name.
         ret = self.processSimple('specialStructures', itemkey, item, yamlFile)
         (varInfo, varContext) = self.lookupInScope('structures', yamlFile, ret['baseStruct'])
         if not varInfo:
             self.logError(f"Processing specialStructures in {yamlFile} and entry:{itemkey} does not reference valid baseStruct")
             exit(warningAndErrorReport())
 
-        varschema = self.schema.get_node('structuresvars').get_fields_dict() if self.schema.get_node('structuresvars') else {}
-        newStruct = OrderedDict()
-        newStructVars = OrderedDict()
-        reserved = 0
-        for k, v in varInfo.items():
-            if k == 'structure':
-                v = ret['structure']
-            if k == 'structureKey':
-                v = ret['structureKey']
-            if k != 'vars':
-                newStruct[k] = v
-
-        # now handle alignment
-        bitpos = 0
-        for var, varData in varInfo['vars'].items():
-            # convert 0 to 1
-            align = max(int(varData['align']), 1)
-            # from the alignment calculate the correctly aligned position by rounding up to next aligned spot
-            newBitpos = ((bitpos + align - 1) // align) * align
-            if newBitpos != bitpos:
-                # we are not naturally aligned so we need to add a reserved field for padding
-                varName = 'reserved'+str(reserved)
-                reserved = reserved + 1
-                newItem = {
-                    'structure':    ret['structure'],
-                    'variable':     varName,
-                    'entryType':    'Reserved',
-                    'desc':         'Reserved Field for padding',
-                    'align':        newBitpos-bitpos
-                }
-                # use process simple here to reduce maintenance if more fields added to schema
-                newVar = self.processSimple("vars", varName, newItem, yamlFile, schema = varschema, context="structures", outer=newStruct)
-                bitpos = newBitpos
-                newStructVars[varName] = newVar
-            newStructVars[var] = varData
-            bitpos = bitpos + self._parserResolver.varWidth(varData)
-        newStruct['vars'] = newStructVars
-        newStruct['width'] = bitpos
-        # add our newly constructed struct to the tables and db
-        self.data["structures"][yamlFile][itemkey] = newStruct
+        newStruct = OrderedDict(varInfo)
+        newStruct['_context'] = yamlFile
+        newStruct['structure'] = ret['structure']
+        newStruct['structureKey'] = ret['structureKey']
+        varsNode = self.schema.get_node('structuresvars')
+        keyField = varsNode.storage_key_field
+        newStruct['vars'] = OrderedDict()
+        for var, varRow in varInfo['vars'].items():
+            varCopy = dict(varRow, structure=ret['structure'], structureKey=ret['structureKey'])
+            varCopy[keyField] = ''.join(varCopy[source] for source in varsNode.combo_key_sources_qualified)
+            varCopy[varsNode.storage_key_field_qualified] = varCopy[keyField] + '/' + yamlFile
+            newStruct['vars'][var] = varCopy
+            self.data['structuresvars'].setdefault(yamlFile, OrderedDict())[varCopy[keyField]] = varCopy
+            self.addFlatRecord('structuresvars', varCopy)
+        self.data["structures"].setdefault(yamlFile, OrderedDict())[itemkey] = newStruct
         self.addFlatRecord("structures", newStruct)
         self.addRecord("structures", yamlFile, itemkey, newStruct, self.schema.data['schema']["structures"])
         return ret
@@ -11677,8 +11727,24 @@ class projectCreate:
         subStruct = item.get("subStruct", "")
         varType = item.get("varType", "")
         entryType = item.get("entryType", "")
+        where = (f"In {self.diagnosticLocation(yamlFile, processed.get('lc'))}, "
+                 f"structure '{processed['structure']}' field '{itemkey}'")
         if entryType == "Reserved":
-            return "Reserved"
+            for sizing in ('align', 'varType', 'subStruct', 'arraySize'):
+                if sizing in item:
+                    self.logError(f"{where}: a Reserved field takes its size from width alone, not {sizing}. "
+                                  f"Remove {sizing} and give the bit count in width.")
+            width = item.get('width')
+            if not isinstance(width, int) or isinstance(width, bool) or width <= 0:
+                self.logError(f"{where}: a Reserved field needs width, a positive integer bit count, "
+                              f"for example {{entryType: Reserved, width: 4}}.")
+            if width > 64:
+                self.logError(f"{where}: Reserved width {width} is over 64 bits. Split it into "
+                              f"several Reserved fields of at most 64 bits each.")
+            return {'entryType': 'Reserved', 'desc': item.get('desc', 'Reserved')}
+        if 'width' in item:
+            self.logError(f"{where}: width sizes a Reserved field only. Size this field with varType "
+                          f"or subStruct, and place it with align.")
         # need to figure out what has been specified
         if subStruct:
             ret = "NamedStruct"
@@ -12029,40 +12095,43 @@ class projectCreate:
     def _auto_structIsParameterizable(self, section, itemkey, item, field, yamlFile, processed):
         # A structure is parameterizable iff any field references a
         # parameterizable type, sub-structure, or array-size constant.
-        for var, varinfo in processed['vars'].items():
-            # Type field
-            varTypeKey = varinfo['varTypeKey']
-            if varTypeKey and '/' in varTypeKey:
-                tEntry = self._rowByQualifiedKey('types', varTypeKey)
-                if tEntry['isParameterizable']:
-                    return True
-            elif varTypeKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed varTypeKey '{varTypeKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
-            # Sub-structure
-            subKey = varinfo['subStructKey']
-            if subKey and '/' in subKey:
-                sEntry = self._rowByQualifiedKey('structures', subKey)
-                if sEntry['isParameterizable']:
-                    return True
-            elif subKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed subStructKey '{subKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
-            # Array size: arraySizeKey may be qualified ('NAME/file')
-            arrKey = varinfo['arraySizeKey']
-            if arrKey and '/' in arrKey:
-                cEntry = self._parserResolver.lookupNamedRow(arrKey, 'constant')
-                if cEntry['isParameterizable']:
-                    return True
-            elif arrKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed arraySizeKey '{arrKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
+        return any(self._structVarIsParameterizable(itemkey, var, varinfo, yamlFile, processed)
+                   for var, varinfo in processed['vars'].items())
+
+    def _structVarIsParameterizable(self, itemkey, var, varinfo, yamlFile, processed):
+        # Type field
+        varTypeKey = varinfo['varTypeKey']
+        if varTypeKey and '/' in varTypeKey:
+            tEntry = self._rowByQualifiedKey('types', varTypeKey)
+            if tEntry['isParameterizable']:
+                return True
+        elif varTypeKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed varTypeKey '{varTypeKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
+        # Sub-structure
+        subKey = varinfo['subStructKey']
+        if subKey and '/' in subKey:
+            sEntry = self._rowByQualifiedKey('structures', subKey)
+            if sEntry['isParameterizable']:
+                return True
+        elif subKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed subStructKey '{subKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
+        # Array size: arraySizeKey may be qualified ('NAME/file')
+        arrKey = varinfo['arraySizeKey']
+        if arrKey and '/' in arrKey:
+            cEntry = self._parserResolver.lookupNamedRow(arrKey, 'constant')
+            if cEntry['isParameterizable']:
+                return True
+        elif arrKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed arraySizeKey '{arrKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
         return False
 
     def _rowByQualifiedKey(self, section, qualifiedKey):

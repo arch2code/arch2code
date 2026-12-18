@@ -69,7 +69,8 @@
 //     pins at the transfer, since the release shows only in the cycles after
 //     it, so the monitor leaves it 0 and do_compare() ignores it. A SystemC
 //     model marks the same point with hmastUnlock().
-//   - The agent has no register adapter: ahb is not a register bus in a2c.
+//   - ahb is a register bus in a2c, but the agent has no ahb_reg_adapter,
+//     so hasUvm cannot drive a register model over it.
 //
 // Paired mode. With cfg.model_vif set the agent drives the model DUT's pin
 // set beside the DUT's and monitors it with model_mon, and model_cmp

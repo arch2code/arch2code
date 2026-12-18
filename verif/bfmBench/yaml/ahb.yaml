@@ -1,0 +1,95 @@
+# ahb bench, selected with +bench=ahb. uSnd -> uRelay -> uRcv carries two
+# lanes, and so does uEnds -> uRelay2 -> uEnds, which puts both BFMs face to
+# face around a model relay when uEnds runs as RTL (T5). Each manager writes a
+# burst and reads it back from the same addresses; the subordinate keeps
+# AH_WORDS words per lane and answers addresses with the top bit set with a
+# two-cycle ERROR. The relay is a bridge: a subordinate port in and a manager
+# port out.
+# Plan: interfaces/ahb/ahb_testplan.md.
+
+include:
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
+
+constants:
+    AH_LANE_A: { value: 0, desc: "Lane A, 12-bit address and 32-bit data" }
+    AH_LANE_B: { value: 1, desc: "Lane B, 16-bit address and 64-bit data; carries the oracle and misuse faults" }
+    AH_LANES:  { value: 2, desc: "Lanes in each ahb chain" }
+    AH_WORDS:  { value: 32, desc: "Words a subordinate lane keeps, addressed by haddr / bytes per word" }
+
+types:
+    ahbAddr12T: { width: 12, desc: "Lane A byte address; bit 11 selects the ERROR range" }
+    ahbAddr16T: { width: 16, desc: "Lane B byte address; bit 15 selects the ERROR range" }
+    ahbData32T: { width: 32, desc: "Lane A data" }
+    ahbData64T: { width: 64, desc: "Lane B data" }
+
+structures:
+    ahbLaneAAddrSt:
+        address: { varType: ahbAddr12T, generator: address }
+    ahbLaneBAddrSt:
+        address: { varType: ahbAddr16T, generator: address }
+    ahbLaneADataSt:
+        data: { varType: ahbData32T, generator: data }
+    ahbLaneBDataSt:
+        data: { varType: ahbData64T, generator: data }
+
+interfaces:
+    ahbLaneAIf:
+        interfaceType: ahb
+        desc: "Lane A, 12-bit address and 32-bit data"
+        structures:
+            - { structure: ahbLaneAAddrSt, structureType: addr_t }
+            - { structure: ahbLaneADataSt, structureType: data_t }
+    ahbLaneBIf:
+        interfaceType: ahb
+        desc: "Lane B, 16-bit address and 64-bit data"
+        structures:
+            - { structure: ahbLaneBAddrSt, structureType: addr_t }
+            - { structure: ahbLaneBDataSt, structureType: data_t }
+
+blocks:
+    ahbSnd:
+        desc: "Manager per lane: plays the seeded write and read-back bursts, checks each response, then reports done"
+        hasVl: true
+    ahbRelay:
+        desc: "Bridge per lane: forwards each transfer from its subordinate port to its manager port and returns the response"
+        hasVl: true
+    ahbRcv:
+        desc: "Subordinate per lane: checks each transfer, keeps the written words, answers with its wait-state pattern, then reports done"
+        hasVl: true
+    ahbEnds:
+        desc: "A manager and a subordinate whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    ahbBench:
+        desc: "The ahb chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: ahbBench, instanceType: ahbSnd }
+    uRelay:  { container: ahbBench, instanceType: ahbRelay }
+    uRcv:    { container: ahbBench, instanceType: ahbRcv }
+    uEnds:   { container: ahbBench, instanceType: ahbEnds }
+    uRelay2: { container: ahbBench, instanceType: ahbRelay }
+    uEndSnd: { container: ahbEnds,  instanceType: ahbSnd }
+    uEndRcv: { container: ahbEnds,  instanceType: ahbRcv }
+
+connections:
+    - { interface: ahbLaneAIf, src: uSnd, srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA }
+    - { interface: ahbLaneBIf, src: uSnd, srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB }
+    - { interface: ahbLaneAIf, src: uRelay, srcport: outA, dst: uRcv, dstport: inA, interfaceName: relayRcvA }
+    - { interface: ahbLaneBIf, src: uRelay, srcport: outB, dst: uRcv, dstport: inB, interfaceName: relayRcvB }
+    - { interface: ahbLaneAIf, src: uEnds, srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: ahbLaneBIf, src: uEnds, srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: ahbLaneAIf, src: uRelay2, srcport: outA, dst: uEnds, dstport: inA, interfaceName: relayEndsA }
+    - { interface: ahbLaneBIf, src: uRelay2, srcport: outB, dst: uEnds, dstport: inB, interfaceName: relayEndsB }
+
+connectionMaps:
+    - { interface: ahbLaneAIf, block: ahbEnds, direction: src, instance: uEndSnd, port: outA, instancePort: outA }
+    - { interface: ahbLaneBIf, block: ahbEnds, direction: src, instance: uEndSnd, port: outB, instancePort: outB }
+    - { interface: ahbLaneAIf, block: ahbEnds, direction: dst, instance: uEndRcv, port: inA, instancePort: inA }
+    - { interface: ahbLaneBIf, block: ahbEnds, direction: dst, instance: uEndRcv, port: inB, instancePort: inB }
+    - { interface: benchDoneIf, block: ahbEnds,  direction: src, instance: uEndSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: ahbEnds,  direction: src, instance: uEndRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: ahbBench, direction: src, instance: uSnd,    port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: ahbBench, direction: src, instance: uRcv,    port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: ahbBench, direction: src, instance: uEnds,   port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: ahbBench, direction: src, instance: uEnds,   port: endsRcvDone, instancePort: rcvDone }
