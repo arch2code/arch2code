@@ -527,6 +527,10 @@ void rdy_vld_channel<T>::writeClocked( const T& val_ )
         m_write_value = val_; // preserve the header for duration of the transaction
     }
     wait(SC_ZERO_TIME); // ensure one read burst per 'clock' - maybe modify later to set time outside..
+    if (m_multicycle == nullptr) {
+        write(val_);
+        return;
+    }
     m_multicycle->copyWriteData(tag, (uint8_t *)&val_); // copy the data
 
     // move to next cycle. Returns true if its on a transaction boarder
@@ -547,6 +551,10 @@ void rdy_vld_channel<T>::readClocked( T& val_)
     // detect if we need to perform a transaction
     if (m_multicycle->isNewReadTransaction()) {
         read(m_read_value); // perform transaction
+        if (m_multicycle == nullptr) {
+            val_ = m_read_value;
+            return;
+        }
         m_value_written = true; //override the transactional read setting of value being valid to ensure writer waits
         if (m_get_struct_value) {
             tag = m_read_value.getStructValue();
