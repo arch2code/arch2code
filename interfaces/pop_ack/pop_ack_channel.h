@@ -193,7 +193,8 @@ template <class A>
 inline void pop_ack_channel<A>::popReceive( )
 {
     m_waiting = true;
-    if (!m_active)
+    // A shared external event can wake this thread for another port.
+    while (!m_active)
     {
         sc_core::wait(*m_channel_pop_event_ptr);
     }

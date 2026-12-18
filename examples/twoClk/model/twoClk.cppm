@@ -7,7 +7,7 @@ module;
 #include "logging.h"
 #include "instanceFactory.h"
 #include "apb_channel.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 // GENERATED_CODE_END
 // user #includes here
 // GENERATED_CODE_BEGIN --template=moduleExport
@@ -33,9 +33,9 @@ private:
 public:
     // channels
     // twoClkIpSrc -> assembler sink data stream
-    push_ack_channel< twoClkDataSt > out_0;
+    rdy_vld_channel< twoClkDataSt > out_0;
     // twoClkIpSrc -> assembler sink data stream
-    push_ack_channel< twoClkDataSt > out_1;
+    rdy_vld_channel< twoClkDataSt > out_1;
     // twoClkCpu access to twoClkTable's tbl memory
     apb_channel< twoClkRegAddrSt, twoClkRegDataSt > twoClkReg_uTable;
 
@@ -72,8 +72,8 @@ twoClk::twoClk(sc_module_name blockName, const char * variant, blockBaseMode bbM
        : sc_module(blockName)
         ,blockBase("twoClk", name(), bbMode)
         ,twoClkBase(name(), variant)
-        ,out_0("twoClkSink_out_0", "twoClkIpSrc")
-        ,out_1("twoClkSlowSink_out_1", "twoClkSlowTick")
+        ,out_0("twoClkSink_out_0", "twoClkIpSrc", BACKPRESSURE_ALLOWED)
+        ,out_1("twoClkSlowSink_out_1", "twoClkSlowTick", BACKPRESSURE_ALLOWED)
         ,twoClkReg_uTable("twoClkTable_twoClkReg_uTable", "twoClkDecode")
         ,uIpSrc(std::dynamic_pointer_cast<twoClkIpSrcBase>(instanceFactory::createInstance(name(), "uIpSrc", "twoClkIpSrc", "", "twoClkIp")))
         ,uSink(std::dynamic_pointer_cast<twoClkSinkBase>(instanceFactory::createInstance(name(), "uSink", "twoClkSink", "", "twoClk")))

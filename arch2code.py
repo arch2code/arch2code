@@ -18,6 +18,7 @@ from pysrc.systemVerilogGenerator import systemVerilogGenerator
 from pysrc.documentGenerator import documentGenerator
 from pysrc.newModule import newModule
 from pysrc.newProject import newProject
+from pysrc.regSpec import regSpec
 
 title=('Arch2Code is a tool to describe an architecture in yaml. The architecture includes structures, '
        'interfaces, instances of modules and connectivity between instances. From the description generate output '
@@ -44,6 +45,7 @@ parser.add_argument('--systemc', '-sc', action='store_true', help='runs SystemC 
 parser.add_argument('--newmodule', action='store_true', help='create all the base files for a new module')
 parser.add_argument('--vlBoundary', action='store_true', help='write the per-top HDL boundary files (VCS port map, Xcelium and Questa shells) under .gen/vl')
 parser.add_argument('--newproject', action='store_true', help='create a new project')
+parser.add_argument('--regspec', action='store_true', help='write the register specification site source (Antora) to --regspecOut')
 
 # diagram options
 parser.add_argument('--drawStructure', type=str, help='Takes the path to a structure in the form context.structureName')
@@ -69,6 +71,9 @@ parser.add_argument('-bc', '--blockContexts', action='store_true', help='Given a
 parser.add_argument('--docout', type=str, help='Document output file', default='arch.txt')
 parser.add_argument('--instance', type=str, help='Instance to document, if omitted defaults to the top level', default=globals.defaultInstance)
 parser.add_argument('--depth', type=int, help='Depth to document, 1=instance block definition and contained instances, but no details of contained instances ', default=1)
+
+# register specification options
+parser.add_argument('--regspecOut', type=str, help='Output directory of the register specification site source')
 
 # systemc options
 parser.add_argument('--instances', type=str, help='A list of instances in the design to be used with --systemc or --systemVerilogGenerator. If omitted, all instance are used')
@@ -140,6 +145,11 @@ if (args.docgen and args.file):
         documentGenerator(prj, args)
 elif (args.docgen):
     myDoc = makeDoc(prj, args)
+if (args.regspec):
+    if not args.regspecOut:
+        printError("Must specify --regspecOut with --regspec")
+        exit(warningAndErrorReport())
+    regSpec(prj, args.regspecOut)
 if (args.systemc):
     genSystemC(prj, args)
 if (args.systemVerilogGenerator):

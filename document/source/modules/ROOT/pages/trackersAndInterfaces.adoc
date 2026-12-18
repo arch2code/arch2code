@@ -43,9 +43,75 @@ deallocation of the resource. For complex scenarios it may be necessary to creat
 just for the purpose of alloc/dealloc.
 
 == Multicycle Interfaces
-Currently multicyle interfaces are only supported for ready-valid interfaces, and ready-valid-burst interfaces which 
-have a header interface separate to the data interface. More interface types may be added later. However, the current 
-implementation is intended to be flexible enough to allow various transactional modes to be supported.
+A multicycle interface moves one burst of several beats per transaction. The model writer and reader move whole bursts through
+backdoor buffers. Beats appear only where a BFM faces RTL, or where a model uses the clocked API.
+
+Each interface type lists the modes it supports under `multicycle_types` in its `interfaces/<type>/<type>_if.yaml`. `make db`
+rejects an `interfaces:` entry whose `multiCycleMode` is missing from a non-empty list. On a type that lists no modes it warns
+instead, because generation ignores the setting there.
+
+[cols="1,1,1,1",options="header"]
+|===
+| Mode | `rdy_vld` | `axi4_stream` | `axi_read` (R) and `axi_write` (W)
+| `fixed_size` | yes | yes | yes
+| `api_list_size` | yes | yes | yes
+| `api_list_tracker` | yes | yes | no
+| `header_tracker` | yes | no | no
+| `header_size` | no | no | no
+|===
+
+On `axi4_stream`, earlier releases ignored `multiCycleMode`, so each `sendInfo()` and `receiveInfo()` moved one beat. With a mode set, each call now moves one packet, and the channel stops a model written for one beat per call. "Models written for one beat per call" in `interfaces/axi4_stream/axi4_stream_spec.md` lists the checks and the three ways to fix such a model.
+
+`maxTransferSize` counts bytes on `rdy_vld`, and beats on `axi4_stream`, `axi_read` and `axi_write`. A size given through
+`write()`, `push_context()`, `get_context()`, `push_burst()` or `sendData()` uses the same unit as `maxTransferSize`.
+
+On `rdy_vld` a burst of N bytes takes N divided by the beat width, rounded up, beats, and its last part beat moves whole. The
+ping-pong buffer holds `maxTransferSize` bytes plus one beat less a byte for that part beat. A `fixed_size` burst is
+`maxTransferSize` bytes; before #218 it took the buffer's size, spare room included, so a size that is an exact number of
+beats took one beat too many. `getReadBufferSize()` returns the size in bytes, so a reader that counts beats rounds it up;
+dividing it down undercounts a burst that ends in a part beat.
+
+Who gives a burst's size or tag when one end is a BFM, which carries none on the pins:
+
+* `rdy_vld` `api_list_size`: the pins carry no burst boundary, so a model reader queues each size with `push_context()`. It
+may queue them whatever its writer is: when the writer is a model, the channel takes the size from `write()` and ignores the
+queue.
+* `axi4_stream` `api_list_size`: TLAST ends each burst. A src BFM collects the beats up to TLAST and writes them as one burst
+of that many beats, so a model reader queues no sizes. A packet longer than `maxTransferSize` with no TLAST stops the run,
+and a reset ends the packet in progress.
+* `api_list_tracker`, on `rdy_vld` and `axi4_stream`: the pins carry no tag. A model reader whose writer is a BFM allocates
+each tag and queues it with `push_context()`, and a model writer whose reader is a BFM frees each tag once the BFM has read
+it. A model therefore has to know whether a BFM faces it on a tracker lane. This is a limit of the mode: queuing tags
+whatever the writer is would leak them, because a model writer allocates its own. On `axi4_stream`, `api_list_size` moves
+variable bursts without this limit, because TLAST ends each one.
+* `axi_read` and `axi_write`: when the R or W sender is cycle based, a BFM or a model on the per-beat API, the channel queues
+the burst's beat count, `arlen + 1` or `awlen + 1`, so a model pushes nothing. On `axi_read` the count is queued on each R
+burst's first beat from the AR of its `rid`, so bursts of different IDs may come back out of order, but a burst that starts
+while another ID's burst is open stops the run. `push_burst()` is no longer needed, and queues nothing when the channel already
+does, so a model written before still works.
+
+On `axi4_stream` a burst is one packet. TLAST is high on the burst's last beat and low on the others.
+
+* A model writer sets TLAST in each beat it sends. When a dst BFM reads a beat whose TLAST is anywhere else, the channel stops
+the run with `the writer set TLAST <v> on <a middle|the last> beat of a burst`.
+* On `fixed_size` and `api_list_tracker` a src BFM that receives TLAST anywhere else reports `HDL drove TLAST off the end of a
+burst`. On `fixed_size` it then passes the beat on with the TLAST the burst position gives, so the fault goes no further.
+* On `api_list_size` TLAST is the boundary, so a src BFM has nothing to check.
+
+The `axi4_stream` port thunker, port socket and Pro's tees move one beat per transaction, and stop the run on a channel
+whose `isMultiCycle()` is true.
+
+On `axi_read` and `axi_write` the R and W channels carry the bursts, and AR and AW carry one beat each.
+
+On `rdy_vld` `header_tracker` every beat carries its burst's tag in a tracker field, so the pins carry the tag and neither
+end queues tags. The channel keeps each burst in the tracker that `trackerType` names, or, with no `trackerType`, in the one
+the beat structure's tracker field names. `make db` rejects `api_list_tracker` on an interface with no `trackerType`, because
+the channel has no other way to find the tracker. `unittest/test_multicycle_header_tracker.py` moves bursts between models
+and through both BFMs.
+
+The factory still builds `header_size` channels, but no interface type lists the mode. A transactional `write()` of a header
+ignores the header's length field, so `header_size` does not work. A cycle-based writer on `api_list_tracker` needs a tag from a tracker field in the beat's structure or
+from `push_context()`; with neither, the channel stops the run with `no tracker field in the first beat, and no push_context`.
 
 == Transactional Interface Modes
 
@@ -60,20 +126,22 @@ know already as a function of the design to sender and reciever.
 Transactional data transfer are handled via 'backdoor' buffers. Where the interace is based around trackers the 
 data resides in a tracker specific buffer. The advantage of this mode of operation is that it may allow the passing of 
 data through multiple interfaces without need to perform a memcpy. If there is no tracker associated with the interface, 
-a memcpy will be required either side of the interface. However in both cases the interface provides the same API to the memory. 
-`getWritePtr()` in the source and `getReadPtr()` in the destination give access to the data being transferred.
+a memcpy will be required either side of the interface. Without a tracker, `getWritePtr()` in the source and `getReadPtr()`
+in the destination give access to the data being transferred. On a tracker interface both calls stop the run, and each end
+reaches the data through the tag in the tracker's buffer.
 
 === Fixed Size Mode (`fixed_size`)
 
 For transactions that are always the same size, this can be specified in the interface definition using the maxTransferSize: 
-field. The value can be a number of a constant from the constants: section.
+field. The value can be a number of a constant from the constants: section. Every burst has that size, so the writer and the
+reader give none.
 
-=== Variable Size based on tracker context in header (rdyVldBurst only) (`header_tracker`)
+=== Variable Size based on tracker context in header (`header_tracker`, `rdy_vld` only)
 
 The data transfer size based on the tracker context. The field in the header should be specified with generator: tracker(xxx). 
 The interface will then query the context to establish the size of the transfer.
 
-=== Variable Size based on Header (rdyVldBurst only) (`header_size`)
+=== Variable Size based on Header (`header_size`, not listed by any interface)
 
 The size may be variable, based on a field in the header with generator: tracker(length). The maxTransferSize: field should 
 contain the largest size supported by the design, and ram will be allocated based on this.
@@ -84,9 +152,9 @@ For use case where tracker context is not included in the interface, it may be n
 In the write direction, the API allows to provide that context directly in the API call `write([data], [tracker_context])`. 
 In the read direction, it is a bit more complicated as the API call may not be made at the time of the sender initiating a transaction. 
 To this end the `push_context([tracker_context])` API call is provided to allow queuing of contexts for the interface prior 
-to the sender initiating a transaction. It should be noted that implementations in transactional model of both sender (source) 
-and responder (destination) should provide the information in their respective methods as either side may be replaced with a 
-non-transactional implementation
+to the sender initiating a transaction. A model reader queues tags only when its writer is a BFM, and a model writer frees
+each tag only when its reader is a BFM, because a model writer allocates its own tags and queued tags would leak. A model on a
+tracker lane therefore has to know whether a BFM faces it.
 
 === Variable Size based on size information via API (`api_list_size`)
 
@@ -94,12 +162,21 @@ For use case where size context is not included in the interface, it may be nece
 In the write direction, the API allows to provide that context directly in the API call `write([data], [transfer_size])`. 
 In the read direction, it is a bit more complicated as the API call may not be made at the time of the sender initiating 
 a transaction. To this end the `push_context([transfer_size])` API call is provided to allow priming of the interface prior 
-to the sender initiating a transaction. It should be noted that both implementation in transactional model of both sender 
-(source) and responder (destination) should provide the information in there respective methods as either side may be 
-replaced with a non-transactional implementation
+to the sender initiating a transaction. On `rdy_vld` a model reader may queue sizes whatever its writer is, because the
+channel ignores the queue when the writer is a model. On `axi4_stream` TLAST ends each burst, so the reader queues no sizes.
 
 == Transactional vs Non-transactional API
 
 There are separate API calls for transactional vs non-transactional usage. Non-Transactional implementations should use the 
 `clocked` varients of API's where appropriate. The clocked API varients are intended to allow cycle by cycle transfer of data. 
 The internals of the interface take care of the backdoor buffering transformations.
+
+On `rdy_vld`, the reader learns the size of the burst `read()` last returned from `getReadBufferSize()`, in bytes. This works
+on `fixed_size` and `api_list_size`. On `api_list_tracker` the tracker holds the length of each tag. On `axi4_stream`,
+`axi_read` and `axi_write`, `getReceiveBeatCount()` gives the beats of the burst last received. On `axi4_stream`
+`api_list_tracker`, `getReceiveBeatCount()`, `getReadPtr()` and `getWritePtr()` stop the run. The receiver reads the tag from
+`get_context()`, and the sender names it in `sendInfo(first, tag)`.
+
+A channel keeps its burst buffer while at least one end is transactional. Each end that moves beats one at a time declares
+it with `setCycleTransaction()`, and a BFM declares its own end. When both ends are cycle-based the channel has no burst
+buffer, and each beat is a transaction of its own. That is deliberate: neither end needs the buffer.

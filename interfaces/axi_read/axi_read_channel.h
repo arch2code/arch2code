@@ -298,6 +298,8 @@ public:
     virtual void receiveData( axiReadRespSt<D, RU, ID, IDW>& ) = 0;
     virtual void receiveDataCycle(  axiReadRespSt<D, RU, ID, IDW>& ) = 0;  // for multi cycle channels, gets one burst
     virtual uint8_t * getReadPtr(void) = 0;
+    // Complete beats in the current received buffer; same lifetime as its pointer.
+    virtual uint32_t getReceiveBeatCount(void) = 0;
     virtual void push_burst(uint32_t burstCount) = 0;
 
 protected:
@@ -397,7 +399,19 @@ public:
     virtual void receiveData( axiReadRespSt<D, RU, ID, IDW>& ) override;
     virtual void receiveDataCycle( axiReadRespSt<D, RU, ID, IDW>& ) override;
     virtual uint8_t * getReadPtr( void ) override;
-    virtual void push_burst(uint32_t burstCount) override { m_data_in->push_context(burstCount * sizeof(axiReadRespSt<D, RU, ID, IDW>)); }
+    virtual uint32_t getReceiveBeatCount(void) override
+    {
+        return m_data_in->getReadBufferSize() / sizeof(axiReadRespSt<D, RU, ID, IDW>);
+    }
+    // sendDataCycle() queues the count itself when the R sender is cycle
+    // based, so this call then queues nothing. It stays for models written
+    // before.
+    virtual void push_burst(uint32_t burstCount) override
+    {
+        if (!burstFromBeats()) {
+            m_data_in->push_context(burstCount * sizeof(axiReadRespSt<D, RU, ID, IDW>));
+        }
+    }
 
     // in interfaces
     virtual void receiveAddr( axiReadAddressSt<A, ARU, ID, IDW>& ) override;
@@ -433,11 +447,25 @@ public:
     virtual void setTandem(void) override { m_addr_channel.setTandem(); m_data_channel.setTandem(); }
     virtual void setLogging(verbosity_e verbosity) override { m_addr_channel.setLogging(verbosity); m_data_channel.setLogging(verbosity); }
     virtual void setTimed(int nsec, timedDelayMode mode) override { m_addr_channel.setTimed(nsec, mode); m_data_channel.setTimed(nsec, mode); }
+    // Each side that moves R beats one at a time declares it once. With one
+    // such side the R channel keeps its burst buffer; with both it has none.
+    // A channel with no burst buffer moves one beat per transaction, so there
+    // either side's declaration puts both sides on the cycle API.
+    // PORTTYPE_ANY, the default argument, declares both sides.
     virtual void setCycleTransaction(portType type_) override
     {
-        m_cycle_transaction = true;
-        m_data_out->setCycleTransaction();
-        m_data_in->setCycleTransaction();
+        if (type_ == PORTTYPE_ANY) {
+            setCycleTransaction(PORTTYPE_IN);
+            setCycleTransaction(PORTTYPE_OUT);
+            return;
+        }
+        // axi in sends R, axi out receives it
+        if (type_ == PORTTYPE_IN) {
+            m_sender_cycle_transaction = true;
+        } else {
+            m_receiver_cycle_transaction = true;
+        }
+        m_data_channel.setCycleTransaction(type_);
     }
     virtual sc_prim_channel* getChannel(void) override { return this; }
 protected:
@@ -458,7 +486,12 @@ private:
     std::vector<std::queue<_axi_transaction_st>> m_transactions; // queue of transactions by transaction id per axi
     std::vector<_axi_transaction_st> m_active_read_transactions;
     std::vector<_axi_transaction_st> m_active_write_transactions;
-    bool m_cycle_transaction = false;
+    bool m_sender_cycle_transaction = false;
+    bool m_receiver_cycle_transaction = false;
+    // A cycle-based R sender feeds a transactional receiver's burst buffer.
+    bool burstFromBeats() const { return senderCycle() && !receiverCycle(); }
+    bool senderCycle() const { return m_sender_cycle_transaction || (m_receiver_cycle_transaction && !m_data_channel.isMultiCycle()); }
+    bool receiverCycle() const { return m_receiver_cycle_transaction || (m_sender_cycle_transaction && !m_data_channel.isMultiCycle()); }
     std::vector<int> m_read_cycle;
     std::vector<int> m_write_cycle;
     // disabled
@@ -543,7 +576,7 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveAddr( axiReadAddres
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveData( axiReadRespSt<D, RU, ID, IDW> &data_ )
 {
-    Q_ASSERT(!m_cycle_transaction, "receiveData not valid api for cycle based transactions");
+    Q_ASSERT(!receiverCycle(), "receiveData not valid api for cycle based transactions");
     m_data_in->read(data_);
     manageReceiveDataTransaction(data_);
 }
@@ -552,14 +585,14 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveData( axiReadRespSt
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline uint8_t * axi_read_channel<A, D, ARU, RU, ID, IDW>::getReadPtr()
 {
-    Q_ASSERT(!m_cycle_transaction, "getReadPtr not valid api for cycle based transactions");
+    Q_ASSERT(!receiverCycle(), "getReadPtr not valid api for cycle based transactions");
     return m_data_in->getReadPtr();
 }
 
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline uint8_t * axi_read_channel<A, D, ARU, RU, ID, IDW>::getWritePtr()
 {
-    Q_ASSERT(!m_cycle_transaction, "getWritePtr not valid api for cycle based transactions");
+    Q_ASSERT(!senderCycle(), "getWritePtr not valid api for cycle based transactions");
     return m_data_out->getWritePtr();
 }
 
@@ -567,7 +600,7 @@ inline uint8_t * axi_read_channel<A, D, ARU, RU, ID, IDW>::getWritePtr()
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveDataCycle(  axiReadRespSt<D, RU, ID, IDW> & data_)
 {
-    Q_ASSERT(m_cycle_transaction, "receiveDataCycle not valid api for non cycle based transactions, make sure you setCycleTransaction(PORTTYPE_IN)");
+    Q_ASSERT(receiverCycle(), "receiveDataCycle not valid api for non cycle based transactions, make sure you setCycleTransaction(PORTTYPE_OUT)");
     m_data_in->readClocked(data_);
     // if first cycle perform checks
     if (m_read_cycle[data_.rid] == 0) {
@@ -604,7 +637,7 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendAddr( const axiReadAdd
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendData( const axiReadRespSt<D, RU, ID, IDW>& data_ )
 {
-    Q_ASSERT(!m_cycle_transaction, "receiveData not valid api for cycle based transactions");
+    Q_ASSERT(!senderCycle(), "sendData not valid api for cycle based transactions");
     manageSendDataTransaction(data_);
     handleSendTransactionLog(data_.rid);
     m_data_out->write(data_);
@@ -612,7 +645,7 @@ void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendData( const axiReadRespSt<D, 
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendData( const axiReadRespSt<D, RU, ID, IDW>& data_, int burst_count )
 {
-    Q_ASSERT(!m_cycle_transaction, "receiveData not valid api for cycle based transactions");
+    Q_ASSERT(!senderCycle(), "sendData not valid api for cycle based transactions");
     manageSendDataTransaction(data_);
     handleSendTransactionLog(data_.rid);
     m_data_out->write(data_, burst_count * sizeof(axiReadRespSt<D, RU, ID, IDW>));
@@ -622,9 +655,21 @@ void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendData( const axiReadRespSt<D, 
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendDataCycle( const axiReadRespSt<D, RU, ID, IDW>& data_)
 {
-    Q_ASSERT(m_cycle_transaction, "receiveDataCycle not valid api for non cycle based transactions, make sure you setCycleTransaction(PORTTYPE_IN)");
+    Q_ASSERT(senderCycle(), "sendDataCycle not valid api for non cycle based transactions, make sure you setCycleTransaction(PORTTYPE_IN)");
     if (m_write_cycle[data_.rid] == 0) {
         manageSendDataTransaction(data_);
+        if (burstFromBeats()) {
+            // The transactional receiver reads whole bursts, so the beats of
+            // one burst must not interleave with another's.
+            for (size_t id = 0; id < m_write_cycle.size(); id++) {
+                Q_ASSERT(id == size_t(data_.rid) || m_write_cycle[id] == 0,
+                         std::format("R burst of id {} starts while the burst of id {} is open; a multicycle R "
+                                     "channel to a transactional receiver cannot interleave bursts", int(data_.rid), id));
+            }
+            // The cycle-based sender has no burst size of its own: queue it
+            // from the burst's AR.
+            m_data_in->push_context((m_active_write_transactions[data_.rid].len + 1) * sizeof(axiReadRespSt<D, RU, ID, IDW>));
+        }
     }
     bool last = (m_write_cycle[data_.rid] == m_active_write_transactions[data_.rid].len);
 

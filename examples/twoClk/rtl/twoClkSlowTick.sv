@@ -7,7 +7,7 @@ module twoClkSlowTick
 // Generated Import package statement(s)
 import twoClkIp_package::*;
 (
-    push_ack_if.src out,
+    rdy_vld_if.src out,
     input clkTick, rstTick_n
 );
 
@@ -22,10 +22,10 @@ import twoClkIp_package::*;
 
     import twoClk_package::*;
 
-    // cyc is free-running and never stalled by the handshake, so the push
-    // cadence is exactly TWO_CLK_TICK_DIV clkSlow cycles as long as the ack
-    // returns within that many cycles; a slower ack drops a slot, which the
-    // model sink's cadence assert reports.
+    // cyc is free-running and never stalled by the handshake, so the tick
+    // cadence is exactly TWO_CLK_TICK_DIV clkSlow cycles as long as the sink
+    // takes each tick within that many cycles; a slower rdy drops a slot,
+    // which the model sink's cadence assert reports.
     `DFF_INST(logic [$clog2(TWO_CLK_TICK_DIV)-1:0], cyc)
     `DFF_INST(twoClkDataT, tick)
     `DFF_INST(logic, pending)
@@ -40,9 +40,9 @@ import twoClkIp_package::*;
             n_pending = 1'b1;
         end
 
-        out.push = pending;
+        out.vld = pending;
         out.data.data = tick;
-        if (out.push && out.ack) begin
+        if (out.vld && out.rdy) begin
             n_pending = 1'b0;
             n_tick = tick + 1'b1;
         end

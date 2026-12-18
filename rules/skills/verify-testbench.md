@@ -1,6 +1,6 @@
 ---
 name: verify-testbench
-description: Guide for creating testbenches, configuring verification components, and using scoreboards in SystemC
+description: Guide for creating testbenches, configuring verification components, using scoreboards, and injecting hardware timeouts (a2cTimeout) in SystemC
 ---
 # Skill: Verify testbench
 
@@ -142,6 +142,27 @@ Comparing the RTL with the model catches a disagreement and misses an error both
 *   In the SystemC testbench, a scoreboard in the External or a sink BFM that computes the expected output from what the test sent.
 *   In the UVM testbench, a scoreboard in `<block>_tb_env`, a contract-style check the bench writes, or an assertion; see `verify-uvm`.
 *   Nothing warns about an output with no such check. Decide per output, and say in the bench why an output has none.
+
+## Timeouts
+A model carries each hardware timeout in an `a2cTimeout` object, which holds no time (**systemc-patterns**, "Timeouts"). The testbench decides which waits time out, with the calls in `builder/base/common/systemc/a2cTimeoutInject.h`, namespace `a2cTimeoutInject`. In a run where models decide, a test that wants a timeout injects it, by object and site, and a test that wants the response sends it. Such a test never lets time pass to make a timeout fire, and never sweeps time across a deadline. **verify-test-plan** lists the cases each site needs.
+
+*   **Pattern.** A glob (`*`, `?`) matched against an object's registry name, `<altName>.<basename>`, such as `tb.toDemo.uCtrl0.rspTo_1`, or against a suffix of it that starts after a `.`. A pattern that matches no object fails the run at once. One that matches several objects places an independent injection on each.
+*   **`inject(pattern, site, when)`.** `site` is the YAML site constant, or `ANY_SITE` for any site of the object. `when` selects the waits, counted in `start()` calls at the site:
+    *   `nth(n)`: the n-th wait from now. The default, `nth(1)`, is the running wait, or the next one if none runs.
+    *   `atWait(k)`: wait k since the start of simulation. It fails at once if wait k has already started and is not the running wait.
+    *   `times(n)`: the next n waits.
+    *   `sticky()`: every wait until `clear()`, as for a dead device.
+    *   `every(n)`: every n-th wait from now until `clear()`.
+*   **`injectRandom(pattern, p, seed)`.** Each wait started at any site times out with probability `p`. A wait already running is not decided. The answers depend only on the seed, the object's name and the order of its waits.
+*   **`expectNone(pattern, site)`.** No wait at the site may time out. A timeout there fails the run.
+*   **`pending(pattern, site)`.** True while an injection at the site is still placed: not yet taken, a `times(n)` taken fewer than n times, or a `sticky()` or `every()` not cleared.
+*   **`clear(pattern)`.** Withdraws the injections, random settings and `expectNone()` guards on the matching objects. Tests in one run share the objects, so a test clears what it placed.
+*   **An injection never taken fails the run** unless `clear()` withdrew it: an `nth()` or `atWait()` not taken, a `times(n)` taken fewer than n times, or a `sticky()` or `every()` that no wait took.
+*   **The end-of-run report** lists each object's waits per site, with the timeouts among them. Nothing checks it automatically. Review it against the plan: every planned site timed out at each planned occurrence and ended by response at least once.
+
+Injection reaches models only. It works in a run of the models alone and in model/model Tandem (A2C Pro), where the producer, the copy that built the locks first, takes the injection and the other copy replays its decisions. A block that runs as RTL has no object in the registry, because the model copy that replays the RTL is not registered. A pattern that matches only such blocks fails at once. A wildcard that also matches model blocks injects into those and skips the RTL blocks without a message.
+
+A run with the RTL deciding, with the RTL in place of the model or in RTL/model Tandem, sees a timeout only when a test makes a real one. The test keeps the device silent and lets the RTL's counter run out, ideally under a short programmable limit, and waits for the reply, not for time. Such a run may also hold a response and release it at each clock around the RTL's deadline, to prove the same-clock rule (**review-model** section 3). `builder/pro/examples/timeoutDemo/model/toHost.cppm` (A2C Pro) has a test for each call and the RTL tests. Its `t_rtlSilent` checks the expiry against `TO_RSP_CYCLES` on the RTL's own ports, so neither BFM latency nor `--delay` enters the measurement.
 
 ## Test sequencing with `testController`
 *   A testbench lists its tests, in run order, with `testController::GetInstance().set_test_names({...})` from `createTestBench` or `handleProgramOptions`. Call it before any block that uses `ADD_TEST` is built, so put it before `createTbTop()`. The scaffolded `final()` asserts `are_all_tests_complete()`, which fails until every listed test has completed.

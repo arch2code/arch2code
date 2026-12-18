@@ -41,6 +41,7 @@ public:
     void endOfTestThread(void);
     void memAccessTest(void);
     void test_reg_cpu_arr(void);
+    void test_reg_align(void);
 
     void writeBlockATable0Mem(const int, aMemSt &);
     void readBlockATable0Mem(const int, aMemSt &);
@@ -108,6 +109,32 @@ void cpu::test_apbDecode(void)
     Q_ASSERT(readData.data == 0xdeadbeef, std::format("extA readback got {:#x}", (uint64_t)readData.data));
 
     memAccessTest();
+    test_reg_align();
+}
+
+// rwAlign stores every bit, padding included. Its fields sit at the bits align gives them, and blockB copies
+// mid and tag into roRsvd around a reserved nibble.
+void cpu::test_reg_align(void)
+{
+    apbAddrSt addr;
+    apbDataSt wr, rd;
+    addr.address = BASE_ADDR_UBLOCKB + REG_BLOCKB_RWALIGN;
+    wr.data = 0xdeadbeef;
+    apbReg->request(true, addr, wr);
+    apbReg->request(false, addr, rd);
+    Q_ASSERT(rd.data == 0xdeadbeef, std::format("rwAlign readback got {:#x}", (uint64_t)rd.data));
+    alignRegSt a;
+    a.unpack(alignRegSt::_packedSt(rd.data));
+    Q_ASSERT(a.hi == 0xde, std::format("rwAlign.hi [31:24] got {:#x}", (uint64_t)a.hi));
+    Q_ASSERT(a.reserved1 == 0xa, std::format("rwAlign.reserved1 [23:20] got {:#x}", (uint64_t)a.reserved1));
+    Q_ASSERT(a.tag == 0xd, std::format("rwAlign.tag [19:16] got {:#x}", (uint64_t)a.tag));
+    Q_ASSERT(a.mid == 0xbe, std::format("rwAlign.mid [15:8] got {:#x}", (uint64_t)a.mid));
+    Q_ASSERT(a.reserved0 == 0x1d, std::format("rwAlign.reserved0 [7:3] got {:#x}", (uint64_t)a.reserved0));
+    Q_ASSERT(a.lo == 0x7, std::format("rwAlign.lo [2:0] got {:#x}", (uint64_t)a.lo));
+    addr.address = BASE_ADDR_UBLOCKB + REG_BLOCKB_RORSVD;
+    apbReg->request(false, addr, rd);
+    Q_ASSERT(rd.data == 0xbe0d, std::format("roRsvd got {:#x} want 0xbe0d", (uint64_t)rd.data));
+    log_.logPrint("CPU aligned and reserved register field check success", LOG_ALWAYS);
 }
 
 std::array<aMemSt, MEMORYA_WORDS>  aTableData0_ = {{

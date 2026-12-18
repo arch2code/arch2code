@@ -110,6 +110,9 @@ RTL and `systemc-core.md` §3 the model.
 
 1.  **Mark the state.** Registers with `regType: rw|ro|ext`, memories with
     `regAccess: rw|ro|wo` (§4). Never add a custom interface to reach a memory.
+    The generators build an access type such as `w1c` as `ext` until they
+    support it natively. Reads do not reach the owning block yet, so `rc`, `rs`,
+    `wrc` and `wrs` do not clear or set on read (`design-architecture.md` §6).
 2.  **Place routers by the rule in §1.** Declare each router block with an
     `addressBlock:` (§6) and instance it in the container it serves.
 3.  **Set `addressGroup:` on each instance a router dispatches to**: a leaf, the
@@ -652,6 +655,7 @@ declaration, and never patch generated output.
 | `In …, addressBlock: of block '…' (addressGroup '…') sets maxAddressSpaces …, which is not a power of two. …` (also `addressIncrement`) | The RTL decoder masks the address with `addressIncrement × maxAddressSpaces - 1`, and the model decoder shifts it right by log2(`addressIncrement`). A value that is not a power of two aliases or misroutes slots. | Use the suggested power of two. A larger value enlarges the decoder footprint, which can trip the next row. |
 | `Block … overflowed its address space. Used: …. Available: …` | The block's worst-case registers and memories need more bytes than its address space holds. | Raise the router's `addressIncrement`, or shrink the block's worst-case footprint (§5). |
 | `Nested register decoder '…' (group '…') routes a 0x…-byte footprint …, which exceeds the 0x…-byte window that parent decoder '…' (group '…') allocates to slot '…' …` | A nested router's footprint (`addressIncrement × maxAddressSpaces`) must fit in the window its parent allocates to the host slot. | Reduce the nested router's `addressIncrement` or `maxAddressSpaces`, or raise the parent's `addressIncrement`. |
+| `… field regType, … is not in the allowed values: …` | `regType` is not a type name. | Use one of the names the message lists. |
 | `… field regAccess, … is not in the allowed values …` | `regAccess` is not `true`, `false`, `rw`, `ro` or `wo`. | Use one of those. |
 | `… memory '…' of block '…' has regAccess: rw, which needs a port that can both read and write, and no port of a portRportW memory does. …` | No port supports the mode (§4). | Use `ro` or `wo`, or a `memoryType` with a read/write port. |
 | `… memory '…' of block '…' lists port 'reg', but with regAccess the register handler's port is channel '…', …` | With `regAccess`, the handler's port takes the channel `<memory>_reg`. | Rename the port. |

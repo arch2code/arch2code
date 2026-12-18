@@ -258,7 +258,7 @@ $(VL_BOUNDARY_STAMP): $(A2C_SQLDB_FILE)
 # Project global phony targets
 #------------------------------------------------------------------------
 
-.PHONY: db gen newmodule migrate migrate-hierarchical clean
+.PHONY: db gen newmodule migrate migrate-hierarchical clean regspec regspec-site
 
 db : $(A2C_SQLDB_FILE)
 
@@ -317,6 +317,20 @@ newmodule: $(A2C_SQLDB_FILE)
 	@# keep it non-fatal so newmodule and migrate proceed.
 	@$(MAKE) -C $(PROJECT_RUNDIR) compdb >/dev/null 2>&1 || true
 
+# The register specification site source, generated from the database. Antora
+# reads a local content source only from a directory that holds a .git
+# directory, so regspec-site gives the output a repository of its own with one
+# empty commit; Antora then reads the pages from that worktree.
+REGSPEC_DIR ?= $(GEN_BUILD_DIR)/regspec
+
+regspec: $(A2C_SQLDB_FILE)
+	$(A2C_ROOT)/arch2code.py --db $(A2C_SQLDB_FILE) -r --regspec --regspecOut $(REGSPEC_DIR) $(EXTRA_GEN_OPTS)
+
+regspec-site: regspec
+	cd $(REGSPEC_DIR) && if [ -d .git ]; then :; elif [ -e .git ]; then echo "Error: $(REGSPEC_DIR)/.git is not a directory; regspec-site makes no repository there." >&2; exit 1; else git init -q && git -c user.name=arch2code -c user.email=arch2code@localhost commit -q --allow-empty -m "register specification"; fi
+	cd $(REGSPEC_DIR) && antora --log-failure-level=warn antora-playbook.yml
+	@echo "Register specification: $(REGSPEC_DIR)/site/index.html"
+
 clean::
 	rm -rf $(GEN_BUILD_DIR) $(DEFAULT_BIN_DIR) $(XRUN_BIN_DIR) $(QUESTA_BIN_DIR)
 	rm -f $(A2C_SQLDB_FILE) $(A2C_SQLDB_DOTFILE)
@@ -338,6 +352,9 @@ help::
 	@echo "  gen      	- Generate SystemC and SystemVerilog files from the project database"
 	@echo "  newmodule	- Scaffold missing module files, drop stale registrar and verification-wrapper files"
 	@echo "  migrate  	- Migrate to the current authoring format (yaml convert + stamp, db, orphan sweep, gen)"
+	@echo "  regspec  	- Write the register specification site source to REGSPEC_DIR (default .gen/regspec;"
+	@echo "            	  make clean removes a REGSPEC_DIR only when it is inside .gen)"
+	@echo "  regspec-site	- Build the register specification site with Antora into REGSPEC_DIR/site"
 	@echo "  clean    	- Clean generated files and project database"
 	@echo "  help     	- Show this help message"
 	@echo "  help-hooks	- List the EXTRA_* user hooks, the command each feeds, and its value"
@@ -347,7 +364,7 @@ help::
 .PHONY: help-hooks
 help-hooks:
 	$(info User hooks: append with += in include/make/shared.mk)
-	$(info EXTRA_GEN_OPTS         arch2code.py db build, gen, newmodule: $(EXTRA_GEN_OPTS))
+	$(info EXTRA_GEN_OPTS         arch2code.py db build, gen, newmodule, regspec: $(EXTRA_GEN_OPTS))
 	$(info EXTRA_SC_GEN_FILES     arch2code.py --systemc --file (gen): $(EXTRA_SC_GEN_FILES))
 	$(info EXTRA_SV_GEN_FILES     arch2code.py --systemVerilog --file (gen): $(EXTRA_SV_GEN_FILES))
 	$(info EXTRA_VERILATOR_OPTS   verilator lint and model wrapping: $(EXTRA_VERILATOR_OPTS))

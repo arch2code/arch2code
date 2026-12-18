@@ -43,6 +43,9 @@ public:
         isLocked = false;
     }
     T arb(T syncValue) { return syncValue; }
+    bool isPaired(void) { return false; }
+    bool isProducer(void) { return true; }
+    bool isQueueEmpty(void) { return true; }
     void setEvent(std::shared_ptr<sc_event> event) {}
     void setPrt(std::function<std::string(const T &value)> prt_, bool recursion = true) {}
     std::string name()
