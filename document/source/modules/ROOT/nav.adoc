@@ -18,6 +18,7 @@
 * xref:hierInclude.adoc[Hierarchical Includes]
 * xref:specGeneration.adoc[Specification Generation]
 * xref:registerSpecification.adoc[Register Specification]
+* xref:svdExport.adoc[CMSIS-SVD Export]
 * xref:yamlLayout.adoc[YAML Project Layout]
 * xref:architecturalFlows.adoc[Architectural Flows (*TODO*)]
 * xref:howToBuildSV.adoc[How to Build SystemVerilog]

@@ -258,7 +258,7 @@ $(VL_BOUNDARY_STAMP): $(A2C_SQLDB_FILE)
 # Project global phony targets
 #------------------------------------------------------------------------
 
-.PHONY: db gen newmodule migrate migrate-hierarchical clean regspec regspec-site
+.PHONY: db gen newmodule migrate migrate-hierarchical clean regspec regspec-site svd
 
 db : $(A2C_SQLDB_FILE)
 
@@ -331,6 +331,12 @@ regspec-site: regspec
 	cd $(REGSPEC_DIR) && antora --log-failure-level=warn antora-playbook.yml
 	@echo "Register specification: $(REGSPEC_DIR)/site/index.html"
 
+# The CMSIS-SVD file of the address map, <project>.svd, generated from the database.
+SVD_DIR ?= $(GEN_BUILD_DIR)/svd
+
+svd: $(A2C_SQLDB_FILE)
+	$(A2C_ROOT)/arch2code.py --db $(A2C_SQLDB_FILE) -r --svd --svdOut $(SVD_DIR) $(EXTRA_GEN_OPTS)
+
 clean::
 	rm -rf $(GEN_BUILD_DIR) $(DEFAULT_BIN_DIR) $(XRUN_BIN_DIR) $(QUESTA_BIN_DIR)
 	rm -f $(A2C_SQLDB_FILE) $(A2C_SQLDB_DOTFILE)
@@ -355,6 +361,8 @@ help::
 	@echo "  regspec  	- Write the register specification site source to REGSPEC_DIR (default .gen/regspec;"
 	@echo "            	  make clean removes a REGSPEC_DIR only when it is inside .gen)"
 	@echo "  regspec-site	- Build the register specification site with Antora into REGSPEC_DIR/site"
+	@echo "  svd      	- Write the CMSIS-SVD file of the address map to SVD_DIR (default .gen/svd;"
+	@echo "            	  make clean removes an SVD_DIR only when it is inside .gen)"
 	@echo "  clean    	- Clean generated files and project database"
 	@echo "  help     	- Show this help message"
 	@echo "  help-hooks	- List the EXTRA_* user hooks, the command each feeds, and its value"
@@ -364,7 +372,7 @@ help::
 .PHONY: help-hooks
 help-hooks:
 	$(info User hooks: append with += in include/make/shared.mk)
-	$(info EXTRA_GEN_OPTS         arch2code.py db build, gen, newmodule, regspec: $(EXTRA_GEN_OPTS))
+	$(info EXTRA_GEN_OPTS         arch2code.py db build, gen, newmodule, regspec, svd: $(EXTRA_GEN_OPTS))
 	$(info EXTRA_SC_GEN_FILES     arch2code.py --systemc --file (gen): $(EXTRA_SC_GEN_FILES))
 	$(info EXTRA_SV_GEN_FILES     arch2code.py --systemVerilog --file (gen): $(EXTRA_SV_GEN_FILES))
 	$(info EXTRA_VERILATOR_OPTS   verilator lint and model wrapping: $(EXTRA_VERILATOR_OPTS))
