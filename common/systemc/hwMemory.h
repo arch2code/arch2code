@@ -1,10 +1,13 @@
 #ifndef HWMEMORY_H
 #define HWMEMORY_H
 #include <cstdint>
+#include <cstring>
 #include <string>
+#include <type_traits>
 #include <memory>
 #include <format>
 #include "addressBase.h"
+#include "bitTwiddling.h"
 #include "timedDelay.h"
 #include "synchLock.h"
 
@@ -77,12 +80,16 @@ public:
             m_fwAccess(fwAccess_)
     {
         // A row's storage holds bits beyond its fields' widths that do not exist in hardware: clear them. The
-        // bits that exist keep whatever the allocation held, uninitialised as in hardware.
-        for (auto &row : m_mem) {
-            typename MEM_DATA::_packedSt packed;
-            row.pack(packed);
-            row.unpack(packed);
-        }
+        // bits that exist keep whatever the allocation held, uninitialised as in hardware. An all-ones row
+        // round-tripped through pack() and unpack() keeps only the bits that exist. The per-row work is in an
+        // -O3 library function because this template builds at -O0 in block modules.
+        static_assert(std::is_trivially_copyable_v<MEM_DATA>, "hwMemory masks rows as bytes");
+        MEM_DATA mask;
+        std::memset(static_cast<void *>(&mask), 0xFF, sizeof(mask));
+        typename MEM_DATA::_packedSt packed;
+        mask.pack(packed);
+        mask.unpack(packed);
+        applyRowMask(m_mem.data(), m_mem.size(), sizeof(MEM_DATA), reinterpret_cast<const uint8_t *>(&mask));
         memories_.addMemory(this, m_name);
     }
     void cpu_write(uint64_t address, uint32_t val) override {

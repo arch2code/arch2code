@@ -351,12 +351,13 @@ def check_unknown_mode_rejected():
 
 
 # The model harness compiles hwMemory.h with the arch2code SystemC flags and
-# links logging.cpp and randFactory.cpp, which hwMemory.h's includes need.
+# links logging.cpp, randFactory.cpp and bitTwiddling.cpp, which hwMemory.h needs.
 CXX = 'clang++'
 CXX_FLAGS = ['-std=c++23', '-Wall', '-Wextra', '-Wpedantic', '-Wshadow', '-Wno-unused-variable',
              '-Wno-unused-parameter', '-Wfatal-errors', '-DSC_CPLUSPLUS=201703L',
              '-DSC_INCLUDE_DYNAMIC_PROCESSES', '-DBOOST_STACKTRACE_LINK']
-HARNESS_SOURCES = (HARNESS, os.path.join(COMMON_SC, 'logging.cpp'), os.path.join(COMMON_SC, 'randFactory.cpp'))
+HARNESS_SOURCES = (HARNESS, os.path.join(COMMON_SC, 'logging.cpp'), os.path.join(COMMON_SC, 'randFactory.cpp'),
+                   os.path.join(COMMON_SC, 'bitTwiddling.cpp'))
 # The four lines the harness's dropped accesses must log.
 EXPECTED_LOG = (
     "top_roMem: firmware write to read-only memory at offset 0x4 dropped",
