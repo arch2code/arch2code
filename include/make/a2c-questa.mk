@@ -2,8 +2,8 @@
 # SystemC objects into the SystemC library beside a small sccom-compiled sc_main
 # (common/systemc/questa/questa_sc_main.cpp), vopt elaborates one optimized
 # design per DUT topology, and build/run_<topology> is a script that runs it
-# with vsim, the test's arguments passed through as -sc_arg; the command line
-# matches the other flows. The libraries and the ini file live in
+# with vsim, the test's + arguments passed to vsim as plusargs and the rest as
+# -sc_arg, as the Xcelium script does; the command line matches the other flows. The libraries and the ini file live in
 # QUESTA_RUNDIR; every topology of a build shares the two libraries, so only
 # vopt runs per topology. a2c-systemc.mk checks QUESTA_HOME.
 
@@ -79,14 +79,16 @@ QUESTA_VOPT_LIBS = -L a2c_sc
 endif
 
 # Each tool command's arguments are recorded at parse time, so a change reruns
-# that step even when no named file's mtime moves. The records are stripped:
-# an empty hook appended to in a sub-make adds blanks, which would otherwise
-# rewrite a record on every build and rerun its step.
+# that step even when no named file's mtime moves. Each record starts with the
+# tools the step runs, so another release reruns it too. The records are
+# stripped: an empty hook appended to in a sub-make adds blanks, which would
+# otherwise rewrite a record on every build and rerun its step.
 QUESTA_VLOG_OPTS_STAMP = $(QUESTA_STAMP_DIR)/vlog_opts
-QUESTA_SCLINK_ARGS = $(strip $(QUESTA_SCCOM_OPTS) $(QUESTA_LD_LIBS))
+QUESTA_VLOG_RECORD = $(strip $(VLIB) $(VLOG) $(QUESTA_VLOG_ARGS))
+QUESTA_SCLINK_ARGS = $(strip $(VLIB) $(SCCOM) $(QUESTA_SCCOM_OPTS) $(QUESTA_LD_LIBS))
 QUESTA_SCLINK_OPTS_STAMP = $(QUESTA_STAMP_DIR)/sclink_opts
 $(shell mkdir -p $(QUESTA_STAMP_DIR); \
-	[ "$$(cat $(QUESTA_VLOG_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VLOG_ARGS)" ] || printf '%s\n' "$(QUESTA_VLOG_ARGS)" > $(QUESTA_VLOG_OPTS_STAMP); \
+	[ "$$(cat $(QUESTA_VLOG_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VLOG_RECORD)" ] || printf '%s\n' "$(QUESTA_VLOG_RECORD)" > $(QUESTA_VLOG_OPTS_STAMP); \
 	[ "$$(cat $(QUESTA_SCLINK_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_SCLINK_ARGS)" ] || printf '%s\n' "$(QUESTA_SCLINK_ARGS)" > $(QUESTA_SCLINK_OPTS_STAMP))
 
 ifdef VL_DUT
@@ -125,7 +127,8 @@ QUESTA_SNAP_STAMP_DIR = $(QUESTA_STAMP_DIR)/$(QUESTA_OPT_LIB)
 QUESTA_VOPT_ARGS = $(strip $(QUESTA_VOPT_OPTS) $(EXTRA_QUESTA_VOPT_OPTS) $(QUESTA_VOPT_LIBS) a2c_sc.sc_main \
 	$(addprefix -sc_arg ,$(DUT_ELAB_ARGS)))
 QUESTA_VOPT_OPTS_STAMP = $(QUESTA_SNAP_STAMP_DIR)/opts
-$(shell mkdir -p $(QUESTA_SNAP_STAMP_DIR); [ "$$(cat $(QUESTA_VOPT_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VOPT_ARGS)" ] || printf '%s\n' "$(QUESTA_VOPT_ARGS)" > $(QUESTA_VOPT_OPTS_STAMP))
+QUESTA_VOPT_RECORD = $(strip $(VLIB) $(VOPT) $(QUESTA_VOPT_ARGS))
+$(shell mkdir -p $(QUESTA_SNAP_STAMP_DIR); [ "$$(cat $(QUESTA_VOPT_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VOPT_RECORD)" ] || printf '%s\n' "$(QUESTA_VOPT_RECORD)" > $(QUESTA_VOPT_OPTS_STAMP))
 
 QUESTA_STAMP = $(QUESTA_SNAP_STAMP_DIR)/snapshot
 $(QUESTA_STAMP): $(QUESTA_SCLINK_STAMP) $(QUESTA_VLOG_STAMP) $(QUESTA_VOPT_OPTS_STAMP)
@@ -136,11 +139,11 @@ $(QUESTA_STAMP): $(QUESTA_SCLINK_STAMP) $(QUESTA_VLOG_STAMP) $(QUESTA_VOPT_OPTS_
 # vsim resolves the HDL units SystemC instantiates by name again, so it searches
 # the libraries vopt did. The script carries the licence setting the build ran
 # with, so a test launched outside this make environment finds the same
-# servers. Its per-simulation options and licence setting are recorded so a
-# change rewrites the script.
+# servers. Its vsim, per-simulation options and licence setting are recorded so
+# a change rewrites the script.
 QUESTA_RUN_ARGS = $(QUESTA_VSIM_OPTS) $(EXTRA_QUESTA_VSIM_OPTS)
 QUESTA_R_OPTS_STAMP = $(QUESTA_SNAP_STAMP_DIR)/r_opts
-QUESTA_R_OPTS = $(strip $(QUESTA_RUN_ARGS) $(QUESTA_VSIM_DO) $(SALT_LICENSE_SERVER))
+QUESTA_R_OPTS = $(strip $(VSIM) $(QUESTA_RUN_ARGS) $(QUESTA_VSIM_DO) $(SALT_LICENSE_SERVER))
 $(shell [ "$$(cat $(QUESTA_R_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_R_OPTS)" ] || printf '%s\n' "$(QUESTA_R_OPTS)" > $(QUESTA_R_OPTS_STAMP))
 
 # vsim exits 0 after an HDL $error or a failed assertion, even under the
@@ -156,7 +159,7 @@ $(BIN_DIR)/$(BIN): $(QUESTA_STAMP) $(QUESTA_R_OPTS_STAMP)
 	mkdir -p $(@D)
 	printf '%s\n' '#!/bin/sh' \
 		$(if $(SALT_LICENSE_SERVER),'export SALT_LICENSE_SERVER="$(SALT_LICENSE_SERVER)"') \
-		'for a; do set -- "$$@" -sc_arg "$$a"; shift; done' \
+		'for a; do case "$$a" in +*) set -- "$$@" "$$a" ;; *) set -- "$$@" -sc_arg "$$a" ;; esac; shift; done' \
 		'cd $(QUESTA_RUNDIR) || exit 1' \
 		'{ $(VSIM) -ini $(QUESTA_INI) $(QUESTA_RUN_ARGS) -lib $(QUESTA_OPT_LIB) $(QUESTA_VOPT_LIBS) $(QUESTA_SNAPSHOT) "$$@" -do "$(QUESTA_VSIM_DO)" 2>&1; rc=$$?; echo; echo "a2c_vsim_rc=$$rc"; } | $(QUESTA_LOG_CHECK)' > $@
 	chmod +x $@
