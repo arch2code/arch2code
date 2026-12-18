@@ -41,9 +41,11 @@ QUESTA_VSIM_DO ?= onerror {quit -code 1}; onbreak {quit -code 1}; run -all
 # QUESTA_RUNDIR (clean and .gitignore name them).
 # a2c's instance names join with '.', and Questa's SystemC names follow
 # PathSeparator, so the flow reads its own ini; it takes everything else,
-# library mappings included, from the install's.
+# library mappings included, from the install's. a2c's transactional models
+# run millions of delta cycles at one time, and Questa's default IterationLimit
+# stops a run at 10 million.
 QUESTA_INI = $(QUESTA_RUNDIR)/a2c_questa.ini
-$(shell mkdir -p $(QUESTA_RUNDIR); t=$$(printf '%s\n' '[Library]' 'others = $$MODEL_TECH/../questa.ini' '[vsim]' 'PathSeparator = .'); \
+$(shell mkdir -p $(QUESTA_RUNDIR); t=$$(printf '%s\n' '[Library]' 'others = $$MODEL_TECH/../questa.ini' '[vsim]' 'PathSeparator = .' 'IterationLimit = 1000000000'); \
 	[ "$$(cat $(QUESTA_INI) 2>/dev/null)" = "$$t" ] || printf '%s\n' "$$t" > $(QUESTA_INI))
 
 # Boost enters the shared-library link, so it must be a shared or PIC library
