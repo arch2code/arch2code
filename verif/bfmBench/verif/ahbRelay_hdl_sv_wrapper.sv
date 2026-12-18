@@ -160,10 +160,12 @@ module ahbRelay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     ahb_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     ahb_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     ahb_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     ahb_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
+    `endif
     `endif
 
 endmodule : ahbRelay_hdl_sv_wrapper

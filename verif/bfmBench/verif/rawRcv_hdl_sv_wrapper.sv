@@ -68,10 +68,12 @@ module rawRcv_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     raw_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     raw_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     raw_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : rawRcv_hdl_sv_wrapper

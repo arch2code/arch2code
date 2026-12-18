@@ -80,10 +80,12 @@ module popAckBench_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     push_ack_xcheck sndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(rcvDone));
     push_ack_xcheck endsSndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(endsSndDone));
     push_ack_xcheck endsRcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(endsRcvDone));
+    `endif
     `endif
 
 endmodule : popAckBench_hdl_sv_wrapper

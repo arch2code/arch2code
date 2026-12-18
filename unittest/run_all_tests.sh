@@ -1185,6 +1185,12 @@ python3 test_regr_run_dir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a VL_COV run writes its coverage file in its own run directory"
+echo "------------------------------------------------------------------------"
+python3 test_vl_cov_run_dir.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: regrLauncher stops a run's whole process group"
 echo "------------------------------------------------------------------------"
 python3 test_regr_timeout_group.py || FAILED=1
@@ -1356,6 +1362,12 @@ echo ""
 echo "Test Suite ${idx}: USE_QUESTA builds the Questa flow: vlog, sccom, vopt per topology, vsim script"
 echo "------------------------------------------------------------------------"
 python3 test_questa_flow.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: another Questa or Xcelium release reruns every build step that uses it"
+echo "------------------------------------------------------------------------"
+python3 test_sim_release_records.py || FAILED=1
 idx=$((idx+1))
 
 echo ""

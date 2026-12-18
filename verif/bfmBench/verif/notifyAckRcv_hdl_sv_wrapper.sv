@@ -74,10 +74,12 @@ module notifyAckRcv_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     notify_ack_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     notify_ack_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     notify_ack_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : notifyAckRcv_hdl_sv_wrapper

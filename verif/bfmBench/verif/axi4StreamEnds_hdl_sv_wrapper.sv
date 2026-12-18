@@ -205,6 +205,7 @@ module axi4StreamEnds_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b1)) outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) outN_xcheck (.clk(clk), .rst_n(rst_n), .intf(outN));
@@ -213,6 +214,7 @@ module axi4StreamEnds_hdl_sv_wrapper
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) inN_xcheck (.clk(clk), .rst_n(rst_n), .intf(inN));
     push_ack_xcheck sndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(rcvDone));
+    `endif
     `endif
 
 endmodule : axi4StreamEnds_hdl_sv_wrapper

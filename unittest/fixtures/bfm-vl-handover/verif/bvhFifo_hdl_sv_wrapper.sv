@@ -54,8 +54,10 @@ module bvhFifo_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck in_xcheck (.clk(clk), .rst_n(rst_n), .intf(in));
     rdy_vld_xcheck out_xcheck (.clk(clk), .rst_n(rst_n), .intf(out));
+    `endif
     `endif
 
 endmodule : bvhFifo_hdl_sv_wrapper

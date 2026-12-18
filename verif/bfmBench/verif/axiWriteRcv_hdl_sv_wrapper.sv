@@ -136,9 +136,11 @@ module axiWriteRcv_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     axi_write_xcheck #(.CHECK_AWID(1'b0), .CHECK_AWUSER(1'b0), .CHECK_WID(1'b0), .CHECK_WUSER(1'b0), .CHECK_BID(1'b0), .CHECK_BUSER(1'b0)) inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     axi_write_xcheck #(.CHECK_AWID(1'b1), .CHECK_AWUSER(1'b1), .CHECK_WID(1'b1), .CHECK_WUSER(1'b1), .CHECK_BID(1'b1), .CHECK_BUSER(1'b1)) inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : axiWriteRcv_hdl_sv_wrapper
