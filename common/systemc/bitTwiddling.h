@@ -27,6 +27,8 @@ constexpr uint64_t findNextPowerOf2Constexpr(uint64_t n) {
 extern uint64_t findNextPowerOf2(uint64_t n);
 // Index of the single set bit; asserts unless `n` is a power of two.
 extern uint16_t log2ofPowerOf2(uint64_t n);
+// ANDs each of `rowCount` rows of `rowSize` bytes at `rows` with the `rowSize` bytes of `mask`.
+extern void applyRowMask(void *rows, size_t rowCount, size_t rowSize, const uint8_t *mask);
 // pack_bits and unpack_bits are internal generated-code support: user model code
 // moves typed structures through the generated channels, ports, pack()/unpack()
 // and register/memory APIs, and should not call them directly. Their masking
