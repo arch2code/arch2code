@@ -118,12 +118,14 @@ module reqAckRelay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     req_ack_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     req_ack_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     req_ack_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     req_ack_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     req_ack_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     req_ack_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
+    `endif
     `endif
 
 endmodule : reqAckRelay_hdl_sv_wrapper

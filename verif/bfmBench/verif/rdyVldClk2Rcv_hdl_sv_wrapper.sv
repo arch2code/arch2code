@@ -67,9 +67,11 @@ module rdyVldClk2Rcv_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck inA_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(inA));
     rdy_vld_xcheck inB_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(inB));
     push_ack_xcheck done_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(done));
+    `endif
     `endif
 
 endmodule : rdyVldClk2Rcv_hdl_sv_wrapper

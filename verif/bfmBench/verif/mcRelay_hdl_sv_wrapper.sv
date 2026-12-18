@@ -568,6 +568,7 @@ module mcRelay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck inRL_xcheck (.clk(clk), .rst_n(rst_n), .intf(inRL));
     rdy_vld_xcheck inRK_xcheck (.clk(clk), .rst_n(rst_n), .intf(inRK));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) inSF_xcheck (.clk(clk), .rst_n(rst_n), .intf(inSF));
@@ -586,6 +587,7 @@ module mcRelay_hdl_sv_wrapper
     axi_read_xcheck #(.CHECK_ARID(1'b0), .CHECK_ARUSER(1'b0), .CHECK_RID(1'b0), .CHECK_RUSER(1'b0)) outAL_xcheck (.clk(clk), .rst_n(rst_n), .intf(outAL));
     axi_write_xcheck #(.CHECK_AWID(1'b0), .CHECK_AWUSER(1'b0), .CHECK_WID(1'b0), .CHECK_WUSER(1'b0), .CHECK_BID(1'b0), .CHECK_BUSER(1'b0)) outWF_xcheck (.clk(clk), .rst_n(rst_n), .intf(outWF));
     axi_write_xcheck #(.CHECK_AWID(1'b0), .CHECK_AWUSER(1'b0), .CHECK_WID(1'b0), .CHECK_WUSER(1'b0), .CHECK_BID(1'b0), .CHECK_BUSER(1'b0)) outWL_xcheck (.clk(clk), .rst_n(rst_n), .intf(outWL));
+    `endif
     `endif
 
 endmodule : mcRelay_hdl_sv_wrapper

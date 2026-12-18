@@ -187,12 +187,14 @@ module ahbEnds_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     ahb_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     ahb_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     ahb_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     ahb_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     push_ack_xcheck sndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(rcvDone));
+    `endif
     `endif
 
 endmodule : ahbEnds_hdl_sv_wrapper

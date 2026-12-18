@@ -54,8 +54,10 @@ module rdyVldClk2Bench_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     push_ack_xcheck sndDone_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(rcvDone));
+    `endif
     `endif
 
 endmodule : rdyVldClk2Bench_hdl_sv_wrapper

@@ -108,9 +108,11 @@ module ahbSnd_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     ahb_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     ahb_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : ahbSnd_hdl_sv_wrapper
