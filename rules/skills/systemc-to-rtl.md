@@ -20,13 +20,13 @@ Convert a SystemC model (`model/<block>.cppm`) into synthesizable SystemVerilog 
 
 | Model | RTL |
 | :--- | :--- |
-| `rdy_vld` input, `port->read()` | `a2c_rdy_vld_if.dst` |
-| `rdy_vld` output, `port->write()` | `a2c_rdy_vld_if.src` |
-| `status` input, `readNonBlocking()` | `a2c_status_if.dst`, read `.data` |
-| Owned `rw` register, `reg.read()` | `a2c_status_if` instance, read `<reg>.data` |
-| Owned `rw` array register, `rwArr[i].read()` | `a2c_status_if` interface array, read `rwArr[gi].data` inside a `for (genvar gi ...)` block. Index only with a constant or genvar (`rtl-registers.md`) |
-| Owned memory, `hwMemory` `read(i)` / `write(i, v)` | generated `a2c_memory_if` instance named after the memory |
-| `memory` port, `port->request(isWrite, addr, data)` | `a2c_memory_if.src` port |
+| `rdy_vld` input, `port->read()` | `rdy_vld_if.dst` |
+| `rdy_vld` output, `port->write()` | `rdy_vld_if.src` |
+| `status` input, `readNonBlocking()` | `status_if.dst`, read `.data` |
+| Owned `rw` register, `reg.read()` | `status_if` instance, read `<reg>.data` |
+| Owned `rw` array register, `rwArr[i].read()` | `status_if` interface array, read `rwArr[gi].data` inside a `for (genvar gi ...)` block. Index only with a constant or genvar (`rtl-registers.md`) |
+| Owned memory, `hwMemory` `read(i)` / `write(i, v)` | generated `memory_if` instance named after the memory |
+| `memory` port, `port->request(isWrite, addr, data)` | `memory_if.src` port |
 
 ## Conversion workflow
 

@@ -10,19 +10,19 @@ module notifyAckSnd_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_notify_ack_if.src
+    // notify_ack_if.src
     output bit outA_notify,
     input bit outA_ack,
 
-    // a2c_notify_ack_if.src
+    // notify_ack_if.src
     output bit outB_notify,
     input bit outB_ack,
 
-    // a2c_notify_ack_if.src
+    // notify_ack_if.src
     output bit outC_notify,
     input bit outC_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -30,36 +30,36 @@ module notifyAckSnd_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_notify_ack_if.src
-    a2c_notify_ack_if #() outA();
+    // notify_ack_if.src
+    notify_ack_if #() outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_notify = outA.notify;
     assign `A2C_HDL_BOUNDARY_DLY outA.ack = outA_ack;
 
-    // a2c_notify_ack_if.src
-    a2c_notify_ack_if #() outB();
+    // notify_ack_if.src
+    notify_ack_if #() outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_notify = outB.notify;
     assign `A2C_HDL_BOUNDARY_DLY outB.ack = outB_ack;
 
-    // a2c_notify_ack_if.src
-    a2c_notify_ack_if #() outC();
+    // notify_ack_if.src
+    notify_ack_if #() outC();
 
     assign `A2C_HDL_BOUNDARY_DLY outC_notify = outC.notify;
     assign `A2C_HDL_BOUNDARY_DLY outC.ack = outC_ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     notifyAckSnd dut (
-        .outA(outA), // a2c_notify_ack_if.src
-        .outB(outB), // a2c_notify_ack_if.src
-        .outC(outC), // a2c_notify_ack_if.src
-        .done(done), // a2c_push_ack_if.src
+        .outA(outA), // notify_ack_if.src
+        .outB(outB), // notify_ack_if.src
+        .outC(outC), // notify_ack_if.src
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

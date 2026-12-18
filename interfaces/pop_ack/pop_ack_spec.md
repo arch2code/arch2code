@@ -10,7 +10,7 @@
 | `ack` | dst | 1 bit | The destination gives an item. The pop and the item transfer at the next rising edge. |
 | `rdata` | dst | `rdata_t`, the width of the bound structure | The item. It is defined only while `ack` is high. |
 
-The modports, from [a2c_pop_ack_if.sv](a2c_pop_ack_if.sv). [pop_ack_if.yaml](pop_ack_if.yaml) lists the same directions under `modports:`.
+The modports, from [pop_ack_if.sv](pop_ack_if.sv). [pop_ack_if.yaml](pop_ack_if.yaml) lists the same directions under `modports:`.
 
 ```systemverilog
 modport src (output pop, input ack, rdata);
@@ -185,7 +185,7 @@ One thread pops a port. A second concurrent `pop()` fails `multiple threads driv
 
 ## RTL usage
 
-A source port is `a2c_pop_ack_if.src` and a destination port is `a2c_pop_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
+A source port is `pop_ack_if.src` and a destination port is `pop_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
 
 No base example has a `pop_ack` block that drives its pins. The registered-ack destination from [rtl-interfaces](../../rules/skills/rtl-interfaces.md) section 4, with the item added, is the pattern to follow. `haveItem` is high when the block holds an item, and `head` is that item:
 

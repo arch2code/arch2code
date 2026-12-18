@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 `timescale 1ns/1ps
 
 // Four-state cases for the <type>_xcheck module of each type in TYPES of
@@ -15,7 +16,7 @@ module rv_case #(parameter int CASE = 0, parameter int EXP = 0,
         logic [3:0] lo;
     } data_t;
     logic rst_n;
-    a2c_rdy_vld_if #(.data_t(data_t)) intf();
+    `A2C_IF(rdy_vld) #(.data_t(data_t)) intf();
     rdy_vld_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -73,7 +74,7 @@ endmodule
 module apb_case #(parameter int CASE = 0, parameter int EXP = 0,
                   parameter string SIG = "", parameter string NAME = "") (input logic clk);
     logic rst_n;
-    a2c_apb_if #(.addr_t(logic [31:0]), .data_t(logic [31:0])) intf();
+    `A2C_IF(apb) #(.addr_t(logic [31:0]), .data_t(logic [31:0])) intf();
     apb_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -158,11 +159,11 @@ module axis_case #(parameter int CASE = 0, parameter int EXP = 0,
                    parameter bit TUSER_BOUND = 1'b1) (input logic clk);
     logic rst_n;
     if (TUSER_BOUND) begin : g_if
-        a2c_axi4_stream_if #(.tdata_t(logic [15:0]), .tid_t(logic [1:0]), .tdest_t(logic [2:0]),
+        `A2C_IF(axi4_stream) #(.tdata_t(logic [15:0]), .tid_t(logic [1:0]), .tdest_t(logic [2:0]),
                          .tuser_t(logic [1:0])) intf();
         axi4_stream_xcheck #(.CHECK_TUSER(1'b1)) u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     end else begin : g_if
-        a2c_axi4_stream_if #(.tdata_t(logic [15:0]), .tid_t(logic [1:0]), .tdest_t(logic [2:0])) intf();
+        `A2C_IF(axi4_stream) #(.tdata_t(logic [15:0]), .tid_t(logic [1:0]), .tdest_t(logic [2:0])) intf();
         axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     end
     localparam string CHK = "g_if.u_chk";
@@ -244,11 +245,11 @@ module data_case #(parameter bit STATUS = 0, parameter int CASE = 0, parameter i
     logic rst_n;
     data_t data;
     if (STATUS) begin : g_if
-        a2c_status_if #(.data_t(data_t)) intf();
+        `A2C_IF(status) #(.data_t(data_t)) intf();
         assign intf.data = data;
         status_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     end else begin : g_if
-        a2c_raw_if #(.data_t(data_t)) intf();
+        `A2C_IF(raw) #(.data_t(data_t)) intf();
         assign intf.data = data;
         raw_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     end
@@ -286,7 +287,7 @@ module pa_case #(parameter int CASE = 0, parameter int EXP = 0,
         logic [3:0] lo;
     } data_t;
     logic rst_n;
-    a2c_push_ack_if #(.data_t(data_t)) intf();
+    `A2C_IF(push_ack) #(.data_t(data_t)) intf();
     push_ack_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -336,7 +337,7 @@ endmodule
 module na_case #(parameter int CASE = 0, parameter int EXP = 0,
                  parameter string SIG = "", parameter string NAME = "") (input logic clk);
     logic rst_n;
-    a2c_notify_ack_if intf();
+    `A2C_IF(notify_ack) intf();
     notify_ack_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -383,7 +384,7 @@ module ra_case #(parameter int CASE = 0, parameter int EXP = 0,
     } data_t;
     typedef logic [5:0] rdata_t;
     logic rst_n;
-    a2c_req_ack_if #(.data_t(data_t), .rdata_t(rdata_t)) intf();
+    `A2C_IF(req_ack) #(.data_t(data_t), .rdata_t(rdata_t)) intf();
     req_ack_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -441,7 +442,7 @@ module po_case #(parameter int CASE = 0, parameter int EXP = 0,
         logic [3:0] lo;
     } rdata_t;
     logic rst_n;
-    a2c_pop_ack_if #(.rdata_t(rdata_t)) intf();
+    `A2C_IF(pop_ack) #(.rdata_t(rdata_t)) intf();
     pop_ack_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -496,7 +497,7 @@ module mem_case #(parameter int CASE = 0, parameter int EXP = 0,
     } data_t;
     typedef logic [4:0] addr_t;
     logic rst_n;
-    a2c_memory_if #(.addr_t(addr_t), .data_t(data_t)) intf();
+    `A2C_IF(memory) #(.addr_t(addr_t), .data_t(data_t)) intf();
     memory_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -581,7 +582,7 @@ module er_case #(parameter int CASE = 0, parameter int EXP = 0,
         logic [3:0] lo;
     } data_t;
     logic rst_n;
-    a2c_external_reg_if #(.data_t(data_t)) intf();
+    `A2C_IF(external_reg) #(.data_t(data_t)) intf();
     external_reg_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"
@@ -634,12 +635,12 @@ module axr_case #(parameter int CASE = 0, parameter int EXP = 0,
                   parameter bit BOUND = 1'b1) (input logic clk);
     logic rst_n;
     if (BOUND) begin : g_if
-        a2c_axi_read_if #(.addr_t(logic [7:0]), .data_t(logic [15:0]), .aruser_t(logic [1:0]),
+        `A2C_IF(axi_read) #(.addr_t(logic [7:0]), .data_t(logic [15:0]), .aruser_t(logic [1:0]),
                       .ruser_t(logic [2:0]), .id_t(logic [1:0])) intf();
         axi_read_xcheck #(.CHECK_ARID(1'b1), .CHECK_ARUSER(1'b1), .CHECK_RID(1'b1), .CHECK_RUSER(1'b1))
             u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     end else begin : g_if
-        a2c_axi_read_if #(.addr_t(logic [7:0]), .data_t(logic [15:0])) intf();
+        `A2C_IF(axi_read) #(.addr_t(logic [7:0]), .data_t(logic [15:0])) intf();
         axi_read_xcheck #(.CHECK_ARID(1'b0), .CHECK_ARUSER(1'b0), .CHECK_RID(1'b0), .CHECK_RUSER(1'b0))
             u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     end
@@ -750,13 +751,13 @@ module axw_case #(parameter int CASE = 0, parameter int EXP = 0,
                   parameter bit BOUND = 1'b1) (input logic clk);
     logic rst_n;
     if (BOUND) begin : g_if
-        a2c_axi_write_if #(.addr_t(logic [7:0]), .data_t(logic [15:0]), .strb_t(logic [1:0]), .awuser_t(logic [1:0]),
+        `A2C_IF(axi_write) #(.addr_t(logic [7:0]), .data_t(logic [15:0]), .strb_t(logic [1:0]), .awuser_t(logic [1:0]),
                        .wuser_t(logic [2:0]), .buser_t(logic [3:0]), .id_t(logic [1:0])) intf();
         axi_write_xcheck #(.CHECK_AWID(1'b1), .CHECK_AWUSER(1'b1), .CHECK_WID(1'b1), .CHECK_WUSER(1'b1),
                            .CHECK_BID(1'b1), .CHECK_BUSER(1'b1))
             u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     end else begin : g_if
-        a2c_axi_write_if #(.addr_t(logic [7:0]), .data_t(logic [15:0]), .strb_t(logic [1:0])) intf();
+        `A2C_IF(axi_write) #(.addr_t(logic [7:0]), .data_t(logic [15:0]), .strb_t(logic [1:0])) intf();
         axi_write_xcheck #(.CHECK_AWID(1'b0), .CHECK_AWUSER(1'b0), .CHECK_WID(1'b0), .CHECK_WUSER(1'b0),
                            .CHECK_BID(1'b0), .CHECK_BUSER(1'b0))
             u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
@@ -894,7 +895,7 @@ endmodule
 module ahb_case #(parameter int CASE = 0, parameter int EXP = 0,
                   parameter string SIG = "", parameter string NAME = "") (input logic clk);
     logic rst_n;
-    a2c_ahb_if #(.addr_t(logic [31:0]), .data_t(logic [31:0])) intf();
+    `A2C_IF(ahb) #(.addr_t(logic [31:0]), .data_t(logic [31:0])) intf();
     ahb_xcheck u_chk (.clk(clk), .rst_n(rst_n), .intf(intf));
     localparam string CHK = "u_chk";
 `include "xcheck_case.svh"

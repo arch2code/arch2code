@@ -284,7 +284,7 @@ module leafA_lint_top
 (
     input clk, rst_n
 );
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     leafA #(.CFG_WIDTH(40)) dut (
         .regs(apbReg),

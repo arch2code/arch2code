@@ -11,7 +11,7 @@ module axiReadRcv_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import axiTypes_package::*;
 (
-    // a2c_axi_read_if.dst
+    // axi_read_if.dst
     input bit [31:0] inA_araddr,
     input bit [3:0] inA_arid,
     input bit [7:0] inA_arlen,
@@ -28,7 +28,7 @@ module axiReadRcv_hdl_sv_wrapper
     output bit inA_rvalid,
     input bit inA_rready,
 
-    // a2c_axi_read_if.dst
+    // axi_read_if.dst
     input bit [39:0] inB_araddr,
     input bit [1:0] inB_arid,
     input bit [7:0] inB_arlen,
@@ -45,7 +45,7 @@ module axiReadRcv_hdl_sv_wrapper
     output bit inB_rvalid,
     input bit inB_rready,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -53,8 +53,8 @@ module axiReadRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_axi_read_if.dst
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inA();
+    // axi_read_if.dst
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.araddr = inA_araddr;
     assign `A2C_HDL_BOUNDARY_DLY inA.arid = inA_arid;
@@ -72,8 +72,8 @@ module axiReadRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA_rvalid = inA.rvalid;
     assign `A2C_HDL_BOUNDARY_DLY inA.rready = inA_rready;
 
-    // a2c_axi_read_if.dst
-    a2c_axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) inB();
+    // axi_read_if.dst
+    axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.araddr = inB_araddr;
     assign `A2C_HDL_BOUNDARY_DLY inB.arid = inB_arid;
@@ -91,17 +91,17 @@ module axiReadRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB_rvalid = inB.rvalid;
     assign `A2C_HDL_BOUNDARY_DLY inB.rready = inB_rready;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     axiReadRcv dut (
-        .inA(inA), // a2c_axi_read_if.dst
-        .inB(inB), // a2c_axi_read_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // axi_read_if.dst
+        .inB(inB), // axi_read_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

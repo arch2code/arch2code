@@ -9,10 +9,10 @@ import bfmBenchTypes_package::*;
 // User supplied Import package statement(s)
 import reqAck_package::*;
 (
-    a2c_req_ack_if.dst inA,
-    a2c_req_ack_if.dst inB,
-    a2c_req_ack_if.dst inC,
-    a2c_push_ack_if.src done,
+    req_ack_if.dst inA,
+    req_ack_if.dst inB,
+    req_ack_if.dst inC,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

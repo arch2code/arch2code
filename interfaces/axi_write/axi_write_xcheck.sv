@@ -7,6 +7,7 @@
 // that leaves a payload unbound, id_t included, gets no check on its signals
 // by design. The defaults are off, so a checker instantiated without the
 // parameters never fails on one.
+`include "a2c_if_names.svh"
 module axi_write_xcheck #(
     parameter bit CHECK_AWID   = 1'b0,
     parameter bit CHECK_AWUSER = 1'b0,
@@ -17,7 +18,7 @@ module axi_write_xcheck #(
 ) (
     input logic clk,
     input logic rst_n,
-    a2c_axi_write_if intf
+    `A2C_IF(axi_write) intf
 );
 `include "a2c_xcheck.svh"
 

@@ -2,7 +2,8 @@
 // The src end is the manager with its decoder and response mux, so it drives hsel
 // and the subordinate's hready input. With one subordinate on the link it drives
 // hready = hreadyout.
-interface a2c_ahb_if #(
+`include "a2c_if_names.svh"
+interface `A2C_IF(ahb) #(
         parameter type addr_t = logic [31:0],
         parameter type data_t = logic [31:0]
     );
@@ -36,4 +37,4 @@ interface a2c_ahb_if #(
         output hreadyout, hrdata, hresp
     );
 
-endinterface : a2c_ahb_if
+endinterface : `A2C_IF(ahb)

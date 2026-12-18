@@ -9,10 +9,10 @@ import bfmBenchTypes_package::*;
 // User supplied Import package statement(s)
 import raw_package::*;
 (
-    a2c_raw_if.dst inA,
-    a2c_raw_if.dst inB,
-    a2c_raw_if.dst inC,
-    a2c_push_ack_if.src done,
+    raw_if.dst inA,
+    raw_if.dst inB,
+    raw_if.dst inC,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

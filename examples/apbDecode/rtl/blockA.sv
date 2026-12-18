@@ -5,25 +5,25 @@ module blockA
 // Generated Import package statement(s)
 import apbDecode_package::*;
 (
-    a2c_apb_if.dst apbReg,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_status_if #(.data_t(aRegSt)) roA();
-    a2c_status_if #(.data_t(un0ARegSt)) rwUn0A();
-    a2c_status_if #(.data_t(un0ARegSt)) roUn0A();
-    a2c_external_reg_if #(.data_t(un0ExtRegSt)) extA();
-    a2c_status_if #(.data_t(arrRegSt)) rwArr [REGARR_N]();
-    a2c_status_if #(.data_t(arrRegSt)) roArr [REGARR_N]();
+    status_if #(.data_t(aRegSt)) roA();
+    status_if #(.data_t(un0ARegSt)) rwUn0A();
+    status_if #(.data_t(un0ARegSt)) roUn0A();
+    external_reg_if #(.data_t(un0ExtRegSt)) extA();
+    status_if #(.data_t(arrRegSt)) rwArr [REGARR_N]();
+    status_if #(.data_t(arrRegSt)) roArr [REGARR_N]();
 
     // Memory Interfaces
-    a2c_memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable0();
-    a2c_memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable0_reg();
-    a2c_memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATableX();
-    a2c_memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATableX_unused();
-    a2c_memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable1();
-    a2c_memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable1_reg();
+    memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable0();
+    memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable0_reg();
+    memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATableX();
+    memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATableX_unused();
+    memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable1();
+    memory_if #(.data_t(aMemSt), .addr_t(aMemAddrSt)) blockATable1_reg();
 
 // Instances
 blockARegs ublockARegs (

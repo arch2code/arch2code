@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 /*
  * Notify-Ack Interface (Blocking)
  *                   ______________________
@@ -7,7 +8,7 @@
  *
  */
 
-interface a2c_notify_ack_if #();
+interface `A2C_IF(notify_ack) #();
 
     logic notify;
     logic ack;
@@ -18,4 +19,4 @@ interface a2c_notify_ack_if #();
     // Destination
     modport dst (input notify, output ack);
 
-endinterface : a2c_notify_ack_if
+endinterface : `A2C_IF(notify_ack)

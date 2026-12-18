@@ -29,6 +29,8 @@ def run_tb():
         obj_dir = os.path.join(tmp, 'obj')
         cmd = ['verilator', '--binary', '--timing', '-j', '4', '--top-module',
                'axi4_stream_if_width_tb', '-Mdir', obj_dir,
+               # a2c_if_names.svh, which names the interface (`A2C_IF)
+               f"+incdir+{os.path.join(base_dir, 'common', 'systemVerilog')}",
                AXI4_STREAM_IF_SV, TB_SV]
         # Timed binaries built through Verilator's ccache wrapper in a fresh
         # temporary directory abort at startup; build without the cache.
@@ -56,16 +58,16 @@ def run_tb():
 
 def main():
     print("=" * 72)
-    print("a2c_axi4_stream_if tkeep/tstrb width simulation")
+    print("axi4_stream_if tkeep/tstrb width simulation")
     print("=" * 72)
     try:
         run_tb()
     except Exception as exc:
-        print(f"FAIL: a2c_axi4_stream_if sideband widths: {exc}")
-        print("RESULT: a2c_axi4_stream_if width simulation check failed")
+        print(f"FAIL: axi4_stream_if sideband widths: {exc}")
+        print("RESULT: axi4_stream_if width simulation check failed")
         return 1
-    print("PASS: a2c_axi4_stream_if sideband widths")
-    print("RESULT: a2c_axi4_stream_if width simulation check passed")
+    print("PASS: axi4_stream_if sideband widths")
+    print("RESULT: axi4_stream_if width simulation check passed")
     return 0
 
 

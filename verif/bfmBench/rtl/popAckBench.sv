@@ -7,26 +7,26 @@ module popAckBench
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
-    a2c_push_ack_if.src endsSndDone,
-    a2c_push_ack_if.src endsRcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
+    push_ack_if.src endsSndDone,
+    push_ack_if.src endsRcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_pop_ack_if #(.rdata_t(pay1St)) sndRelayA();
-    a2c_pop_ack_if #(.rdata_t(pay37St)) sndRelayB();
-    a2c_pop_ack_if #(.rdata_t(pay130St)) sndRelayC();
-    a2c_pop_ack_if #(.rdata_t(pay1St)) relayRcvA();
-    a2c_pop_ack_if #(.rdata_t(pay37St)) relayRcvB();
-    a2c_pop_ack_if #(.rdata_t(pay130St)) relayRcvC();
-    a2c_pop_ack_if #(.rdata_t(pay1St)) endsRelayA();
-    a2c_pop_ack_if #(.rdata_t(pay37St)) endsRelayB();
-    a2c_pop_ack_if #(.rdata_t(pay130St)) endsRelayC();
-    a2c_pop_ack_if #(.rdata_t(pay1St)) relayEndsA();
-    a2c_pop_ack_if #(.rdata_t(pay37St)) relayEndsB();
-    a2c_pop_ack_if #(.rdata_t(pay130St)) relayEndsC();
+    pop_ack_if #(.rdata_t(pay1St)) sndRelayA();
+    pop_ack_if #(.rdata_t(pay37St)) sndRelayB();
+    pop_ack_if #(.rdata_t(pay130St)) sndRelayC();
+    pop_ack_if #(.rdata_t(pay1St)) relayRcvA();
+    pop_ack_if #(.rdata_t(pay37St)) relayRcvB();
+    pop_ack_if #(.rdata_t(pay130St)) relayRcvC();
+    pop_ack_if #(.rdata_t(pay1St)) endsRelayA();
+    pop_ack_if #(.rdata_t(pay37St)) endsRelayB();
+    pop_ack_if #(.rdata_t(pay130St)) endsRelayC();
+    pop_ack_if #(.rdata_t(pay1St)) relayEndsA();
+    pop_ack_if #(.rdata_t(pay37St)) relayEndsB();
+    pop_ack_if #(.rdata_t(pay130St)) relayEndsC();
 
 // Instances
 popAckSnd uSnd (

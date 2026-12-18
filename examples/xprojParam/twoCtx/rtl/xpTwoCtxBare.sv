@@ -12,7 +12,7 @@ import xpTwoCtx_package::*;
     parameter int unsigned DP_WIDTH = 32'h0000_0008
 )
 (
-    a2c_push_ack_if.dst litIn,
+    push_ack_if.dst litIn,
     input clk, rst_n
 );
 

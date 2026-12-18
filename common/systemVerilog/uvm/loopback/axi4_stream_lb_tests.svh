@@ -2,6 +2,7 @@
 // scoreboard and the base test.
 
     // Four bytes, so tstrb and tkeep are four bits wide.
+`include "a2c_if_names.svh"
     typedef struct packed {
         logic [7:0] b3;
         logic [7:0] b2;
@@ -15,7 +16,7 @@
     typedef axi4_stream_agent #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_agent_t;
     typedef axis_agent_t::item_t axis_item_t;
     typedef axis_agent_t::config_t axis_config_t;
-    typedef virtual a2c_axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_vif_t;
+    typedef virtual `A2C_IF(axi4_stream) #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_vif_t;
 
     class axis_seq extends uvm_sequence #(axis_item_t);
         int unsigned                n;

@@ -24,7 +24,7 @@
 
 `axi_types.yaml` in this folder declares the `_axi*` types. `axi_write` uses the same file.
 
-`a2c_axi_read_if.sv` declares two modports:
+`axi_read_if.sv` declares two modports:
 
 - `src`: outputs `arid`, `araddr`, `arlen`, `arsize`, `arburst`, `aruser`, `arvalid`, `rready`; inputs `arready`, `rid`, `rdata`, `rresp`, `rlast`, `ruser`, `rvalid`.
 - `dst`: the same signals with the directions reversed.
@@ -265,15 +265,15 @@ The BFMs time each beat as the `rdy_vld` BFMs do ([SIMULATOR_INTEGRATION section
 
 ## RTL usage
 
-Modports: `a2c_axi_read_if.src` on the manager, `a2c_axi_read_if.dst` on the subordinate. The relay `axiReadRelay` in `verif/bfmBench/rtl/axiReadRelay.sv` takes two lanes in and passes them out:
+Modports: `axi_read_if.src` on the manager, `axi_read_if.dst` on the subordinate. The relay `axiReadRelay` in `verif/bfmBench/rtl/axiReadRelay.sv` takes two lanes in and passes them out:
 
 ```systemverilog
 module axiReadRelay
     ...
-    a2c_axi_read_if.dst inA,
-    a2c_axi_read_if.dst inB,
-    a2c_axi_read_if.src outA,
-    a2c_axi_read_if.src outB,
+    axi_read_if.dst inA,
+    axi_read_if.dst inB,
+    axi_read_if.src outA,
+    axi_read_if.src outB,
 ```
 
 Each channel of each lane goes through `axiStage` in `verif/bfmBench/rtl/axiLanes.sv`, a two-entry register slice. Its `inReady` and `outValid` come from flops, so no ready depends on another port:

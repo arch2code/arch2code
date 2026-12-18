@@ -7,9 +7,9 @@ module uvmReuseRouter
 // Generated Import package statement(s)
 import uvmReuseLeaf_package::*;
 (
-    a2c_apb_if.src apbReg_uLeafA,
-    a2c_apb_if.src apbReg_uLeafB,
-    a2c_apb_if.dst apbReg,
+    apb_if.src apbReg_uLeafA,
+    apb_if.src apbReg_uLeafB,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 

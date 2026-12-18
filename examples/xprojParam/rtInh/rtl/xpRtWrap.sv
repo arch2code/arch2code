@@ -11,7 +11,7 @@ import shared_types_package::*;
     parameter int unsigned RT_WIDTH = 32'h0000_0008
 )
 (
-    a2c_apb_if.dst apbReg,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
@@ -22,7 +22,7 @@ import shared_types_package::*;
     } cfgSt;
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uLeaf();
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uLeaf();
 
 // Instances
 xpRtNestDecode #(.RT_WIDTH(RT_WIDTH)) uNestDecode (

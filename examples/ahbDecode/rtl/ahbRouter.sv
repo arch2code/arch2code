@@ -7,10 +7,10 @@ module ahbRouter
 // Generated Import package statement(s)
 import ahbDecode_package::*;
 (
-    a2c_ahb_if.src ahbReg_uLeafA,
-    a2c_ahb_if.src ahbReg_uLeafB,
-    a2c_ahb_if.src ahbReg_uSubSys,
-    a2c_ahb_if.dst ahbReg,
+    ahb_if.src ahbReg_uLeafA,
+    ahb_if.src ahbReg_uLeafB,
+    ahb_if.src ahbReg_uSubSys,
+    ahb_if.dst ahbReg,
     input clk, rst_n
 );
 

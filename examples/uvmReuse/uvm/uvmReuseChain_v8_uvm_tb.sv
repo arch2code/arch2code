@@ -16,17 +16,17 @@ module uvmReuseChain_v8_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit in_vld,
     output bit [$bits(uvmReuseLeaf_package::uvmReuseBeatSt)-1:0] in_data,
     input  bit in_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit out_vld,
     input  bit [$bits(uvmReuseLeaf_package::uvmReuseBeatSt)-1:0] out_data,
     output bit out_rdy,
 
-    // a2c_apb_if.dst on the DUT
+    // apb_if.dst on the DUT
     output bit [$bits(uvmReuseLeaf_package::uvmReuseAddrSt)-1:0] apbReg_paddr,
     output bit apbReg_psel,
     output bit apbReg_penable,
@@ -49,16 +49,16 @@ module uvmReuseChain_v8_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) in();
-    a2c_rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) out();
-    a2c_apb_if #(.addr_t(uvmReuseLeaf_package::uvmReuseAddrSt), .data_t(uvmReuseLeaf_package::uvmReuseDataSt)) apbReg();
+    rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) in();
+    rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) out();
+    apb_if #(.addr_t(uvmReuseLeaf_package::uvmReuseAddrSt), .data_t(uvmReuseLeaf_package::uvmReuseDataSt)) apbReg();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
     a2c_clk_if clkAux_if(.clk(clkAux), .rst_n(rstAux_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) in_model();
-    a2c_rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) out_model();
-    a2c_apb_if #(.addr_t(uvmReuseLeaf_package::uvmReuseAddrSt), .data_t(uvmReuseLeaf_package::uvmReuseDataSt)) apbReg_model();
+    rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) in_model();
+    rdy_vld_if #(.data_t(uvmReuseLeaf_package::uvmReuseBeatSt)) out_model();
+    apb_if #(.addr_t(uvmReuseLeaf_package::uvmReuseAddrSt), .data_t(uvmReuseLeaf_package::uvmReuseDataSt)) apbReg_model();
 
     uvmReuseChain_v8_hdl_sv_wrapper dut (
         .in_vld(in.vld),

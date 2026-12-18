@@ -10,16 +10,16 @@ module statusSnd_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_status_if.src
+    // status_if.src
     output bit [36:0] outA_data,
 
-    // a2c_status_if.src
+    // status_if.src
     output bit outB_data,
 
-    // a2c_status_if.src
+    // status_if.src
     output bit [129:0] outC_data,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -27,33 +27,33 @@ module statusSnd_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_status_if.src
-    a2c_status_if #(.data_t(pay37St)) outA();
+    // status_if.src
+    status_if #(.data_t(pay37St)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_data = outA.data;
 
-    // a2c_status_if.src
-    a2c_status_if #(.data_t(pay1St)) outB();
+    // status_if.src
+    status_if #(.data_t(pay1St)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_data = outB.data;
 
-    // a2c_status_if.src
-    a2c_status_if #(.data_t(pay130St)) outC();
+    // status_if.src
+    status_if #(.data_t(pay130St)) outC();
 
     assign `A2C_HDL_BOUNDARY_DLY outC_data = outC.data;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     statusSnd dut (
-        .outA(outA), // a2c_status_if.src
-        .outB(outB), // a2c_status_if.src
-        .outC(outC), // a2c_status_if.src
-        .done(done), // a2c_push_ack_if.src
+        .outA(outA), // status_if.src
+        .outB(outB), // status_if.src
+        .outC(outC), // status_if.src
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

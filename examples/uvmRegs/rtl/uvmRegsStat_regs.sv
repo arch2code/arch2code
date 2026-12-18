@@ -10,12 +10,12 @@ module uvmRegsStat_regs
         parameter bit APB_READY_1WS = 0
     )
     (
-        a2c_apb_if.dst apbReg,
-        a2c_status_if.src mode,
-        a2c_status_if.dst count,
-        a2c_external_reg_if.src scratch,
-        a2c_memory_if.src tab,
-        a2c_memory_if.src hist,
+        apb_if.dst apbReg,
+        status_if.src mode,
+        status_if.dst count,
+        external_reg_if.src scratch,
+        memory_if.src tab,
+        memory_if.src hist,
         input clk,
         input rst_n
     );

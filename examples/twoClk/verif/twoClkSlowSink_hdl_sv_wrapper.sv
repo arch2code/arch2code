@@ -10,7 +10,7 @@ module twoClkSlowSink_hdl_sv_wrapper
     // Generated Import package statement(s)
     import twoClkIp_package::*;
 (
-    // a2c_rdy_vld_if.dst
+    // rdy_vld_if.dst
     input bit in_vld,
     input bit [7:0] in_data,
     output bit in_rdy,
@@ -18,15 +18,15 @@ module twoClkSlowSink_hdl_sv_wrapper
     input clkSlow,
     input rstSlow_n
 );
-    // a2c_rdy_vld_if.dst
-    a2c_rdy_vld_if #(.data_t(twoClkDataSt)) in();
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(twoClkDataSt)) in();
 
     assign `A2C_HDL_BOUNDARY_DLY in.vld = in_vld;
     assign `A2C_HDL_BOUNDARY_DLY in.data = in_data;
     assign `A2C_HDL_BOUNDARY_DLY in_rdy = in.rdy;
 
     twoClkSlowSink dut (
-        .in(in), // a2c_rdy_vld_if.dst
+        .in(in), // rdy_vld_if.dst
         .clkSlow(clkSlow),
         .rstSlow_n(rstSlow_n)
     );

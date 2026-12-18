@@ -11,8 +11,8 @@ import xpDpLeaf_package::*;
     parameter int unsigned DP_WIDTH = 32'h0000_0008
 )
 (
-    a2c_push_ack_if.dst in,
-    a2c_push_ack_if.src out,
+    push_ack_if.dst in,
+    push_ack_if.src out,
     input clk, rst_n
 );
 

@@ -8,12 +8,12 @@ module ahbEnds
 import bfmBenchTypes_package::*;
 import ahb_package::*;
 (
-    a2c_ahb_if.src outA,
-    a2c_ahb_if.src outB,
-    a2c_ahb_if.dst inA,
-    a2c_ahb_if.dst inB,
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    ahb_if.src outA,
+    ahb_if.src outB,
+    ahb_if.dst inA,
+    ahb_if.dst inB,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk, rst_n
 );
 

@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 /*
  * Ready-Valid Interface (Non blocking)
  *                  _____________________
@@ -11,7 +12,7 @@
  * it holds vld and data until the transfer completes. rdy may wait for vld.
  */
 
-interface a2c_rdy_vld_if #(
+interface `A2C_IF(rdy_vld) #(
         parameter type data_t = logic
     );
     logic  vld;
@@ -24,4 +25,4 @@ interface a2c_rdy_vld_if #(
     // Destination
     modport dst  (input vld, data, output rdy);
 
-endinterface : a2c_rdy_vld_if
+endinterface : `A2C_IF(rdy_vld)

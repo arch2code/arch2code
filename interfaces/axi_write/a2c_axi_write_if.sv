@@ -3,7 +3,8 @@
 // `logic` placeholder, so an interface that binds no USER type carries a single
 // undriven bit per channel that nothing in the design ever references. id_t is
 // optional too, defaulting to the plain 4-bit AXI4 transaction id.
-interface a2c_axi_write_if #(
+`include "a2c_if_names.svh"
+interface `A2C_IF(axi_write) #(
         parameter type addr_t = logic[1:0],
         parameter type data_t = logic[1:0],
         parameter type strb_t = logic[1:0],
@@ -59,4 +60,4 @@ interface a2c_axi_write_if #(
         output  bid, bresp, buser, bvalid, input bready
     );
 
-endinterface : a2c_axi_write_if
+endinterface : `A2C_IF(axi_write)

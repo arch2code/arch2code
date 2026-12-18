@@ -7,15 +7,15 @@ module rawBench
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_raw_if #(.data_t(pay37St)) sndRcvA();
-    a2c_raw_if #(.data_t(pay1St)) sndRcvB();
-    a2c_raw_if #(.data_t(pay130St)) sndRcvC();
+    raw_if #(.data_t(pay37St)) sndRcvA();
+    raw_if #(.data_t(pay1St)) sndRcvB();
+    raw_if #(.data_t(pay130St)) sndRcvC();
 
 // Instances
 rawSnd uSnd (

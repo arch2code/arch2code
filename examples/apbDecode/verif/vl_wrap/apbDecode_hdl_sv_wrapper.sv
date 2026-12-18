@@ -10,7 +10,7 @@ module apbDecode_hdl_sv_wrapper
     // Generated Import package statement(s)
     import apbDecode_package::*;
 (
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [31:0] apbReg_uBlockA_paddr,
     output bit apbReg_uBlockA_psel,
     output bit apbReg_uBlockA_penable,
@@ -20,7 +20,7 @@ module apbDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uBlockA_prdata,
     input bit apbReg_uBlockA_pslverr,
 
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [31:0] apbReg_uBlockB_paddr,
     output bit apbReg_uBlockB_psel,
     output bit apbReg_uBlockB_penable,
@@ -30,7 +30,7 @@ module apbDecode_hdl_sv_wrapper
     input bit [31:0] apbReg_uBlockB_prdata,
     input bit apbReg_uBlockB_pslverr,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -43,8 +43,8 @@ module apbDecode_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_apb_if.src
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBlockA();
+    // apb_if.src
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBlockA();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockA_paddr = apbReg_uBlockA.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockA_psel = apbReg_uBlockA.psel;
@@ -55,8 +55,8 @@ module apbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockA.prdata = apbReg_uBlockA_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockA.pslverr = apbReg_uBlockA_pslverr;
 
-    // a2c_apb_if.src
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBlockB();
+    // apb_if.src
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBlockB();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockB_paddr = apbReg_uBlockB.paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockB_psel = apbReg_uBlockB.psel;
@@ -67,8 +67,8 @@ module apbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockB.prdata = apbReg_uBlockB_prdata;
     assign `A2C_HDL_BOUNDARY_DLY apbReg_uBlockB.pslverr = apbReg_uBlockB_pslverr;
 
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    // apb_if.dst
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -80,9 +80,9 @@ module apbDecode_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     apbDecode dut (
-        .apbReg_uBlockA(apbReg_uBlockA), // a2c_apb_if.src
-        .apbReg_uBlockB(apbReg_uBlockB), // a2c_apb_if.src
-        .apbReg(apbReg), // a2c_apb_if.dst
+        .apbReg_uBlockA(apbReg_uBlockA), // apb_if.src
+        .apbReg_uBlockB(apbReg_uBlockB), // apb_if.src
+        .apbReg(apbReg), // apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

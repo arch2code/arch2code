@@ -8,12 +8,12 @@ module notifyAckRelay
 import notifyAck_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_notify_ack_if.dst inA,
-    a2c_notify_ack_if.dst inB,
-    a2c_notify_ack_if.dst inC,
-    a2c_notify_ack_if.src outA,
-    a2c_notify_ack_if.src outB,
-    a2c_notify_ack_if.src outC,
+    notify_ack_if.dst inA,
+    notify_ack_if.dst inB,
+    notify_ack_if.dst inC,
+    notify_ack_if.src outA,
+    notify_ack_if.src outB,
+    notify_ack_if.src outC,
     input clk, rst_n
 );
 

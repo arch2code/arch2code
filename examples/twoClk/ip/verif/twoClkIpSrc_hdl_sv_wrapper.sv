@@ -10,7 +10,7 @@ module twoClkIpSrc_hdl_sv_wrapper
     // Generated Import package statement(s)
     import twoClkIp_package::*;
 (
-    // a2c_rdy_vld_if.src
+    // rdy_vld_if.src
     output bit out_vld,
     output bit [7:0] out_data,
     input bit out_rdy,
@@ -18,15 +18,15 @@ module twoClkIpSrc_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_rdy_vld_if.src
-    a2c_rdy_vld_if #(.data_t(twoClkDataSt)) out();
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(twoClkDataSt)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_vld = out.vld;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.rdy = out_rdy;
 
     twoClkIpSrc dut (
-        .out(out), // a2c_rdy_vld_if.src
+        .out(out), // rdy_vld_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

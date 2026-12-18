@@ -11,17 +11,17 @@ import uvmReuseLeaf_package::*;
     parameter int unsigned UVM_REUSE_B_W = 32'h0000_0008
 )
 (
-    a2c_rdy_vld_if.dst in,
-    a2c_rdy_vld_if.src out,
-    a2c_apb_if.dst apbReg,
+    rdy_vld_if.dst in,
+    rdy_vld_if.src out,
+    apb_if.dst apbReg,
     input clk, clkAux, rst_n, rstAux_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_rdy_vld_if #(.data_t(uvmReuseBeatSt)) mid();
-    a2c_push_ack_if #(.data_t(uvmReuseCountSt)) ticks();
-    a2c_apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg_uLeafA();
-    a2c_apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg_uLeafB();
+    rdy_vld_if #(.data_t(uvmReuseBeatSt)) mid();
+    push_ack_if #(.data_t(uvmReuseCountSt)) ticks();
+    apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg_uLeafA();
+    apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg_uLeafB();
 
 // Instances
 uvmReuseRouter uRouter (

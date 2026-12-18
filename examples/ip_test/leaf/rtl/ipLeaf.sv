@@ -27,8 +27,8 @@ import ipLeaf_package::*;
     // Interface Instances, needed for between instanced modules inside this module
 
     // Memory Interfaces
-    a2c_memory_if #(.data_t(ipLeafMemSt), .addr_t(ipLeafMemAddrSt)) ipLeafMem();
-    a2c_memory_if #(.data_t(ipLeafMemSt), .addr_t(ipLeafMemAddrSt)) ipLeafMem_unused();
+    memory_if #(.data_t(ipLeafMemSt), .addr_t(ipLeafMemAddrSt)) ipLeafMem();
+    memory_if #(.data_t(ipLeafMemSt), .addr_t(ipLeafMemAddrSt)) ipLeafMem_unused();
 
 // Instances
 // Memory Instances

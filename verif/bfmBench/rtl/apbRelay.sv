@@ -8,10 +8,10 @@ module apbRelay
 import bfmBenchTypes_package::*;
 import apb_package::*;
 (
-    a2c_apb_if.dst inA,
-    a2c_apb_if.dst inB,
-    a2c_apb_if.src outA,
-    a2c_apb_if.src outB,
+    apb_if.dst inA,
+    apb_if.dst inB,
+    apb_if.src outA,
+    apb_if.src outB,
     input clk, rst_n
 );
 

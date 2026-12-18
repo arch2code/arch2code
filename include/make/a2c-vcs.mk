@@ -52,7 +52,7 @@ endif
 # Design units a2c.f offers through -y search dirs. vcs does not consult those
 # at elaboration in the vlogan flow, so they are analyzed explicitly with the
 # design. a2c.f already names flops.sv and asserts.svh.
-VCS_LIB_SV_FILES ?= $(wildcard $(A2C_ROOT)/interfaces/*/*_if.sv) \
+VCS_LIB_SV_FILES ?= $(wildcard $(A2C_ROOT)/interfaces/*/a2c_*_if.sv) \
 	$(wildcard $(A2C_ROOT)/interfaces/*/*_xcheck.sv) \
 	$(filter-out %/flops.sv,$(wildcard $(A2C_ROOT)/common/systemVerilog/*.sv))
 VCS_LIB_SV_FILES += $(A2C_LAYER_VCS_LIB_SV_FILES) $(EXTRA_VCS_LIB_SV_FILES)

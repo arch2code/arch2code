@@ -203,7 +203,7 @@ package popAckRelay_uvm_test_pkg;
     class popAckRelay_lane #(type R = logic) extends uvm_component;
         typedef pop_ack_item#(R)                  item_t;
         typedef pop_ack_agent#(R)                 agent_t;
-        typedef virtual a2c_pop_ack_if#(.rdata_t(R))  vif_t;
+        typedef virtual pop_ack_if#(.rdata_t(R))  vif_t;
 
         string                    lane_name;
         int unsigned              stream;

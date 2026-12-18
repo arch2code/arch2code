@@ -10,7 +10,7 @@
 | `data` | src | `data_t`, the width of the bound structure | The payload. It is defined only while `push` is high. |
 | `ack` | dst | 1 bit | The destination takes the request at the next rising edge. |
 
-The modports, from [a2c_push_ack_if.sv](a2c_push_ack_if.sv). [push_ack_if.yaml](push_ack_if.yaml) lists the same directions under `modports:`.
+The modports, from [push_ack_if.sv](push_ack_if.sv). [push_ack_if.yaml](push_ack_if.yaml) lists the same directions under `modports:`.
 
 ```systemverilog
 modport src (output push, data, input ack);
@@ -189,7 +189,7 @@ One thread pushes at a time. A second concurrent `push()` fails `multiple thread
 
 ## RTL usage
 
-A source port is `a2c_push_ack_if.src` and a destination port is `a2c_push_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
+A source port is `push_ack_if.src` and a destination port is `push_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
 
 A source, from `examples/simple/rtl/producer.sv`. `push` comes from state and reset only, and the source advances on a transfer:
 

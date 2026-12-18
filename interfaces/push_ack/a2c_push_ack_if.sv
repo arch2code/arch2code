@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 /*
  * Push-Ack Interface (Blocking)
  *                  ______________________
@@ -12,7 +13,7 @@
  * for push.
  */
 
-interface a2c_push_ack_if #(
+interface `A2C_IF(push_ack) #(
         parameter type data_t = logic
     );
 
@@ -26,4 +27,4 @@ interface a2c_push_ack_if #(
     // Destination
     modport dst (input push, data, output ack);
 
-endinterface : a2c_push_ack_if
+endinterface : `A2C_IF(push_ack)

@@ -10,10 +10,10 @@ import bfmBenchTypes_package::*;
 import notifyAck_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_notify_ack_if.src outA,
-    a2c_notify_ack_if.src outB,
-    a2c_notify_ack_if.src outC,
-    a2c_push_ack_if.src done,
+    notify_ack_if.src outA,
+    notify_ack_if.src outB,
+    notify_ack_if.src outC,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

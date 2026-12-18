@@ -17,19 +17,19 @@ package uvmMem_uvm_pkg;
     typedef rdy_vld_agent #(.data_t(uvmMemCmdSt)) cmd_agent_t;
     typedef cmd_agent_t::item_t cmd_item_t;
     typedef cmd_agent_t::config_t cmd_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmMemCmdSt)) cmd_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmMemCmdSt)) cmd_vif_t;
     typedef rdy_vld_agent #(.data_t(uvmMemWordSt)) out_agent_t;
     typedef out_agent_t::item_t out_item_t;
     typedef out_agent_t::config_t out_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmMemWordSt)) out_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmMemWordSt)) out_vif_t;
     typedef memory_agent #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) wr_agent_t;
     typedef wr_agent_t::item_t wr_item_t;
     typedef wr_agent_t::config_t wr_config_t;
-    typedef virtual a2c_memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) wr_vif_t;
+    typedef virtual memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) wr_vif_t;
     typedef memory_agent #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) rd_agent_t;
     typedef rd_agent_t::item_t rd_item_t;
     typedef rd_agent_t::config_t rd_config_t;
-    typedef virtual a2c_memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) rd_vif_t;
+    typedef virtual memory_if #(.addr_t(uvmMemAddrSt), .data_t(uvmMemWordSt)) rd_vif_t;
 
     class uvmMem_env extends uvm_env;
         cmd_agent_t cmd_agent;
@@ -70,11 +70,11 @@ package uvmMem_uvm_pkg;
             cmd_cfg = cmd_config_t::type_id::create("cmd_cfg");
             if (!cmd_cfg.randomize()) `uvm_fatal("A2C_RAND", "cmd_cfg: randomize() failed")
             if (!uvm_config_db#(cmd_vif_t)::get(this, "", "cmd", cmd_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'cmd'")
+                `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'cmd'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(cmd_vif_t)::get(this, "", "cmd_model", cmd_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'cmd_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'cmd_model'")
                 end
             end
             cmd_cfg.clk_vif = clk_vif;
@@ -90,11 +90,11 @@ package uvmMem_uvm_pkg;
             out_cfg = out_config_t::type_id::create("out_cfg");
             if (!out_cfg.randomize()) `uvm_fatal("A2C_RAND", "out_cfg: randomize() failed")
             if (!uvm_config_db#(out_vif_t)::get(this, "", "out", out_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'out'")
+                `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'out'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(out_vif_t)::get(this, "", "out_model", out_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'out_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'out_model'")
                 end
             end
             out_cfg.clk_vif = clk_vif;
@@ -114,11 +114,11 @@ package uvmMem_uvm_pkg;
             wr_cfg = wr_config_t::type_id::create("wr_cfg");
             if (!wr_cfg.randomize()) `uvm_fatal("A2C_RAND", "wr_cfg: randomize() failed")
             if (!uvm_config_db#(wr_vif_t)::get(this, "", "wr", wr_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_memory_if 'wr'")
+                `uvm_fatal("A2C_CFG", "no virtual memory_if 'wr'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(wr_vif_t)::get(this, "", "wr_model", wr_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_memory_if 'wr_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual memory_if 'wr_model'")
                 end
                 if (!uvm_config_db#(virtual a2c_credit_if)::get(this, "", "wr_credit", wr_cfg.credit_vif)) begin
                     `uvm_fatal("A2C_CFG", "no virtual a2c_credit_if 'wr_credit'")
@@ -136,11 +136,11 @@ package uvmMem_uvm_pkg;
             rd_cfg = rd_config_t::type_id::create("rd_cfg");
             if (!rd_cfg.randomize()) `uvm_fatal("A2C_RAND", "rd_cfg: randomize() failed")
             if (!uvm_config_db#(rd_vif_t)::get(this, "", "rd", rd_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_memory_if 'rd'")
+                `uvm_fatal("A2C_CFG", "no virtual memory_if 'rd'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(rd_vif_t)::get(this, "", "rd_model", rd_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_memory_if 'rd_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual memory_if 'rd_model'")
                 end
                 if (!uvm_config_db#(virtual a2c_credit_if)::get(this, "", "rd_credit", rd_cfg.credit_vif)) begin
                     `uvm_fatal("A2C_CFG", "no virtual a2c_credit_if 'rd_credit'")

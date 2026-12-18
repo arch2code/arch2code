@@ -16,7 +16,7 @@ module axiWriteRelay_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_axi_write_if.dst on the DUT
+    // axi_write_if.dst on the DUT
     output bit [$bits(axiTypes_package::axiAddrASt)-1:0] inA_awaddr,
     output bit [3:0] inA_awid,
     output bit [7:0] inA_awlen,
@@ -38,7 +38,7 @@ module axiWriteRelay_uvm_tb
     input  bit inA_bvalid,
     output bit inA_bready,
 
-    // a2c_axi_write_if.dst on the DUT
+    // axi_write_if.dst on the DUT
     output bit [$bits(axiTypes_package::axiAddrBSt)-1:0] inB_awaddr,
     output bit [$bits(axiTypes_package::axiIdB2T)-1:0] inB_awid,
     output bit [7:0] inB_awlen,
@@ -60,7 +60,7 @@ module axiWriteRelay_uvm_tb
     input  bit inB_bvalid,
     output bit inB_bready,
 
-    // a2c_axi_write_if.src on the DUT
+    // axi_write_if.src on the DUT
     input  bit [$bits(axiTypes_package::axiAddrASt)-1:0] outA_awaddr,
     input  bit [3:0] outA_awid,
     input  bit [7:0] outA_awlen,
@@ -82,7 +82,7 @@ module axiWriteRelay_uvm_tb
     output bit outA_bvalid,
     input  bit outA_bready,
 
-    // a2c_axi_write_if.src on the DUT
+    // axi_write_if.src on the DUT
     input  bit [$bits(axiTypes_package::axiAddrBSt)-1:0] outB_awaddr,
     input  bit [$bits(axiTypes_package::axiIdB2T)-1:0] outB_awid,
     input  bit [7:0] outB_awlen,
@@ -115,17 +115,17 @@ module axiWriteRelay_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) inA();
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB();
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) outA();
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) inA();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) outA();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) inA_model();
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB_model();
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) outA_model();
-    a2c_axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB_model();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) inA_model();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB_model();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt), .strb_t(axiTypes_package::axiStrbASt)) outA_model();
+    axi_write_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .strb_t(axiTypes_package::axiStrbBSt), .awuser_t(axiTypes_package::axiUser5St), .wuser_t(axiTypes_package::axiUser3St), .buser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB_model();
 
     axiWriteRelay_hdl_sv_wrapper dut (
         .inA_awaddr(inA.awaddr),

@@ -16,7 +16,7 @@ module axi4_stream_if_width_rgb #(parameter int BPP = 8, parameter int PPC = 4) 
     typedef struct packed { pixel_t b; pixel_t g; pixel_t r; } rgb_pixel_t;
     typedef struct packed { rgb_pixel_t [PPC-1:0] pixels; } rgb_pixels_per_clock_t;
 
-    a2c_axi4_stream_if #(.tdata_t(rgb_pixels_per_clock_t)) s();
+    axi4_stream_if #(.tdata_t(rgb_pixels_per_clock_t)) s();
 
     assign tdata_bits = $bits(rgb_pixels_per_clock_t);
     assign tkeep_bits = $bits(s.tkeep);
@@ -26,7 +26,7 @@ endmodule: axi4_stream_if_width_rgb
 module axi4_stream_if_width_tb;
 
 typedef logic [3:0][7:0] bytes_t;
-a2c_axi4_stream_if #(.tdata_t(bytes_t)) s_bytes();
+axi4_stream_if #(.tdata_t(bytes_t)) s_bytes();
 
 int rgb_tdata_bits, rgb_tkeep_bits, rgb_tstrb_bits;
 axi4_stream_if_width_rgb #(.BPP(8), .PPC(4)) u_rgb (

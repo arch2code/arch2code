@@ -16,72 +16,72 @@ module rdyVldRelay_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit inA_vld,
     output bit inA_data,
     input  bit inA_rdy,
 
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit inB_vld,
     output bit [$bits(bfmBenchTypes_package::pay37St)-1:0] inB_data,
     input  bit inB_rdy,
 
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit inC_vld,
     output bit [$bits(bfmBenchTypes_package::pay130St)-1:0] inC_data,
     input  bit inC_rdy,
 
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit inN_vld,
     output bit [$bits(bfmBenchTypes_package::pay37St)-1:0] inN_data,
     input  bit inN_rdy,
 
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit inM1_vld,
     output bit [$bits(bfmBenchTypes_package::pay64St)-1:0] inM1_data,
     input  bit inM1_rdy,
 
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit inM2_vld,
     output bit [$bits(bfmBenchTypes_package::pay64St)-1:0] inM2_data,
     input  bit inM2_rdy,
 
-    // a2c_rdy_vld_if.dst on the DUT
+    // rdy_vld_if.dst on the DUT
     output bit inM4_vld,
     output bit [$bits(bfmBenchTypes_package::pay64St)-1:0] inM4_data,
     input  bit inM4_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit outA_vld,
     input  bit outA_data,
     output bit outA_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit outB_vld,
     input  bit [$bits(bfmBenchTypes_package::pay37St)-1:0] outB_data,
     output bit outB_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit outC_vld,
     input  bit [$bits(bfmBenchTypes_package::pay130St)-1:0] outC_data,
     output bit outC_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit outN_vld,
     input  bit [$bits(bfmBenchTypes_package::pay37St)-1:0] outN_data,
     output bit outN_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit outM1_vld,
     input  bit [$bits(bfmBenchTypes_package::pay64St)-1:0] outM1_data,
     output bit outM1_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit outM2_vld,
     input  bit [$bits(bfmBenchTypes_package::pay64St)-1:0] outM2_data,
     output bit outM2_rdy,
 
-    // a2c_rdy_vld_if.src on the DUT
+    // rdy_vld_if.src on the DUT
     input  bit outM4_vld,
     input  bit [$bits(bfmBenchTypes_package::pay64St)-1:0] outM4_data,
     output bit outM4_rdy,
@@ -97,37 +97,37 @@ module rdyVldRelay_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) inA();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inB();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) inC();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inN();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM1();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM2();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM4();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) outA();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outB();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) outC();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outN();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM1();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM2();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM4();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) inA();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inB();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) inC();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inN();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM1();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM2();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM4();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) outA();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outB();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) outC();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outN();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM1();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM2();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM4();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) inA_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inB_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) inC_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inN_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM1_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM2_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM4_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) outA_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outB_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) outC_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outN_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM1_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM2_model();
-    a2c_rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM4_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) inA_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inB_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) inC_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) inN_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM1_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM2_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) inM4_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay1St)) outA_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outB_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay130St)) outC_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay37St)) outN_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM1_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM2_model();
+    rdy_vld_if #(.data_t(bfmBenchTypes_package::pay64St)) outM4_model();
 
     rdyVldRelay_hdl_sv_wrapper dut (
         .inA_vld(inA.vld),

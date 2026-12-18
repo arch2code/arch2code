@@ -12,12 +12,12 @@ module ipRegs
         parameter bit APB_READY_1WS = 0
     )
     (
-        a2c_apb_if.dst regs,
-        a2c_status_if.src ipCfg,
-        a2c_status_if.dst ipLastData,
-        a2c_memory_if.src ipMem,
-        a2c_memory_if.src ipFixedMem,
-        a2c_memory_if.src ipNonConstMem,
+        apb_if.dst regs,
+        status_if.src ipCfg,
+        status_if.dst ipLastData,
+        memory_if.src ipMem,
+        memory_if.src ipFixedMem,
+        memory_if.src ipNonConstMem,
         input clk,
         input rst_n
     );

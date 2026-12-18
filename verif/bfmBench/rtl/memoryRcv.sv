@@ -8,9 +8,9 @@ module memoryRcv
 import memory_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_memory_if.dst inA,
-    a2c_memory_if.dst inB,
-    a2c_push_ack_if.src done,
+    memory_if.dst inA,
+    memory_if.dst inB,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

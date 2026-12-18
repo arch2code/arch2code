@@ -11,8 +11,8 @@ import xpDpLeaf_package::*;
     parameter int unsigned MID_ALGO = 32'h0000_0002
 )
 (
-    a2c_push_ack_if.dst midIn,
-    a2c_push_ack_if.src midOut,
+    push_ack_if.dst midIn,
+    push_ack_if.src midOut,
     input clk, rst_n
 );
 
@@ -26,7 +26,7 @@ import xpDpLeaf_package::*;
     } dpSt;
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_push_ack_if #(.data_t(dpSt)) out();
+    push_ack_if #(.data_t(dpSt)) out();
 
 // Instances
 xpDpLeaf #(.DP_ALGO(MID_ALGO), .DP_WIDTH(DP_WIDTH)) uLeafA (

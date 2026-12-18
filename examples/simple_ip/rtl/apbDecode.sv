@@ -7,8 +7,8 @@ module apbDecode
 // Generated Import package statement(s)
 import shared_types_package::*;
 (
-    a2c_apb_if.src apbReg_uIp,
-    a2c_apb_if.dst cpu_main,
+    apb_if.src apbReg_uIp,
+    apb_if.dst cpu_main,
     input clk, rst_n
 );
 

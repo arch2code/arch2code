@@ -7,22 +7,22 @@ module rdyVldEnds
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_rdy_vld_if.src outA,
-    a2c_rdy_vld_if.src outB,
-    a2c_rdy_vld_if.src outC,
-    a2c_rdy_vld_if.src outN,
-    a2c_rdy_vld_if.src outM1,
-    a2c_rdy_vld_if.src outM2,
-    a2c_rdy_vld_if.src outM4,
-    a2c_rdy_vld_if.dst inA,
-    a2c_rdy_vld_if.dst inB,
-    a2c_rdy_vld_if.dst inC,
-    a2c_rdy_vld_if.dst inN,
-    a2c_rdy_vld_if.dst inM1,
-    a2c_rdy_vld_if.dst inM2,
-    a2c_rdy_vld_if.dst inM4,
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    rdy_vld_if.src outA,
+    rdy_vld_if.src outB,
+    rdy_vld_if.src outC,
+    rdy_vld_if.src outN,
+    rdy_vld_if.src outM1,
+    rdy_vld_if.src outM2,
+    rdy_vld_if.src outM4,
+    rdy_vld_if.dst inA,
+    rdy_vld_if.dst inB,
+    rdy_vld_if.dst inC,
+    rdy_vld_if.dst inN,
+    rdy_vld_if.dst inM1,
+    rdy_vld_if.dst inM2,
+    rdy_vld_if.dst inM4,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk, rst_n
 );
 

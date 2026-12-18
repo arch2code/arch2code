@@ -8,12 +8,12 @@ module axi4StreamRelay
 import bfmBenchTypes_package::*;
 import axi4Stream_package::*;
 (
-    a2c_axi4_stream_if.dst inA,
-    a2c_axi4_stream_if.dst inB,
-    a2c_axi4_stream_if.dst inN,
-    a2c_axi4_stream_if.src outA,
-    a2c_axi4_stream_if.src outB,
-    a2c_axi4_stream_if.src outN,
+    axi4_stream_if.dst inA,
+    axi4_stream_if.dst inB,
+    axi4_stream_if.dst inN,
+    axi4_stream_if.src outA,
+    axi4_stream_if.src outB,
+    axi4_stream_if.src outN,
     input clk, rst_n
 );
 

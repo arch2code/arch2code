@@ -10,17 +10,17 @@ module rdyVldClk2Rcv_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_rdy_vld_if.dst
+    // rdy_vld_if.dst
     input bit inA_vld,
     input bit inA_data,
     output bit inA_rdy,
 
-    // a2c_rdy_vld_if.dst
+    // rdy_vld_if.dst
     input bit inB_vld,
     input bit [36:0] inB_data,
     output bit inB_rdy,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -28,31 +28,31 @@ module rdyVldClk2Rcv_hdl_sv_wrapper
     input clk2,
     input rst2_n
 );
-    // a2c_rdy_vld_if.dst
-    a2c_rdy_vld_if #(.data_t(pay1St)) inA();
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(pay1St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.vld = inA_vld;
     assign `A2C_HDL_BOUNDARY_DLY inA.data = inA_data;
     assign `A2C_HDL_BOUNDARY_DLY inA_rdy = inA.rdy;
 
-    // a2c_rdy_vld_if.dst
-    a2c_rdy_vld_if #(.data_t(pay37St)) inB();
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(pay37St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.vld = inB_vld;
     assign `A2C_HDL_BOUNDARY_DLY inB.data = inB_data;
     assign `A2C_HDL_BOUNDARY_DLY inB_rdy = inB.rdy;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     rdyVldClk2Rcv dut (
-        .inA(inA), // a2c_rdy_vld_if.dst
-        .inB(inB), // a2c_rdy_vld_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // rdy_vld_if.dst
+        .inB(inB), // rdy_vld_if.dst
+        .done(done), // push_ack_if.src
         .clk2(clk2),
         .rst2_n(rst2_n)
     );

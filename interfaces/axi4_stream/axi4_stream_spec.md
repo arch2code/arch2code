@@ -18,7 +18,7 @@
 
 The definition derives the widths of `tstrb` and `tkeep` from `tdata_t.to_bytes()`.
 
-`a2c_axi4_stream_if.sv` declares two modports:
+`axi4_stream_if.sv` declares two modports:
 
 - `src`: outputs `tvalid`, `tdata`, `tstrb`, `tkeep`, `tlast`, `tid`, `tdest`, `tuser`; input `tready`.
 - `dst`: the same signals with the directions reversed.
@@ -206,14 +206,14 @@ The BFMs time each beat as the `rdy_vld` BFMs do ([SIMULATOR_INTEGRATION section
 
 ## RTL usage
 
-Modports: `a2c_axi4_stream_if.src` on the source, `a2c_axi4_stream_if.dst` on the sink. A relay lane, from `axi4StreamRelayLane` in `verif/bfmBench/rtl/axi4StreamLanes.sv`, packs every field into one `rdy_vld` beat and passes the handshake through a two-entry register stage:
+Modports: `axi4_stream_if.src` on the source, `axi4_stream_if.dst` on the sink. A relay lane, from `axi4StreamRelayLane` in `verif/bfmBench/rtl/axi4StreamLanes.sv`, packs every field into one `rdy_vld` beat and passes the handshake through a two-entry register stage:
 
 ```systemverilog
 module axi4StreamRelayLane
     ...
 (
-    a2c_axi4_stream_if.dst in,
-    a2c_axi4_stream_if.src out,
+    axi4_stream_if.dst in,
+    axi4_stream_if.src out,
     ...
 );
     ...

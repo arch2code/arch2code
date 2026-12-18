@@ -2,10 +2,11 @@
 // scoreboard and the base test. An event has no payload, so the scoreboard
 // counts events.
 
+`include "a2c_if_names.svh"
     typedef notify_ack_agent na_agent_t;
     typedef na_agent_t::item_t na_item_t;
     typedef na_agent_t::config_t na_config_t;
-    typedef virtual a2c_notify_ack_if na_vif_t;
+    typedef virtual `A2C_IF(notify_ack) na_vif_t;
 
     class na_seq extends uvm_sequence #(na_item_t);
         int unsigned              n;

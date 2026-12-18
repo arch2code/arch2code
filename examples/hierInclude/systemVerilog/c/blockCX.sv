@@ -8,10 +8,10 @@ import hierInclude_package::*;
 // User supplied Import package statement(s)
 import hierIncludeCInclude_package::*;
 (
-    a2c_rdy_vld_if.src cx2y,
-    a2c_rdy_vld_if.src cx2z,
-    a2c_rdy_vld_if.dst anInterface,
-    a2c_req_ack_if.dst b2C,
+    rdy_vld_if.src cx2y,
+    rdy_vld_if.src cx2z,
+    rdy_vld_if.dst anInterface,
+    req_ack_if.dst b2C,
     input clk, rst_n
 );
 

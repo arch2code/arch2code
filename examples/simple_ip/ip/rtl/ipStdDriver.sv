@@ -7,7 +7,7 @@ module ipStdDriver
 // Generated Import package statement(s)
 import ipTop_package::*;
 (
-    a2c_push_ack_if.src out0,
+    push_ack_if.src out0,
     input clk, rst_n
 );
 

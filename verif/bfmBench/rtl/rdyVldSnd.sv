@@ -7,14 +7,14 @@ module rdyVldSnd
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_rdy_vld_if.src outA,
-    a2c_rdy_vld_if.src outB,
-    a2c_rdy_vld_if.src outC,
-    a2c_rdy_vld_if.src outN,
-    a2c_rdy_vld_if.src outM1,
-    a2c_rdy_vld_if.src outM2,
-    a2c_rdy_vld_if.src outM4,
-    a2c_push_ack_if.src done,
+    rdy_vld_if.src outA,
+    rdy_vld_if.src outB,
+    rdy_vld_if.src outC,
+    rdy_vld_if.src outN,
+    rdy_vld_if.src outM1,
+    rdy_vld_if.src outM2,
+    rdy_vld_if.src outM4,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

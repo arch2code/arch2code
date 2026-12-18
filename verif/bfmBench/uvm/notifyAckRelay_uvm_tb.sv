@@ -16,27 +16,27 @@ module notifyAckRelay_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_notify_ack_if.dst on the DUT
+    // notify_ack_if.dst on the DUT
     output bit inA_notify,
     input  bit inA_ack,
 
-    // a2c_notify_ack_if.dst on the DUT
+    // notify_ack_if.dst on the DUT
     output bit inB_notify,
     input  bit inB_ack,
 
-    // a2c_notify_ack_if.dst on the DUT
+    // notify_ack_if.dst on the DUT
     output bit inC_notify,
     input  bit inC_ack,
 
-    // a2c_notify_ack_if.src on the DUT
+    // notify_ack_if.src on the DUT
     input  bit outA_notify,
     output bit outA_ack,
 
-    // a2c_notify_ack_if.src on the DUT
+    // notify_ack_if.src on the DUT
     input  bit outB_notify,
     output bit outB_ack,
 
-    // a2c_notify_ack_if.src on the DUT
+    // notify_ack_if.src on the DUT
     input  bit outC_notify,
     output bit outC_ack,
 
@@ -51,21 +51,21 @@ module notifyAckRelay_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_notify_ack_if inA();
-    a2c_notify_ack_if inB();
-    a2c_notify_ack_if inC();
-    a2c_notify_ack_if outA();
-    a2c_notify_ack_if outB();
-    a2c_notify_ack_if outC();
+    notify_ack_if inA();
+    notify_ack_if inB();
+    notify_ack_if inC();
+    notify_ack_if outA();
+    notify_ack_if outB();
+    notify_ack_if outC();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_notify_ack_if inA_model();
-    a2c_notify_ack_if inB_model();
-    a2c_notify_ack_if inC_model();
-    a2c_notify_ack_if outA_model();
-    a2c_notify_ack_if outB_model();
-    a2c_notify_ack_if outC_model();
+    notify_ack_if inA_model();
+    notify_ack_if inB_model();
+    notify_ack_if inC_model();
+    notify_ack_if outA_model();
+    notify_ack_if outB_model();
+    notify_ack_if outC_model();
 
     notifyAckRelay_hdl_sv_wrapper dut (
         .inA_notify(inA.notify),

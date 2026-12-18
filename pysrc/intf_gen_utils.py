@@ -36,6 +36,11 @@ def get_intf_type(ifType, block_data):
     type_mappings = block_data['interface_type_mappings']
     return type_mappings.get(ifType, ifType)
 
+# svInterfaceNames of a project file that does not set it. The header
+# common/systemVerilog/a2c_if_names.svh names the same default, for a compile
+# whose rtl.f carries no define.
+SV_INTERFACE_NAMES_DEFAULT = 'legacy'
+
 def sv_intf_name(intf_type, interface_defs):
     """The SystemVerilog interface name of an interface type: the definition's
     svInterfaceName when it sets one (a2c_<type>_if for every type a2c ships),

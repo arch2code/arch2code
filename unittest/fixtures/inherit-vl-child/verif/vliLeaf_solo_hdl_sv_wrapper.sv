@@ -13,12 +13,12 @@ module vliLeaf_solo_hdl_sv_wrapper
     localparam VLI_ALGO = 3,
     localparam VLI_WIDTH = 8
 )(
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit out_push,
     output bit [(8 + VLI_WIDTH + 8 + 8 + 8)-1:0] out_data,
     input bit out_ack,
 
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit in_push,
     input bit [(8 + VLI_WIDTH + 8 + 8 + 8)-1:0] in_data,
     output bit in_ack,

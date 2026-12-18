@@ -16,37 +16,37 @@ module reqAckRelay_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_req_ack_if.dst on the DUT
+    // req_ack_if.dst on the DUT
     output bit inA_req,
     output bit inA_data,
     input  bit inA_ack,
     input  bit inA_rdata,
 
-    // a2c_req_ack_if.dst on the DUT
+    // req_ack_if.dst on the DUT
     output bit inB_req,
     output bit [$bits(bfmBenchTypes_package::pay37St)-1:0] inB_data,
     input  bit inB_ack,
     input  bit [$bits(bfmBenchTypes_package::pay37St)-1:0] inB_rdata,
 
-    // a2c_req_ack_if.dst on the DUT
+    // req_ack_if.dst on the DUT
     output bit inC_req,
     output bit [$bits(bfmBenchTypes_package::pay130St)-1:0] inC_data,
     input  bit inC_ack,
     input  bit [$bits(bfmBenchTypes_package::pay130St)-1:0] inC_rdata,
 
-    // a2c_req_ack_if.src on the DUT
+    // req_ack_if.src on the DUT
     input  bit outA_req,
     input  bit outA_data,
     output bit outA_ack,
     output bit outA_rdata,
 
-    // a2c_req_ack_if.src on the DUT
+    // req_ack_if.src on the DUT
     input  bit outB_req,
     input  bit [$bits(bfmBenchTypes_package::pay37St)-1:0] outB_data,
     output bit outB_ack,
     output bit [$bits(bfmBenchTypes_package::pay37St)-1:0] outB_rdata,
 
-    // a2c_req_ack_if.src on the DUT
+    // req_ack_if.src on the DUT
     input  bit outC_req,
     input  bit [$bits(bfmBenchTypes_package::pay130St)-1:0] outC_data,
     output bit outC_ack,
@@ -63,21 +63,21 @@ module reqAckRelay_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) inA();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) inB();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) inC();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) outA();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) outB();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) outC();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) inA();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) inB();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) inC();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) outA();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) outB();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) outC();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) inA_model();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) inB_model();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) inC_model();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) outA_model();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) outB_model();
-    a2c_req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) outC_model();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) inA_model();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) inB_model();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) inC_model();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay1St), .rdata_t(bfmBenchTypes_package::pay1St)) outA_model();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay37St), .rdata_t(bfmBenchTypes_package::pay37St)) outB_model();
+    req_ack_if #(.data_t(bfmBenchTypes_package::pay130St), .rdata_t(bfmBenchTypes_package::pay130St)) outC_model();
 
     reqAckRelay_hdl_sv_wrapper dut (
         .inA_req(inA.req),

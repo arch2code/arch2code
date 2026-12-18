@@ -12,10 +12,10 @@ import src_package::*;
     parameter int unsigned OUT1_DATA_WIDTH = 32'h0000_0046
 )
 (
-    a2c_push_ack_if.src out0,
-    a2c_push_ack_if.src out1,
-    a2c_push_ack_if.src out2,
-    a2c_push_ack_if.src out3,
+    push_ack_if.src out0,
+    push_ack_if.src out1,
+    push_ack_if.src out2,
+    push_ack_if.src out3,
     input clk, rst_n
 );
 

@@ -7,12 +7,12 @@ module uvmRegsInner
 // Generated Import package statement(s)
 import uvmRegs_package::*;
 (
-    a2c_apb_if.dst apbReg,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_status_if #(.data_t(uvmRegsByteSt)) tag();
+    status_if #(.data_t(uvmRegsByteSt)) tag();
 
 // Instances
 uvmRegsInner_regs u_uvmRegsInner_regs (

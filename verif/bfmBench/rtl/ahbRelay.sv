@@ -9,10 +9,10 @@ import ahb_package::*;
 // User supplied Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_ahb_if.dst inA,
-    a2c_ahb_if.dst inB,
-    a2c_ahb_if.src outA,
-    a2c_ahb_if.src outB,
+    ahb_if.dst inA,
+    ahb_if.dst inB,
+    ahb_if.src outA,
+    ahb_if.src outB,
     input clk, rst_n
 );
 

@@ -11,9 +11,9 @@
 | `rdata` | dst | `data_t` | The value firmware reads back. Valid on every clock. |
 | `pslverr` | dst | 1 bit | RTL only. High with `write` to refuse the write. The handler reads it only when `project.yaml` sets `fileGeneration.regBusErrorResponses`. |
 
-`pslverr` is declared in [a2c_external_reg_if.sv](a2c_external_reg_if.sv) but not in [external_reg_if.yaml](external_reg_if.yaml), so it has no SystemC side and no boundary pin.
+`pslverr` is declared in [external_reg_if.sv](external_reg_if.sv) but not in [external_reg_if.yaml](external_reg_if.yaml), so it has no SystemC side and no boundary pin.
 
-Modports, from [a2c_external_reg_if.sv](a2c_external_reg_if.sv):
+Modports, from [external_reg_if.sv](external_reg_if.sv):
 
 - `src`: output `write`, `wdata`; input `rdata`, `pslverr`.
 - `dst`: input `write`, `wdata`; output `rdata`, `pslverr`.
@@ -94,7 +94,7 @@ transfer                      ^
   - {register: cmdA,  regType: ext, block: leafA, structure: cmdRegSt,  desc: "ext register whose owner refuses a write of 0x0bad"}
 ```
 
-A container that owns an `ext` register gives it to a child with a `registerConnections:` row, and the child gets an `a2c_external_reg_if.dst` port named after the register. From [examples/mixed/arch/yaml/mixed.yaml](../../examples/mixed/arch/yaml/mixed.yaml):
+A container that owns an `ext` register gives it to a child with a `registerConnections:` row, and the child gets an `external_reg_if.dst` port named after the register. From [examples/mixed/arch/yaml/mixed.yaml](../../examples/mixed/arch/yaml/mixed.yaml):
 
 ```yaml
   - {register: extArr, regType: ext, block: blockB, structure: dRegSt, count: REGARR_N, desc: An External register array}
@@ -178,7 +178,7 @@ Timing class: fixed. The channel ignores `setTimed`, so `--delay` never delays i
 
 ## RTL usage
 
-The modports are `a2c_external_reg_if.src`, which the generated handler takes, and `a2c_external_reg_if.dst`. A block that owns an `ext` register it uses itself has no port for it. The generator declares an `a2c_external_reg_if` instance inside the block and connects it to the handler, and the block drives `rdata` on it. An owner from [examples/ahbDecode/rtl/leafA.sv](../../examples/ahbDecode/rtl/leafA.sv), which refuses one value:
+The modports are `external_reg_if.src`, which the generated handler takes, and `external_reg_if.dst`. A block that owns an `ext` register it uses itself has no port for it. The generator declares an `external_reg_if` instance inside the block and connects it to the handler, and the block drives `rdata` on it. An owner from [examples/ahbDecode/rtl/leafA.sv](../../examples/ahbDecode/rtl/leafA.sv), which refuses one value:
 
 ```systemverilog
     logic cmdRefused;
@@ -198,7 +198,7 @@ The modports are `a2c_external_reg_if.src`, which the generated handler takes, a
 A child owner with a `dst` port, from [examples/mixed/rtl/blockF.sv](../../examples/mixed/rtl/blockF.sv):
 
 ```systemverilog
-    a2c_external_reg_if.dst extFArr,
+    external_reg_if.dst extFArr,
 ...
 dRegSt extFWdata;
 `DFFEN(extFWdata, extFArr.wdata, |extFArr.write)

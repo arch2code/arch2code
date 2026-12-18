@@ -10,16 +10,16 @@ module rawRcv_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_raw_if.dst
+    // raw_if.dst
     input bit [36:0] inA_data,
 
-    // a2c_raw_if.dst
+    // raw_if.dst
     input bit inB_data,
 
-    // a2c_raw_if.dst
+    // raw_if.dst
     input bit [129:0] inC_data,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -27,33 +27,33 @@ module rawRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_raw_if.dst
-    a2c_raw_if #(.data_t(pay37St)) inA();
+    // raw_if.dst
+    raw_if #(.data_t(pay37St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.data = inA_data;
 
-    // a2c_raw_if.dst
-    a2c_raw_if #(.data_t(pay1St)) inB();
+    // raw_if.dst
+    raw_if #(.data_t(pay1St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.data = inB_data;
 
-    // a2c_raw_if.dst
-    a2c_raw_if #(.data_t(pay130St)) inC();
+    // raw_if.dst
+    raw_if #(.data_t(pay130St)) inC();
 
     assign `A2C_HDL_BOUNDARY_DLY inC.data = inC_data;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     rawRcv dut (
-        .inA(inA), // a2c_raw_if.dst
-        .inB(inB), // a2c_raw_if.dst
-        .inC(inC), // a2c_raw_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // raw_if.dst
+        .inB(inB), // raw_if.dst
+        .inC(inC), // raw_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

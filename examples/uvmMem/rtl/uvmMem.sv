@@ -7,10 +7,10 @@ module uvmMem
 // Generated Import package statement(s)
 import uvmMem_package::*;
 (
-    a2c_rdy_vld_if.dst cmd,
-    a2c_rdy_vld_if.src out,
-    a2c_memory_if.src wr,
-    a2c_memory_if.src rd,
+    rdy_vld_if.dst cmd,
+    rdy_vld_if.src out,
+    memory_if.src wr,
+    memory_if.src rd,
     input clk, rst_n
 );
 

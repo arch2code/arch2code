@@ -29,7 +29,7 @@
 
 `../axi_read/axi_types.yaml` declares the `_axi*` types for both AXI interfaces.
 
-`a2c_axi_write_if.sv` declares two modports:
+`axi_write_if.sv` declares two modports:
 
 - `src`: outputs `awid`, `awaddr`, `awlen`, `awsize`, `awburst`, `awuser`, `awvalid`, `wid`, `wdata`, `wstrb`, `wlast`, `wuser`, `wvalid`, `bready`; inputs `awready`, `wready`, `bresp`, `bid`, `buser`, `bvalid`.
 - `dst`: the same signals with the directions reversed.
@@ -279,15 +279,15 @@ The BFMs time each beat as the `rdy_vld` BFMs do ([SIMULATOR_INTEGRATION section
 
 ## RTL usage
 
-Modports: `a2c_axi_write_if.src` on the manager, `a2c_axi_write_if.dst` on the subordinate. The relay `axiWriteRelay` in `verif/bfmBench/rtl/axiWriteRelay.sv` takes two lanes in and passes them out:
+Modports: `axi_write_if.src` on the manager, `axi_write_if.dst` on the subordinate. The relay `axiWriteRelay` in `verif/bfmBench/rtl/axiWriteRelay.sv` takes two lanes in and passes them out:
 
 ```systemverilog
 module axiWriteRelay
     ...
-    a2c_axi_write_if.dst inA,
-    a2c_axi_write_if.dst inB,
-    a2c_axi_write_if.src outA,
-    a2c_axi_write_if.src outB,
+    axi_write_if.dst inA,
+    axi_write_if.dst inB,
+    axi_write_if.src outA,
+    axi_write_if.src outB,
 ```
 
 Each channel of each lane goes through `axiStage` in `verif/bfmBench/rtl/axiLanes.sv`, a two-entry register slice whose ready and valid come from flops. [`axi_read_spec.md`](../axi_read/axi_read_spec.md#rtl-usage) shows its body.

@@ -8,14 +8,14 @@ module memoryBench
 import memory_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_memory_if #(.addr_t(meAddrSt), .data_t(pay37St)) sndRcvA();
-    a2c_memory_if #(.addr_t(meAddrSt), .data_t(pay130St)) sndRcvB();
+    memory_if #(.addr_t(meAddrSt), .data_t(pay37St)) sndRcvA();
+    memory_if #(.addr_t(meAddrSt), .data_t(pay130St)) sndRcvB();
 
 // Instances
 memorySnd uSnd (

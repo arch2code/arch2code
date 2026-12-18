@@ -1,4 +1,5 @@
-interface a2c_memory_if #(
+`include "a2c_if_names.svh"
+interface `A2C_IF(memory) #(
         parameter type data_t = logic,
         parameter type addr_t = logic
     );
@@ -15,4 +16,4 @@ interface a2c_memory_if #(
     // Destination
     modport dst ( input write_data, addr, enable, wr_en, output read_data);
 
-endinterface : a2c_memory_if
+endinterface : `A2C_IF(memory)

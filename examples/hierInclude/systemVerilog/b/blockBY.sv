@@ -5,7 +5,7 @@ module blockBY
 // Generated Import package statement(s)
 import hierIncludeB_package::*;
 (
-    a2c_rdy_vld_if.dst x,
+    rdy_vld_if.dst x,
     input clk, rst_n
 );
 

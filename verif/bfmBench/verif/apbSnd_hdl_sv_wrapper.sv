@@ -11,7 +11,7 @@ module apbSnd_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import apb_package::*;
 (
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [7:0] outA_paddr,
     output bit outA_psel,
     output bit outA_penable,
@@ -21,7 +21,7 @@ module apbSnd_hdl_sv_wrapper
     input bit [31:0] outA_prdata,
     input bit outA_pslverr,
 
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [11:0] outB_paddr,
     output bit outB_psel,
     output bit outB_penable,
@@ -31,7 +31,7 @@ module apbSnd_hdl_sv_wrapper
     input bit [36:0] outB_prdata,
     input bit outB_pslverr,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -39,8 +39,8 @@ module apbSnd_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_apb_if.src
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) outA();
+    // apb_if.src
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_paddr = outA.paddr;
     assign `A2C_HDL_BOUNDARY_DLY outA_psel = outA.psel;
@@ -51,8 +51,8 @@ module apbSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outA.prdata = outA_prdata;
     assign `A2C_HDL_BOUNDARY_DLY outA.pslverr = outA_pslverr;
 
-    // a2c_apb_if.src
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) outB();
+    // apb_if.src
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_paddr = outB.paddr;
     assign `A2C_HDL_BOUNDARY_DLY outB_psel = outB.psel;
@@ -63,17 +63,17 @@ module apbSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outB.prdata = outB_prdata;
     assign `A2C_HDL_BOUNDARY_DLY outB.pslverr = outB_pslverr;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     apbSnd dut (
-        .outA(outA), // a2c_apb_if.src
-        .outB(outB), // a2c_apb_if.src
-        .done(done), // a2c_push_ack_if.src
+        .outA(outA), // apb_if.src
+        .outB(outB), // apb_if.src
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

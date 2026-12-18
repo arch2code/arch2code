@@ -8,10 +8,10 @@ module blockARegs
         parameter bit APB_READY_1WS = 0
     )
     (
-        a2c_apb_if.dst apbReg,
-        a2c_status_if.dst roA,
-        a2c_memory_if.src blockATableLocal,
-        a2c_memory_if.src blockATable37Bit,
+        apb_if.dst apbReg,
+        status_if.dst roA,
+        memory_if.src blockATableLocal,
+        memory_if.src blockATable37Bit,
         input clk,
         input rst_n
     );

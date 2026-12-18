@@ -9,16 +9,16 @@ import axiTypes_package::*;
 import multicycle_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_rdy_vld_if.dst inRL,
-    a2c_rdy_vld_if.dst inRK,
-    a2c_axi4_stream_if.dst inSF,
-    a2c_axi4_stream_if.dst inSL,
-    a2c_axi4_stream_if.dst inSK,
-    a2c_axi_read_if.dst inAF,
-    a2c_axi_read_if.dst inAL,
-    a2c_axi_write_if.dst inWF,
-    a2c_axi_write_if.dst inWL,
-    a2c_push_ack_if.src done,
+    rdy_vld_if.dst inRL,
+    rdy_vld_if.dst inRK,
+    axi4_stream_if.dst inSF,
+    axi4_stream_if.dst inSL,
+    axi4_stream_if.dst inSK,
+    axi_read_if.dst inAF,
+    axi_read_if.dst inAL,
+    axi_write_if.dst inWF,
+    axi_write_if.dst inWL,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

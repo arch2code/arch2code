@@ -56,7 +56,7 @@ module axi4StreamSndLane
     parameter int unsigned MC = AS_MC_NONE,
     parameter bit TLAST_FAULT = 1'b0
 ) (
-    a2c_axi4_stream_if.src out,
+    axi4_stream_if.src out,
     input benchCountT cyc,
     output logic finished,
     output logic pass,
@@ -67,7 +67,7 @@ module axi4StreamSndLane
     localparam int unsigned W = $bits(out.tdata) + $bits(out.tstrb) + $bits(out.tkeep) + 1 + $bits(out.tid)
                                 + $bits(out.tdest) + (HAS_USER ? $bits(out.tuser) : 0);
 
-    a2c_rdy_vld_if #(.data_t(logic [W-1:0])) beat();
+    rdy_vld_if #(.data_t(logic [W-1:0])) beat();
 
     rdyVldSndLane #(`BENCH_NAME(BENCH) .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS), .RESET_FAULT(RESET_FAULT)) uLane (
         .out(beat), .cyc, .finished, .pass, .clk, .rst_n);
@@ -130,7 +130,7 @@ module axi4StreamRcvLane
     parameter int unsigned MC = AS_MC_NONE,
     parameter int unsigned BEATS = 1
 ) (
-    a2c_axi4_stream_if.dst in,
+    axi4_stream_if.dst in,
     input benchCountT cyc,
     input logic interlock,
     output logic finished,
@@ -143,7 +143,7 @@ module axi4StreamRcvLane
                                 + $bits(in.tdest) + (HAS_USER ? $bits(in.tuser) : 0);
     localparam int unsigned LAST_BIT = $bits(in.tdata) + $bits(in.tstrb) + $bits(in.tkeep);
 
-    a2c_rdy_vld_if #(.data_t(logic [W-1:0])) beat();
+    rdy_vld_if #(.data_t(logic [W-1:0])) beat();
     logic lanePass;
 
     rdyVldRcvLane #(`BENCH_NAME(BENCH) .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .BEATS(BEATS), .FAULTS(FAULTS)) uLane (
@@ -212,8 +212,8 @@ module axi4StreamRelayLane
     parameter bit HAS_USER = 1'b0,
     parameter bit FAULTS = 1'b0
 ) (
-    a2c_axi4_stream_if.dst in,
-    a2c_axi4_stream_if.src out,
+    axi4_stream_if.dst in,
+    axi4_stream_if.src out,
     input benchCountT cyc,
     input logic interlock,
     input clk, rst_n
@@ -221,8 +221,8 @@ module axi4StreamRelayLane
     localparam int unsigned W = $bits(in.tdata) + $bits(in.tstrb) + $bits(in.tkeep) + 1 + $bits(in.tid)
                                 + $bits(in.tdest) + (HAS_USER ? $bits(in.tuser) : 0);
 
-    a2c_rdy_vld_if #(.data_t(logic [W-1:0])) inBeat();
-    a2c_rdy_vld_if #(.data_t(logic [W-1:0])) outBeat();
+    rdy_vld_if #(.data_t(logic [W-1:0])) inBeat();
+    rdy_vld_if #(.data_t(logic [W-1:0])) outBeat();
 
     rdyVldRelayLane #(`BENCH_NAME(BENCH) .STREAM(STREAM), .NO_BACKPRESSURE(NO_BACKPRESSURE), .FAULTS(FAULTS)) uLane (
         .in(inBeat), .out(outBeat), .cyc, .interlock, .clk, .rst_n);

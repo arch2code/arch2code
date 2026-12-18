@@ -8,12 +8,12 @@ module apbEnds
 import bfmBenchTypes_package::*;
 import apb_package::*;
 (
-    a2c_apb_if.src outA,
-    a2c_apb_if.src outB,
-    a2c_apb_if.dst inA,
-    a2c_apb_if.dst inB,
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    apb_if.src outA,
+    apb_if.src outB,
+    apb_if.dst inA,
+    apb_if.dst inB,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk, rst_n
 );
 

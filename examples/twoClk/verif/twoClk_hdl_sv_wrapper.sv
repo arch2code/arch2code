@@ -11,7 +11,7 @@ module twoClk_hdl_sv_wrapper
     import twoClkIp_package::*;
     import twoClk_package::*;
 (
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] twoClkReg_paddr,
     input bit twoClkReg_psel,
     input bit twoClkReg_penable,
@@ -26,8 +26,8 @@ module twoClk_hdl_sv_wrapper
     input rst_n,
     input rstSlow_n
 );
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(twoClkRegAddrSt), .data_t(twoClkRegDataSt)) twoClkReg();
+    // apb_if.dst
+    apb_if #(.addr_t(twoClkRegAddrSt), .data_t(twoClkRegDataSt)) twoClkReg();
 
     assign `A2C_HDL_BOUNDARY_DLY twoClkReg.paddr = twoClkReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY twoClkReg.psel = twoClkReg_psel;
@@ -39,7 +39,7 @@ module twoClk_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY twoClkReg_pslverr = twoClkReg.pslverr;
 
     twoClk dut (
-        .twoClkReg(twoClkReg), // a2c_apb_if.dst
+        .twoClkReg(twoClkReg), // apb_if.dst
         .clk(clk),
         .clkSlow(clkSlow),
         .rst_n(rst_n),

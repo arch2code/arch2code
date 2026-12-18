@@ -11,8 +11,8 @@ import shared_types_package::*;
     parameter int unsigned RT_WIDTH = 32'h0000_0008
 )
 (
-    a2c_apb_if.src apbReg_uLeaf,
-    a2c_apb_if.dst apbReg,
+    apb_if.src apbReg_uLeaf,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 

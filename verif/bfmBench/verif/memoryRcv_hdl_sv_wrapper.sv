@@ -11,21 +11,21 @@ module memoryRcv_hdl_sv_wrapper
     import memory_package::*;
     import bfmBenchTypes_package::*;
 (
-    // a2c_memory_if.dst
+    // memory_if.dst
     input bit [36:0] inA_write_data,
     output bit [36:0] inA_read_data,
     input bit [3:0] inA_addr,
     input bit inA_enable,
     input bit inA_wr_en,
 
-    // a2c_memory_if.dst
+    // memory_if.dst
     input bit [129:0] inB_write_data,
     output bit [129:0] inB_read_data,
     input bit [3:0] inB_addr,
     input bit inB_enable,
     input bit inB_wr_en,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -33,8 +33,8 @@ module memoryRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_memory_if.dst
-    a2c_memory_if #(.addr_t(meAddrSt), .data_t(pay37St)) inA();
+    // memory_if.dst
+    memory_if #(.addr_t(meAddrSt), .data_t(pay37St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.write_data = inA_write_data;
     assign `A2C_HDL_BOUNDARY_DLY inA_read_data = inA.read_data;
@@ -42,8 +42,8 @@ module memoryRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA.enable = inA_enable;
     assign `A2C_HDL_BOUNDARY_DLY inA.wr_en = inA_wr_en;
 
-    // a2c_memory_if.dst
-    a2c_memory_if #(.addr_t(meAddrSt), .data_t(pay130St)) inB();
+    // memory_if.dst
+    memory_if #(.addr_t(meAddrSt), .data_t(pay130St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.write_data = inB_write_data;
     assign `A2C_HDL_BOUNDARY_DLY inB_read_data = inB.read_data;
@@ -51,17 +51,17 @@ module memoryRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB.enable = inB_enable;
     assign `A2C_HDL_BOUNDARY_DLY inB.wr_en = inB_wr_en;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     memoryRcv dut (
-        .inA(inA), // a2c_memory_if.dst
-        .inB(inB), // a2c_memory_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // memory_if.dst
+        .inB(inB), // memory_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

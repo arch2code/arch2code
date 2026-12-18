@@ -9,50 +9,50 @@ import axiTypes_package::*;
 import multicycle_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
-    a2c_push_ack_if.src endsSndDone,
-    a2c_push_ack_if.src endsRcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
+    push_ack_if.src endsSndDone,
+    push_ack_if.src endsRcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_rdy_vld_if #(.data_t(pay64St)) sndRelayRL();
-    a2c_rdy_vld_if #(.data_t(pay64St)) sndRelayRK();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySF();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySL();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySK();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayRcvRL();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayRcvRK();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSF();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSL();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSK();
-    a2c_rdy_vld_if #(.data_t(pay64St)) endsRelayRL();
-    a2c_rdy_vld_if #(.data_t(pay64St)) endsRelayRK();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySF();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySL();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySK();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayEndsRL();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayEndsRK();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSF();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSL();
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSK();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayAF();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayAL();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) sndRelayWF();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) sndRelayWL();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayRcvAF();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayRcvAL();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayRcvWF();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayRcvWL();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) endsRelayAF();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) endsRelayAL();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) endsRelayWF();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) endsRelayWL();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayEndsAF();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayEndsAL();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayEndsWF();
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayEndsWL();
+    rdy_vld_if #(.data_t(pay64St)) sndRelayRL();
+    rdy_vld_if #(.data_t(pay64St)) sndRelayRK();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySF();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) sndRelaySK();
+    rdy_vld_if #(.data_t(pay64St)) relayRcvRL();
+    rdy_vld_if #(.data_t(pay64St)) relayRcvRK();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSF();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayRcvSK();
+    rdy_vld_if #(.data_t(pay64St)) endsRelayRL();
+    rdy_vld_if #(.data_t(pay64St)) endsRelayRK();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySF();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) endsRelaySK();
+    rdy_vld_if #(.data_t(pay64St)) relayEndsRL();
+    rdy_vld_if #(.data_t(pay64St)) relayEndsRK();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSF();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSL();
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) relayEndsSK();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayAF();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayAL();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) sndRelayWF();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) sndRelayWL();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayRcvAF();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayRcvAL();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayRcvWF();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayRcvWL();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) endsRelayAF();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) endsRelayAL();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) endsRelayWF();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) endsRelayWL();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayEndsAF();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayEndsAL();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayEndsWF();
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) relayEndsWL();
 
 // Instances
 mcSnd uSnd (

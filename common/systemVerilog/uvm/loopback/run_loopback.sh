@@ -95,7 +95,8 @@ fi
 # <type>_if.sv otherwise.
 # The paths in a .f are relative to its own directory.
 SRCS=""
-INCDIRS=$HERE
+# common/systemVerilog holds a2c_if_names.svh, which the interface files include.
+INCDIRS="$HERE $(cd "$HERE/../.." && pwd)"
 for list in "$HERE/../a2c_uvm.f" $LAYER_F; do
     dir=$(dirname "$list")
     for f in $(sed -n '/^a2c_uvm_pkg\.sv$/!s#_uvm_pkg\.sv$#_if.sv#p' "$list"); do

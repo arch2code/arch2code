@@ -12,27 +12,27 @@ module blockA_hdl_sv_wrapper
     import mixedBlockC_package::*;
     import mixed_package::*;
 (
-    // a2c_req_ack_if.src
+    // req_ack_if.src
     output bit aStuffIf_req,
     output bit [3:0] aStuffIf_data,
     input bit aStuffIf_ack,
     input bit aStuffIf_rdata,
 
-    // a2c_rdy_vld_if.src
+    // rdy_vld_if.src
     output bit cStuffIf_vld,
     output bit [4:0] cStuffIf_data,
     input bit cStuffIf_rdy,
 
-    // a2c_notify_ack_if.src
+    // notify_ack_if.src
     output bit startDone_notify,
     input bit startDone_ack,
 
-    // a2c_rdy_vld_if.src
+    // rdy_vld_if.src
     output bit dupIf_vld,
     output bit [4:0] dupIf_data,
     input bit dupIf_rdy,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -45,36 +45,36 @@ module blockA_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_req_ack_if.src
-    a2c_req_ack_if #(.data_t(aSt), .rdata_t(aASt)) aStuffIf();
+    // req_ack_if.src
+    req_ack_if #(.data_t(aSt), .rdata_t(aASt)) aStuffIf();
 
     assign `A2C_HDL_BOUNDARY_DLY aStuffIf_req = aStuffIf.req;
     assign `A2C_HDL_BOUNDARY_DLY aStuffIf_data = aStuffIf.data;
     assign `A2C_HDL_BOUNDARY_DLY aStuffIf.ack = aStuffIf_ack;
     assign `A2C_HDL_BOUNDARY_DLY aStuffIf.rdata = aStuffIf_rdata;
 
-    // a2c_rdy_vld_if.src
-    a2c_rdy_vld_if #(.data_t(seeSt)) cStuffIf();
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(seeSt)) cStuffIf();
 
     assign `A2C_HDL_BOUNDARY_DLY cStuffIf_vld = cStuffIf.vld;
     assign `A2C_HDL_BOUNDARY_DLY cStuffIf_data = cStuffIf.data;
     assign `A2C_HDL_BOUNDARY_DLY cStuffIf.rdy = cStuffIf_rdy;
 
-    // a2c_notify_ack_if.src
-    a2c_notify_ack_if #() startDone();
+    // notify_ack_if.src
+    notify_ack_if #() startDone();
 
     assign `A2C_HDL_BOUNDARY_DLY startDone_notify = startDone.notify;
     assign `A2C_HDL_BOUNDARY_DLY startDone.ack = startDone_ack;
 
-    // a2c_rdy_vld_if.src
-    a2c_rdy_vld_if #(.data_t(seeSt)) dupIf();
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(seeSt)) dupIf();
 
     assign `A2C_HDL_BOUNDARY_DLY dupIf_vld = dupIf.vld;
     assign `A2C_HDL_BOUNDARY_DLY dupIf_data = dupIf.data;
     assign `A2C_HDL_BOUNDARY_DLY dupIf.rdy = dupIf_rdy;
 
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    // apb_if.dst
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -86,11 +86,11 @@ module blockA_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     blockA dut (
-        .aStuffIf(aStuffIf), // a2c_req_ack_if.src
-        .cStuffIf(cStuffIf), // a2c_rdy_vld_if.src
-        .startDone(startDone), // a2c_notify_ack_if.src
-        .dupIf(dupIf), // a2c_rdy_vld_if.src
-        .apbReg(apbReg), // a2c_apb_if.dst
+        .aStuffIf(aStuffIf), // req_ack_if.src
+        .cStuffIf(cStuffIf), // rdy_vld_if.src
+        .startDone(startDone), // notify_ack_if.src
+        .dupIf(dupIf), // rdy_vld_if.src
+        .apbReg(apbReg), // apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

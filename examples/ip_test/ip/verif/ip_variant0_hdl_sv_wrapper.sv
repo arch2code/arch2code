@@ -18,12 +18,12 @@ module ip_variant0_hdl_sv_wrapper
     localparam IP_MEM_DEPTH_X2 = IP_MEM_DEPTH * 2,
     localparam IP_MEM_DEPTH_X4 = IP_MEM_DEPTH_X2 * 2
 )(
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit ipDataIf_push,
     input bit [(IP_DATA_WIDTH + 1)-1:0] ipDataIf_data,
     output bit ipDataIf_ack,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] regs_paddr,
     input bit regs_psel,
     input bit regs_penable,

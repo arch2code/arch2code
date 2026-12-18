@@ -1,4 +1,5 @@
-interface a2c_status_if #(
+`include "a2c_if_names.svh"
+interface `A2C_IF(status) #(
         parameter type data_t = logic
     );
 
@@ -10,4 +11,4 @@ interface a2c_status_if #(
     // Destination
     modport dst (input data);
 
-endinterface : a2c_status_if
+endinterface : `A2C_IF(status)

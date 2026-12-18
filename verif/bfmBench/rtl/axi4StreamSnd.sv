@@ -8,10 +8,10 @@ module axi4StreamSnd
 import bfmBenchTypes_package::*;
 import axi4Stream_package::*;
 (
-    a2c_axi4_stream_if.src outA,
-    a2c_axi4_stream_if.src outB,
-    a2c_axi4_stream_if.src outN,
-    a2c_push_ack_if.src done,
+    axi4_stream_if.src outA,
+    axi4_stream_if.src outB,
+    axi4_stream_if.src outN,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

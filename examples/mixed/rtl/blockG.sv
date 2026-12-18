@@ -10,12 +10,12 @@ import mixed_package::*;
     parameter int unsigned fred = 32'h0000_0000
 )
 (
-    a2c_apb_if.dst apbReg,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_status_if #(.data_t(dRegSt)) rwG();
+    status_if #(.data_t(dRegSt)) rwG();
 
 // Instances
 blockGLeaf uBlockGLeaf (

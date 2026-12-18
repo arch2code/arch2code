@@ -1,9 +1,10 @@
 // Fails the run on the first X or Z at a notify_ack port of an HDL wrapper.
 // notify and ack are always checked.
+`include "a2c_if_names.svh"
 module notify_ack_xcheck (
     input logic   clk,
     input logic   rst_n,
-    a2c_notify_ack_if intf
+    `A2C_IF(notify_ack) intf
 );
 `include "a2c_xcheck.svh"
 

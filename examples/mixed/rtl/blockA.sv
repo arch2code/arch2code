@@ -7,18 +7,18 @@ import mixedInclude_package::*;
 import mixedBlockC_package::*;
 import mixed_package::*;
 (
-    a2c_req_ack_if.src aStuffIf,
-    a2c_rdy_vld_if.src cStuffIf,
-    a2c_notify_ack_if.src startDone,
-    a2c_rdy_vld_if.src dupIf,
-    a2c_apb_if.dst apbReg,
+    req_ack_if.src aStuffIf,
+    rdy_vld_if.src cStuffIf,
+    notify_ack_if.src startDone,
+    rdy_vld_if.src dupIf,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_status_if #(.data_t(aRegSt)) roA();
-    a2c_memory_if #(.data_t(aRegSt), .addr_t(bSizeSt)) blockATableLocal();
-    a2c_memory_if #(.data_t(test37BitRegSt), .addr_t(bSizeSt)) blockATable37Bit();
+    status_if #(.data_t(aRegSt)) roA();
+    memory_if #(.data_t(aRegSt), .addr_t(bSizeSt)) blockATableLocal();
+    memory_if #(.data_t(test37BitRegSt), .addr_t(bSizeSt)) blockATable37Bit();
 
 // Instances
 blockARegs uBlockARegs (

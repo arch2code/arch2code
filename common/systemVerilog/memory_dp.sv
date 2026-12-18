@@ -1,6 +1,7 @@
 // Dual-port memory with a single clock for both ports.
 // Modes: 1W1R (A read-only, B write-only), 1RW1R (A read-only, B read/write),
 // 2RW (both read/write), RW+WO (A read/write, B write-only).
+`include "a2c_if_names.svh"
 module memory_dp #(
     parameter DEPTH  = 2 ,
     parameter type data_t = logic [1:0],
@@ -9,8 +10,8 @@ module memory_dp #(
     // 1: port B writes only; reads return zero.
     parameter bit PORTB_WRITE_ONLY = 1'b0)
 (
-    a2c_memory_if.dst mem_portA,
-    a2c_memory_if.dst mem_portB,
+    `A2C_IF(memory).dst mem_portA,
+    `A2C_IF(memory).dst mem_portB,
     input clk
 );
 

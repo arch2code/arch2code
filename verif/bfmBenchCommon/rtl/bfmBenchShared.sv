@@ -28,7 +28,7 @@ module benchDoneReport
 )
 `endif
 (
-    a2c_push_ack_if.src done,
+    push_ack_if.src done,
     input logic finished,
     input logic pass,
     input logic hold,

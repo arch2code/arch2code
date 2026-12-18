@@ -8,10 +8,10 @@ module axiReadRelay
 import bfmBenchTypes_package::*;
 import axiTypes_package::*;
 (
-    a2c_axi_read_if.dst inA,
-    a2c_axi_read_if.dst inB,
-    a2c_axi_read_if.src outA,
-    a2c_axi_read_if.src outB,
+    axi_read_if.dst inA,
+    axi_read_if.dst inB,
+    axi_read_if.src outA,
+    axi_read_if.src outB,
     input clk, rst_n
 );
 

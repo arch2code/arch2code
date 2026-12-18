@@ -10,22 +10,22 @@ module pushAckRcv_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit inA_push,
     input bit inA_data,
     output bit inA_ack,
 
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit inB_push,
     input bit [36:0] inB_data,
     output bit inB_ack,
 
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit inC_push,
     input bit [129:0] inC_data,
     output bit inC_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -33,39 +33,39 @@ module pushAckRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_push_ack_if.dst
-    a2c_push_ack_if #(.data_t(pay1St)) inA();
+    // push_ack_if.dst
+    push_ack_if #(.data_t(pay1St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.push = inA_push;
     assign `A2C_HDL_BOUNDARY_DLY inA.data = inA_data;
     assign `A2C_HDL_BOUNDARY_DLY inA_ack = inA.ack;
 
-    // a2c_push_ack_if.dst
-    a2c_push_ack_if #(.data_t(pay37St)) inB();
+    // push_ack_if.dst
+    push_ack_if #(.data_t(pay37St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.push = inB_push;
     assign `A2C_HDL_BOUNDARY_DLY inB.data = inB_data;
     assign `A2C_HDL_BOUNDARY_DLY inB_ack = inB.ack;
 
-    // a2c_push_ack_if.dst
-    a2c_push_ack_if #(.data_t(pay130St)) inC();
+    // push_ack_if.dst
+    push_ack_if #(.data_t(pay130St)) inC();
 
     assign `A2C_HDL_BOUNDARY_DLY inC.push = inC_push;
     assign `A2C_HDL_BOUNDARY_DLY inC.data = inC_data;
     assign `A2C_HDL_BOUNDARY_DLY inC_ack = inC.ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     pushAckRcv dut (
-        .inA(inA), // a2c_push_ack_if.dst
-        .inB(inB), // a2c_push_ack_if.dst
-        .inC(inC), // a2c_push_ack_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // push_ack_if.dst
+        .inB(inB), // push_ack_if.dst
+        .inC(inC), // push_ack_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

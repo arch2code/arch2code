@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 /*
  * Pop-Ack Interface (Blocking)
  *                  ______________________
@@ -9,7 +10,7 @@
  *
  */
 
-interface a2c_pop_ack_if #(
+interface `A2C_IF(pop_ack) #(
         parameter type rdata_t = logic
     );
 
@@ -23,4 +24,4 @@ interface a2c_pop_ack_if #(
     // Destination
     modport dst (input pop, output ack, rdata);
 
-endinterface : a2c_pop_ack_if
+endinterface : `A2C_IF(pop_ack)

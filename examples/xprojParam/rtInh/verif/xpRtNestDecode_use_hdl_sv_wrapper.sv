@@ -13,7 +13,7 @@ module xpRtNestDecode_use_hdl_sv_wrapper
 #(
     localparam RT_WIDTH = 32
 )(
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [31:0] apbReg_uLeaf_paddr,
     output bit apbReg_uLeaf_psel,
     output bit apbReg_uLeaf_penable,
@@ -23,7 +23,7 @@ module xpRtNestDecode_use_hdl_sv_wrapper
     input bit [31:0] apbReg_uLeaf_prdata,
     input bit apbReg_uLeaf_pslverr,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -70,7 +70,7 @@ module p8_xpRtWrap_c14_xpRtNestDecode_use_hdl_sv_wrapper
 #(
     localparam RT_WIDTH = 32
 )(
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [31:0] apbReg_uLeaf_paddr,
     output bit apbReg_uLeaf_psel,
     output bit apbReg_uLeaf_penable,
@@ -80,7 +80,7 @@ module p8_xpRtWrap_c14_xpRtNestDecode_use_hdl_sv_wrapper
     input bit [31:0] apbReg_uLeaf_prdata,
     input bit apbReg_uLeaf_pslverr,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,

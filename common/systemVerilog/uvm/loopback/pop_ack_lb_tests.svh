@@ -1,10 +1,11 @@
 // pop_ack agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef pop_ack_agent #(.rdata_t(lb_data_t)) po_agent_t;
     typedef po_agent_t::item_t po_item_t;
     typedef po_agent_t::config_t po_config_t;
-    typedef virtual a2c_pop_ack_if #(.rdata_t(lb_data_t)) po_vif_t;
+    typedef virtual `A2C_IF(pop_ack) #(.rdata_t(lb_data_t)) po_vif_t;
     typedef pop_ack_responder_seq #(lb_data_t) po_responder_t;
 
     // The rdata the test responders return for pop number seq. salt tells

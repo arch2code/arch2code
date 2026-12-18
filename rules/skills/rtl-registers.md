@@ -24,15 +24,15 @@ Write the RTL a routed leaf needs behind its registers. The generator writes the
 
 | `regType` | Interface instance | Your RTL |
 | :--- | :--- | :--- |
-| `ro` | `a2c_status_if` | drives `<reg>.data` |
-| `rw` | `a2c_status_if` | reads `<reg>.data` |
-| `ext` | `a2c_external_reg_if` | reads `<reg>.write` and `<reg>.wdata`, drives `<reg>.rdata`, and with `regBusErrorResponses` drives `<reg>.pslverr` |
+| `ro` | `status_if` | drives `<reg>.data` |
+| `rw` | `status_if` | reads `<reg>.data` |
+| `ext` | `external_reg_if` | reads `<reg>.write` and `<reg>.wdata`, drives `<reg>.rdata`, and with `regBusErrorResponses` drives `<reg>.pslverr` |
 
 The generators build a register of any other access type, such as `w1c`, as `ext` until they support it natively, so its RTL follows the `ext` row. `rc`, `rs`, `wrc` and `wrs` do not clear or set on read yet, because of the missing read strobe described next.
 
-`a2c_external_reg_if` has no read strobe, so reading an `ext` register cannot trigger logic such as clear-on-read.
+`external_reg_if` has no read strobe, so reading an `ext` register cannot trigger logic such as clear-on-read.
 
-An array register (`count:` in YAML) is an interface array with one instance per element. The block that owns it declares `a2c_status_if #(.data_t(arrRegSt)) rwArr [REGARR_N]();`, and the handler takes it as the port `a2c_status_if.src rwArr [REGARR_N]`. A child that takes the whole array gets the port `a2c_status_if.dst rwArr [REGARR_N]`. A child that takes one element with `index:` gets a scalar `a2c_status_if.dst rwArr`, and the container binds it to `rwArr[k]`. `ext` arrays use `a2c_external_reg_if` the same way.
+An array register (`count:` in YAML) is an interface array with one instance per element. The block that owns it declares `status_if #(.data_t(arrRegSt)) rwArr [REGARR_N]();`, and the handler takes it as the port `status_if.src rwArr [REGARR_N]`. A child that takes the whole array gets the port `status_if.dst rwArr [REGARR_N]`. A child that takes one element with `index:` gets a scalar `status_if.dst rwArr`, and the container binds it to `rwArr[k]`. `ext` arrays use `external_reg_if` the same way.
 
 Index an interface array with a constant or a genvar only, never a variable. The index must be known at elaboration, so `rwArr[i]` with `i` a signal, or a plain loop variable in `always_comb`, is an error. Use a `for (genvar ...)` block. In `examples/apbDecode/rtl/blockA.sv`, `blockA` owns both arrays and derives `roArr` from `rwArr`:
 
@@ -98,7 +98,7 @@ end
 assign extA.rdata = extAReg;
 ```
 
-`un0ExtRegSt` is the register's YAML `structure:`. The generator writes it into the context package under the same name and declares `extA` as `a2c_external_reg_if #(.data_t(un0ExtRegSt))`. The reset value is yours to write, as `EXTA_RESET` is here. The handler applies `defaultValue:` to `rw` registers only.
+`un0ExtRegSt` is the register's YAML `structure:`. The generator writes it into the context package under the same name and declares `extA` as `external_reg_if #(.data_t(un0ExtRegSt))`. The reset value is yours to write, as `EXTA_RESET` is here. The handler applies `defaultValue:` to `rw` registers only.
 
 Put side effects of the write, such as starting a command, in the same `if (|extA.write)` branch.
 
@@ -117,7 +117,7 @@ The model returns the same error from a handler set on the register, for
 example `extA.setWriteErrorHandler([](uint64_t, uint32_t v) { return (v >> 24) == 0xEE; });`.
 
 #### A register that starts a command
-Take the command into a flop, run it, and report the result in an `ro` register (`design-register-decode.md` §1, "A register that starts a command"). Here `cmd` is an `ext` register of `cmdSt`, `rsp` is an `ro` register of `rspSt` with fields `busy`, `done` and `result`, and `doCmd` is a `a2c_req_ack_if.src` port to the block that carries out the command. `doCmd.rdata` and `rsp.result` are both `resultSt`. The example is for a project with `regBusErrorResponses`, so it drives `cmd.pslverr`:
+Take the command into a flop, run it, and report the result in an `ro` register (`design-register-decode.md` §1, "A register that starts a command"). Here `cmd` is an `ext` register of `cmdSt`, `rsp` is an `ro` register of `rspSt` with fields `busy`, `done` and `result`, and `doCmd` is a `req_ack_if.src` port to the block that carries out the command. `doCmd.rdata` and `rsp.result` are both `resultSt`. The example is for a project with `regBusErrorResponses`, so it drives `cmd.pslverr`:
 
 ```systemverilog
 `DFF_INST(logic, busy)

@@ -1,5 +1,6 @@
 // AMBA APB3 Protocol
-interface a2c_apb_if #(
+`include "a2c_if_names.svh"
+interface `A2C_IF(apb) #(
         parameter type data_t = logic,
         parameter type addr_t = logic
     );
@@ -19,4 +20,4 @@ interface a2c_apb_if #(
     // Destination
     modport dst (input  paddr, psel, penable, pwrite, pwdata, output pready, prdata, pslverr);
 
-endinterface : a2c_apb_if
+endinterface : `A2C_IF(apb)

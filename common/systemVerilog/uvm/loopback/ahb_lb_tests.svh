@@ -1,11 +1,12 @@
 // ahb agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef logic [31:0] lb_ahb_word_t;
     typedef ahb_agent #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_agent_t;
     typedef ahb_agent_t::item_t ahb_item_t;
     typedef ahb_agent_t::config_t ahb_config_t;
-    typedef virtual a2c_ahb_if #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_vif_t;
+    typedef virtual `A2C_IF(ahb) #(.addr_t(lb_ahb_word_t), .data_t(lb_ahb_word_t)) ahb_vif_t;
     typedef ahb_base_seq #(lb_ahb_word_t, lb_ahb_word_t) lb_ahb_seq_t;
 
     function automatic ahb_config_t lb_ahb_cfg(string name, ahb_vif_t vif, virtual a2c_clk_if clk_vif, a2c_role_e role,

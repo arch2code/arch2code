@@ -10,12 +10,12 @@ module consumer_hdl_sv_wrapper
     // Generated Import package statement(s)
     import simple_package::*;
 (
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit tag0_push,
     input bit [4:0] tag0_data,
     output bit tag0_ack,
 
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit tag1_push,
     input bit [4:0] tag1_data,
     output bit tag1_ack,
@@ -23,23 +23,23 @@ module consumer_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_push_ack_if.dst
-    a2c_push_ack_if #(.data_t(tag_st)) tag0();
+    // push_ack_if.dst
+    push_ack_if #(.data_t(tag_st)) tag0();
 
     assign `A2C_HDL_BOUNDARY_DLY tag0.push = tag0_push;
     assign `A2C_HDL_BOUNDARY_DLY tag0.data = tag0_data;
     assign `A2C_HDL_BOUNDARY_DLY tag0_ack = tag0.ack;
 
-    // a2c_push_ack_if.dst
-    a2c_push_ack_if #(.data_t(tag_st)) tag1();
+    // push_ack_if.dst
+    push_ack_if #(.data_t(tag_st)) tag1();
 
     assign `A2C_HDL_BOUNDARY_DLY tag1.push = tag1_push;
     assign `A2C_HDL_BOUNDARY_DLY tag1.data = tag1_data;
     assign `A2C_HDL_BOUNDARY_DLY tag1_ack = tag1.ack;
 
     consumer dut (
-        .tag0(tag0), // a2c_push_ack_if.dst
-        .tag1(tag1), // a2c_push_ack_if.dst
+        .tag0(tag0), // push_ack_if.dst
+        .tag1(tag1), // push_ack_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

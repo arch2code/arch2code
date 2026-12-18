@@ -7,7 +7,7 @@ module uvmReuseTock
 // Generated Import package statement(s)
 import uvmReuse_package::*;
 (
-    a2c_push_ack_if.dst in,
+    push_ack_if.dst in,
     input clkTock, rstTock_n
 );
 

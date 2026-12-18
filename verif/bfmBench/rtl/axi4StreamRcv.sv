@@ -8,10 +8,10 @@ module axi4StreamRcv
 import bfmBenchTypes_package::*;
 import axi4Stream_package::*;
 (
-    a2c_axi4_stream_if.dst inA,
-    a2c_axi4_stream_if.dst inB,
-    a2c_axi4_stream_if.dst inN,
-    a2c_push_ack_if.src done,
+    axi4_stream_if.dst inA,
+    axi4_stream_if.dst inB,
+    axi4_stream_if.dst inN,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

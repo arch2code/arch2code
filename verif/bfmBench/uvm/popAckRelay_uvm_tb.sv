@@ -16,32 +16,32 @@ module popAckRelay_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_pop_ack_if.dst on the DUT
+    // pop_ack_if.dst on the DUT
     output bit inA_pop,
     input  bit inA_ack,
     input  bit inA_rdata,
 
-    // a2c_pop_ack_if.dst on the DUT
+    // pop_ack_if.dst on the DUT
     output bit inB_pop,
     input  bit inB_ack,
     input  bit [$bits(bfmBenchTypes_package::pay37St)-1:0] inB_rdata,
 
-    // a2c_pop_ack_if.dst on the DUT
+    // pop_ack_if.dst on the DUT
     output bit inC_pop,
     input  bit inC_ack,
     input  bit [$bits(bfmBenchTypes_package::pay130St)-1:0] inC_rdata,
 
-    // a2c_pop_ack_if.src on the DUT
+    // pop_ack_if.src on the DUT
     input  bit outA_pop,
     output bit outA_ack,
     output bit outA_rdata,
 
-    // a2c_pop_ack_if.src on the DUT
+    // pop_ack_if.src on the DUT
     input  bit outB_pop,
     output bit outB_ack,
     output bit [$bits(bfmBenchTypes_package::pay37St)-1:0] outB_rdata,
 
-    // a2c_pop_ack_if.src on the DUT
+    // pop_ack_if.src on the DUT
     input  bit outC_pop,
     output bit outC_ack,
     output bit [$bits(bfmBenchTypes_package::pay130St)-1:0] outC_rdata,
@@ -57,21 +57,21 @@ module popAckRelay_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) inA();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) inB();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) inC();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) outA();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) outB();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) outC();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) inA();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) inB();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) inC();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) outA();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) outB();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) outC();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) inA_model();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) inB_model();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) inC_model();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) outA_model();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) outB_model();
-    a2c_pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) outC_model();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) inA_model();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) inB_model();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) inC_model();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay1St)) outA_model();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay37St)) outB_model();
+    pop_ack_if #(.rdata_t(bfmBenchTypes_package::pay130St)) outC_model();
 
     popAckRelay_hdl_sv_wrapper dut (
         .inA_pop(inA.pop),

@@ -8,14 +8,14 @@ module twoClk
 import twoClkIp_package::*;
 import twoClk_package::*;
 (
-    a2c_apb_if.dst twoClkReg,
+    apb_if.dst twoClkReg,
     input clk, clkSlow, rst_n, rstSlow_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_rdy_vld_if #(.data_t(twoClkDataSt)) out_0();
-    a2c_rdy_vld_if #(.data_t(twoClkDataSt)) out_1();
-    a2c_apb_if #(.addr_t(twoClkRegAddrSt), .data_t(twoClkRegDataSt)) twoClkReg_uTable();
+    rdy_vld_if #(.data_t(twoClkDataSt)) out_0();
+    rdy_vld_if #(.data_t(twoClkDataSt)) out_1();
+    apb_if #(.addr_t(twoClkRegAddrSt), .data_t(twoClkRegDataSt)) twoClkReg_uTable();
 
 // Instances
 twoClkIpSrc uIpSrc (

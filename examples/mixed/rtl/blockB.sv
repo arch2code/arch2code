@@ -7,42 +7,42 @@ import mixedInclude_package::*;
 import mixedBlockC_package::*;
 import mixed_package::*;
 (
-    a2c_req_ack_if.dst btod,
-    a2c_notify_ack_if.dst startDone,
-    a2c_rdy_vld_if.dst dupIf,
-    a2c_apb_if.dst apbReg,
+    req_ack_if.dst btod,
+    notify_ack_if.dst startDone,
+    rdy_vld_if.dst dupIf,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_rdy_vld_if #(.data_t(seeSt)) cStuffIf();
-    a2c_rdy_vld_if #(.data_t(seeSt)) cStuff1();
-    a2c_rdy_vld_if #(.data_t(seeSt)) cStuff2();
-    a2c_rdy_vld_if #(.data_t(dSt)) dee0();
-    a2c_rdy_vld_if #(.data_t(dSt)) dee1();
-    a2c_rdy_vld_if #(.data_t(dSt)) loopDF();
-    a2c_rdy_vld_if #(.data_t(dSt)) loopFF();
-    a2c_rdy_vld_if #(.data_t(dSt)) loopFD();
-    a2c_status_if #(.data_t(dRegSt)) rwD();
-    a2c_status_if #(.data_t(bSizeRegSt)) roBsize();
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTableExt();
-    a2c_memory_if #(.data_t(test37BitRegSt), .addr_t(bSizeSt)) blockBTable37Bit();
-    a2c_status_if #(.data_t(dRegSt)) rwArr [REGARR_N]();
-    a2c_external_reg_if #(.data_t(dRegSt)) extArr [REGARR_N]();
-    a2c_external_reg_if #(.data_t(dRegSt)) extFArr [EXTFARR_N]();
-    a2c_status_if #(.data_t(dRegSt)) roFArr [EXTFARR_N]();
+    rdy_vld_if #(.data_t(seeSt)) cStuffIf();
+    rdy_vld_if #(.data_t(seeSt)) cStuff1();
+    rdy_vld_if #(.data_t(seeSt)) cStuff2();
+    rdy_vld_if #(.data_t(dSt)) dee0();
+    rdy_vld_if #(.data_t(dSt)) dee1();
+    rdy_vld_if #(.data_t(dSt)) loopDF();
+    rdy_vld_if #(.data_t(dSt)) loopFF();
+    rdy_vld_if #(.data_t(dSt)) loopFD();
+    status_if #(.data_t(dRegSt)) rwD();
+    status_if #(.data_t(bSizeRegSt)) roBsize();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTableExt();
+    memory_if #(.data_t(test37BitRegSt), .addr_t(bSizeSt)) blockBTable37Bit();
+    status_if #(.data_t(dRegSt)) rwArr [REGARR_N]();
+    external_reg_if #(.data_t(dRegSt)) extArr [REGARR_N]();
+    external_reg_if #(.data_t(dRegSt)) extFArr [EXTFARR_N]();
+    status_if #(.data_t(dRegSt)) roFArr [EXTFARR_N]();
 
     // Memory Interfaces
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable0();
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable0_unused();
-    a2c_memory_if #(.data_t(bigSt), .addr_t(bSizeSt)) blockBTable1_port1();
-    a2c_memory_if #(.data_t(bigSt), .addr_t(bSizeSt)) blockBTable1_reg();
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable2_port1();
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable2_port2();
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable3_read();
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable3_write();
-    a2c_memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTableSP0();
-    a2c_memory_if #(.data_t(nestedSt), .addr_t(bSizeSt)) blockBTableSP_bob();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable0();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable0_unused();
+    memory_if #(.data_t(bigSt), .addr_t(bSizeSt)) blockBTable1_port1();
+    memory_if #(.data_t(bigSt), .addr_t(bSizeSt)) blockBTable1_reg();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable2_port1();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable2_port2();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable3_read();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTable3_write();
+    memory_if #(.data_t(seeSt), .addr_t(bSizeSt)) blockBTableSP0();
+    memory_if #(.data_t(nestedSt), .addr_t(bSizeSt)) blockBTableSP_bob();
 
 // Instances
 blockD uBlockD (

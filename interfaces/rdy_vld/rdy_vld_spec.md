@@ -10,7 +10,7 @@
 | `data` | src | `data_t`, the width of the bound structure | The payload. It is defined only while `vld` is high. |
 | `rdy` | dst | 1 bit | The destination takes the offered beat at the next rising edge. |
 
-The modports, from [a2c_rdy_vld_if.sv](a2c_rdy_vld_if.sv). [rdy_vld_if.yaml](rdy_vld_if.yaml) lists the same directions under `modports:`.
+The modports, from [rdy_vld_if.sv](rdy_vld_if.sv). [rdy_vld_if.yaml](rdy_vld_if.yaml) lists the same directions under `modports:`.
 
 ```systemverilog
 modport src  (output vld, data, input rdy);
@@ -206,7 +206,7 @@ One thread writes a port at a time. A second writer fails `multiple threads driv
 
 ## RTL usage
 
-A source port is `a2c_rdy_vld_if.src` and a destination port is `a2c_rdy_vld_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
+A source port is `rdy_vld_if.src` and a destination port is `rdy_vld_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
 
 A source, from `examples/twoClk/rtl/twoClkSlowTick.sv`. `vld` comes from the `pending` flop and never from `rdy`, and the source advances only on a transfer:
 

@@ -8,9 +8,9 @@ module axiReadSnd
 import bfmBenchTypes_package::*;
 import axiTypes_package::*;
 (
-    a2c_axi_read_if.src outA,
-    a2c_axi_read_if.src outB,
-    a2c_push_ack_if.src done,
+    axi_read_if.src outA,
+    axi_read_if.src outB,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

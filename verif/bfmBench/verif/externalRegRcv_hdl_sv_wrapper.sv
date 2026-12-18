@@ -10,17 +10,17 @@ module externalRegRcv_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_external_reg_if.dst
+    // external_reg_if.dst
     input bit [36:0] inA_wdata,
     output bit [36:0] inA_rdata,
     input bit [1:0] inA_write,
 
-    // a2c_external_reg_if.dst
+    // external_reg_if.dst
     input bit [129:0] inB_wdata,
     output bit [129:0] inB_rdata,
     input bit [1:0] inB_write,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -28,31 +28,31 @@ module externalRegRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_external_reg_if.dst
-    a2c_external_reg_if #(.data_t(pay37St)) inA();
+    // external_reg_if.dst
+    external_reg_if #(.data_t(pay37St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.wdata = inA_wdata;
     assign `A2C_HDL_BOUNDARY_DLY inA_rdata = inA.rdata;
     assign `A2C_HDL_BOUNDARY_DLY inA.write = inA_write;
 
-    // a2c_external_reg_if.dst
-    a2c_external_reg_if #(.data_t(pay130St)) inB();
+    // external_reg_if.dst
+    external_reg_if #(.data_t(pay130St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.wdata = inB_wdata;
     assign `A2C_HDL_BOUNDARY_DLY inB_rdata = inB.rdata;
     assign `A2C_HDL_BOUNDARY_DLY inB.write = inB_write;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     externalRegRcv dut (
-        .inA(inA), // a2c_external_reg_if.dst
-        .inB(inB), // a2c_external_reg_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // external_reg_if.dst
+        .inB(inB), // external_reg_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

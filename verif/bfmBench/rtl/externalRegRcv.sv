@@ -9,9 +9,9 @@ import bfmBenchTypes_package::*;
 // User supplied Import package statement(s)
 import externalReg_package::*;
 (
-    a2c_external_reg_if.dst inA,
-    a2c_external_reg_if.dst inB,
-    a2c_push_ack_if.src done,
+    external_reg_if.dst inA,
+    external_reg_if.dst inB,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

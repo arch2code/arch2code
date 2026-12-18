@@ -13,7 +13,7 @@ module xpRtLeaf_use_hdl_sv_wrapper
 #(
     localparam RT_WIDTH = 32
 )(
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -52,7 +52,7 @@ module p8_xpRtWrap_c8_xpRtLeaf_use_hdl_sv_wrapper
 #(
     localparam RT_WIDTH = 32
 )(
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,

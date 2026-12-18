@@ -16,27 +16,27 @@ package popAckRelay_uvm_pkg;
     typedef pop_ack_agent #(.rdata_t(pay1St)) inA_agent_t;
     typedef inA_agent_t::item_t inA_item_t;
     typedef inA_agent_t::config_t inA_config_t;
-    typedef virtual a2c_pop_ack_if #(.rdata_t(pay1St)) inA_vif_t;
+    typedef virtual pop_ack_if #(.rdata_t(pay1St)) inA_vif_t;
     typedef pop_ack_agent #(.rdata_t(pay37St)) inB_agent_t;
     typedef inB_agent_t::item_t inB_item_t;
     typedef inB_agent_t::config_t inB_config_t;
-    typedef virtual a2c_pop_ack_if #(.rdata_t(pay37St)) inB_vif_t;
+    typedef virtual pop_ack_if #(.rdata_t(pay37St)) inB_vif_t;
     typedef pop_ack_agent #(.rdata_t(pay130St)) inC_agent_t;
     typedef inC_agent_t::item_t inC_item_t;
     typedef inC_agent_t::config_t inC_config_t;
-    typedef virtual a2c_pop_ack_if #(.rdata_t(pay130St)) inC_vif_t;
+    typedef virtual pop_ack_if #(.rdata_t(pay130St)) inC_vif_t;
     typedef pop_ack_agent #(.rdata_t(pay1St)) outA_agent_t;
     typedef outA_agent_t::item_t outA_item_t;
     typedef outA_agent_t::config_t outA_config_t;
-    typedef virtual a2c_pop_ack_if #(.rdata_t(pay1St)) outA_vif_t;
+    typedef virtual pop_ack_if #(.rdata_t(pay1St)) outA_vif_t;
     typedef pop_ack_agent #(.rdata_t(pay37St)) outB_agent_t;
     typedef outB_agent_t::item_t outB_item_t;
     typedef outB_agent_t::config_t outB_config_t;
-    typedef virtual a2c_pop_ack_if #(.rdata_t(pay37St)) outB_vif_t;
+    typedef virtual pop_ack_if #(.rdata_t(pay37St)) outB_vif_t;
     typedef pop_ack_agent #(.rdata_t(pay130St)) outC_agent_t;
     typedef outC_agent_t::item_t outC_item_t;
     typedef outC_agent_t::config_t outC_config_t;
-    typedef virtual a2c_pop_ack_if #(.rdata_t(pay130St)) outC_vif_t;
+    typedef virtual pop_ack_if #(.rdata_t(pay130St)) outC_vif_t;
 
     class popAckRelay_env extends uvm_env;
         inA_agent_t inA_agent;
@@ -85,11 +85,11 @@ package popAckRelay_uvm_pkg;
             inA_cfg = inA_config_t::type_id::create("inA_cfg");
             if (!inA_cfg.randomize()) `uvm_fatal("A2C_RAND", "inA_cfg: randomize() failed")
             if (!uvm_config_db#(inA_vif_t)::get(this, "", "inA", inA_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'inA'")
+                `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'inA'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(inA_vif_t)::get(this, "", "inA_model", inA_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'inA_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'inA_model'")
                 end
             end
             inA_cfg.clk_vif = clk_vif;
@@ -104,11 +104,11 @@ package popAckRelay_uvm_pkg;
             inB_cfg = inB_config_t::type_id::create("inB_cfg");
             if (!inB_cfg.randomize()) `uvm_fatal("A2C_RAND", "inB_cfg: randomize() failed")
             if (!uvm_config_db#(inB_vif_t)::get(this, "", "inB", inB_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'inB'")
+                `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'inB'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(inB_vif_t)::get(this, "", "inB_model", inB_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'inB_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'inB_model'")
                 end
             end
             inB_cfg.clk_vif = clk_vif;
@@ -123,11 +123,11 @@ package popAckRelay_uvm_pkg;
             inC_cfg = inC_config_t::type_id::create("inC_cfg");
             if (!inC_cfg.randomize()) `uvm_fatal("A2C_RAND", "inC_cfg: randomize() failed")
             if (!uvm_config_db#(inC_vif_t)::get(this, "", "inC", inC_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'inC'")
+                `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'inC'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(inC_vif_t)::get(this, "", "inC_model", inC_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'inC_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'inC_model'")
                 end
             end
             inC_cfg.clk_vif = clk_vif;
@@ -142,11 +142,11 @@ package popAckRelay_uvm_pkg;
             outA_cfg = outA_config_t::type_id::create("outA_cfg");
             if (!outA_cfg.randomize()) `uvm_fatal("A2C_RAND", "outA_cfg: randomize() failed")
             if (!uvm_config_db#(outA_vif_t)::get(this, "", "outA", outA_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'outA'")
+                `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'outA'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(outA_vif_t)::get(this, "", "outA_model", outA_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'outA_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'outA_model'")
                 end
             end
             outA_cfg.clk_vif = clk_vif;
@@ -165,11 +165,11 @@ package popAckRelay_uvm_pkg;
             outB_cfg = outB_config_t::type_id::create("outB_cfg");
             if (!outB_cfg.randomize()) `uvm_fatal("A2C_RAND", "outB_cfg: randomize() failed")
             if (!uvm_config_db#(outB_vif_t)::get(this, "", "outB", outB_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'outB'")
+                `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'outB'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(outB_vif_t)::get(this, "", "outB_model", outB_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'outB_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'outB_model'")
                 end
             end
             outB_cfg.clk_vif = clk_vif;
@@ -188,11 +188,11 @@ package popAckRelay_uvm_pkg;
             outC_cfg = outC_config_t::type_id::create("outC_cfg");
             if (!outC_cfg.randomize()) `uvm_fatal("A2C_RAND", "outC_cfg: randomize() failed")
             if (!uvm_config_db#(outC_vif_t)::get(this, "", "outC", outC_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'outC'")
+                `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'outC'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(outC_vif_t)::get(this, "", "outC_model", outC_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_pop_ack_if 'outC_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual pop_ack_if 'outC_model'")
                 end
             end
             outC_cfg.clk_vif = clk_vif;

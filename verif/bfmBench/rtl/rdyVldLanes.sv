@@ -64,7 +64,7 @@ module rdyVldSndLane
     parameter bit FAULTS = 1'b0,
     parameter bit RESET_FAULT = 1'b0
 ) (
-    a2c_rdy_vld_if.src out,
+    rdy_vld_if.src out,
     input benchCountT cyc,
     output logic finished,
     output logic pass,
@@ -268,7 +268,7 @@ module rdyVldRcvLane
     parameter int unsigned BEATS = 1,
     parameter bit FAULTS = 1'b0
 ) (
-    a2c_rdy_vld_if.dst in,
+    rdy_vld_if.dst in,
     input benchCountT cyc,
     input logic interlock,
     output logic finished,
@@ -467,8 +467,8 @@ module rdyVldRelayLane
     parameter bit NO_BACKPRESSURE = 1'b0,
     parameter bit FAULTS = 1'b0
 ) (
-    a2c_rdy_vld_if.dst in,
-    a2c_rdy_vld_if.src out,
+    rdy_vld_if.dst in,
+    rdy_vld_if.src out,
     input benchCountT cyc,
     input logic interlock,
     input clk, rst_n

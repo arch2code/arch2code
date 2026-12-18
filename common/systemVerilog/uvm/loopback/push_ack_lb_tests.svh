@@ -1,10 +1,11 @@
 // push_ack agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef push_ack_agent #(.data_t(lb_data_t)) pa_agent_t;
     typedef pa_agent_t::item_t pa_item_t;
     typedef pa_agent_t::config_t pa_config_t;
-    typedef virtual a2c_push_ack_if #(.data_t(lb_data_t)) pa_vif_t;
+    typedef virtual `A2C_IF(push_ack) #(.data_t(lb_data_t)) pa_vif_t;
 
     // Each item carries its sequence number in value, so a lost, repeated or
     // reordered transfer shows as a scoreboard mismatch.

@@ -11,7 +11,7 @@ module axiReadRelay_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import axiTypes_package::*;
 (
-    // a2c_axi_read_if.dst
+    // axi_read_if.dst
     input bit [31:0] inA_araddr,
     input bit [3:0] inA_arid,
     input bit [7:0] inA_arlen,
@@ -28,7 +28,7 @@ module axiReadRelay_hdl_sv_wrapper
     output bit inA_rvalid,
     input bit inA_rready,
 
-    // a2c_axi_read_if.dst
+    // axi_read_if.dst
     input bit [39:0] inB_araddr,
     input bit [1:0] inB_arid,
     input bit [7:0] inB_arlen,
@@ -45,7 +45,7 @@ module axiReadRelay_hdl_sv_wrapper
     output bit inB_rvalid,
     input bit inB_rready,
 
-    // a2c_axi_read_if.src
+    // axi_read_if.src
     output bit [31:0] outA_araddr,
     output bit [3:0] outA_arid,
     output bit [7:0] outA_arlen,
@@ -62,7 +62,7 @@ module axiReadRelay_hdl_sv_wrapper
     input bit outA_rvalid,
     output bit outA_rready,
 
-    // a2c_axi_read_if.src
+    // axi_read_if.src
     output bit [39:0] outB_araddr,
     output bit [1:0] outB_arid,
     output bit [7:0] outB_arlen,
@@ -82,8 +82,8 @@ module axiReadRelay_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_axi_read_if.dst
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inA();
+    // axi_read_if.dst
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.araddr = inA_araddr;
     assign `A2C_HDL_BOUNDARY_DLY inA.arid = inA_arid;
@@ -101,8 +101,8 @@ module axiReadRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA_rvalid = inA.rvalid;
     assign `A2C_HDL_BOUNDARY_DLY inA.rready = inA_rready;
 
-    // a2c_axi_read_if.dst
-    a2c_axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) inB();
+    // axi_read_if.dst
+    axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.araddr = inB_araddr;
     assign `A2C_HDL_BOUNDARY_DLY inB.arid = inB_arid;
@@ -120,8 +120,8 @@ module axiReadRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB_rvalid = inB.rvalid;
     assign `A2C_HDL_BOUNDARY_DLY inB.rready = inB_rready;
 
-    // a2c_axi_read_if.src
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) outA();
+    // axi_read_if.src
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_araddr = outA.araddr;
     assign `A2C_HDL_BOUNDARY_DLY outA_arid = outA.arid;
@@ -139,8 +139,8 @@ module axiReadRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outA.rvalid = outA_rvalid;
     assign `A2C_HDL_BOUNDARY_DLY outA_rready = outA.rready;
 
-    // a2c_axi_read_if.src
-    a2c_axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) outB();
+    // axi_read_if.src
+    axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_araddr = outB.araddr;
     assign `A2C_HDL_BOUNDARY_DLY outB_arid = outB.arid;
@@ -159,10 +159,10 @@ module axiReadRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outB_rready = outB.rready;
 
     axiReadRelay dut (
-        .inA(inA), // a2c_axi_read_if.dst
-        .inB(inB), // a2c_axi_read_if.dst
-        .outA(outA), // a2c_axi_read_if.src
-        .outB(outB), // a2c_axi_read_if.src
+        .inA(inA), // axi_read_if.dst
+        .inB(inB), // axi_read_if.dst
+        .outA(outA), // axi_read_if.src
+        .outB(outB), // axi_read_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

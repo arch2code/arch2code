@@ -8,22 +8,22 @@ module apbBench
 import apb_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
-    a2c_push_ack_if.src endsSndDone,
-    a2c_push_ack_if.src endsRcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
+    push_ack_if.src endsSndDone,
+    push_ack_if.src endsRcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) sndRelayA();
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) sndRelayB();
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) relayRcvA();
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) relayRcvB();
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) endsRelayA();
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) endsRelayB();
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) relayEndsA();
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) relayEndsB();
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) sndRelayA();
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) sndRelayB();
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) relayRcvA();
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) relayRcvB();
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) endsRelayA();
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) endsRelayB();
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) relayEndsA();
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) relayEndsB();
 
 // Instances
 apbSnd uSnd (

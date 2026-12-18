@@ -235,7 +235,7 @@ Rules:
 
 ## FSM-sequenced memory reads (paired FSMs)
 
-When multiple addresses must be read from `a2c_memory_if`, use an FSM to sequence them. The example uses the A2C Pro FSM macros. In a base project, write each FSM in the plain `case` form from `rtl-core.md`. `read_data` is valid one cycle after `enable`. Use two scoped FSMs in lockstep: one drives addresses, the other consumes `read_data` one cycle later:
+When multiple addresses must be read from `memory_if`, use an FSM to sequence them. The example uses the A2C Pro FSM macros. In a base project, write each FSM in the plain `case` form from `rtl-core.md`. `read_data` is valid one cycle after `enable`. Use two scoped FSMs in lockstep: one drives addresses, the other consumes `read_data` one cycle later:
 
 ```systemverilog
 if (1) begin: gen_memReadFsm
@@ -303,7 +303,7 @@ end: gen_computeFsm
 
 The same shape lets several multiplies share one registered multiplier, with an FSM that loads new operands into its inputs in each state.
 
-See also `rtl-interfaces.md` for `a2c_memory_if` signal details.
+See also `rtl-interfaces.md` for `memory_if` signal details.
 
 ## Related skills
 *   FSMs, in the plain `case` form and with the A2C Pro `fsmDefs.svh` macros: `rtl-core.md`.

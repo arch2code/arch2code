@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 `ifndef STATUS_UVM_PKG_SV
 `define STATUS_UVM_PKG_SV
 
@@ -53,7 +54,7 @@ package status_uvm_pkg;
         endfunction
     endclass : status_item
 
-    class status_config #(type data_t = logic) extends a2c_agent_config #(virtual a2c_status_if #(.data_t(data_t)));
+    class status_config #(type data_t = logic) extends a2c_agent_config #(virtual `A2C_IF(status) #(.data_t(data_t)));
         // src role: the value the driver holds on data.
         data_t value = '0;
 
@@ -98,7 +99,7 @@ package status_uvm_pkg;
     class status_monitor #(type data_t = logic) extends a2c_monitor;
         status_config#(data_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual a2c_status_if #(.data_t(data_t))      vif;
+        virtual `A2C_IF(status) #(.data_t(data_t))      vif;
         uvm_analysis_port #(status_item#(data_t)) ap;
 
         `uvm_component_param_utils(status_monitor#(data_t))

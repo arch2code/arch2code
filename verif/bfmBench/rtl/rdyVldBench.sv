@@ -7,42 +7,42 @@ module rdyVldBench
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
-    a2c_push_ack_if.src endsSndDone,
-    a2c_push_ack_if.src endsRcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
+    push_ack_if.src endsSndDone,
+    push_ack_if.src endsRcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_rdy_vld_if #(.data_t(pay1St)) sndRelayA();
-    a2c_rdy_vld_if #(.data_t(pay37St)) sndRelayB();
-    a2c_rdy_vld_if #(.data_t(pay130St)) sndRelayC();
-    a2c_rdy_vld_if #(.data_t(pay37St)) sndRelayN();
-    a2c_rdy_vld_if #(.data_t(pay64St)) sndRelayM1();
-    a2c_rdy_vld_if #(.data_t(pay64St)) sndRelayM2();
-    a2c_rdy_vld_if #(.data_t(pay64St)) sndRelayM4();
-    a2c_rdy_vld_if #(.data_t(pay1St)) relayRcvA();
-    a2c_rdy_vld_if #(.data_t(pay37St)) relayRcvB();
-    a2c_rdy_vld_if #(.data_t(pay130St)) relayRcvC();
-    a2c_rdy_vld_if #(.data_t(pay37St)) relayRcvN();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayRcvM1();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayRcvM2();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayRcvM4();
-    a2c_rdy_vld_if #(.data_t(pay1St)) endsRelayA();
-    a2c_rdy_vld_if #(.data_t(pay37St)) endsRelayB();
-    a2c_rdy_vld_if #(.data_t(pay130St)) endsRelayC();
-    a2c_rdy_vld_if #(.data_t(pay37St)) endsRelayN();
-    a2c_rdy_vld_if #(.data_t(pay64St)) endsRelayM1();
-    a2c_rdy_vld_if #(.data_t(pay64St)) endsRelayM2();
-    a2c_rdy_vld_if #(.data_t(pay64St)) endsRelayM4();
-    a2c_rdy_vld_if #(.data_t(pay1St)) relayEndsA();
-    a2c_rdy_vld_if #(.data_t(pay37St)) relayEndsB();
-    a2c_rdy_vld_if #(.data_t(pay130St)) relayEndsC();
-    a2c_rdy_vld_if #(.data_t(pay37St)) relayEndsN();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayEndsM1();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayEndsM2();
-    a2c_rdy_vld_if #(.data_t(pay64St)) relayEndsM4();
+    rdy_vld_if #(.data_t(pay1St)) sndRelayA();
+    rdy_vld_if #(.data_t(pay37St)) sndRelayB();
+    rdy_vld_if #(.data_t(pay130St)) sndRelayC();
+    rdy_vld_if #(.data_t(pay37St)) sndRelayN();
+    rdy_vld_if #(.data_t(pay64St)) sndRelayM1();
+    rdy_vld_if #(.data_t(pay64St)) sndRelayM2();
+    rdy_vld_if #(.data_t(pay64St)) sndRelayM4();
+    rdy_vld_if #(.data_t(pay1St)) relayRcvA();
+    rdy_vld_if #(.data_t(pay37St)) relayRcvB();
+    rdy_vld_if #(.data_t(pay130St)) relayRcvC();
+    rdy_vld_if #(.data_t(pay37St)) relayRcvN();
+    rdy_vld_if #(.data_t(pay64St)) relayRcvM1();
+    rdy_vld_if #(.data_t(pay64St)) relayRcvM2();
+    rdy_vld_if #(.data_t(pay64St)) relayRcvM4();
+    rdy_vld_if #(.data_t(pay1St)) endsRelayA();
+    rdy_vld_if #(.data_t(pay37St)) endsRelayB();
+    rdy_vld_if #(.data_t(pay130St)) endsRelayC();
+    rdy_vld_if #(.data_t(pay37St)) endsRelayN();
+    rdy_vld_if #(.data_t(pay64St)) endsRelayM1();
+    rdy_vld_if #(.data_t(pay64St)) endsRelayM2();
+    rdy_vld_if #(.data_t(pay64St)) endsRelayM4();
+    rdy_vld_if #(.data_t(pay1St)) relayEndsA();
+    rdy_vld_if #(.data_t(pay37St)) relayEndsB();
+    rdy_vld_if #(.data_t(pay130St)) relayEndsC();
+    rdy_vld_if #(.data_t(pay37St)) relayEndsN();
+    rdy_vld_if #(.data_t(pay64St)) relayEndsM1();
+    rdy_vld_if #(.data_t(pay64St)) relayEndsM2();
+    rdy_vld_if #(.data_t(pay64St)) relayEndsM4();
 
 // Instances
 rdyVldSnd uSnd (

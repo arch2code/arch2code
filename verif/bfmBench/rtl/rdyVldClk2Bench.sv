@@ -7,8 +7,8 @@ module rdyVldClk2Bench
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk2, rst2_n
 );
 
@@ -17,10 +17,10 @@ import bfmBenchTypes_package::*;
     wire rst_n = rst2_n;
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_rdy_vld_if #(.data_t(pay1St)) sndRelayA();
-    a2c_rdy_vld_if #(.data_t(pay37St)) sndRelayB();
-    a2c_rdy_vld_if #(.data_t(pay1St)) relayRcvA();
-    a2c_rdy_vld_if #(.data_t(pay37St)) relayRcvB();
+    rdy_vld_if #(.data_t(pay1St)) sndRelayA();
+    rdy_vld_if #(.data_t(pay37St)) sndRelayB();
+    rdy_vld_if #(.data_t(pay1St)) relayRcvA();
+    rdy_vld_if #(.data_t(pay37St)) relayRcvB();
 
 // Instances
 rdyVldClk2Snd uSnd (

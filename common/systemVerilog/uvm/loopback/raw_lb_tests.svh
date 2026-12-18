@@ -1,10 +1,11 @@
 // raw agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef raw_agent #(.data_t(lb_data_t)) raw_agent_t;
     typedef raw_agent_t::item_t raw_item_t;
     typedef raw_agent_t::config_t raw_config_t;
-    typedef virtual a2c_raw_if #(.data_t(lb_data_t)) raw_vif_t;
+    typedef virtual `A2C_IF(raw) #(.data_t(lb_data_t)) raw_vif_t;
 
     class raw_seq extends uvm_sequence #(raw_item_t);
         int unsigned               n;

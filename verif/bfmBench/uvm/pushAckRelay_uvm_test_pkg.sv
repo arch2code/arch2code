@@ -171,7 +171,7 @@ package pushAckRelay_uvm_test_pkg;
     class pushAckRelay_lane #(type D = logic) extends uvm_component;
         typedef push_ack_item#(D)                item_t;
         typedef push_ack_agent#(D)               agent_t;
-        typedef virtual a2c_push_ack_if#(.data_t(D)) vif_t;
+        typedef virtual push_ack_if#(.data_t(D)) vif_t;
         typedef a2c_rt_checker#(item_t, item_t)  rt_t;
 
         string                    lane_name;

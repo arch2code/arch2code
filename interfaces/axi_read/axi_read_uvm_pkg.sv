@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 `ifndef AXI_READ_UVM_PKG_SV
 `define AXI_READ_UVM_PKG_SV
 
@@ -179,7 +180,7 @@ package axi_read_uvm_pkg;
 
     class axi_read_config #(type addr_t = logic [31:0], type data_t = logic [31:0], type aruser_t = logic,
                             type ruser_t = logic, type id_t = logic [3:0])
-        extends a2c_agent_config #(virtual a2c_axi_read_if #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t),
+        extends a2c_agent_config #(virtual `A2C_IF(axi_read) #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t),
                                                          .ruser_t(ruser_t), .id_t(id_t)));
         // Bytes one burst may move, 0 for no limit. The env sets it to the
         // port's maxTransferSize, a connection's override where one reaches
@@ -309,7 +310,7 @@ package axi_read_uvm_pkg;
     class axi_read_master_driver #(type addr_t = logic [31:0], type data_t = logic [31:0], type aruser_t = logic,
                                    type ruser_t = logic, type id_t = logic [3:0])
         extends a2c_lane_driver #(axi_read_item#(addr_t, data_t, aruser_t, ruser_t, id_t),
-                                  virtual a2c_axi_read_if #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t),
+                                  virtual `A2C_IF(axi_read) #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t),
                                                         .ruser_t(ruser_t), .id_t(id_t)),
                                   axi_read_config#(addr_t, data_t, aruser_t, ruser_t, id_t));
         typedef axi_read_item#(addr_t, data_t, aruser_t, ruser_t, id_t) item_t;
@@ -723,7 +724,7 @@ package axi_read_uvm_pkg;
     class axi_read_slave_driver #(type addr_t = logic [31:0], type data_t = logic [31:0], type aruser_t = logic,
                                   type ruser_t = logic, type id_t = logic [3:0])
         extends a2c_lane_driver #(axi_read_item#(addr_t, data_t, aruser_t, ruser_t, id_t),
-                                  virtual a2c_axi_read_if #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t),
+                                  virtual `A2C_IF(axi_read) #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t),
                                                         .ruser_t(ruser_t), .id_t(id_t)),
                                   axi_read_config#(addr_t, data_t, aruser_t, ruser_t, id_t),
                                   axi_read_pick #(axi_read_item#(addr_t, data_t, aruser_t, ruser_t, id_t), data_t));
@@ -1051,7 +1052,7 @@ package axi_read_uvm_pkg;
 
         axi_read_config#(addr_t, data_t, aruser_t, ruser_t, id_t) cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual a2c_axi_read_if #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t), .ruser_t(ruser_t),
+        virtual `A2C_IF(axi_read) #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t), .ruser_t(ruser_t),
                               .id_t(id_t))                        vif;
         // One item per burst, at its last beat, with its AR fields and beats.
         uvm_analysis_port #(item_t)                               ap;
@@ -1300,7 +1301,7 @@ package axi_read_uvm_pkg;
 
     class axi_read_agent #(type addr_t = logic [31:0], type data_t = logic [31:0], type aruser_t = logic,
                            type ruser_t = logic, type id_t = logic [3:0])
-        extends a2c_lane_agent #(virtual a2c_axi_read_if #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t), .ruser_t(ruser_t),
+        extends a2c_lane_agent #(virtual `A2C_IF(axi_read) #(.addr_t(addr_t), .data_t(data_t), .aruser_t(aruser_t), .ruser_t(ruser_t),
                                                        .id_t(id_t)));
         typedef axi_read_item#(addr_t, data_t, aruser_t, ruser_t, id_t)       item_t;
         typedef axi_read_config#(addr_t, data_t, aruser_t, ruser_t, id_t)     config_t;

@@ -11,9 +11,9 @@ import core_package::*;
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_push_ack_if #(.data_t(dat_st)) dOut_0();
-    a2c_push_ack_if #(.data_t(dat_st)) dOut_1();
-    a2c_push_ack_if #(.data_t(dat_st)) dOut_2();
+    push_ack_if #(.data_t(dat_st)) dOut_0();
+    push_ack_if #(.data_t(dat_st)) dOut_1();
+    push_ack_if #(.data_t(dat_st)) dOut_2();
 
 // Instances
 gen u_gen (

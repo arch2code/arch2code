@@ -8,9 +8,9 @@ module memorySnd
 import memory_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_memory_if.src outA,
-    a2c_memory_if.src outB,
-    a2c_push_ack_if.src done,
+    memory_if.src outA,
+    memory_if.src outB,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

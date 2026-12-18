@@ -12,17 +12,17 @@ module mcEnds_hdl_sv_wrapper
     import multicycle_package::*;
     import bfmBenchTypes_package::*;
 (
-    // a2c_rdy_vld_if.src
+    // rdy_vld_if.src
     output bit outRL_vld,
     output bit [63:0] outRL_data,
     input bit outRL_rdy,
 
-    // a2c_rdy_vld_if.src
+    // rdy_vld_if.src
     output bit outRK_vld,
     output bit [63:0] outRK_data,
     input bit outRK_rdy,
 
-    // a2c_axi4_stream_if.src
+    // axi4_stream_if.src
     output bit outSF_tvalid,
     input bit outSF_tready,
     output bit [63:0] outSF_tdata,
@@ -33,7 +33,7 @@ module mcEnds_hdl_sv_wrapper
     output bit [3:0] outSF_tdest,
     output bit outSF_tuser,
 
-    // a2c_axi4_stream_if.src
+    // axi4_stream_if.src
     output bit outSL_tvalid,
     input bit outSL_tready,
     output bit [63:0] outSL_tdata,
@@ -44,7 +44,7 @@ module mcEnds_hdl_sv_wrapper
     output bit [3:0] outSL_tdest,
     output bit outSL_tuser,
 
-    // a2c_axi4_stream_if.src
+    // axi4_stream_if.src
     output bit outSK_tvalid,
     input bit outSK_tready,
     output bit [63:0] outSK_tdata,
@@ -55,17 +55,17 @@ module mcEnds_hdl_sv_wrapper
     output bit [3:0] outSK_tdest,
     output bit outSK_tuser,
 
-    // a2c_rdy_vld_if.dst
+    // rdy_vld_if.dst
     input bit inRL_vld,
     input bit [63:0] inRL_data,
     output bit inRL_rdy,
 
-    // a2c_rdy_vld_if.dst
+    // rdy_vld_if.dst
     input bit inRK_vld,
     input bit [63:0] inRK_data,
     output bit inRK_rdy,
 
-    // a2c_axi4_stream_if.dst
+    // axi4_stream_if.dst
     input bit inSF_tvalid,
     output bit inSF_tready,
     input bit [63:0] inSF_tdata,
@@ -76,7 +76,7 @@ module mcEnds_hdl_sv_wrapper
     input bit [3:0] inSF_tdest,
     input bit inSF_tuser,
 
-    // a2c_axi4_stream_if.dst
+    // axi4_stream_if.dst
     input bit inSL_tvalid,
     output bit inSL_tready,
     input bit [63:0] inSL_tdata,
@@ -87,7 +87,7 @@ module mcEnds_hdl_sv_wrapper
     input bit [3:0] inSL_tdest,
     input bit inSL_tuser,
 
-    // a2c_axi4_stream_if.dst
+    // axi4_stream_if.dst
     input bit inSK_tvalid,
     output bit inSK_tready,
     input bit [63:0] inSK_tdata,
@@ -98,7 +98,7 @@ module mcEnds_hdl_sv_wrapper
     input bit [3:0] inSK_tdest,
     input bit inSK_tuser,
 
-    // a2c_axi_read_if.src
+    // axi_read_if.src
     output bit [31:0] outAF_araddr,
     output bit [3:0] outAF_arid,
     output bit [7:0] outAF_arlen,
@@ -115,7 +115,7 @@ module mcEnds_hdl_sv_wrapper
     input bit outAF_rvalid,
     output bit outAF_rready,
 
-    // a2c_axi_read_if.src
+    // axi_read_if.src
     output bit [31:0] outAL_araddr,
     output bit [3:0] outAL_arid,
     output bit [7:0] outAL_arlen,
@@ -132,7 +132,7 @@ module mcEnds_hdl_sv_wrapper
     input bit outAL_rvalid,
     output bit outAL_rready,
 
-    // a2c_axi_write_if.src
+    // axi_write_if.src
     output bit [31:0] outWF_awaddr,
     output bit [3:0] outWF_awid,
     output bit [7:0] outWF_awlen,
@@ -154,7 +154,7 @@ module mcEnds_hdl_sv_wrapper
     input bit outWF_bvalid,
     output bit outWF_bready,
 
-    // a2c_axi_write_if.src
+    // axi_write_if.src
     output bit [31:0] outWL_awaddr,
     output bit [3:0] outWL_awid,
     output bit [7:0] outWL_awlen,
@@ -176,7 +176,7 @@ module mcEnds_hdl_sv_wrapper
     input bit outWL_bvalid,
     output bit outWL_bready,
 
-    // a2c_axi_read_if.dst
+    // axi_read_if.dst
     input bit [31:0] inAF_araddr,
     input bit [3:0] inAF_arid,
     input bit [7:0] inAF_arlen,
@@ -193,7 +193,7 @@ module mcEnds_hdl_sv_wrapper
     output bit inAF_rvalid,
     input bit inAF_rready,
 
-    // a2c_axi_read_if.dst
+    // axi_read_if.dst
     input bit [31:0] inAL_araddr,
     input bit [3:0] inAL_arid,
     input bit [7:0] inAL_arlen,
@@ -210,7 +210,7 @@ module mcEnds_hdl_sv_wrapper
     output bit inAL_rvalid,
     input bit inAL_rready,
 
-    // a2c_axi_write_if.dst
+    // axi_write_if.dst
     input bit [31:0] inWF_awaddr,
     input bit [3:0] inWF_awid,
     input bit [7:0] inWF_awlen,
@@ -232,7 +232,7 @@ module mcEnds_hdl_sv_wrapper
     output bit inWF_bvalid,
     input bit inWF_bready,
 
-    // a2c_axi_write_if.dst
+    // axi_write_if.dst
     input bit [31:0] inWL_awaddr,
     input bit [3:0] inWL_awid,
     input bit [7:0] inWL_awlen,
@@ -254,12 +254,12 @@ module mcEnds_hdl_sv_wrapper
     output bit inWL_bvalid,
     input bit inWL_bready,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit sndDone_push,
     output bit [1:0] sndDone_data,
     input bit sndDone_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit rcvDone_push,
     output bit [1:0] rcvDone_data,
     input bit rcvDone_ack,
@@ -267,22 +267,22 @@ module mcEnds_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_rdy_vld_if.src
-    a2c_rdy_vld_if #(.data_t(pay64St)) outRL();
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(pay64St)) outRL();
 
     assign `A2C_HDL_BOUNDARY_DLY outRL_vld = outRL.vld;
     assign `A2C_HDL_BOUNDARY_DLY outRL_data = outRL.data;
     assign `A2C_HDL_BOUNDARY_DLY outRL.rdy = outRL_rdy;
 
-    // a2c_rdy_vld_if.src
-    a2c_rdy_vld_if #(.data_t(pay64St)) outRK();
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(pay64St)) outRK();
 
     assign `A2C_HDL_BOUNDARY_DLY outRK_vld = outRK.vld;
     assign `A2C_HDL_BOUNDARY_DLY outRK_data = outRK.data;
     assign `A2C_HDL_BOUNDARY_DLY outRK.rdy = outRK_rdy;
 
-    // a2c_axi4_stream_if.src
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) outSF();
+    // axi4_stream_if.src
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) outSF();
 
     assign `A2C_HDL_BOUNDARY_DLY outSF_tvalid = outSF.tvalid;
     assign `A2C_HDL_BOUNDARY_DLY outSF.tready = outSF_tready;
@@ -294,8 +294,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outSF_tdest = outSF.tdest;
     assign `A2C_HDL_BOUNDARY_DLY outSF_tuser = outSF.tuser;
 
-    // a2c_axi4_stream_if.src
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) outSL();
+    // axi4_stream_if.src
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) outSL();
 
     assign `A2C_HDL_BOUNDARY_DLY outSL_tvalid = outSL.tvalid;
     assign `A2C_HDL_BOUNDARY_DLY outSL.tready = outSL_tready;
@@ -307,8 +307,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outSL_tdest = outSL.tdest;
     assign `A2C_HDL_BOUNDARY_DLY outSL_tuser = outSL.tuser;
 
-    // a2c_axi4_stream_if.src
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) outSK();
+    // axi4_stream_if.src
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) outSK();
 
     assign `A2C_HDL_BOUNDARY_DLY outSK_tvalid = outSK.tvalid;
     assign `A2C_HDL_BOUNDARY_DLY outSK.tready = outSK_tready;
@@ -320,22 +320,22 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outSK_tdest = outSK.tdest;
     assign `A2C_HDL_BOUNDARY_DLY outSK_tuser = outSK.tuser;
 
-    // a2c_rdy_vld_if.dst
-    a2c_rdy_vld_if #(.data_t(pay64St)) inRL();
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(pay64St)) inRL();
 
     assign `A2C_HDL_BOUNDARY_DLY inRL.vld = inRL_vld;
     assign `A2C_HDL_BOUNDARY_DLY inRL.data = inRL_data;
     assign `A2C_HDL_BOUNDARY_DLY inRL_rdy = inRL.rdy;
 
-    // a2c_rdy_vld_if.dst
-    a2c_rdy_vld_if #(.data_t(pay64St)) inRK();
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(pay64St)) inRK();
 
     assign `A2C_HDL_BOUNDARY_DLY inRK.vld = inRK_vld;
     assign `A2C_HDL_BOUNDARY_DLY inRK.data = inRK_data;
     assign `A2C_HDL_BOUNDARY_DLY inRK_rdy = inRK.rdy;
 
-    // a2c_axi4_stream_if.dst
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) inSF();
+    // axi4_stream_if.dst
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) inSF();
 
     assign `A2C_HDL_BOUNDARY_DLY inSF.tvalid = inSF_tvalid;
     assign `A2C_HDL_BOUNDARY_DLY inSF_tready = inSF.tready;
@@ -347,8 +347,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inSF.tdest = inSF_tdest;
     assign `A2C_HDL_BOUNDARY_DLY inSF.tuser = inSF_tuser;
 
-    // a2c_axi4_stream_if.dst
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) inSL();
+    // axi4_stream_if.dst
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) inSL();
 
     assign `A2C_HDL_BOUNDARY_DLY inSL.tvalid = inSL_tvalid;
     assign `A2C_HDL_BOUNDARY_DLY inSL_tready = inSL.tready;
@@ -360,8 +360,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inSL.tdest = inSL_tdest;
     assign `A2C_HDL_BOUNDARY_DLY inSL.tuser = inSL_tuser;
 
-    // a2c_axi4_stream_if.dst
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) inSK();
+    // axi4_stream_if.dst
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(mcIdSt), .tdest_t(mcDestSt)) inSK();
 
     assign `A2C_HDL_BOUNDARY_DLY inSK.tvalid = inSK_tvalid;
     assign `A2C_HDL_BOUNDARY_DLY inSK_tready = inSK.tready;
@@ -373,8 +373,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inSK.tdest = inSK_tdest;
     assign `A2C_HDL_BOUNDARY_DLY inSK.tuser = inSK_tuser;
 
-    // a2c_axi_read_if.src
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) outAF();
+    // axi_read_if.src
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) outAF();
 
     assign `A2C_HDL_BOUNDARY_DLY outAF_araddr = outAF.araddr;
     assign `A2C_HDL_BOUNDARY_DLY outAF_arid = outAF.arid;
@@ -392,8 +392,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outAF.rvalid = outAF_rvalid;
     assign `A2C_HDL_BOUNDARY_DLY outAF_rready = outAF.rready;
 
-    // a2c_axi_read_if.src
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) outAL();
+    // axi_read_if.src
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) outAL();
 
     assign `A2C_HDL_BOUNDARY_DLY outAL_araddr = outAL.araddr;
     assign `A2C_HDL_BOUNDARY_DLY outAL_arid = outAL.arid;
@@ -411,8 +411,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outAL.rvalid = outAL_rvalid;
     assign `A2C_HDL_BOUNDARY_DLY outAL_rready = outAL.rready;
 
-    // a2c_axi_write_if.src
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) outWF();
+    // axi_write_if.src
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) outWF();
 
     assign `A2C_HDL_BOUNDARY_DLY outWF_awaddr = outWF.awaddr;
     assign `A2C_HDL_BOUNDARY_DLY outWF_awid = outWF.awid;
@@ -435,8 +435,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outWF.bvalid = outWF_bvalid;
     assign `A2C_HDL_BOUNDARY_DLY outWF_bready = outWF.bready;
 
-    // a2c_axi_write_if.src
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) outWL();
+    // axi_write_if.src
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) outWL();
 
     assign `A2C_HDL_BOUNDARY_DLY outWL_awaddr = outWL.awaddr;
     assign `A2C_HDL_BOUNDARY_DLY outWL_awid = outWL.awid;
@@ -459,8 +459,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outWL.bvalid = outWL_bvalid;
     assign `A2C_HDL_BOUNDARY_DLY outWL_bready = outWL.bready;
 
-    // a2c_axi_read_if.dst
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inAF();
+    // axi_read_if.dst
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inAF();
 
     assign `A2C_HDL_BOUNDARY_DLY inAF.araddr = inAF_araddr;
     assign `A2C_HDL_BOUNDARY_DLY inAF.arid = inAF_arid;
@@ -478,8 +478,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inAF_rvalid = inAF.rvalid;
     assign `A2C_HDL_BOUNDARY_DLY inAF.rready = inAF_rready;
 
-    // a2c_axi_read_if.dst
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inAL();
+    // axi_read_if.dst
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) inAL();
 
     assign `A2C_HDL_BOUNDARY_DLY inAL.araddr = inAL_araddr;
     assign `A2C_HDL_BOUNDARY_DLY inAL.arid = inAL_arid;
@@ -497,8 +497,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inAL_rvalid = inAL.rvalid;
     assign `A2C_HDL_BOUNDARY_DLY inAL.rready = inAL_rready;
 
-    // a2c_axi_write_if.dst
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) inWF();
+    // axi_write_if.dst
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) inWF();
 
     assign `A2C_HDL_BOUNDARY_DLY inWF.awaddr = inWF_awaddr;
     assign `A2C_HDL_BOUNDARY_DLY inWF.awid = inWF_awid;
@@ -521,8 +521,8 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inWF_bvalid = inWF.bvalid;
     assign `A2C_HDL_BOUNDARY_DLY inWF.bready = inWF_bready;
 
-    // a2c_axi_write_if.dst
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) inWL();
+    // axi_write_if.dst
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) inWL();
 
     assign `A2C_HDL_BOUNDARY_DLY inWL.awaddr = inWL_awaddr;
     assign `A2C_HDL_BOUNDARY_DLY inWL.awid = inWL_awid;
@@ -545,41 +545,41 @@ module mcEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inWL_bvalid = inWL.bvalid;
     assign `A2C_HDL_BOUNDARY_DLY inWL.bready = inWL_bready;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) sndDone();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) sndDone();
 
     assign `A2C_HDL_BOUNDARY_DLY sndDone_push = sndDone.push;
     assign `A2C_HDL_BOUNDARY_DLY sndDone_data = sndDone.data;
     assign `A2C_HDL_BOUNDARY_DLY sndDone.ack = sndDone_ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) rcvDone();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) rcvDone();
 
     assign `A2C_HDL_BOUNDARY_DLY rcvDone_push = rcvDone.push;
     assign `A2C_HDL_BOUNDARY_DLY rcvDone_data = rcvDone.data;
     assign `A2C_HDL_BOUNDARY_DLY rcvDone.ack = rcvDone_ack;
 
     mcEnds dut (
-        .outRL(outRL), // a2c_rdy_vld_if.src
-        .outRK(outRK), // a2c_rdy_vld_if.src
-        .outSF(outSF), // a2c_axi4_stream_if.src
-        .outSL(outSL), // a2c_axi4_stream_if.src
-        .outSK(outSK), // a2c_axi4_stream_if.src
-        .inRL(inRL), // a2c_rdy_vld_if.dst
-        .inRK(inRK), // a2c_rdy_vld_if.dst
-        .inSF(inSF), // a2c_axi4_stream_if.dst
-        .inSL(inSL), // a2c_axi4_stream_if.dst
-        .inSK(inSK), // a2c_axi4_stream_if.dst
-        .outAF(outAF), // a2c_axi_read_if.src
-        .outAL(outAL), // a2c_axi_read_if.src
-        .outWF(outWF), // a2c_axi_write_if.src
-        .outWL(outWL), // a2c_axi_write_if.src
-        .inAF(inAF), // a2c_axi_read_if.dst
-        .inAL(inAL), // a2c_axi_read_if.dst
-        .inWF(inWF), // a2c_axi_write_if.dst
-        .inWL(inWL), // a2c_axi_write_if.dst
-        .sndDone(sndDone), // a2c_push_ack_if.src
-        .rcvDone(rcvDone), // a2c_push_ack_if.src
+        .outRL(outRL), // rdy_vld_if.src
+        .outRK(outRK), // rdy_vld_if.src
+        .outSF(outSF), // axi4_stream_if.src
+        .outSL(outSL), // axi4_stream_if.src
+        .outSK(outSK), // axi4_stream_if.src
+        .inRL(inRL), // rdy_vld_if.dst
+        .inRK(inRK), // rdy_vld_if.dst
+        .inSF(inSF), // axi4_stream_if.dst
+        .inSL(inSL), // axi4_stream_if.dst
+        .inSK(inSK), // axi4_stream_if.dst
+        .outAF(outAF), // axi_read_if.src
+        .outAL(outAL), // axi_read_if.src
+        .outWF(outWF), // axi_write_if.src
+        .outWL(outWL), // axi_write_if.src
+        .inAF(inAF), // axi_read_if.dst
+        .inAL(inAL), // axi_read_if.dst
+        .inWF(inWF), // axi_write_if.dst
+        .inWL(inWL), // axi_write_if.dst
+        .sndDone(sndDone), // push_ack_if.src
+        .rcvDone(rcvDone), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

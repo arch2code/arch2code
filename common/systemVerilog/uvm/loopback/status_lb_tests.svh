@@ -1,10 +1,11 @@
 // status agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef status_agent #(.data_t(lb_data_t)) st_agent_t;
     typedef st_agent_t::item_t st_item_t;
     typedef st_agent_t::config_t st_config_t;
-    typedef virtual a2c_status_if #(.data_t(lb_data_t)) st_vif_t;
+    typedef virtual `A2C_IF(status) #(.data_t(lb_data_t)) st_vif_t;
 
     // A status src agent holds data at its config value and a passive dst
     // agent reports each change. The test changes the value every few clocks

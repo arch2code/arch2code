@@ -7,7 +7,7 @@ module uvmRegsWrap
 // Generated Import package statement(s)
 import uvmRegs_package::*;
 (
-    a2c_apb_if.dst apbReg,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 

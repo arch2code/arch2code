@@ -1,5 +1,5 @@
 // Fixture for unittest/test_memory_param_addr.py. Each memory model sits on a
-// a2c_memory_if whose address type is a packed struct sized by a parameter of the
+// memory_if whose address type is a packed struct sized by a parameter of the
 // instantiating module, as the generated RTL of a parameterized block declares
 // it (examples/simple_ip/ip/rtl/ip.sv). Questa 2026.3 rejected $bits of such a
 // port member in a typedef (vsim-12078). Each model writes two words through
@@ -10,14 +10,14 @@ module memory_param_addr_blk #(parameter int unsigned DEPTH = 64) (input logic c
     typedef struct packed { idxT address; } addrSt;
     typedef logic [17:0] dataT;
 
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) sp();
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) spx();
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) dpA();
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) dpB();
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) d2A();
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) d2B();
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) dxA();
-    a2c_memory_if #(.data_t(dataT), .addr_t(addrSt)) dxB();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) sp();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) spx();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) dpA();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) dpB();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) d2A();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) d2B();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) dxA();
+    memory_if #(.data_t(dataT), .addr_t(addrSt)) dxB();
     logic [17:0] spx_mem [DEPTH-1:0];
     logic [17:0] dx_mem [DEPTH-1:0];
 

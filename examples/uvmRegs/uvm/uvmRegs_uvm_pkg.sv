@@ -17,23 +17,23 @@ package uvmRegs_uvm_pkg;
     typedef rdy_vld_agent #(.data_t(uvmRegsWordSt)) in_agent_t;
     typedef in_agent_t::item_t in_item_t;
     typedef in_agent_t::config_t in_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) in_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmRegsWordSt)) in_vif_t;
     typedef rdy_vld_agent #(.data_t(uvmRegsWordSt)) out_agent_t;
     typedef out_agent_t::item_t out_item_t;
     typedef out_agent_t::config_t out_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) out_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmRegsWordSt)) out_vif_t;
     typedef apb_agent #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_agent_t;
     typedef apbReg_agent_t::item_t apbReg_item_t;
     typedef apbReg_agent_t::config_t apbReg_config_t;
-    typedef virtual a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_vif_t;
+    typedef virtual apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_vif_t;
     typedef rdy_vld_agent #(.data_t(uvmRegsWordSt)) scaled0_agent_t;
     typedef scaled0_agent_t::item_t scaled0_item_t;
     typedef scaled0_agent_t::config_t scaled0_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled0_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled0_vif_t;
     typedef rdy_vld_agent #(.data_t(uvmRegsWordSt)) scaled1_agent_t;
     typedef scaled1_agent_t::item_t scaled1_item_t;
     typedef scaled1_agent_t::config_t scaled1_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled1_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled1_vif_t;
 
     class uvmRegs_uScale0_reg_offset extends uvm_reg;
         rand uvm_reg_field offset;
@@ -610,11 +610,11 @@ package uvmRegs_uvm_pkg;
             in_cfg = in_config_t::type_id::create("in_cfg");
             if (!in_cfg.randomize()) `uvm_fatal("A2C_RAND", "in_cfg: randomize() failed")
             if (!uvm_config_db#(in_vif_t)::get(this, "", "in", in_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'in'")
+                `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'in'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(in_vif_t)::get(this, "", "in_model", in_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'in_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'in_model'")
                 end
             end
             in_cfg.clk_vif = clk_vif;
@@ -630,11 +630,11 @@ package uvmRegs_uvm_pkg;
             out_cfg = out_config_t::type_id::create("out_cfg");
             if (!out_cfg.randomize()) `uvm_fatal("A2C_RAND", "out_cfg: randomize() failed")
             if (!uvm_config_db#(out_vif_t)::get(this, "", "out", out_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'out'")
+                `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'out'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(out_vif_t)::get(this, "", "out_model", out_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'out_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'out_model'")
                 end
             end
             out_cfg.clk_vif = clk_vif;
@@ -654,11 +654,11 @@ package uvmRegs_uvm_pkg;
             apbReg_cfg = apbReg_config_t::type_id::create("apbReg_cfg");
             if (!apbReg_cfg.randomize()) `uvm_fatal("A2C_RAND", "apbReg_cfg: randomize() failed")
             if (!uvm_config_db#(apbReg_vif_t)::get(this, "", "apbReg", apbReg_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_apb_if 'apbReg'")
+                `uvm_fatal("A2C_CFG", "no virtual apb_if 'apbReg'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(apbReg_vif_t)::get(this, "", "apbReg_model", apbReg_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_apb_if 'apbReg_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual apb_if 'apbReg_model'")
                 end
             end
             apbReg_cfg.clk_vif = clk_vif;
@@ -677,7 +677,7 @@ package uvmRegs_uvm_pkg;
                 begin
                     scaled0_config_t scaled0_cfg = scaled0_config_t::type_id::create("scaled0_cfg");
                     if (!uvm_config_db#(scaled0_vif_t)::get(this, "", "scaled0", scaled0_cfg.vif)) begin
-                        `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'scaled0'")
+                        `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'scaled0'")
                     end
                     scaled0_cfg.clk_vif = clk_vif;
                     scaled0_cfg.role = a2c_uvm_pkg::A2C_DST;
@@ -692,7 +692,7 @@ package uvmRegs_uvm_pkg;
                 begin
                     scaled1_config_t scaled1_cfg = scaled1_config_t::type_id::create("scaled1_cfg");
                     if (!uvm_config_db#(scaled1_vif_t)::get(this, "", "scaled1", scaled1_cfg.vif)) begin
-                        `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'scaled1'")
+                        `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'scaled1'")
                     end
                     scaled1_cfg.clk_vif = clk_vif;
                     scaled1_cfg.role = a2c_uvm_pkg::A2C_DST;

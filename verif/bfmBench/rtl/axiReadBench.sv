@@ -8,22 +8,22 @@ module axiReadBench
 import axiTypes_package::*;
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
-    a2c_push_ack_if.src endsSndDone,
-    a2c_push_ack_if.src endsRcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
+    push_ack_if.src endsSndDone,
+    push_ack_if.src endsRcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayA();
-    a2c_axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) sndRelayB();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayRcvA();
-    a2c_axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) relayRcvB();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) endsRelayA();
-    a2c_axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) endsRelayB();
-    a2c_axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayEndsA();
-    a2c_axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) relayEndsB();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) sndRelayA();
+    axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) sndRelayB();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayRcvA();
+    axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) relayRcvB();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) endsRelayA();
+    axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) endsRelayB();
+    axi_read_if #(.addr_t(axiAddrASt), .data_t(axiDataASt)) relayEndsA();
+    axi_read_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .aruser_t(axiUser5St), .ruser_t(axiUser3St), .id_t(axiIdB2T)) relayEndsB();
 
 // Instances
 axiReadSnd uSnd (

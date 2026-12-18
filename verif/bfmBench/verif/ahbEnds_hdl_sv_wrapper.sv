@@ -11,7 +11,7 @@ module ahbEnds_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import ahb_package::*;
 (
-    // a2c_ahb_if.src
+    // ahb_if.src
     output bit [11:0] outA_haddr,
     output bit outA_hsel,
     output bit [1:0] outA_htrans,
@@ -26,7 +26,7 @@ module ahbEnds_hdl_sv_wrapper
     input bit [31:0] outA_hrdata,
     input bit outA_hresp,
 
-    // a2c_ahb_if.src
+    // ahb_if.src
     output bit [15:0] outB_haddr,
     output bit outB_hsel,
     output bit [1:0] outB_htrans,
@@ -41,7 +41,7 @@ module ahbEnds_hdl_sv_wrapper
     input bit [63:0] outB_hrdata,
     input bit outB_hresp,
 
-    // a2c_ahb_if.dst
+    // ahb_if.dst
     input bit [11:0] inA_haddr,
     input bit inA_hsel,
     input bit [1:0] inA_htrans,
@@ -56,7 +56,7 @@ module ahbEnds_hdl_sv_wrapper
     output bit [31:0] inA_hrdata,
     output bit inA_hresp,
 
-    // a2c_ahb_if.dst
+    // ahb_if.dst
     input bit [15:0] inB_haddr,
     input bit inB_hsel,
     input bit [1:0] inB_htrans,
@@ -71,12 +71,12 @@ module ahbEnds_hdl_sv_wrapper
     output bit [63:0] inB_hrdata,
     output bit inB_hresp,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit sndDone_push,
     output bit [1:0] sndDone_data,
     input bit sndDone_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit rcvDone_push,
     output bit [1:0] rcvDone_data,
     input bit rcvDone_ack,
@@ -84,8 +84,8 @@ module ahbEnds_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_ahb_if.src
-    a2c_ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) outA();
+    // ahb_if.src
+    ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_haddr = outA.haddr;
     assign `A2C_HDL_BOUNDARY_DLY outA_hsel = outA.hsel;
@@ -101,8 +101,8 @@ module ahbEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outA.hrdata = outA_hrdata;
     assign `A2C_HDL_BOUNDARY_DLY outA.hresp = outA_hresp;
 
-    // a2c_ahb_if.src
-    a2c_ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) outB();
+    // ahb_if.src
+    ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_haddr = outB.haddr;
     assign `A2C_HDL_BOUNDARY_DLY outB_hsel = outB.hsel;
@@ -118,8 +118,8 @@ module ahbEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outB.hrdata = outB_hrdata;
     assign `A2C_HDL_BOUNDARY_DLY outB.hresp = outB_hresp;
 
-    // a2c_ahb_if.dst
-    a2c_ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) inA();
+    // ahb_if.dst
+    ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.haddr = inA_haddr;
     assign `A2C_HDL_BOUNDARY_DLY inA.hsel = inA_hsel;
@@ -135,8 +135,8 @@ module ahbEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA_hrdata = inA.hrdata;
     assign `A2C_HDL_BOUNDARY_DLY inA_hresp = inA.hresp;
 
-    // a2c_ahb_if.dst
-    a2c_ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) inB();
+    // ahb_if.dst
+    ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.haddr = inB_haddr;
     assign `A2C_HDL_BOUNDARY_DLY inB.hsel = inB_hsel;
@@ -152,27 +152,27 @@ module ahbEnds_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB_hrdata = inB.hrdata;
     assign `A2C_HDL_BOUNDARY_DLY inB_hresp = inB.hresp;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) sndDone();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) sndDone();
 
     assign `A2C_HDL_BOUNDARY_DLY sndDone_push = sndDone.push;
     assign `A2C_HDL_BOUNDARY_DLY sndDone_data = sndDone.data;
     assign `A2C_HDL_BOUNDARY_DLY sndDone.ack = sndDone_ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) rcvDone();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) rcvDone();
 
     assign `A2C_HDL_BOUNDARY_DLY rcvDone_push = rcvDone.push;
     assign `A2C_HDL_BOUNDARY_DLY rcvDone_data = rcvDone.data;
     assign `A2C_HDL_BOUNDARY_DLY rcvDone.ack = rcvDone_ack;
 
     ahbEnds dut (
-        .outA(outA), // a2c_ahb_if.src
-        .outB(outB), // a2c_ahb_if.src
-        .inA(inA), // a2c_ahb_if.dst
-        .inB(inB), // a2c_ahb_if.dst
-        .sndDone(sndDone), // a2c_push_ack_if.src
-        .rcvDone(rcvDone), // a2c_push_ack_if.src
+        .outA(outA), // ahb_if.src
+        .outB(outB), // ahb_if.src
+        .inA(inA), // ahb_if.dst
+        .inB(inB), // ahb_if.dst
+        .sndDone(sndDone), // push_ack_if.src
+        .rcvDone(rcvDone), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

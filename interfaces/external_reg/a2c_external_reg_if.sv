@@ -1,4 +1,5 @@
-interface a2c_external_reg_if();
+`include "a2c_if_names.svh"
+interface `A2C_IF(external_reg)();
     parameter type data_t = logic [31:0];
     parameter type write_t = logic [1:0];
     data_t wdata;
@@ -17,4 +18,4 @@ interface a2c_external_reg_if();
     // Destination
     modport dst (input write, wdata, output rdata, pslverr);
 
-endinterface : a2c_external_reg_if
+endinterface : `A2C_IF(external_reg)

@@ -7,8 +7,8 @@ module twoClkDecode
 // Generated Import package statement(s)
 import twoClk_package::*;
 (
-    a2c_apb_if.src twoClkReg_uTable,
-    a2c_apb_if.dst twoClkReg,
+    apb_if.src twoClkReg_uTable,
+    apb_if.dst twoClkReg,
     input clk, rst_n
 );
 

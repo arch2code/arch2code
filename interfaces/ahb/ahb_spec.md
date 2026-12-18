@@ -22,7 +22,7 @@
 
 `ahb_types.yaml` declares the four `_ahb*` types, and `common/systemc/ahbCommon.h` mirrors them for C++.
 
-`a2c_ahb_if.sv` declares two modports:
+`ahb_if.sv` declares two modports:
 
 - `src`: outputs `haddr`, `hsel`, `htrans`, `hwrite`, `hsize`, `hburst`, `hprot`, `hmastlock`, `hwdata`, `hready`; inputs `hreadyout`, `hrdata`, `hresp`.
 - `dst`: the same signals with the directions reversed.
@@ -253,7 +253,7 @@ The BFMs time each transfer this way:
 
 ## RTL usage
 
-Modports: `a2c_ahb_if.src` on the manager, `a2c_ahb_if.dst` on the subordinate. No SV package ships the `AHBTRANS_*` and `AHBBURST_*` names. Compare `htrans[1]` for NONSEQ or SEQ, or restate the encodings in project YAML ([`rtl-interfaces`](../../rules/skills/rtl-interfaces.md) section 11).
+Modports: `ahb_if.src` on the manager, `ahb_if.dst` on the subordinate. No SV package ships the `AHBTRANS_*` and `AHBBURST_*` names. Compare `htrans[1]` for NONSEQ or SEQ, or restate the encodings in project YAML ([`rtl-interfaces`](../../rules/skills/rtl-interfaces.md) section 11).
 
 A subordinate, trimmed from `ahbRcvLane` in `verif/bfmBench/rtl/ahbLanes.sv`. `dpVld` and `errPhase` are flops that track the data phase, `dpErr` is the top bit of the data phase's flopped address, which marks the ERROR range, and `allowedNow` is the stall pattern:
 

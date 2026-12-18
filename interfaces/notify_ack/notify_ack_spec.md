@@ -9,7 +9,7 @@
 | `notify` | src | 1 bit | The source has an event. |
 | `ack` | dst | 1 bit | The destination takes the event at the next rising edge. |
 
-The interface has no parameters. The modports, from [a2c_notify_ack_if.sv](a2c_notify_ack_if.sv). [notify_ack_if.yaml](notify_ack_if.yaml) lists the same directions under `modports:`.
+The interface has no parameters. The modports, from [notify_ack_if.sv](notify_ack_if.sv). [notify_ack_if.yaml](notify_ack_if.yaml) lists the same directions under `modports:`.
 
 ```systemverilog
 modport src (output notify, input ack);
@@ -177,7 +177,7 @@ One thread notifies at a time. A second concurrent `notify()` fails `multiple th
 
 ## RTL usage
 
-A source port is `a2c_notify_ack_if.src` and a destination port is `a2c_notify_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
+A source port is `notify_ack_if.src` and a destination port is `notify_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
 
 No base example has a `notify_ack` block that drives its pins. The registered-ack destination from [rtl-interfaces](../../rules/skills/rtl-interfaces.md) section 4 is the pattern to follow. `canTake` is high when the block can take the event:
 

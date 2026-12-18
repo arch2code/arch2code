@@ -7,20 +7,20 @@ import mixedInclude_package::*;
 import mixedBlockC_package::*;
 import mixed_package::*;
 (
-    a2c_rdy_vld_if.src cStuffIf,
-    a2c_rdy_vld_if.src dee0,
-    a2c_rdy_vld_if.src dee1,
-    a2c_rdy_vld_if.src outD,
-    a2c_rdy_vld_if.dst inD,
-    a2c_req_ack_if.dst btod,
-    a2c_status_if.dst rwD,
-    a2c_status_if.src roBsize,
-    a2c_memory_if.dst blockBTableExt,
-    a2c_memory_if.dst blockBTable37Bit,
-    a2c_status_if.dst rwArr,
-    a2c_external_reg_if.dst extArr [REGARR_N],
-    a2c_memory_if.src blockBTable1,
-    a2c_memory_if.src blockBTableSP,
+    rdy_vld_if.src cStuffIf,
+    rdy_vld_if.src dee0,
+    rdy_vld_if.src dee1,
+    rdy_vld_if.src outD,
+    rdy_vld_if.dst inD,
+    req_ack_if.dst btod,
+    status_if.dst rwD,
+    status_if.src roBsize,
+    memory_if.dst blockBTableExt,
+    memory_if.dst blockBTable37Bit,
+    status_if.dst rwArr,
+    external_reg_if.dst extArr [REGARR_N],
+    memory_if.src blockBTable1,
+    memory_if.src blockBTableSP,
     input clk, rst_n
 );
 

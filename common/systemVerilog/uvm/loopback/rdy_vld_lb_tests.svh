@@ -1,10 +1,11 @@
 // rdy_vld agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef rdy_vld_agent #(.data_t(lb_data_t)) rv_agent_t;
     typedef rv_agent_t::item_t rv_item_t;
     typedef rv_agent_t::config_t rv_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(lb_data_t)) rv_vif_t;
+    typedef virtual `A2C_IF(rdy_vld) #(.data_t(lb_data_t)) rv_vif_t;
 
     class rv_seq extends uvm_sequence #(rv_item_t);
         int unsigned              n;

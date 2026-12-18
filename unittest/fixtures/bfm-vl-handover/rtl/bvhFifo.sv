@@ -7,8 +7,8 @@ module bvhFifo
 // Generated Import package statement(s)
 import bvh_package::*;
 (
-    a2c_rdy_vld_if.dst in,
-    a2c_rdy_vld_if.src out,
+    rdy_vld_if.dst in,
+    rdy_vld_if.src out,
     input clk, rst_n
 );
 

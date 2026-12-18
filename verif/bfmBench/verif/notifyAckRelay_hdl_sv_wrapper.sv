@@ -9,76 +9,76 @@
 module notifyAckRelay_hdl_sv_wrapper
 
 (
-    // a2c_notify_ack_if.dst
+    // notify_ack_if.dst
     input bit inA_notify,
     output bit inA_ack,
 
-    // a2c_notify_ack_if.dst
+    // notify_ack_if.dst
     input bit inB_notify,
     output bit inB_ack,
 
-    // a2c_notify_ack_if.dst
+    // notify_ack_if.dst
     input bit inC_notify,
     output bit inC_ack,
 
-    // a2c_notify_ack_if.src
+    // notify_ack_if.src
     output bit outA_notify,
     input bit outA_ack,
 
-    // a2c_notify_ack_if.src
+    // notify_ack_if.src
     output bit outB_notify,
     input bit outB_ack,
 
-    // a2c_notify_ack_if.src
+    // notify_ack_if.src
     output bit outC_notify,
     input bit outC_ack,
 
     input clk,
     input rst_n
 );
-    // a2c_notify_ack_if.dst
-    a2c_notify_ack_if #() inA();
+    // notify_ack_if.dst
+    notify_ack_if #() inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.notify = inA_notify;
     assign `A2C_HDL_BOUNDARY_DLY inA_ack = inA.ack;
 
-    // a2c_notify_ack_if.dst
-    a2c_notify_ack_if #() inB();
+    // notify_ack_if.dst
+    notify_ack_if #() inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.notify = inB_notify;
     assign `A2C_HDL_BOUNDARY_DLY inB_ack = inB.ack;
 
-    // a2c_notify_ack_if.dst
-    a2c_notify_ack_if #() inC();
+    // notify_ack_if.dst
+    notify_ack_if #() inC();
 
     assign `A2C_HDL_BOUNDARY_DLY inC.notify = inC_notify;
     assign `A2C_HDL_BOUNDARY_DLY inC_ack = inC.ack;
 
-    // a2c_notify_ack_if.src
-    a2c_notify_ack_if #() outA();
+    // notify_ack_if.src
+    notify_ack_if #() outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_notify = outA.notify;
     assign `A2C_HDL_BOUNDARY_DLY outA.ack = outA_ack;
 
-    // a2c_notify_ack_if.src
-    a2c_notify_ack_if #() outB();
+    // notify_ack_if.src
+    notify_ack_if #() outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_notify = outB.notify;
     assign `A2C_HDL_BOUNDARY_DLY outB.ack = outB_ack;
 
-    // a2c_notify_ack_if.src
-    a2c_notify_ack_if #() outC();
+    // notify_ack_if.src
+    notify_ack_if #() outC();
 
     assign `A2C_HDL_BOUNDARY_DLY outC_notify = outC.notify;
     assign `A2C_HDL_BOUNDARY_DLY outC.ack = outC_ack;
 
     notifyAckRelay dut (
-        .inA(inA), // a2c_notify_ack_if.dst
-        .inB(inB), // a2c_notify_ack_if.dst
-        .inC(inC), // a2c_notify_ack_if.dst
-        .outA(outA), // a2c_notify_ack_if.src
-        .outB(outB), // a2c_notify_ack_if.src
-        .outC(outC), // a2c_notify_ack_if.src
+        .inA(inA), // notify_ack_if.dst
+        .inB(inB), // notify_ack_if.dst
+        .inC(inC), // notify_ack_if.dst
+        .outA(outA), // notify_ack_if.src
+        .outB(outB), // notify_ack_if.src
+        .outC(outC), // notify_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

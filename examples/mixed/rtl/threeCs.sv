@@ -5,9 +5,9 @@ module threeCs
 // Generated Import package statement(s)
 import mixedBlockC_package::*;
 (
-    a2c_rdy_vld_if.dst see0,
-    a2c_rdy_vld_if.dst see1,
-    a2c_rdy_vld_if.dst see2,
+    rdy_vld_if.dst see0,
+    rdy_vld_if.dst see1,
+    rdy_vld_if.dst see2,
     input clk, rst_n
 );
 

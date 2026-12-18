@@ -5323,6 +5323,8 @@ class projectCreate:
         self.processProjectScopeSections()
         # process all files
         self.processYamls()
+        # the SV names of the interface types a2c ships, per svInterfaceNames
+        self.applySvInterfaceNames()
         # reject a block variant declared by more than one file of a project
         self.validateVariantDeclarationUniqueness()
         self.validateBlockParamScopeUniqueness()
@@ -10449,6 +10451,39 @@ class projectCreate:
                 f"connections give it. Remove ports: so the ports are inferred, "
                 f"or set ownsPorts: true if the block owns its port shape or "
                 f"another project instantiates it.")
+
+    # svInterfaceNames, a key of the top project file. 'a2c' names each
+    # interface type a2c ships a2c_<type>_if (its interface_defs
+    # svInterfaceName), in a2c's own name space, so it cannot clash with a
+    # module or interface of a third party's RTL. 'legacy' keeps <type>_if, the
+    # names of earlier releases, so a project's hand-written SV that names them
+    # needs no edit. A type that sets another svInterfaceName keeps it.
+    SV_INTERFACE_NAMES = ('legacy', 'a2c')
+
+    def applySvInterfaceNames(self):
+        import pysrc.intf_gen_utils as intf_gen_utils
+        mode = self.proj.get('svInterfaceNames', intf_gen_utils.SV_INTERFACE_NAMES_DEFAULT)
+        if mode not in self.SV_INTERFACE_NAMES:
+            self.logError(f"svInterfaceNames '{mode}' in project file {self.projFile} must be one of "
+                          f"{', '.join(self.SV_INTERFACE_NAMES)}")
+            mode = intf_gen_utils.SV_INTERFACE_NAMES_DEFAULT
+        # A child project's RTL compiles with this project's, against one copy
+        # of a2c's library SV, so both must name the interfaces alike.
+        for childName, childInfo in self.childProjectRaw.items():
+            childMode = childInfo['raw'].get('svInterfaceNames', intf_gen_utils.SV_INTERFACE_NAMES_DEFAULT)
+            if childMode != mode:
+                self.logError(f"svInterfaceNames is '{mode}' in project file {self.projFile} but "
+                              f"'{childMode}' in child project '{childName}'. Their RTL compiles together, so "
+                              f"set the same value in both project files")
+        self.config.setConfig('SVINTERFACENAMES', mode)
+        if mode == 'legacy':
+            # The rows are in the database already, so both copies change.
+            for row in self.flatData['interface_defs'].values():
+                intfType = row['interface_type']
+                if row.get('svInterfaceName') == f"a2c_{intfType}_if":
+                    row['svInterfaceName'] = f"{intfType}_if"
+            g.cur.execute("UPDATE interface_defs SET svInterfaceName = substr(svInterfaceName, 5) "
+                          "WHERE svInterfaceName = 'a2c_' || interface_type || '_if'")
 
     def processYamls(self):
         # main outer loop for processing

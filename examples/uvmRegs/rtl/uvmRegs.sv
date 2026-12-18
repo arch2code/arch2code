@@ -7,20 +7,20 @@ module uvmRegs
 // Generated Import package statement(s)
 import uvmRegs_package::*;
 (
-    a2c_rdy_vld_if.dst in,
-    a2c_rdy_vld_if.src out,
-    a2c_apb_if.dst apbReg,
+    rdy_vld_if.dst in,
+    rdy_vld_if.src out,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled0();
-    a2c_rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled1();
-    a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uScale0();
-    a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uScale1();
-    a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uStat();
-    a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uWrap();
-    a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uBridge();
+    rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled0();
+    rdy_vld_if #(.data_t(uvmRegsWordSt)) scaled1();
+    apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uScale0();
+    apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uScale1();
+    apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uStat();
+    apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uWrap();
+    apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uBridge();
 
 // Instances
 uvmRegsRouter uRouter (

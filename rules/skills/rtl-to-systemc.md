@@ -73,7 +73,7 @@ configReg.setWriteErrorHandler([this](uint64_t, uint32_t) {
 });
 ```
 
-An RTL write pulse on `a2c_external_reg_if` becomes a thread that blocks in `read()`. The thread that waits in `read()` publishes the write's read-back value with `update_mirror(v)` before it returns to `read()`. Slow work may go to a queue or another thread, which publishes again when the work is done. **systemc-interfaces** gives the rule of one thread per port and no other wait between two `read()` calls.
+An RTL write pulse on `external_reg_if` becomes a thread that blocks in `read()`. The thread that waits in `read()` publishes the write's read-back value with `update_mirror(v)` before it returns to `read()`. Slow work may go to a queue or another thread, which publishes again when the work is done. **systemc-interfaces** gives the rule of one thread per port and no other wait between two `read()` calls.
 
 ```cpp
 void blk::cmdListener(void)
@@ -88,7 +88,7 @@ void blk::cmdListener(void)
 ```
 
 ## Memories
-A memory reached through a `memory` port (`memory_out`, `a2c_memory_if.src` in RTL) uses `port->request(isWrite, addr, data)`. A read returns the value in `data`. A write sends `data`.
+A memory reached through a `memory` port (`memory_out`, `memory_if.src` in RTL) uses `port->request(isWrite, addr, data)`. A read returns the value in `data`. A write sends `data`.
 
 An RTL FSM that sequences memory reads over several cycles becomes sequential calls in a helper:
 

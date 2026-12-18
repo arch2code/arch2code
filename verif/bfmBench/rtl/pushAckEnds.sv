@@ -7,14 +7,14 @@ module pushAckEnds
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src outA,
-    a2c_push_ack_if.src outB,
-    a2c_push_ack_if.src outC,
-    a2c_push_ack_if.dst inA,
-    a2c_push_ack_if.dst inB,
-    a2c_push_ack_if.dst inC,
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    push_ack_if.src outA,
+    push_ack_if.src outB,
+    push_ack_if.src outC,
+    push_ack_if.dst inA,
+    push_ack_if.dst inB,
+    push_ack_if.dst inC,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk, rst_n
 );
 

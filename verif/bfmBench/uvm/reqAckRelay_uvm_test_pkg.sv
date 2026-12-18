@@ -217,7 +217,7 @@ package reqAckRelay_uvm_test_pkg;
     class reqAckRelay_lane #(type D = logic) extends uvm_component;
         typedef req_ack_item#(D, D)                           item_t;
         typedef req_ack_agent#(D, D)                          agent_t;
-        typedef virtual a2c_req_ack_if#(.data_t(D), .rdata_t(D))  vif_t;
+        typedef virtual req_ack_if#(.data_t(D), .rdata_t(D))  vif_t;
 
         string                    lane_name;
         agent_t                   in_agent;

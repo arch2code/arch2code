@@ -6,10 +6,11 @@
 // written, such as a register update's pre-read, may return the memory's
 // power-on X, and that write replaces it. A read whose X word no access
 // follows fails at the end of the run. A reset drops the pending word.
+`include "a2c_if_names.svh"
 module memory_xcheck (
     input logic clk,
     input logic rst_n,
-    a2c_memory_if   intf
+    `A2C_IF(memory)   intf
 );
 `include "a2c_xcheck.svh"
 

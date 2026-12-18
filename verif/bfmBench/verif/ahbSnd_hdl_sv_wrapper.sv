@@ -11,7 +11,7 @@ module ahbSnd_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import ahb_package::*;
 (
-    // a2c_ahb_if.src
+    // ahb_if.src
     output bit [11:0] outA_haddr,
     output bit outA_hsel,
     output bit [1:0] outA_htrans,
@@ -26,7 +26,7 @@ module ahbSnd_hdl_sv_wrapper
     input bit [31:0] outA_hrdata,
     input bit outA_hresp,
 
-    // a2c_ahb_if.src
+    // ahb_if.src
     output bit [15:0] outB_haddr,
     output bit outB_hsel,
     output bit [1:0] outB_htrans,
@@ -41,7 +41,7 @@ module ahbSnd_hdl_sv_wrapper
     input bit [63:0] outB_hrdata,
     input bit outB_hresp,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -49,8 +49,8 @@ module ahbSnd_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_ahb_if.src
-    a2c_ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) outA();
+    // ahb_if.src
+    ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_haddr = outA.haddr;
     assign `A2C_HDL_BOUNDARY_DLY outA_hsel = outA.hsel;
@@ -66,8 +66,8 @@ module ahbSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outA.hrdata = outA_hrdata;
     assign `A2C_HDL_BOUNDARY_DLY outA.hresp = outA_hresp;
 
-    // a2c_ahb_if.src
-    a2c_ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) outB();
+    // ahb_if.src
+    ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_haddr = outB.haddr;
     assign `A2C_HDL_BOUNDARY_DLY outB_hsel = outB.hsel;
@@ -83,17 +83,17 @@ module ahbSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outB.hrdata = outB_hrdata;
     assign `A2C_HDL_BOUNDARY_DLY outB.hresp = outB_hresp;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     ahbSnd dut (
-        .outA(outA), // a2c_ahb_if.src
-        .outB(outB), // a2c_ahb_if.src
-        .done(done), // a2c_push_ack_if.src
+        .outA(outA), // ahb_if.src
+        .outB(outB), // ahb_if.src
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

@@ -8,9 +8,9 @@ module ahbRcv
 import bfmBenchTypes_package::*;
 import ahb_package::*;
 (
-    a2c_ahb_if.dst inA,
-    a2c_ahb_if.dst inB,
-    a2c_push_ack_if.src done,
+    ahb_if.dst inA,
+    ahb_if.dst inB,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

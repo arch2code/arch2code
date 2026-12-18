@@ -9,12 +9,12 @@ import bfmBenchTypes_package::*;
 // User supplied Import package statement(s)
 import popAck_package::*;
 (
-    a2c_pop_ack_if.dst inA,
-    a2c_pop_ack_if.dst inB,
-    a2c_pop_ack_if.dst inC,
-    a2c_pop_ack_if.src outA,
-    a2c_pop_ack_if.src outB,
-    a2c_pop_ack_if.src outC,
+    pop_ack_if.dst inA,
+    pop_ack_if.dst inB,
+    pop_ack_if.dst inC,
+    pop_ack_if.src outA,
+    pop_ack_if.src outB,
+    pop_ack_if.src outC,
     input clk, rst_n
 );
 

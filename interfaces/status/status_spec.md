@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `data` | src | `data_t` | The current value. Valid on every clock. |
 
-Modports, from [a2c_status_if.sv](a2c_status_if.sv):
+Modports, from [status_if.sv](status_if.sv):
 
 - `src`: output `data`.
 - `dst`: input `data`.
@@ -144,10 +144,10 @@ Timing class: fixed. The channel ignores `setTimed`, so `--delay` never delays i
 
 ## RTL usage
 
-The modports are `a2c_status_if.src` and `a2c_status_if.dst`. From [examples/mixed/rtl/blockF.sv](../../examples/mixed/rtl/blockF.sv), a source:
+The modports are `status_if.src` and `status_if.dst`. From [examples/mixed/rtl/blockF.sv](../../examples/mixed/rtl/blockF.sv), a source:
 
 ```systemverilog
-    a2c_status_if.src roFArr,
+    status_if.src roFArr,
 ...
 assign roFArr.data.d = sevenBitT'(ROFARR_SEED + fred);
 ```
@@ -155,7 +155,7 @@ assign roFArr.data.d = sevenBitT'(ROFARR_SEED + fred);
 And a destination that reads each element of an array port:
 
 ```systemverilog
-    a2c_status_if.dst rwArr [REGARR_N],
+    status_if.dst rwArr [REGARR_N],
 ...
         `qAssertFatal(!rst_n || rwArr[gi].data.d == '0 || rwArr[gi].data.d == sevenBitT'(RWARR_SEED + gi), "blockF rwArr element misrouted")
 ```

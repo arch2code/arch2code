@@ -6,10 +6,10 @@ module blockBX
 import hierIncludeB_package::*;
 import hierInclude_package::*;
 (
-    a2c_rdy_vld_if.src bx2y,
-    a2c_rdy_vld_if.src bx2z,
-    a2c_rdy_vld_if.dst anInterface,
-    a2c_req_ack_if.src b2C,
+    rdy_vld_if.src bx2y,
+    rdy_vld_if.src bx2z,
+    rdy_vld_if.dst anInterface,
+    req_ack_if.src b2C,
     input clk, rst_n
 );
 

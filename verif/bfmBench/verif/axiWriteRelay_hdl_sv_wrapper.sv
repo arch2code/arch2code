@@ -11,7 +11,7 @@ module axiWriteRelay_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import axiTypes_package::*;
 (
-    // a2c_axi_write_if.dst
+    // axi_write_if.dst
     input bit [31:0] inA_awaddr,
     input bit [3:0] inA_awid,
     input bit [7:0] inA_awlen,
@@ -33,7 +33,7 @@ module axiWriteRelay_hdl_sv_wrapper
     output bit inA_bvalid,
     input bit inA_bready,
 
-    // a2c_axi_write_if.dst
+    // axi_write_if.dst
     input bit [39:0] inB_awaddr,
     input bit [1:0] inB_awid,
     input bit [7:0] inB_awlen,
@@ -55,7 +55,7 @@ module axiWriteRelay_hdl_sv_wrapper
     output bit inB_bvalid,
     input bit inB_bready,
 
-    // a2c_axi_write_if.src
+    // axi_write_if.src
     output bit [31:0] outA_awaddr,
     output bit [3:0] outA_awid,
     output bit [7:0] outA_awlen,
@@ -77,7 +77,7 @@ module axiWriteRelay_hdl_sv_wrapper
     input bit outA_bvalid,
     output bit outA_bready,
 
-    // a2c_axi_write_if.src
+    // axi_write_if.src
     output bit [39:0] outB_awaddr,
     output bit [1:0] outB_awid,
     output bit [7:0] outB_awlen,
@@ -102,8 +102,8 @@ module axiWriteRelay_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_axi_write_if.dst
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) inA();
+    // axi_write_if.dst
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.awaddr = inA_awaddr;
     assign `A2C_HDL_BOUNDARY_DLY inA.awid = inA_awid;
@@ -126,8 +126,8 @@ module axiWriteRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA_bvalid = inA.bvalid;
     assign `A2C_HDL_BOUNDARY_DLY inA.bready = inA_bready;
 
-    // a2c_axi_write_if.dst
-    a2c_axi_write_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .strb_t(axiStrbBSt), .awuser_t(axiUser5St), .wuser_t(axiUser3St), .buser_t(axiUser3St), .id_t(axiIdB2T)) inB();
+    // axi_write_if.dst
+    axi_write_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .strb_t(axiStrbBSt), .awuser_t(axiUser5St), .wuser_t(axiUser3St), .buser_t(axiUser3St), .id_t(axiIdB2T)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.awaddr = inB_awaddr;
     assign `A2C_HDL_BOUNDARY_DLY inB.awid = inB_awid;
@@ -150,8 +150,8 @@ module axiWriteRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB_bvalid = inB.bvalid;
     assign `A2C_HDL_BOUNDARY_DLY inB.bready = inB_bready;
 
-    // a2c_axi_write_if.src
-    a2c_axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) outA();
+    // axi_write_if.src
+    axi_write_if #(.addr_t(axiAddrASt), .data_t(axiDataASt), .strb_t(axiStrbASt)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_awaddr = outA.awaddr;
     assign `A2C_HDL_BOUNDARY_DLY outA_awid = outA.awid;
@@ -174,8 +174,8 @@ module axiWriteRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outA.bvalid = outA_bvalid;
     assign `A2C_HDL_BOUNDARY_DLY outA_bready = outA.bready;
 
-    // a2c_axi_write_if.src
-    a2c_axi_write_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .strb_t(axiStrbBSt), .awuser_t(axiUser5St), .wuser_t(axiUser3St), .buser_t(axiUser3St), .id_t(axiIdB2T)) outB();
+    // axi_write_if.src
+    axi_write_if #(.addr_t(axiAddrBSt), .data_t(axiDataBSt), .strb_t(axiStrbBSt), .awuser_t(axiUser5St), .wuser_t(axiUser3St), .buser_t(axiUser3St), .id_t(axiIdB2T)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_awaddr = outB.awaddr;
     assign `A2C_HDL_BOUNDARY_DLY outB_awid = outB.awid;
@@ -199,10 +199,10 @@ module axiWriteRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outB_bready = outB.bready;
 
     axiWriteRelay dut (
-        .inA(inA), // a2c_axi_write_if.dst
-        .inB(inB), // a2c_axi_write_if.dst
-        .outA(outA), // a2c_axi_write_if.src
-        .outB(outB), // a2c_axi_write_if.src
+        .inA(inA), // axi_write_if.dst
+        .inB(inB), // axi_write_if.dst
+        .outA(outA), // axi_write_if.src
+        .outB(outB), // axi_write_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

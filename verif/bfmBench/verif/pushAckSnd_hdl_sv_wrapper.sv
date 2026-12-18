@@ -10,22 +10,22 @@ module pushAckSnd_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit outA_push,
     output bit outA_data,
     input bit outA_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit outB_push,
     output bit [36:0] outB_data,
     input bit outB_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit outC_push,
     output bit [129:0] outC_data,
     input bit outC_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -33,39 +33,39 @@ module pushAckSnd_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(pay1St)) outA();
+    // push_ack_if.src
+    push_ack_if #(.data_t(pay1St)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_push = outA.push;
     assign `A2C_HDL_BOUNDARY_DLY outA_data = outA.data;
     assign `A2C_HDL_BOUNDARY_DLY outA.ack = outA_ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(pay37St)) outB();
+    // push_ack_if.src
+    push_ack_if #(.data_t(pay37St)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_push = outB.push;
     assign `A2C_HDL_BOUNDARY_DLY outB_data = outB.data;
     assign `A2C_HDL_BOUNDARY_DLY outB.ack = outB_ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(pay130St)) outC();
+    // push_ack_if.src
+    push_ack_if #(.data_t(pay130St)) outC();
 
     assign `A2C_HDL_BOUNDARY_DLY outC_push = outC.push;
     assign `A2C_HDL_BOUNDARY_DLY outC_data = outC.data;
     assign `A2C_HDL_BOUNDARY_DLY outC.ack = outC_ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     pushAckSnd dut (
-        .outA(outA), // a2c_push_ack_if.src
-        .outB(outB), // a2c_push_ack_if.src
-        .outC(outC), // a2c_push_ack_if.src
-        .done(done), // a2c_push_ack_if.src
+        .outA(outA), // push_ack_if.src
+        .outB(outB), // push_ack_if.src
+        .outC(outC), // push_ack_if.src
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

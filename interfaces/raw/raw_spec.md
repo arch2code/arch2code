@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `data` | src | `data_t` | The word for this clock. |
 
-Modports, from [a2c_raw_if.sv](a2c_raw_if.sv):
+Modports, from [raw_if.sv](raw_if.sv):
 
 - `src`: output `data`.
 - `dst`: input `data`.
@@ -132,7 +132,7 @@ Timing class: fixed. The channel ignores `setTimed`, so `--delay` never delays i
 
 ## RTL usage
 
-The modports are `a2c_raw_if.src` and `a2c_raw_if.dst`. The bench lanes in [verif/bfmBench/rtl/rawSnd.sv](../../verif/bfmBench/rtl/rawSnd.sv) and [rawRcv.sv](../../verif/bfmBench/rtl/rawRcv.sv) connect the port's `data` straight to a lane, a source:
+The modports are `raw_if.src` and `raw_if.dst`. The bench lanes in [verif/bfmBench/rtl/rawSnd.sv](../../verif/bfmBench/rtl/rawSnd.sv) and [rawRcv.sv](../../verif/bfmBench/rtl/rawRcv.sv) connect the port's `data` straight to a lane, a source:
 
 ```systemverilog
     levelSndLane #(`BENCH_NAME(BENCH) .STREAM(RW_LANE_A), .W($bits(pay37St)), .FAULTS(1'b1), .RESET_FAULT(1'b1)) uLaneA (
@@ -150,7 +150,7 @@ Rules:
 
 - The source drives `data` on every clock. The X/Z checker fails a run on an X or Z `data` on any clock once reset has been asserted and released.
 - The destination samples `data` on the clock. Do not add backpressure to this interface.
-- Convert to `a2c_rdy_vld_if` at the first internal stage ([rtl-interfaces](../../rules/skills/rtl-interfaces.md), section 9).
+- Convert to `rdy_vld_if` at the first internal stage ([rtl-interfaces](../../rules/skills/rtl-interfaces.md), section 9).
 
 ## Reset
 

@@ -5,7 +5,7 @@ module cpu
 // Generated Import package statement(s)
 import mixed_package::*;
 (
-    a2c_apb_if.src cpu_main,
+    apb_if.src cpu_main,
     input clk, rst_n
 );
 

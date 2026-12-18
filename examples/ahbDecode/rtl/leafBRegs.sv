@@ -9,8 +9,8 @@ module leafBRegs
         parameter bit AHB_READY_1WS = 0
     )
     (
-        a2c_ahb_if.dst ahbReg,
-        a2c_status_if.src cfgB,
+        ahb_if.dst ahbReg,
+        status_if.src cfgB,
         input clk,
         input rst_n
     );

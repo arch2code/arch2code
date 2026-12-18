@@ -3,7 +3,7 @@
 instantiating module.
 
 unittest/fixtures/memory_param_addr_tb.sv puts memory_sp, memory_sp_ext,
-memory_dp, memory_dp_2clk and memory_dp_ext on a a2c_memory_if whose address type is
+memory_dp, memory_dp_2clk and memory_dp_ext on a memory_if whose address type is
 a packed struct sized by a parameter the parent overrides, as a parameterized
 block's generated RTL declares it. Questa 2026.3 stopped loading such a design
 when a model took $bits of the port member directly in a typedef (vsim-12078);

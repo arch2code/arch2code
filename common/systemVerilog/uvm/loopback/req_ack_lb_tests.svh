@@ -1,11 +1,12 @@
 // req_ack agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef logic [27:0] lb_rdata_t;
     typedef req_ack_agent #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_agent_t;
     typedef ra_agent_t::item_t ra_item_t;
     typedef ra_agent_t::config_t ra_config_t;
-    typedef virtual a2c_req_ack_if #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_vif_t;
+    typedef virtual `A2C_IF(req_ack) #(.data_t(lb_data_t), .rdata_t(lb_rdata_t)) ra_vif_t;
     typedef req_ack_responder_seq #(lb_data_t, lb_rdata_t) ra_responder_t;
 
     // The rdata the test responders return for a request. salt tells the

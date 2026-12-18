@@ -1,11 +1,12 @@
 // apb agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef logic [31:0] lb_apb_word_t;
     typedef apb_agent #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_agent_t;
     typedef apb_agent_t::item_t apb_item_t;
     typedef apb_agent_t::config_t apb_config_t;
-    typedef virtual a2c_apb_if #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_vif_t;
+    typedef virtual `A2C_IF(apb) #(.addr_t(lb_apb_word_t), .data_t(lb_apb_word_t)) apb_vif_t;
 
     // Random word-aligned reads and writes below 'h200. After each transfer
     // the sequence checks it against the slave's memory: a write must have

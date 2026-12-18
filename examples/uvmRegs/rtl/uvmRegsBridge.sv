@@ -7,12 +7,12 @@ module uvmRegsBridge
 // Generated Import package statement(s)
 import uvmRegs_package::*;
 (
-    a2c_apb_if.dst apbReg,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uDeep();
+    apb_if #(.addr_t(uvmRegsAddrSt), .data_t(uvmRegsDataSt)) apbReg_uDeep();
 
 // Instances
 uvmRegsBridgeRouter uBridgeRouter (

@@ -52,6 +52,7 @@ EXAMPLE_READERS=(
     test_migrate_layout.py            # reads examples/simple + examples/hierInclude
     test_validate_ports.py            # reads examples/nested (db to a temp path)
     test_file_prefix.py               # reads examples/simple_ip (copytree)
+    test_sv_interface_names.py        # reads examples/twoClk (copytree)
     test_per_project_filemap.py       # reads examples/simple_ip (copytree)
     test_vl_sc_wrap_name.py           # reads examples/ip_test (copytree)
     test_filemap_name_overrides.py    # reads examples/simple_ip (copytree)

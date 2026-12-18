@@ -8,9 +8,9 @@ module apbRcv
 import bfmBenchTypes_package::*;
 import apb_package::*;
 (
-    a2c_apb_if.dst inA,
-    a2c_apb_if.dst inB,
-    a2c_push_ack_if.src done,
+    apb_if.dst inA,
+    apb_if.dst inB,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

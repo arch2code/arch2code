@@ -50,6 +50,8 @@ def run_one(a_half, b_half):
         cmd = ['verilator', '--binary', '--timing', '-j', '4', '--top-module',
                'memory_dp_ports_tb', '-Mdir', obj_dir, '+libext+.sv',
                '-y', MEMORY_IF_DIR, f'+incdir+{MEMORY_IF_DIR}',
+               # a2c_if_names.svh, which names the interface (`A2C_IF)
+               f"+incdir+{os.path.join(base_dir, 'common', 'systemVerilog')}",
                f'-GA_HALF_PERIOD={a_half}', f'-GB_HALF_PERIOD={b_half}',
                MEMORY_DP_SV, MEMORY_DP_2CLK_SV, MEMORY_DP_EXT_SV, MEMORY_SP_SV,
                MEMORY_SP_EXT_SV, TB_SV]

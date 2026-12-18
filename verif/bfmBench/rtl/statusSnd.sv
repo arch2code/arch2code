@@ -9,10 +9,10 @@ import bfmBenchTypes_package::*;
 // User supplied Import package statement(s)
 import status_package::*;
 (
-    a2c_status_if.src outA,
-    a2c_status_if.src outB,
-    a2c_status_if.src outC,
-    a2c_push_ack_if.src done,
+    status_if.src outA,
+    status_if.src outB,
+    status_if.src outC,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

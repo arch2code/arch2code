@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 `ifndef AXI_WRITE_UVM_PKG_SV
 `define AXI_WRITE_UVM_PKG_SV
 
@@ -221,7 +222,7 @@ package axi_write_uvm_pkg;
     class axi_write_config #(type addr_t = logic [31:0], type data_t = logic [31:0], type strb_t = logic [3:0],
                              type awuser_t = logic, type wuser_t = logic, type buser_t = logic,
                              type id_t = logic [3:0])
-        extends a2c_agent_config #(virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t),
+        extends a2c_agent_config #(virtual `A2C_IF(axi_write) #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t),
                                                           .awuser_t(awuser_t), .wuser_t(wuser_t), .buser_t(buser_t),
                                                           .id_t(id_t)));
         // Bytes one burst may move, 0 for no limit. The env sets it to the
@@ -359,7 +360,7 @@ package axi_write_uvm_pkg;
                                     type strb_t = logic [3:0], type awuser_t = logic, type wuser_t = logic,
                                     type buser_t = logic, type id_t = logic [3:0])
         extends a2c_lane_driver #(axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t),
-                                  virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+                                  virtual `A2C_IF(axi_write) #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                                         .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t)),
                                   axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t));
         typedef axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t) item_t;
@@ -893,7 +894,7 @@ package axi_write_uvm_pkg;
                                    type strb_t = logic [3:0], type awuser_t = logic, type wuser_t = logic,
                                    type buser_t = logic, type id_t = logic [3:0])
         extends a2c_lane_driver #(axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t),
-                                  virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+                                  virtual `A2C_IF(axi_write) #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                                         .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t)),
                                   axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t),
                                   axi_write_pick #(axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t)));
@@ -1252,7 +1253,7 @@ package axi_write_uvm_pkg;
 
         axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t) cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+        virtual `A2C_IF(axi_write) #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t))  vif;
         // One item per burst, at its B, with its AW fields, beats and B.
         uvm_analysis_port #(item_t)                                                 ap;
@@ -1553,7 +1554,7 @@ package axi_write_uvm_pkg;
     class axi_write_agent #(type addr_t = logic [31:0], type data_t = logic [31:0], type strb_t = logic [3:0],
                             type awuser_t = logic, type wuser_t = logic, type buser_t = logic,
                             type id_t = logic [3:0])
-        extends a2c_lane_agent #(virtual a2c_axi_write_if #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
+        extends a2c_lane_agent #(virtual `A2C_IF(axi_write) #(.addr_t(addr_t), .data_t(data_t), .strb_t(strb_t), .awuser_t(awuser_t),
                                                         .wuser_t(wuser_t), .buser_t(buser_t), .id_t(id_t)));
         typedef axi_write_item#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t)         item_t;
         typedef axi_write_config#(addr_t, data_t, strb_t, awuser_t, wuser_t, buser_t, id_t)       config_t;

@@ -16,7 +16,7 @@ module axi4StreamRelay_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_axi4_stream_if.dst on the DUT
+    // axi4_stream_if.dst on the DUT
     output bit inA_tvalid,
     input  bit inA_tready,
     output bit [$bits(axi4Stream_package::asData40St)-1:0] inA_tdata,
@@ -27,7 +27,7 @@ module axi4StreamRelay_uvm_tb
     output bit [$bits(axi4Stream_package::asDestSt)-1:0] inA_tdest,
     output bit inA_tuser,
 
-    // a2c_axi4_stream_if.dst on the DUT
+    // axi4_stream_if.dst on the DUT
     output bit inB_tvalid,
     input  bit inB_tready,
     output bit [$bits(bfmBenchTypes_package::pay64St)-1:0] inB_tdata,
@@ -38,7 +38,7 @@ module axi4StreamRelay_uvm_tb
     output bit [$bits(axi4Stream_package::asDestSt)-1:0] inB_tdest,
     output bit [$bits(axi4Stream_package::asUserSt)-1:0] inB_tuser,
 
-    // a2c_axi4_stream_if.dst on the DUT
+    // axi4_stream_if.dst on the DUT
     output bit inN_tvalid,
     input  bit inN_tready,
     output bit [$bits(bfmBenchTypes_package::pay64St)-1:0] inN_tdata,
@@ -49,7 +49,7 @@ module axi4StreamRelay_uvm_tb
     output bit [$bits(axi4Stream_package::asDestSt)-1:0] inN_tdest,
     output bit inN_tuser,
 
-    // a2c_axi4_stream_if.src on the DUT
+    // axi4_stream_if.src on the DUT
     input  bit outA_tvalid,
     output bit outA_tready,
     input  bit [$bits(axi4Stream_package::asData40St)-1:0] outA_tdata,
@@ -60,7 +60,7 @@ module axi4StreamRelay_uvm_tb
     input  bit [$bits(axi4Stream_package::asDestSt)-1:0] outA_tdest,
     input  bit outA_tuser,
 
-    // a2c_axi4_stream_if.src on the DUT
+    // axi4_stream_if.src on the DUT
     input  bit outB_tvalid,
     output bit outB_tready,
     input  bit [$bits(bfmBenchTypes_package::pay64St)-1:0] outB_tdata,
@@ -71,7 +71,7 @@ module axi4StreamRelay_uvm_tb
     input  bit [$bits(axi4Stream_package::asDestSt)-1:0] outB_tdest,
     input  bit [$bits(axi4Stream_package::asUserSt)-1:0] outB_tuser,
 
-    // a2c_axi4_stream_if.src on the DUT
+    // axi4_stream_if.src on the DUT
     input  bit outN_tvalid,
     output bit outN_tready,
     input  bit [$bits(bfmBenchTypes_package::pay64St)-1:0] outN_tdata,
@@ -93,21 +93,21 @@ module axi4StreamRelay_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inA();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) inB();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inN();
-    a2c_axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outA();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) outB();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outN();
+    axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inA();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) inB();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inN();
+    axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outA();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) outB();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outN();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inA_model();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) inB_model();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inN_model();
-    a2c_axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outA_model();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) outB_model();
-    a2c_axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outN_model();
+    axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inA_model();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) inB_model();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) inN_model();
+    axi4_stream_if #(.tdata_t(axi4Stream_package::asData40St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outA_model();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt), .tuser_t(axi4Stream_package::asUserSt)) outB_model();
+    axi4_stream_if #(.tdata_t(bfmBenchTypes_package::pay64St), .tid_t(axi4Stream_package::asIdSt), .tdest_t(axi4Stream_package::asDestSt)) outN_model();
 
     axi4StreamRelay_hdl_sv_wrapper dut (
         .inA_tvalid(inA.tvalid),

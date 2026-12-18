@@ -9,10 +9,10 @@ module twoClkTableRegs
         parameter bit APB_READY_1WS = 0
     )
     (
-        a2c_apb_if.dst twoClkReg,
-        a2c_memory_if.src tbl,
-        a2c_memory_if.src lut,
-        a2c_memory_if.src stats,
+        apb_if.dst twoClkReg,
+        memory_if.src tbl,
+        memory_if.src lut,
+        memory_if.src stats,
         input clk,
         input rst_n
     );

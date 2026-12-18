@@ -11,8 +11,8 @@ import simple_package::*;
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_push_ack_if #(.data_t(tag_st)) tag0();
-    a2c_push_ack_if #(.data_t(tag_st)) tag1();
+    push_ack_if #(.data_t(tag_st)) tag0();
+    push_ack_if #(.data_t(tag_st)) tag1();
 
 // Instances
 producer u_producer (

@@ -10,12 +10,12 @@ module rdyVldClk2Bench_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit sndDone_push,
     output bit [1:0] sndDone_data,
     input bit sndDone_ack,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit rcvDone_push,
     output bit [1:0] rcvDone_data,
     input bit rcvDone_ack,
@@ -23,23 +23,23 @@ module rdyVldClk2Bench_hdl_sv_wrapper
     input clk2,
     input rst2_n
 );
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) sndDone();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) sndDone();
 
     assign `A2C_HDL_BOUNDARY_DLY sndDone_push = sndDone.push;
     assign `A2C_HDL_BOUNDARY_DLY sndDone_data = sndDone.data;
     assign `A2C_HDL_BOUNDARY_DLY sndDone.ack = sndDone_ack;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) rcvDone();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) rcvDone();
 
     assign `A2C_HDL_BOUNDARY_DLY rcvDone_push = rcvDone.push;
     assign `A2C_HDL_BOUNDARY_DLY rcvDone_data = rcvDone.data;
     assign `A2C_HDL_BOUNDARY_DLY rcvDone.ack = rcvDone_ack;
 
     rdyVldClk2Bench dut (
-        .sndDone(sndDone), // a2c_push_ack_if.src
-        .rcvDone(rcvDone), // a2c_push_ack_if.src
+        .sndDone(sndDone), // push_ack_if.src
+        .rcvDone(rcvDone), // push_ack_if.src
         .clk2(clk2),
         .rst2_n(rst2_n)
     );

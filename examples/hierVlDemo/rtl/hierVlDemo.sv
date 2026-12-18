@@ -7,8 +7,8 @@ module hierVlDemo
 // Generated Import package statement(s)
 import hierVlDemo_tb_package::*;
 (
-    a2c_axi4_stream_if.dst axis4_t1,
-    a2c_axi4_stream_if.src axis4_t2,
+    axi4_stream_if.dst axis4_t1,
+    axi4_stream_if.src axis4_t2,
     input clk, rst_n
 );
 

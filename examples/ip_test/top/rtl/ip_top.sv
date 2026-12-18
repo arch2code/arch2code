@@ -11,18 +11,18 @@ import src_package::*;
 import ip_top_package::*;
 import shared_types_package::*;
 (
-    a2c_apb_if.dst cpu_main,
+    apb_if.dst cpu_main,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_push_ack_if #(.data_t(srcOut0BoundarySt)) out0();
-    a2c_push_ack_if #(.data_t(srcOut1BoundarySt)) out1();
-    a2c_push_ack_if #(.data_t(srcOut0BoundarySt)) out2();
-    a2c_push_ack_if #(.data_t(srcOut1BoundarySt)) out3();
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridge();
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp0();
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp1();
+    push_ack_if #(.data_t(srcOut0BoundarySt)) out0();
+    push_ack_if #(.data_t(srcOut1BoundarySt)) out1();
+    push_ack_if #(.data_t(srcOut0BoundarySt)) out2();
+    push_ack_if #(.data_t(srcOut1BoundarySt)) out3();
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uBridge();
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp0();
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg_uIp1();
 
 // Instances
 apbDecode uAPBDecode (

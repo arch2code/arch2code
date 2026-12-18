@@ -7,14 +7,14 @@ module externalRegBench
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_push_ack_if.src sndDone,
-    a2c_push_ack_if.src rcvDone,
+    push_ack_if.src sndDone,
+    push_ack_if.src rcvDone,
     input clk, rst_n
 );
 
     // Interface Instances, needed for between instanced modules inside this module
-    a2c_external_reg_if #(.data_t(pay37St)) sndRcvA();
-    a2c_external_reg_if #(.data_t(pay130St)) sndRcvB();
+    external_reg_if #(.data_t(pay37St)) sndRcvA();
+    external_reg_if #(.data_t(pay130St)) sndRcvB();
 
 // Instances
 externalRegSnd uSnd (

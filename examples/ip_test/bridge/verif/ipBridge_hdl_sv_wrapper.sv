@@ -12,17 +12,17 @@ module ipBridge_hdl_sv_wrapper
     import shared_types_package::*;
     import ipBridge_package::*;
 (
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit data8In_push,
     input bit [8:0] data8In_data,
     output bit data8In_ack,
 
-    // a2c_push_ack_if.dst
+    // push_ack_if.dst
     input bit data70In_push,
     input bit [70:0] data70In_data,
     output bit data70In_ack,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [31:0] apbReg_paddr,
     input bit apbReg_psel,
     input bit apbReg_penable,
@@ -35,22 +35,22 @@ module ipBridge_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_push_ack_if.dst
-    a2c_push_ack_if #(.data_t(data8St)) data8In();
+    // push_ack_if.dst
+    push_ack_if #(.data_t(data8St)) data8In();
 
     assign `A2C_HDL_BOUNDARY_DLY data8In.push = data8In_push;
     assign `A2C_HDL_BOUNDARY_DLY data8In.data = data8In_data;
     assign `A2C_HDL_BOUNDARY_DLY data8In_ack = data8In.ack;
 
-    // a2c_push_ack_if.dst
-    a2c_push_ack_if #(.data_t(data70St)) data70In();
+    // push_ack_if.dst
+    push_ack_if #(.data_t(data70St)) data70In();
 
     assign `A2C_HDL_BOUNDARY_DLY data70In.push = data70In_push;
     assign `A2C_HDL_BOUNDARY_DLY data70In.data = data70In_data;
     assign `A2C_HDL_BOUNDARY_DLY data70In_ack = data70In.ack;
 
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    // apb_if.dst
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY apbReg.paddr = apbReg_paddr;
     assign `A2C_HDL_BOUNDARY_DLY apbReg.psel = apbReg_psel;
@@ -62,9 +62,9 @@ module ipBridge_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY apbReg_pslverr = apbReg.pslverr;
 
     ipBridge dut (
-        .data8In(data8In), // a2c_push_ack_if.dst
-        .data70In(data70In), // a2c_push_ack_if.dst
-        .apbReg(apbReg), // a2c_apb_if.dst
+        .data8In(data8In), // push_ack_if.dst
+        .data70In(data70In), // push_ack_if.dst
+        .apbReg(apbReg), // apb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

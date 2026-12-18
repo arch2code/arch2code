@@ -11,7 +11,7 @@ module apbRelay_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import apb_package::*;
 (
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [7:0] inA_paddr,
     input bit inA_psel,
     input bit inA_penable,
@@ -21,7 +21,7 @@ module apbRelay_hdl_sv_wrapper
     output bit [31:0] inA_prdata,
     output bit inA_pslverr,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [11:0] inB_paddr,
     input bit inB_psel,
     input bit inB_penable,
@@ -31,7 +31,7 @@ module apbRelay_hdl_sv_wrapper
     output bit [36:0] inB_prdata,
     output bit inB_pslverr,
 
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [7:0] outA_paddr,
     output bit outA_psel,
     output bit outA_penable,
@@ -41,7 +41,7 @@ module apbRelay_hdl_sv_wrapper
     input bit [31:0] outA_prdata,
     input bit outA_pslverr,
 
-    // a2c_apb_if.src
+    // apb_if.src
     output bit [11:0] outB_paddr,
     output bit outB_psel,
     output bit outB_penable,
@@ -54,8 +54,8 @@ module apbRelay_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) inA();
+    // apb_if.dst
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.paddr = inA_paddr;
     assign `A2C_HDL_BOUNDARY_DLY inA.psel = inA_psel;
@@ -66,8 +66,8 @@ module apbRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA_prdata = inA.prdata;
     assign `A2C_HDL_BOUNDARY_DLY inA_pslverr = inA.pslverr;
 
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) inB();
+    // apb_if.dst
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.paddr = inB_paddr;
     assign `A2C_HDL_BOUNDARY_DLY inB.psel = inB_psel;
@@ -78,8 +78,8 @@ module apbRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB_prdata = inB.prdata;
     assign `A2C_HDL_BOUNDARY_DLY inB_pslverr = inB.pslverr;
 
-    // a2c_apb_if.src
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) outA();
+    // apb_if.src
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_paddr = outA.paddr;
     assign `A2C_HDL_BOUNDARY_DLY outA_psel = outA.psel;
@@ -90,8 +90,8 @@ module apbRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outA.prdata = outA_prdata;
     assign `A2C_HDL_BOUNDARY_DLY outA.pslverr = outA_pslverr;
 
-    // a2c_apb_if.src
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) outB();
+    // apb_if.src
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_paddr = outB.paddr;
     assign `A2C_HDL_BOUNDARY_DLY outB_psel = outB.psel;
@@ -103,10 +103,10 @@ module apbRelay_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outB.pslverr = outB_pslverr;
 
     apbRelay dut (
-        .inA(inA), // a2c_apb_if.dst
-        .inB(inB), // a2c_apb_if.dst
-        .outA(outA), // a2c_apb_if.src
-        .outB(outB), // a2c_apb_if.src
+        .inA(inA), // apb_if.dst
+        .inB(inB), // apb_if.dst
+        .outA(outA), // apb_if.src
+        .outB(outB), // apb_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

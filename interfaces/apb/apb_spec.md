@@ -15,7 +15,7 @@
 | `prdata` | dst | `data_t` | Read data, valid with `pready` on a read |
 | `pslverr` | dst | 1 | Error response, valid with `pready` on a read or a write |
 
-`a2c_apb_if.sv` declares two modports:
+`apb_if.sv` declares two modports:
 
 - `src`: outputs `paddr`, `psel`, `penable`, `pwrite`, `pwdata`; inputs `pready`, `prdata`, `pslverr`.
 - `dst`: the same signals with the directions reversed.
@@ -195,7 +195,7 @@ The BFMs time each transfer this way:
 
 ## RTL usage
 
-Modports: `a2c_apb_if.src` on the requester, `a2c_apb_if.dst` on the completer. The generated `apbDecode` router and register handler are the usual completers, built from `templates/systemVerilog/regBus/apb.py`. A hand-written completer, trimmed from `apbRcvLane` in `verif/bfmBench/rtl/apbLanes.sv`, where `allowedNow` is the lane's stall pattern:
+Modports: `apb_if.src` on the requester, `apb_if.dst` on the completer. The generated `apbDecode` router and register handler are the usual completers, built from `templates/systemVerilog/regBus/apb.py`. A hand-written completer, trimmed from `apbRcvLane` in `verif/bfmBench/rtl/apbLanes.sv`, where `allowedNow` is the lane's stall pattern:
 
 ```systemverilog
 always_comb begin
@@ -220,7 +220,7 @@ end
 assign xfer = rst_n && psel && penable && pready;
 ```
 
-The bench lanes take flat signals. Their top modules declare the ports as `a2c_apb_if.dst inA` and `a2c_apb_if.src outA` and connect `inA.psel`, `inA.pready` and the rest.
+The bench lanes take flat signals. Their top modules declare the ports as `apb_if.dst inA` and `apb_if.src outA` and connect `inA.psel`, `inA.pready` and the rest.
 
 Rules:
 

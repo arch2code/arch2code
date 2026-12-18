@@ -10,7 +10,7 @@ module dataGen_hdl_sv_wrapper
     // Generated Import package statement(s)
     import simple_ip_package::*;
 (
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit out_push,
     output bit [8:0] out_data,
     input bit out_ack,
@@ -18,15 +18,15 @@ module dataGen_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(simpleData8St)) out();
+    // push_ack_if.src
+    push_ack_if #(.data_t(simpleData8St)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_push = out.push;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.ack = out_ack;
 
     dataGen dut (
-        .out(out), // a2c_push_ack_if.src
+        .out(out), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

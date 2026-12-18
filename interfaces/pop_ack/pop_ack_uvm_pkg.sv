@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 `ifndef POP_ACK_UVM_PKG_SV
 `define POP_ACK_UVM_PKG_SV
 
@@ -78,7 +79,7 @@ package pop_ack_uvm_pkg;
         endfunction
     endclass : pop_ack_item
 
-    class pop_ack_config #(type rdata_t = logic) extends a2c_agent_config #(virtual a2c_pop_ack_if #(.rdata_t(rdata_t)));
+    class pop_ack_config #(type rdata_t = logic) extends a2c_agent_config #(virtual `A2C_IF(pop_ack) #(.rdata_t(rdata_t)));
         `uvm_object_param_utils(pop_ack_config#(rdata_t))
 
         function new(string name = "pop_ack_config");
@@ -119,7 +120,7 @@ package pop_ack_uvm_pkg;
     // returns the DUT lane's rdata in req, or the model lane's once the DUT
     // lane is dead.
     class pop_ack_driver #(type rdata_t = logic)
-        extends a2c_lane_driver #(pop_ack_item#(rdata_t), virtual a2c_pop_ack_if #(.rdata_t(rdata_t)), pop_ack_config#(rdata_t), rdata_t);
+        extends a2c_lane_driver #(pop_ack_item#(rdata_t), virtual `A2C_IF(pop_ack) #(.rdata_t(rdata_t)), pop_ack_config#(rdata_t), rdata_t);
         // src role: the rdata each lane returned.
         protected rdata_t rdata[2];
 
@@ -210,7 +211,7 @@ package pop_ack_uvm_pkg;
     class pop_ack_monitor #(type rdata_t = logic) extends a2c_monitor implements a2c_starvation_source;
         pop_ack_config#(rdata_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual a2c_pop_ack_if #(.rdata_t(rdata_t))     vif;
+        virtual `A2C_IF(pop_ack) #(.rdata_t(rdata_t))     vif;
         // One item per completed transfer, with rdata.
         uvm_analysis_port #(pop_ack_item#(rdata_t)) ap;
 
@@ -283,7 +284,7 @@ package pop_ack_uvm_pkg;
         endfunction
     endclass : pop_ack_monitor
 
-    class pop_ack_agent #(type rdata_t = logic) extends a2c_lane_agent #(virtual a2c_pop_ack_if #(.rdata_t(rdata_t)));
+    class pop_ack_agent #(type rdata_t = logic) extends a2c_lane_agent #(virtual `A2C_IF(pop_ack) #(.rdata_t(rdata_t)));
         typedef pop_ack_item#(rdata_t)   item_t;
         typedef pop_ack_config#(rdata_t) config_t;
         typedef a2c_wait_coverage #(item_t) cov_t;

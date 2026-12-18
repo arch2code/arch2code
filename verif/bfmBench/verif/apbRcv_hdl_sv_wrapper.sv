@@ -11,7 +11,7 @@ module apbRcv_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import apb_package::*;
 (
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [7:0] inA_paddr,
     input bit inA_psel,
     input bit inA_penable,
@@ -21,7 +21,7 @@ module apbRcv_hdl_sv_wrapper
     output bit [31:0] inA_prdata,
     output bit inA_pslverr,
 
-    // a2c_apb_if.dst
+    // apb_if.dst
     input bit [11:0] inB_paddr,
     input bit inB_psel,
     input bit inB_penable,
@@ -31,7 +31,7 @@ module apbRcv_hdl_sv_wrapper
     output bit [36:0] inB_prdata,
     output bit inB_pslverr,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -39,8 +39,8 @@ module apbRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) inA();
+    // apb_if.dst
+    apb_if #(.addr_t(apbAddr8St), .data_t(apbData32St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.paddr = inA_paddr;
     assign `A2C_HDL_BOUNDARY_DLY inA.psel = inA_psel;
@@ -51,8 +51,8 @@ module apbRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA_prdata = inA.prdata;
     assign `A2C_HDL_BOUNDARY_DLY inA_pslverr = inA.pslverr;
 
-    // a2c_apb_if.dst
-    a2c_apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) inB();
+    // apb_if.dst
+    apb_if #(.addr_t(apbAddr12St), .data_t(apbData37St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.paddr = inB_paddr;
     assign `A2C_HDL_BOUNDARY_DLY inB.psel = inB_psel;
@@ -63,17 +63,17 @@ module apbRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB_prdata = inB.prdata;
     assign `A2C_HDL_BOUNDARY_DLY inB_pslverr = inB.pslverr;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     apbRcv dut (
-        .inA(inA), // a2c_apb_if.dst
-        .inB(inB), // a2c_apb_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // apb_if.dst
+        .inB(inB), // apb_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

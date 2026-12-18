@@ -12,7 +12,7 @@
 | `write_data` | src | `data_t` | The word to write. Valid on a write. |
 | `read_data` | dst | `data_t` | The word of the last read, from the clock after the read until the next read. |
 
-Modports, from [a2c_memory_if.sv](a2c_memory_if.sv):
+Modports, from [memory_if.sv](memory_if.sv):
 
 - `src`: output `write_data`, `addr`, `enable`, `wr_en`; input `read_data`.
 - `dst`: input `write_data`, `addr`, `enable`, `wr_en`; output `read_data`.
@@ -116,7 +116,7 @@ connections:
     - { interface: uvmMemPortIf, src: u_uvmMem, srcport: rd,  dst: uStore,   dstport: rd }
 ```
 
-A RAM that a block owns needs no `interfaces:` entry. Declare it under `memories:`, and give a child access to one of its ports with `memoryConnections:`. The generator instantiates `memory_sp` or `memory_dp` and every `a2c_memory_if` between them ([design-architecture](../../rules/skills/design-architecture.md), section 6; [rtl-interfaces](../../rules/skills/rtl-interfaces.md), section 8). `regAccess` makes such a memory reachable by firmware ([design-register-decode](../../rules/skills/design-register-decode.md), section 4). A `regType: memory` register also maps to this interface (`mappedFrom: ['reg_memory']`).
+A RAM that a block owns needs no `interfaces:` entry. Declare it under `memories:`, and give a child access to one of its ports with `memoryConnections:`. The generator instantiates `memory_sp` or `memory_dp` and every `memory_if` between them ([design-architecture](../../rules/skills/design-architecture.md), section 6; [rtl-interfaces](../../rules/skills/rtl-interfaces.md), section 8). `regAccess` makes such a memory reachable by firmware ([design-register-decode](../../rules/skills/design-register-decode.md), section 4). A `regType: memory` register also maps to this interface (`mappedFrom: ['reg_memory']`).
 
 Per-type options: none. `memory` is `timing: fixed`, so it takes no `backpressure:` key, and a memory row takes no `reset:`.
 
@@ -181,7 +181,7 @@ Timing class: fixed. The channel ignores `setTimed`, so `--delay` never delays i
 
 ## RTL usage
 
-The modports are `a2c_memory_if.src` and `a2c_memory_if.dst`. The `dst` end is normally a generated `memory_sp`, `memory_dp` or one of their variants, never hand-written. A source, from [examples/uvmMem/rtl/uvmMem.sv](../../examples/uvmMem/rtl/uvmMem.sv), with every `src` signal given a default and the read word taken in the clock after the read:
+The modports are `memory_if.src` and `memory_if.dst`. The `dst` end is normally a generated `memory_sp`, `memory_dp` or one of their variants, never hand-written. A source, from [examples/uvmMem/rtl/uvmMem.sv](../../examples/uvmMem/rtl/uvmMem.sv), with every `src` signal given a default and the read word taken in the clock after the read:
 
 ```systemverilog
     assign n_word = rd.read_data;

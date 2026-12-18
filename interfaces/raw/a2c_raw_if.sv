@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 /*
  * Raw Interface (Blocking) — LAST RESORT
  *
@@ -12,7 +13,7 @@
  * RTL: data only (no handshake). SystemC: blocking write/read rendezvous.
  */
 
-interface a2c_raw_if #(
+interface `A2C_IF(raw) #(
         parameter type data_t = logic
     );
 
@@ -24,4 +25,4 @@ interface a2c_raw_if #(
     // Destination
     modport dst (input data);
 
-endinterface : a2c_raw_if
+endinterface : `A2C_IF(raw)

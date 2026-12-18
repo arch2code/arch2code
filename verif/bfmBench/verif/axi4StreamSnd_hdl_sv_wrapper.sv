@@ -11,7 +11,7 @@ module axi4StreamSnd_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import axi4Stream_package::*;
 (
-    // a2c_axi4_stream_if.src
+    // axi4_stream_if.src
     output bit outA_tvalid,
     input bit outA_tready,
     output bit [39:0] outA_tdata,
@@ -22,7 +22,7 @@ module axi4StreamSnd_hdl_sv_wrapper
     output bit [3:0] outA_tdest,
     output bit outA_tuser,
 
-    // a2c_axi4_stream_if.src
+    // axi4_stream_if.src
     output bit outB_tvalid,
     input bit outB_tready,
     output bit [63:0] outB_tdata,
@@ -33,7 +33,7 @@ module axi4StreamSnd_hdl_sv_wrapper
     output bit [3:0] outB_tdest,
     output bit [7:0] outB_tuser,
 
-    // a2c_axi4_stream_if.src
+    // axi4_stream_if.src
     output bit outN_tvalid,
     input bit outN_tready,
     output bit [63:0] outN_tdata,
@@ -44,7 +44,7 @@ module axi4StreamSnd_hdl_sv_wrapper
     output bit [3:0] outN_tdest,
     output bit outN_tuser,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -52,8 +52,8 @@ module axi4StreamSnd_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_axi4_stream_if.src
-    a2c_axi4_stream_if #(.tdata_t(asData40St), .tid_t(asIdSt), .tdest_t(asDestSt)) outA();
+    // axi4_stream_if.src
+    axi4_stream_if #(.tdata_t(asData40St), .tid_t(asIdSt), .tdest_t(asDestSt)) outA();
 
     assign `A2C_HDL_BOUNDARY_DLY outA_tvalid = outA.tvalid;
     assign `A2C_HDL_BOUNDARY_DLY outA.tready = outA_tready;
@@ -65,8 +65,8 @@ module axi4StreamSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outA_tdest = outA.tdest;
     assign `A2C_HDL_BOUNDARY_DLY outA_tuser = outA.tuser;
 
-    // a2c_axi4_stream_if.src
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(asIdSt), .tdest_t(asDestSt), .tuser_t(asUserSt)) outB();
+    // axi4_stream_if.src
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(asIdSt), .tdest_t(asDestSt), .tuser_t(asUserSt)) outB();
 
     assign `A2C_HDL_BOUNDARY_DLY outB_tvalid = outB.tvalid;
     assign `A2C_HDL_BOUNDARY_DLY outB.tready = outB_tready;
@@ -78,8 +78,8 @@ module axi4StreamSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outB_tdest = outB.tdest;
     assign `A2C_HDL_BOUNDARY_DLY outB_tuser = outB.tuser;
 
-    // a2c_axi4_stream_if.src
-    a2c_axi4_stream_if #(.tdata_t(pay64St), .tid_t(asIdSt), .tdest_t(asDestSt)) outN();
+    // axi4_stream_if.src
+    axi4_stream_if #(.tdata_t(pay64St), .tid_t(asIdSt), .tdest_t(asDestSt)) outN();
 
     assign `A2C_HDL_BOUNDARY_DLY outN_tvalid = outN.tvalid;
     assign `A2C_HDL_BOUNDARY_DLY outN.tready = outN_tready;
@@ -91,18 +91,18 @@ module axi4StreamSnd_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY outN_tdest = outN.tdest;
     assign `A2C_HDL_BOUNDARY_DLY outN_tuser = outN.tuser;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     axi4StreamSnd dut (
-        .outA(outA), // a2c_axi4_stream_if.src
-        .outB(outB), // a2c_axi4_stream_if.src
-        .outN(outN), // a2c_axi4_stream_if.src
-        .done(done), // a2c_push_ack_if.src
+        .outA(outA), // axi4_stream_if.src
+        .outB(outB), // axi4_stream_if.src
+        .outN(outN), // axi4_stream_if.src
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

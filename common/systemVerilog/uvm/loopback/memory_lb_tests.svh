@@ -1,11 +1,12 @@
 // memory agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef logic [5:0] lb_mem_addr_t;
     typedef memory_agent #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_agent_t;
     typedef mem_agent_t::item_t mem_item_t;
     typedef mem_agent_t::config_t mem_config_t;
-    typedef virtual a2c_memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_vif_t;
+    typedef virtual `A2C_IF(memory) #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_vif_t;
     typedef a2c_mem_model #(lb_data_t) lb_word_mem_t;
 
     // A model lane's peer that keeps the contract of a model's memory BFM in

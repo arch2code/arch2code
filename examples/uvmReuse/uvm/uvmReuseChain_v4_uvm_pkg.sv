@@ -21,23 +21,23 @@ package uvmReuseChain_v4_uvm_pkg;
     typedef rdy_vld_agent #(.data_t(uvmReuseBeatSt)) in_agent_t;
     typedef in_agent_t::item_t in_item_t;
     typedef in_agent_t::config_t in_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmReuseBeatSt)) in_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmReuseBeatSt)) in_vif_t;
     typedef rdy_vld_agent #(.data_t(uvmReuseBeatSt)) out_agent_t;
     typedef out_agent_t::item_t out_item_t;
     typedef out_agent_t::config_t out_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmReuseBeatSt)) out_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmReuseBeatSt)) out_vif_t;
     typedef apb_agent #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg_agent_t;
     typedef apbReg_agent_t::item_t apbReg_item_t;
     typedef apbReg_agent_t::config_t apbReg_config_t;
-    typedef virtual a2c_apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg_vif_t;
+    typedef virtual apb_if #(.addr_t(uvmReuseAddrSt), .data_t(uvmReuseDataSt)) apbReg_vif_t;
     typedef rdy_vld_agent #(.data_t(uvmReuseBeatSt)) mid_agent_t;
     typedef mid_agent_t::item_t mid_item_t;
     typedef mid_agent_t::config_t mid_config_t;
-    typedef virtual a2c_rdy_vld_if #(.data_t(uvmReuseBeatSt)) mid_vif_t;
+    typedef virtual rdy_vld_if #(.data_t(uvmReuseBeatSt)) mid_vif_t;
     typedef push_ack_agent #(.data_t(uvmReuseCountSt)) ticks_agent_t;
     typedef ticks_agent_t::item_t ticks_item_t;
     typedef ticks_agent_t::config_t ticks_config_t;
-    typedef virtual a2c_push_ack_if #(.data_t(uvmReuseCountSt)) ticks_vif_t;
+    typedef virtual push_ack_if #(.data_t(uvmReuseCountSt)) ticks_vif_t;
 
     class uvmReuseChain_uLeafB_reg_offset extends uvm_reg;
         rand uvm_reg_field offset;
@@ -185,11 +185,11 @@ package uvmReuseChain_v4_uvm_pkg;
             in_cfg = in_config_t::type_id::create("in_cfg");
             if (!in_cfg.randomize()) `uvm_fatal("A2C_RAND", "in_cfg: randomize() failed")
             if (!uvm_config_db#(in_vif_t)::get(this, "", "in", in_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'in'")
+                `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'in'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(in_vif_t)::get(this, "", "in_model", in_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'in_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'in_model'")
                 end
             end
             in_cfg.clk_vif = clk_vif;
@@ -205,11 +205,11 @@ package uvmReuseChain_v4_uvm_pkg;
             out_cfg = out_config_t::type_id::create("out_cfg");
             if (!out_cfg.randomize()) `uvm_fatal("A2C_RAND", "out_cfg: randomize() failed")
             if (!uvm_config_db#(out_vif_t)::get(this, "", "out", out_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'out'")
+                `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'out'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(out_vif_t)::get(this, "", "out_model", out_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'out_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'out_model'")
                 end
             end
             out_cfg.clk_vif = clk_vif;
@@ -229,11 +229,11 @@ package uvmReuseChain_v4_uvm_pkg;
             apbReg_cfg = apbReg_config_t::type_id::create("apbReg_cfg");
             if (!apbReg_cfg.randomize()) `uvm_fatal("A2C_RAND", "apbReg_cfg: randomize() failed")
             if (!uvm_config_db#(apbReg_vif_t)::get(this, "", "apbReg", apbReg_cfg.vif)) begin
-                `uvm_fatal("A2C_CFG", "no virtual a2c_apb_if 'apbReg'")
+                `uvm_fatal("A2C_CFG", "no virtual apb_if 'apbReg'")
             end
             if (dual_dut) begin
                 if (!uvm_config_db#(apbReg_vif_t)::get(this, "", "apbReg_model", apbReg_cfg.model_vif)) begin
-                    `uvm_fatal("A2C_CFG", "no virtual a2c_apb_if 'apbReg_model'")
+                    `uvm_fatal("A2C_CFG", "no virtual apb_if 'apbReg_model'")
                 end
             end
             apbReg_cfg.clk_vif = clk_vif;
@@ -252,7 +252,7 @@ package uvmReuseChain_v4_uvm_pkg;
                 begin
                     mid_config_t mid_cfg = mid_config_t::type_id::create("mid_cfg");
                     if (!uvm_config_db#(mid_vif_t)::get(this, "", "mid", mid_cfg.vif)) begin
-                        `uvm_fatal("A2C_CFG", "no virtual a2c_rdy_vld_if 'mid'")
+                        `uvm_fatal("A2C_CFG", "no virtual rdy_vld_if 'mid'")
                     end
                     mid_cfg.clk_vif = clk_vif;
                     mid_cfg.role = a2c_uvm_pkg::A2C_DST;
@@ -267,7 +267,7 @@ package uvmReuseChain_v4_uvm_pkg;
                 begin
                     ticks_config_t ticks_cfg = ticks_config_t::type_id::create("ticks_cfg");
                     if (!uvm_config_db#(ticks_vif_t)::get(this, "", "ticks", ticks_cfg.vif)) begin
-                        `uvm_fatal("A2C_CFG", "no virtual a2c_push_ack_if 'ticks'")
+                        `uvm_fatal("A2C_CFG", "no virtual push_ack_if 'ticks'")
                     end
                     ticks_cfg.clk_vif = clkAux_vif;
                     ticks_cfg.role = a2c_uvm_pkg::A2C_DST;

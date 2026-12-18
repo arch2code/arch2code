@@ -11,7 +11,7 @@
 | `ack` | dst | 1 bit | The destination answers the request. The request and answer transfer at the next rising edge. |
 | `rdata` | dst | `rdata_t`, the width of the bound structure | The answer. It is defined only while `ack` is high. |
 
-The modports, from [a2c_req_ack_if.sv](a2c_req_ack_if.sv). [req_ack_if.yaml](req_ack_if.yaml) lists the same directions under `modports:`.
+The modports, from [req_ack_if.sv](req_ack_if.sv). [req_ack_if.yaml](req_ack_if.yaml) lists the same directions under `modports:`.
 
 ```systemverilog
 modport src  (output req, data, input ack, rdata);
@@ -192,7 +192,7 @@ One thread sends requests at a time. A second concurrent `req()` fails `multiple
 
 ## RTL usage
 
-A source port is `a2c_req_ack_if.src` and a destination port is `a2c_req_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
+A source port is `req_ack_if.src` and a destination port is `req_ack_if.dst`. The generator declares both inside the generated region, so hand-written logic goes after `// GENERATED_CODE_END`.
 
 No base example has a `req_ack` block that follows every rule below. The registered-ack destination from [rtl-interfaces](../../rules/skills/rtl-interfaces.md) section 4, with an answer added, is the pattern to follow. `canTake` is high when the block can answer, and `answer()` stands for the block's own logic:
 

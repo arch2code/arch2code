@@ -7,15 +7,15 @@ module blockARegs
         parameter bit APB_READY_1WS = 0
     )
     (
-        a2c_apb_if.dst apbReg,
-        a2c_status_if.dst roA,
-        a2c_status_if.src rwUn0A,
-        a2c_status_if.dst roUn0A,
-        a2c_external_reg_if.src extA,
-        a2c_status_if.src rwArr [REGARR_N],
-        a2c_status_if.dst roArr [REGARR_N],
-        a2c_memory_if.src blockATable0,
-        a2c_memory_if.src blockATable1,
+        apb_if.dst apbReg,
+        status_if.dst roA,
+        status_if.src rwUn0A,
+        status_if.dst roUn0A,
+        external_reg_if.src extA,
+        status_if.src rwArr [REGARR_N],
+        status_if.dst roArr [REGARR_N],
+        memory_if.src blockATable0,
+        memory_if.src blockATable1,
         input clk,
         input rst_n
     );

@@ -2511,11 +2511,11 @@ def check_memory_instance_off_bus_binds(emitted):
     return True
 
 
-# The handler's own `a2c_apb_if.dst`/`a2c_memory_if.src`/`a2c_status_if.src` ports carry
+# The handler's own `apb_if.dst`/`memory_if.src`/`status_if.src` ports carry
 # no parameter override, so linting rtl/leafA_regs.sv standalone elaborates
 # every one of those interfaces at its type's default (`logic`, 1 bit). The
-# lint therefore elaborates the emitted leaf, which binds the a2c_memory_if and
-# a2c_status_if ports to real structs, under a wrapper supplying the APB
+# lint therefore elaborates the emitted leaf, which binds the memory_if and
+# status_if ports to real structs, under a wrapper supplying the APB
 # interface from the fixture's shared package.
 _LEAF_LINT_WRAPPER = """\
 module leafA_regs_lint_top
@@ -2523,7 +2523,7 @@ module leafA_regs_lint_top
 (
     input clk, clkSlow, rstMain_n, rstBus_n
 );
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) apbReg();
 
     {leaf_module} #(.CFG_WIDTH(40)) dut (
         .regs(apbReg),

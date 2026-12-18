@@ -7,12 +7,12 @@ module uvmRegsRouter
 // Generated Import package statement(s)
 import uvmRegs_package::*;
 (
-    a2c_apb_if.src apbReg_uScale0,
-    a2c_apb_if.src apbReg_uScale1,
-    a2c_apb_if.src apbReg_uStat,
-    a2c_apb_if.src apbReg_uWrap,
-    a2c_apb_if.src apbReg_uBridge,
-    a2c_apb_if.dst apbReg,
+    apb_if.src apbReg_uScale0,
+    apb_if.src apbReg_uScale1,
+    apb_if.src apbReg_uStat,
+    apb_if.src apbReg_uWrap,
+    apb_if.src apbReg_uBridge,
+    apb_if.dst apbReg,
     input clk, rst_n
 );
 

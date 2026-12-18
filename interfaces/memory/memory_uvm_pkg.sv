@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 `ifndef MEMORY_UVM_PKG_SV
 `define MEMORY_UVM_PKG_SV
 
@@ -94,7 +95,7 @@ package memory_uvm_pkg;
     endclass : memory_item
 
     class memory_config #(type addr_t = logic, type data_t = logic)
-        extends a2c_agent_config #(virtual a2c_memory_if #(.addr_t(addr_t), .data_t(data_t)));
+        extends a2c_agent_config #(virtual `A2C_IF(memory) #(.addr_t(addr_t), .data_t(data_t)));
         // dst role in paired mode: the model lane's credit and held pins.
         virtual a2c_credit_if   credit_vif;
         // dst role: the storage the driver serves. The agent creates one when
@@ -156,7 +157,7 @@ package memory_uvm_pkg;
     // read at the drive point after, where read_data goes out for the next
     // sample edge.
     class memory_driver #(type addr_t = logic, type data_t = logic)
-        extends a2c_lane_driver #(memory_item#(addr_t, data_t), virtual a2c_memory_if #(.addr_t(addr_t), .data_t(data_t)),
+        extends a2c_lane_driver #(memory_item#(addr_t, data_t), virtual `A2C_IF(memory) #(.addr_t(addr_t), .data_t(data_t)),
                                   memory_config#(addr_t, data_t), data_t);
         // src role: responses to the reads taken on the last rising edge,
         // waiting for read_data. Each is built when its read is accepted,
@@ -418,7 +419,7 @@ package memory_uvm_pkg;
     class memory_monitor #(type addr_t = logic, type data_t = logic) extends a2c_monitor;
         memory_config#(addr_t, data_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual a2c_memory_if #(.addr_t(addr_t), .data_t(data_t)) vif;
+        virtual `A2C_IF(memory) #(.addr_t(addr_t), .data_t(data_t)) vif;
         // One item per access, in access order; a read's item carries the
         // word read_data held on the next clock.
         uvm_analysis_port #(memory_item#(addr_t, data_t)) ap;
@@ -573,7 +574,7 @@ package memory_uvm_pkg;
     endclass : memory_coverage
 
     class memory_agent #(type addr_t = logic, type data_t = logic)
-        extends a2c_lane_agent #(virtual a2c_memory_if #(.addr_t(addr_t), .data_t(data_t)));
+        extends a2c_lane_agent #(virtual `A2C_IF(memory) #(.addr_t(addr_t), .data_t(data_t)));
         typedef memory_item#(addr_t, data_t)   item_t;
         typedef memory_config#(addr_t, data_t) config_t;
         typedef memory_coverage #(addr_t, data_t) cov_t;

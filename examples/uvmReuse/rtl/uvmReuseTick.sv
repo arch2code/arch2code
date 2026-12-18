@@ -7,7 +7,7 @@ module uvmReuseTick
 // Generated Import package statement(s)
 import uvmReuse_package::*;
 (
-    a2c_push_ack_if.src out,
+    push_ack_if.src out,
     input clkTick, rstTick_n
 );
 

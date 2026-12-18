@@ -7,8 +7,8 @@ module consumer
 // Generated Import package statement(s)
 import simple_package::*;
 (
-    a2c_push_ack_if.dst tag0,
-    a2c_push_ack_if.dst tag1,
+    push_ack_if.dst tag0,
+    push_ack_if.dst tag1,
     input clk, rst_n
 );
 

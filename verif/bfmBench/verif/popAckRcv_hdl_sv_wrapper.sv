@@ -10,22 +10,22 @@ module popAckRcv_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bfmBenchTypes_package::*;
 (
-    // a2c_pop_ack_if.dst
+    // pop_ack_if.dst
     input bit inA_pop,
     output bit inA_ack,
     output bit inA_rdata,
 
-    // a2c_pop_ack_if.dst
+    // pop_ack_if.dst
     input bit inB_pop,
     output bit inB_ack,
     output bit [36:0] inB_rdata,
 
-    // a2c_pop_ack_if.dst
+    // pop_ack_if.dst
     input bit inC_pop,
     output bit inC_ack,
     output bit [129:0] inC_rdata,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -33,39 +33,39 @@ module popAckRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_pop_ack_if.dst
-    a2c_pop_ack_if #(.rdata_t(pay1St)) inA();
+    // pop_ack_if.dst
+    pop_ack_if #(.rdata_t(pay1St)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.pop = inA_pop;
     assign `A2C_HDL_BOUNDARY_DLY inA_ack = inA.ack;
     assign `A2C_HDL_BOUNDARY_DLY inA_rdata = inA.rdata;
 
-    // a2c_pop_ack_if.dst
-    a2c_pop_ack_if #(.rdata_t(pay37St)) inB();
+    // pop_ack_if.dst
+    pop_ack_if #(.rdata_t(pay37St)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.pop = inB_pop;
     assign `A2C_HDL_BOUNDARY_DLY inB_ack = inB.ack;
     assign `A2C_HDL_BOUNDARY_DLY inB_rdata = inB.rdata;
 
-    // a2c_pop_ack_if.dst
-    a2c_pop_ack_if #(.rdata_t(pay130St)) inC();
+    // pop_ack_if.dst
+    pop_ack_if #(.rdata_t(pay130St)) inC();
 
     assign `A2C_HDL_BOUNDARY_DLY inC.pop = inC_pop;
     assign `A2C_HDL_BOUNDARY_DLY inC_ack = inC.ack;
     assign `A2C_HDL_BOUNDARY_DLY inC_rdata = inC.rdata;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     popAckRcv dut (
-        .inA(inA), // a2c_pop_ack_if.dst
-        .inB(inB), // a2c_pop_ack_if.dst
-        .inC(inC), // a2c_pop_ack_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // pop_ack_if.dst
+        .inB(inB), // pop_ack_if.dst
+        .inC(inC), // pop_ack_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

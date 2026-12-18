@@ -10,7 +10,7 @@ module leafB_hdl_sv_wrapper
     // Generated Import package statement(s)
     import ahbDecode_package::*;
 (
-    // a2c_ahb_if.dst
+    // ahb_if.dst
     input bit [31:0] ahbReg_haddr,
     input bit ahbReg_hsel,
     input bit [1:0] ahbReg_htrans,
@@ -28,8 +28,8 @@ module leafB_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_ahb_if.dst
-    a2c_ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg();
+    // ahb_if.dst
+    ahb_if #(.addr_t(ahbRegAddrSt), .data_t(ahbRegDataSt)) ahbReg();
 
     assign `A2C_HDL_BOUNDARY_DLY ahbReg.haddr = ahbReg_haddr;
     assign `A2C_HDL_BOUNDARY_DLY ahbReg.hsel = ahbReg_hsel;
@@ -46,7 +46,7 @@ module leafB_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY ahbReg_hresp = ahbReg.hresp;
 
     leafB dut (
-        .ahbReg(ahbReg), // a2c_ahb_if.dst
+        .ahbReg(ahbReg), // ahb_if.dst
         .clk(clk),
         .rst_n(rst_n)
     );

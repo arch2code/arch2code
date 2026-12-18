@@ -1,6 +1,7 @@
 // axi_read agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef struct packed {
         logic [15:0] a;
     } lb_axr_addr_t;
@@ -16,7 +17,7 @@
     typedef axr_agent_t::item_t axr_item_t;
     typedef axr_agent_t::config_t axr_config_t;
     typedef axi_read_base_seq #(lb_axr_addr_t, lb_axr_data_t, lb_axr_aruser_t, lb_axr_ruser_t, lb_axr_id_t) axr_base_seq_t;
-    typedef virtual a2c_axi_read_if #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
+    typedef virtual `A2C_IF(axi_read) #(.addr_t(lb_axr_addr_t), .data_t(lb_axr_data_t), .aruser_t(lb_axr_aruser_t),
                                   .ruser_t(lb_axr_ruser_t), .id_t(lb_axr_id_t)) axr_vif_t;
 
     // Sends n bursts and checks each response: its AR fields against the

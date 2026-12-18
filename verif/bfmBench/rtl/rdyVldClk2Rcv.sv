@@ -7,9 +7,9 @@ module rdyVldClk2Rcv
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_rdy_vld_if.dst inA,
-    a2c_rdy_vld_if.dst inB,
-    a2c_push_ack_if.src done,
+    rdy_vld_if.dst inA,
+    rdy_vld_if.dst inB,
+    push_ack_if.src done,
     input clk2, rst2_n
 );
 

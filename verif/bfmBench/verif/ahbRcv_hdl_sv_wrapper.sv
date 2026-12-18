@@ -11,7 +11,7 @@ module ahbRcv_hdl_sv_wrapper
     import bfmBenchTypes_package::*;
     import ahb_package::*;
 (
-    // a2c_ahb_if.dst
+    // ahb_if.dst
     input bit [11:0] inA_haddr,
     input bit inA_hsel,
     input bit [1:0] inA_htrans,
@@ -26,7 +26,7 @@ module ahbRcv_hdl_sv_wrapper
     output bit [31:0] inA_hrdata,
     output bit inA_hresp,
 
-    // a2c_ahb_if.dst
+    // ahb_if.dst
     input bit [15:0] inB_haddr,
     input bit inB_hsel,
     input bit [1:0] inB_htrans,
@@ -41,7 +41,7 @@ module ahbRcv_hdl_sv_wrapper
     output bit [63:0] inB_hrdata,
     output bit inB_hresp,
 
-    // a2c_push_ack_if.src
+    // push_ack_if.src
     output bit done_push,
     output bit [1:0] done_data,
     input bit done_ack,
@@ -49,8 +49,8 @@ module ahbRcv_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_ahb_if.dst
-    a2c_ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) inA();
+    // ahb_if.dst
+    ahb_if #(.addr_t(ahbLaneAAddrSt), .data_t(ahbLaneADataSt)) inA();
 
     assign `A2C_HDL_BOUNDARY_DLY inA.haddr = inA_haddr;
     assign `A2C_HDL_BOUNDARY_DLY inA.hsel = inA_hsel;
@@ -66,8 +66,8 @@ module ahbRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inA_hrdata = inA.hrdata;
     assign `A2C_HDL_BOUNDARY_DLY inA_hresp = inA.hresp;
 
-    // a2c_ahb_if.dst
-    a2c_ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) inB();
+    // ahb_if.dst
+    ahb_if #(.addr_t(ahbLaneBAddrSt), .data_t(ahbLaneBDataSt)) inB();
 
     assign `A2C_HDL_BOUNDARY_DLY inB.haddr = inB_haddr;
     assign `A2C_HDL_BOUNDARY_DLY inB.hsel = inB_hsel;
@@ -83,17 +83,17 @@ module ahbRcv_hdl_sv_wrapper
     assign `A2C_HDL_BOUNDARY_DLY inB_hrdata = inB.hrdata;
     assign `A2C_HDL_BOUNDARY_DLY inB_hresp = inB.hresp;
 
-    // a2c_push_ack_if.src
-    a2c_push_ack_if #(.data_t(doneSt)) done();
+    // push_ack_if.src
+    push_ack_if #(.data_t(doneSt)) done();
 
     assign `A2C_HDL_BOUNDARY_DLY done_push = done.push;
     assign `A2C_HDL_BOUNDARY_DLY done_data = done.data;
     assign `A2C_HDL_BOUNDARY_DLY done.ack = done_ack;
 
     ahbRcv dut (
-        .inA(inA), // a2c_ahb_if.dst
-        .inB(inB), // a2c_ahb_if.dst
-        .done(done), // a2c_push_ack_if.src
+        .inA(inA), // ahb_if.dst
+        .inB(inB), // ahb_if.dst
+        .done(done), // push_ack_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

@@ -16,7 +16,7 @@ module axiReadRelay_uvm_tb
 // GENERATED_CODE_BEGIN --template=uvmTb --section=body
 
 (
-    // a2c_axi_read_if.dst on the DUT
+    // axi_read_if.dst on the DUT
     output bit [$bits(axiTypes_package::axiAddrASt)-1:0] inA_araddr,
     output bit [3:0] inA_arid,
     output bit [7:0] inA_arlen,
@@ -33,7 +33,7 @@ module axiReadRelay_uvm_tb
     input  bit inA_rvalid,
     output bit inA_rready,
 
-    // a2c_axi_read_if.dst on the DUT
+    // axi_read_if.dst on the DUT
     output bit [$bits(axiTypes_package::axiAddrBSt)-1:0] inB_araddr,
     output bit [$bits(axiTypes_package::axiIdB2T)-1:0] inB_arid,
     output bit [7:0] inB_arlen,
@@ -50,7 +50,7 @@ module axiReadRelay_uvm_tb
     input  bit inB_rvalid,
     output bit inB_rready,
 
-    // a2c_axi_read_if.src on the DUT
+    // axi_read_if.src on the DUT
     input  bit [$bits(axiTypes_package::axiAddrASt)-1:0] outA_araddr,
     input  bit [3:0] outA_arid,
     input  bit [7:0] outA_arlen,
@@ -67,7 +67,7 @@ module axiReadRelay_uvm_tb
     output bit outA_rvalid,
     input  bit outA_rready,
 
-    // a2c_axi_read_if.src on the DUT
+    // axi_read_if.src on the DUT
     input  bit [$bits(axiTypes_package::axiAddrBSt)-1:0] outB_araddr,
     input  bit [$bits(axiTypes_package::axiIdB2T)-1:0] outB_arid,
     input  bit [7:0] outB_arlen,
@@ -95,17 +95,17 @@ module axiReadRelay_uvm_tb
     output bit uvm_reset_req
 );
 
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) inA();
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB();
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) outA();
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) inA();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) outA();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB();
     a2c_clk_if clk_if(.clk(clk), .rst_n(rst_n));
 
 `ifdef A2C_UVM_BOTH_DUT
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) inA_model();
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB_model();
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) outA_model();
-    a2c_axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB_model();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) inA_model();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) inB_model();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrASt), .data_t(axiTypes_package::axiDataASt)) outA_model();
+    axi_read_if #(.addr_t(axiTypes_package::axiAddrBSt), .data_t(axiTypes_package::axiDataBSt), .aruser_t(axiTypes_package::axiUser5St), .ruser_t(axiTypes_package::axiUser3St), .id_t(axiTypes_package::axiIdB2T)) outB_model();
 
     axiReadRelay_hdl_sv_wrapper dut (
         .inA_araddr(inA.araddr),

@@ -8,9 +8,9 @@ module apbSnd
 import bfmBenchTypes_package::*;
 import apb_package::*;
 (
-    a2c_apb_if.src outA,
-    a2c_apb_if.src outB,
-    a2c_push_ack_if.src done,
+    apb_if.src outA,
+    apb_if.src outB,
+    push_ack_if.src done,
     input clk, rst_n
 );
 

@@ -531,7 +531,7 @@ GENERATED = [
      owned_register_edits('register: sinkCfg, regType: rw, structure: ubSt, desc: "Sink config"'),
      {os.path.join('uvm', 'ubDut_uvm_pkg.sv'): [
          'typedef status_agent #(.data_t(ubSt)) sinkCfg_agent_t;',
-         'typedef virtual a2c_status_if #(.data_t(ubSt)) sinkCfg_vif_t;',
+         'typedef virtual status_if #(.data_t(ubSt)) sinkCfg_vif_t;',
          'sinkCfg_agent_t sinkCfg_agent;',
          'if (!uvm_config_db#(sinkCfg_vif_t)::get(this, "", "sinkCfg", sinkCfg_cfg.vif)) begin',
          'sinkCfg_cfg.role = a2c_uvm_pkg::A2C_SRC;',
@@ -539,7 +539,7 @@ GENERATED = [
          'sinkCfg_agent = sinkCfg_agent_t::type_id::create("sinkCfg_agent", this);'],
       os.path.join('uvm', 'ubDut_uvm_tb.sv'): [
          'output bit [$bits(uvmBlocks_package::ubSt)-1:0] sinkCfg_data,',
-         'a2c_status_if #(.data_t(uvmBlocks_package::ubSt)) sinkCfg();',
+         'status_if #(.data_t(uvmBlocks_package::ubSt)) sinkCfg();',
          '.sinkCfg_data(sinkCfg.data),',
          'uvm_config_db#(ubDut_uvm_pkg::sinkCfg_vif_t)::set(null, "uvm_test_top.*", "sinkCfg", sinkCfg);']}),
     ('a one-bit status register connection port', ROOT_PROJECT,
@@ -553,7 +553,7 @@ GENERATED = [
      {os.path.join('uvm', 'ubDut_uvm_pkg.sv'): [
          'typedef status_agent #(.data_t(ubSt)) sinkCfg_agent_t;'],
       os.path.join('uvm', 'ubDut_uvm_tb.sv'): [
-         'a2c_status_if #(.data_t(uvmBlocks_package::ubSt)) sinkCfg();']}),
+         'status_if #(.data_t(uvmBlocks_package::ubSt)) sinkCfg();']}),
     ('a memoryConnections port', ROOT_PROJECT,
      [(ARCH, [('    ubWordT:', '    ubIdxT: { width: 4, desc: "Table index" }\n    ubWordT:'),
               ('    ubAddrSt:', '    ubIdxSt:\n        idx: { varType: ubIdxT, desc: "Table index" }\n    ubAddrSt:'),
@@ -566,20 +566,20 @@ GENERATED = [
                'registers:\n')])],
      {os.path.join('uvm', 'ubDut_uvm_pkg.sv'): [
          'typedef memory_agent #(.addr_t(ubIdxSt), .data_t(ubSt)) tbl_agent_t;',
-         'typedef virtual a2c_memory_if #(.addr_t(ubIdxSt), .data_t(ubSt)) tbl_vif_t;',
+         'typedef virtual memory_if #(.addr_t(ubIdxSt), .data_t(ubSt)) tbl_vif_t;',
          'tbl_cfg.role = a2c_uvm_pkg::A2C_DST;'],
       os.path.join('uvm', 'ubDut_uvm_tb.sv'): [
-         'a2c_memory_if #(.addr_t(uvmBlocks_package::ubIdxSt), .data_t(uvmBlocks_package::ubSt)) tbl();'],
+         'memory_if #(.addr_t(uvmBlocks_package::ubIdxSt), .data_t(uvmBlocks_package::ubSt)) tbl();'],
       os.path.join('verif', 'ubDut_hdl_sv_wrapper.sv'): [
          'memory_xcheck tbl_xcheck (.clk(clk), .rst_n(rst_n), .intf(tbl));']}),
     ('an external register connection port', ROOT_PROJECT,
      owned_register_edits('register: sinkExt, regType: ext, structure: ubSt, desc: "Sink external"'),
      {os.path.join('uvm', 'ubDut_uvm_pkg.sv'): [
          'typedef external_reg_agent #(.data_t(ubSt)) sinkExt_agent_t;',
-         'typedef virtual a2c_external_reg_if #(.data_t(ubSt)) sinkExt_vif_t;',
+         'typedef virtual external_reg_if #(.data_t(ubSt)) sinkExt_vif_t;',
          'sinkExt_cfg.role = a2c_uvm_pkg::A2C_SRC;'],
       os.path.join('uvm', 'ubDut_uvm_tb.sv'): [
-         'a2c_external_reg_if #(.data_t(uvmBlocks_package::ubSt)) sinkExt();'],
+         'external_reg_if #(.data_t(uvmBlocks_package::ubSt)) sinkExt();'],
       os.path.join('verif', 'ubDut_hdl_sv_wrapper.sv'): [
          'external_reg_xcheck sinkExt_xcheck (.clk(clk), .rst_n(rst_n), .intf(sinkExt));']}),
 ]

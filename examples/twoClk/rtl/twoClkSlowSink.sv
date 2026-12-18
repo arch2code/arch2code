@@ -7,7 +7,7 @@ module twoClkSlowSink
 // Generated Import package statement(s)
 import twoClkIp_package::*;
 (
-    a2c_rdy_vld_if.dst in,
+    rdy_vld_if.dst in,
     input clkSlow, rstSlow_n
 );
 

@@ -10,12 +10,12 @@ module bvhFifo_hdl_sv_wrapper
     // Generated Import package statement(s)
     import bvh_package::*;
 (
-    // a2c_rdy_vld_if.dst
+    // rdy_vld_if.dst
     input bit in_vld,
     input bit [15:0] in_data,
     output bit in_rdy,
 
-    // a2c_rdy_vld_if.src
+    // rdy_vld_if.src
     output bit out_vld,
     output bit [15:0] out_data,
     input bit out_rdy,
@@ -23,23 +23,23 @@ module bvhFifo_hdl_sv_wrapper
     input clk,
     input rst_n
 );
-    // a2c_rdy_vld_if.dst
-    a2c_rdy_vld_if #(.data_t(bvhBeat)) in();
+    // rdy_vld_if.dst
+    rdy_vld_if #(.data_t(bvhBeat)) in();
 
     assign `A2C_HDL_BOUNDARY_DLY in.vld = in_vld;
     assign `A2C_HDL_BOUNDARY_DLY in.data = in_data;
     assign `A2C_HDL_BOUNDARY_DLY in_rdy = in.rdy;
 
-    // a2c_rdy_vld_if.src
-    a2c_rdy_vld_if #(.data_t(bvhBeat)) out();
+    // rdy_vld_if.src
+    rdy_vld_if #(.data_t(bvhBeat)) out();
 
     assign `A2C_HDL_BOUNDARY_DLY out_vld = out.vld;
     assign `A2C_HDL_BOUNDARY_DLY out_data = out.data;
     assign `A2C_HDL_BOUNDARY_DLY out.rdy = out_rdy;
 
     bvhFifo dut (
-        .in(in), // a2c_rdy_vld_if.dst
-        .out(out), // a2c_rdy_vld_if.src
+        .in(in), // rdy_vld_if.dst
+        .out(out), // rdy_vld_if.src
         .clk(clk),
         .rst_n(rst_n)
     );

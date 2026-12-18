@@ -185,7 +185,7 @@ package notifyAckRelay_uvm_test_pkg;
             join_none
         endtask
 
-        protected task automatic watch(a2c_lane_e l, virtual a2c_notify_ack_if vif);
+        protected task automatic watch(a2c_lane_e l, virtual notify_ack_if vif);
             int unsigned waited = 0;
             in_agent.cfg.clk_vif.wait_reset_release();
             forever begin

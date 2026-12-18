@@ -1,3 +1,4 @@
+`include "a2c_if_names.svh"
 /*
  * Req-Ack Interface (Blocking)
  *                  ______________________
@@ -11,7 +12,7 @@
  *
  */
 
-interface a2c_req_ack_if #(
+interface `A2C_IF(req_ack) #(
         parameter type data_t = logic,
         parameter type rdata_t = logic
     );
@@ -27,4 +28,4 @@ interface a2c_req_ack_if #(
     // Destination
     modport dst  (input req, data, output ack, rdata);
 
-endinterface : a2c_req_ack_if
+endinterface : `A2C_IF(req_ack)

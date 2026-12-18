@@ -7,10 +7,10 @@ module rdyVldClk2Relay
 // Generated Import package statement(s)
 import bfmBenchTypes_package::*;
 (
-    a2c_rdy_vld_if.dst inA,
-    a2c_rdy_vld_if.dst inB,
-    a2c_rdy_vld_if.src outA,
-    a2c_rdy_vld_if.src outB,
+    rdy_vld_if.dst inA,
+    rdy_vld_if.dst inB,
+    rdy_vld_if.src outA,
+    rdy_vld_if.src outB,
     input clk2, rst2_n
 );
 

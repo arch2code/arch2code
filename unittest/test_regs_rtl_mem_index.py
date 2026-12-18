@@ -88,7 +88,7 @@ module index_tb
     logic rst_n = 0;
     always #5 clk = ~clk;
 
-    a2c_apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus();
+    apb_if #(.addr_t(apbAddrSt), .data_t(apbDataSt)) bus();
 
     leafA #(.IDX_PDEPTH(16)) uLeafA (.regs(bus), .clk(clk), .rst_n(rst_n));
 

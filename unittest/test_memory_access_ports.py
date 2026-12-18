@@ -5,7 +5,7 @@ A memory's memoryType fixes what each of its ports allows, and regAccess
 puts the register handler on one of them. These checks build a small design
 with one memory per memoryType, without regAccess and with each firmware
 access mode (true, ro, wo), render the
-owning blocks' RTL and assert on the generated a2c_memory_if declarations and
+owning blocks' RTL and assert on the generated memory_if declarations and
 memory instances: the PORTA_READ_ONLY / PORTB_WRITE_ONLY parameters, which
 port carries <memory>_reg, the ports: list filling the block-side ports in
 order, and the single clock bind. Rejection fixtures cover regAccess on a
@@ -235,7 +235,7 @@ def _memory_instance(text, memory, where):
 
 
 def _interfaces(text, memory):
-    return re.findall(rf'a2c_memory_if #\(.*\) ({memory}(?:_\w+)?)\(\);', text)
+    return re.findall(rf'memory_if #\(.*\) ({memory}(?:_\w+)?)\(\);', text)
 
 
 # (file, memory, module, PORTA_READ_ONLY, PORTB_WRITE_ONLY, binds, clock)
@@ -285,20 +285,20 @@ def check_memory_instance(emitted, rel, memory, module, aRo, bWo, binds, clock):
     declared = _interfaces(text, memory)
     signals = [signal for port, signal in binds if port != 'mem']
     if declared != signals:
-        raise AssertionError(f"{memory} declares a2c_memory_if {declared}, expected {signals} "
+        raise AssertionError(f"{memory} declares memory_if {declared}, expected {signals} "
                              f"in A-then-B order")
 
 
 def check_ports_order_is_ab_assignment(emitted, swapped):
     """Swapping each block-only memory's ports: list swaps its A/B
-    assignment. The only lines that change are a2c_memory_if declarations and
+    assignment. The only lines that change are memory_if declarations and
     mem_portA/mem_portB binds."""
     for rel in ('rtl/top.sv', 'rtl/leafA.sv'):
         changed = [line for line in difflib.unified_diff(
                        emitted[rel].splitlines(), swapped[rel].splitlines(), lineterm='', n=0)
                    if line[:1] in '+-' and not line.startswith(('+++', '---'))]
         other = [line for line in changed
-                 if not re.match(r'^[+-]\s*(a2c_memory_if #|\.mem_port[AB] )', line)]
+                 if not re.match(r'^[+-]\s*(memory_if #|\.mem_port[AB] )', line)]
         if other:
             raise AssertionError(f"{rel} with ports: [wr, rd] changes lines other than the "
                                  f"A/B assignment:\n" + '\n'.join(other))
@@ -310,9 +310,9 @@ def check_ports_order_is_ab_assignment(emitted, swapped):
 
 
 def _memory_section(text):
-    """The a2c_memory_if declarations and memory instances. The child instance
+    """The memory_if declarations and memory instances. The child instance
     binds of memoryConnections follow row order and are outside this check."""
-    return (re.findall(r'^\s*a2c_memory_if #.*$', text, re.M)
+    return (re.findall(r'^\s*memory_if #.*$', text, re.M)
             + [text[m.start():text.index(');', m.end())] for m in _INSTANCE.finditer(text)])
 
 

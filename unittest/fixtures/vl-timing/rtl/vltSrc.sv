@@ -7,7 +7,7 @@ module vltSrc
 // Generated Import package statement(s)
 import vlt_package::*;
 (
-    a2c_push_ack_if.src out,
+    push_ack_if.src out,
     input clk, rst_n
 );
 
