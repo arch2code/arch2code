@@ -40,6 +40,8 @@ typedef uint32_t apbDataT; // [32] for the data sent or received via APB
 typedef uint8_t aAddrBitsT; // [5] size of memory A address in bits
 typedef uint64_t aDataBitsT; // [63] size of memory A data in bits
 typedef uint8_t bAddrBitsT; // [5] size of memory B address in bits
+typedef uint8_t u3T; // [3] three bit integral type
+typedef uint8_t u4T; // [4] four bit integral type
 typedef uint8_t u8T; // [8] Byte integral type
 typedef uint16_t u16T; // [16] sixteen bit integral type
 typedef uint32_t u32T; // [32] thirty two bit integral type
@@ -599,6 +601,248 @@ struct arrRegSt {
     explicit arrRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
 
 };
+struct alignRegSt {
+    u3T lo; //Low bits
+    uint8_t reserved0; //Reserved
+    u8T mid; //Middle byte
+    u4T tag; //Tag nibble
+    uint8_t reserved1; //Reserved
+    u8T hi; //High byte
+
+    alignRegSt() {}
+
+    static constexpr uint16_t _bitWidth = 3 + 5 + 8 + 4 + 4 + 8;
+    static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
+    typedef uint32_t _packedSt;
+    inline bool operator == (const alignRegSt & rhs) const {
+        bool ret = true;
+        ret = ret && (hi == rhs.hi);
+        ret = ret && (reserved1 == rhs.reserved1);
+        ret = ret && (tag == rhs.tag);
+        ret = ret && (mid == rhs.mid);
+        ret = ret && (reserved0 == rhs.reserved0);
+        ret = ret && (lo == rhs.lo);
+        return ( ret );
+        }
+    inline friend void sc_trace(sc_trace_file *tf, const alignRegSt & v, const std::string & NAME ) {
+        sc_trace(tf,v.hi, NAME + ".hi");
+        sc_trace(tf,v.reserved1, NAME + ".reserved1");
+        sc_trace(tf,v.tag, NAME + ".tag");
+        sc_trace(tf,v.mid, NAME + ".mid");
+        sc_trace(tf,v.reserved0, NAME + ".reserved0");
+        sc_trace(tf,v.lo, NAME + ".lo");
+    }
+    inline friend ostream& operator << ( ostream& os,  alignRegSt const & v ) {
+        os << v.prt();
+        return os;
+    }
+    std::string prt(bool all=false) const
+    {
+        return (std::format("hi:0x{:02x} reserved1:0x{:01x} tag:0x{:01x} mid:0x{:02x} reserved0:0x{:02x} lo:0x{:01x}",
+           (uint64_t) hi,
+           (uint64_t) reserved1,
+           (uint64_t) tag,
+           (uint64_t) mid,
+           (uint64_t) reserved0,
+           (uint64_t) lo
+        ));
+    }
+    static const char* getValueType(void) { return( "" );}
+    inline uint64_t getStructValue(void) const { return( -1 );}
+    inline void pack(_packedSt &_ret) const
+    {
+        memset(&_ret, 0, sizeof(_ret));
+        _ret = lo;
+        _ret |= (uint32_t)reserved0 << (3 & 31);
+        _ret |= (uint32_t)mid << (8 & 31);
+        _ret |= (uint32_t)tag << (16 & 31);
+        _ret |= (uint32_t)reserved1 << (20 & 31);
+        _ret |= (uint32_t)hi << (24 & 31);
+    }
+    inline void unpack(const _packedSt &_src)
+    {
+        uint16_t _pos{0};
+        lo = (u3T)((_src >> (_pos & 31)) & ((1ULL << 3) - 1));
+        _pos += 3;
+        reserved0 = (uint8_t)((_src >> (_pos & 31)) & ((1ULL << 5) - 1));
+        _pos += 5;
+        mid = (u8T)((_src >> (_pos & 31)) & ((1ULL << 8) - 1));
+        _pos += 8;
+        tag = (u4T)((_src >> (_pos & 31)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        reserved1 = (uint8_t)((_src >> (_pos & 31)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        hi = (u8T)((_src >> (_pos & 31)) & ((1ULL << 8) - 1));
+    }
+    // register functions
+    inline int _size(void) {return( (_bitWidth + 7) >> 4 ); }
+    uint64_t _getValue(void)
+    {
+        uint64_t ret =
+        (( hi & ((1ULL<<8)-1) ) << 24)
+ +
+        (( reserved1 & ((1ULL<<4)-1) ) << 20)
+ +
+        (( tag & ((1ULL<<4)-1) ) << 16)
+ +
+        (( mid & ((1ULL<<8)-1) ) << 8)
+ +
+        (( reserved0 & ((1ULL<<5)-1) ) << 3)
+ +
+        (( lo & ((1ULL<<3)-1) ) << 0);
+        return( ret );
+    }
+    void _setValue(uint64_t packedValue)
+    {
+        hi = ( u8T ) (( packedValue >> 24 ) & (( (uint64_t)1 << 8 ) - 1)) ;
+        reserved1 = ( uint8_t ) (( packedValue >> 20 ) & (( (uint64_t)1 << 4 ) - 1)) ;
+        tag = ( u4T ) (( packedValue >> 16 ) & (( (uint64_t)1 << 4 ) - 1)) ;
+        mid = ( u8T ) (( packedValue >> 8 ) & (( (uint64_t)1 << 8 ) - 1)) ;
+        reserved0 = ( uint8_t ) (( packedValue >> 3 ) & (( (uint64_t)1 << 5 ) - 1)) ;
+        lo = ( u3T ) (( packedValue >> 0 ) & (( (uint64_t)1 << 3 ) - 1)) ;
+        }
+    inline sc_bv<alignRegSt::_bitWidth> sc_pack(void) const
+    {
+        sc_bv<alignRegSt::_bitWidth> packed_data;
+        _packedSt _packed;
+        pack(_packed);
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
+            packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
+        }
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
+                     "alignRegSt", "a field holds more bits than its type");
+        return packed_data;
+    }
+    inline void sc_unpack(const sc_bv<alignRegSt::_bitWidth> &packed_data)
+    {
+        uint64_t _word{0};
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
+            _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
+        }
+        unpack((_packedSt)_word);
+    }
+    explicit alignRegSt(const sc_bv<alignRegSt::_bitWidth> &packed_data) { sc_unpack(packed_data); }
+    explicit alignRegSt(
+        u3T lo_,
+        uint8_t reserved0_,
+        u8T mid_,
+        u4T tag_,
+        uint8_t reserved1_,
+        u8T hi_) :
+        lo(lo_),
+        reserved0(reserved0_),
+        mid(mid_),
+        tag(tag_),
+        reserved1(reserved1_),
+        hi(hi_)
+    {}
+    explicit alignRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+
+};
+struct rsvdRegSt {
+    u4T lo; //Copy of rwAlign tag
+    uint8_t rsvd; //Reserved
+    u8T hi; //Copy of rwAlign mid
+
+    rsvdRegSt() {}
+
+    static constexpr uint16_t _bitWidth = 4 + 4 + 8;
+    static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
+    typedef uint16_t _packedSt;
+    inline bool operator == (const rsvdRegSt & rhs) const {
+        bool ret = true;
+        ret = ret && (hi == rhs.hi);
+        ret = ret && (rsvd == rhs.rsvd);
+        ret = ret && (lo == rhs.lo);
+        return ( ret );
+        }
+    inline friend void sc_trace(sc_trace_file *tf, const rsvdRegSt & v, const std::string & NAME ) {
+        sc_trace(tf,v.hi, NAME + ".hi");
+        sc_trace(tf,v.rsvd, NAME + ".rsvd");
+        sc_trace(tf,v.lo, NAME + ".lo");
+    }
+    inline friend ostream& operator << ( ostream& os,  rsvdRegSt const & v ) {
+        os << v.prt();
+        return os;
+    }
+    std::string prt(bool all=false) const
+    {
+        return (std::format("hi:0x{:02x} rsvd:0x{:01x} lo:0x{:01x}",
+           (uint64_t) hi,
+           (uint64_t) rsvd,
+           (uint64_t) lo
+        ));
+    }
+    static const char* getValueType(void) { return( "" );}
+    inline uint64_t getStructValue(void) const { return( -1 );}
+    inline void pack(_packedSt &_ret) const
+    {
+        memset(&_ret, 0, sizeof(_ret));
+        _ret = lo;
+        _ret |= (uint16_t)rsvd << (4 & 15);
+        _ret |= (uint16_t)hi << (8 & 15);
+    }
+    inline void unpack(const _packedSt &_src)
+    {
+        uint16_t _pos{0};
+        lo = (u4T)((_src >> (_pos & 15)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        rsvd = (uint8_t)((_src >> (_pos & 15)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        hi = (u8T)((_src >> (_pos & 15)) & ((1ULL << 8) - 1));
+    }
+    // register functions
+    inline int _size(void) {return( (_bitWidth + 7) >> 4 ); }
+    uint64_t _getValue(void)
+    {
+        uint64_t ret =
+        (( hi & ((1ULL<<8)-1) ) << 8)
+ +
+        (( rsvd & ((1ULL<<4)-1) ) << 4)
+ +
+        (( lo & ((1ULL<<4)-1) ) << 0);
+        return( ret );
+    }
+    void _setValue(uint64_t packedValue)
+    {
+        hi = ( u8T ) (( packedValue >> 8 ) & (( (uint64_t)1 << 8 ) - 1)) ;
+        rsvd = ( uint8_t ) (( packedValue >> 4 ) & (( (uint64_t)1 << 4 ) - 1)) ;
+        lo = ( u4T ) (( packedValue >> 0 ) & (( (uint64_t)1 << 4 ) - 1)) ;
+        }
+    inline sc_bv<rsvdRegSt::_bitWidth> sc_pack(void) const
+    {
+        sc_bv<rsvdRegSt::_bitWidth> packed_data;
+        _packedSt _packed;
+        pack(_packed);
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
+            packed_data.set_word(i, (sc_digit)((uint64_t)_packed >> (i * 32)));
+        }
+        constexpr int _last = (_bitWidth + 31) / 32 - 1;
+        Q_ASSERT_CTX((packed_data.get_word(_last) & (sc_digit)(~0ULL << (_bitWidth - _last * 32))) == 0,
+                     "rsvdRegSt", "a field holds more bits than its type");
+        return packed_data;
+    }
+    inline void sc_unpack(const sc_bv<rsvdRegSt::_bitWidth> &packed_data)
+    {
+        uint64_t _word{0};
+        for (int i = 0; i < (_bitWidth + 31) / 32; i++) {
+            _word |= (uint64_t)packed_data.get_word(i) << (i * 32);
+        }
+        unpack((_packedSt)_word);
+    }
+    explicit rsvdRegSt(const sc_bv<rsvdRegSt::_bitWidth> &packed_data) { sc_unpack(packed_data); }
+    explicit rsvdRegSt(
+        u4T lo_,
+        uint8_t rsvd_,
+        u8T hi_) :
+        lo(lo_),
+        rsvd(rsvd_),
+        hi(hi_)
+    {}
+    explicit rsvdRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+
+};
 struct apbAddrSt {
     apbAddrT address; //
 
@@ -1036,6 +1280,10 @@ inline sc_bv<aSizeRegSt::_bitWidth> testRefPack(const aSizeRegSt &x);
 inline void testRefUnpack(aSizeRegSt &x, const sc_bv<aSizeRegSt::_bitWidth> &packed_data);
 inline sc_bv<arrRegSt::_bitWidth> testRefPack(const arrRegSt &x);
 inline void testRefUnpack(arrRegSt &x, const sc_bv<arrRegSt::_bitWidth> &packed_data);
+inline sc_bv<alignRegSt::_bitWidth> testRefPack(const alignRegSt &x);
+inline void testRefUnpack(alignRegSt &x, const sc_bv<alignRegSt::_bitWidth> &packed_data);
+inline sc_bv<rsvdRegSt::_bitWidth> testRefPack(const rsvdRegSt &x);
+inline void testRefUnpack(rsvdRegSt &x, const sc_bv<rsvdRegSt::_bitWidth> &packed_data);
 inline sc_bv<apbAddrSt::_bitWidth> testRefPack(const apbAddrSt &x);
 inline void testRefUnpack(apbAddrSt &x, const sc_bv<apbAddrSt::_bitWidth> &packed_data);
 inline sc_bv<apbDataSt::_bitWidth> testRefPack(const apbDataSt &x);
@@ -1117,6 +1365,40 @@ inline sc_bv<arrRegSt::_bitWidth> testRefPack(const arrRegSt &x)
 inline void testRefUnpack(arrRegSt &x, const sc_bv<arrRegSt::_bitWidth> &packed_data)
 {
     x.d = (u16T) packed_data.range(0+16-1, 0).to_uint64();
+}
+inline sc_bv<alignRegSt::_bitWidth> testRefPack(const alignRegSt &x)
+{
+    sc_bv<alignRegSt::_bitWidth> packed_data;
+    packed_data.range(0+3-1, 0) = x.lo;
+    packed_data.range(3+5-1, 3) = x.reserved0;
+    packed_data.range(8+8-1, 8) = x.mid;
+    packed_data.range(16+4-1, 16) = x.tag;
+    packed_data.range(20+4-1, 20) = x.reserved1;
+    packed_data.range(24+8-1, 24) = x.hi;
+    return packed_data;
+}
+inline void testRefUnpack(alignRegSt &x, const sc_bv<alignRegSt::_bitWidth> &packed_data)
+{
+    x.lo = (u3T) packed_data.range(0+3-1, 0).to_uint64();
+    x.reserved0 = (uint8_t) packed_data.range(3+5-1, 3).to_uint64();
+    x.mid = (u8T) packed_data.range(8+8-1, 8).to_uint64();
+    x.tag = (u4T) packed_data.range(16+4-1, 16).to_uint64();
+    x.reserved1 = (uint8_t) packed_data.range(20+4-1, 20).to_uint64();
+    x.hi = (u8T) packed_data.range(24+8-1, 24).to_uint64();
+}
+inline sc_bv<rsvdRegSt::_bitWidth> testRefPack(const rsvdRegSt &x)
+{
+    sc_bv<rsvdRegSt::_bitWidth> packed_data;
+    packed_data.range(0+4-1, 0) = x.lo;
+    packed_data.range(4+4-1, 4) = x.rsvd;
+    packed_data.range(8+8-1, 8) = x.hi;
+    return packed_data;
+}
+inline void testRefUnpack(rsvdRegSt &x, const sc_bv<rsvdRegSt::_bitWidth> &packed_data)
+{
+    x.lo = (u4T) packed_data.range(0+4-1, 0).to_uint64();
+    x.rsvd = (uint8_t) packed_data.range(4+4-1, 4).to_uint64();
+    x.hi = (u8T) packed_data.range(8+8-1, 8).to_uint64();
 }
 inline sc_bv<apbAddrSt::_bitWidth> testRefPack(const apbAddrSt &x)
 {
@@ -1281,6 +1563,8 @@ void test_apbDecode_structs::test(void) {
     roundTrip<un0ExtRegSt>("un0ExtRegSt", patterns);
     roundTrip<aSizeRegSt>("aSizeRegSt", patterns);
     roundTrip<arrRegSt>("arrRegSt", patterns);
+    roundTrip<alignRegSt>("alignRegSt", patterns);
+    roundTrip<rsvdRegSt>("rsvdRegSt", patterns);
     roundTrip<apbAddrSt>("apbAddrSt", patterns);
     roundTrip<apbDataSt>("apbDataSt", patterns);
     roundTrip<aMemAddrSt>("aMemAddrSt", patterns);

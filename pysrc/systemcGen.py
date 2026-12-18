@@ -102,116 +102,115 @@ class genSystemC:
         # handle all the custom elements of the data specific to cpp
         # this is very much specific to a given implementation
         trackerFind = re.compile("tracker\(([^\)]*)\)")
-        for myStruct in ['structures', 'specialStructures']:
-            for struct, structData in data[myStruct].items():
-                tracker = False
-                trackerType = ""
-                trackerVar = ""
-                datapathVar = ""
-                nextVar = ""
-                register = False
-                for var, varData in structData['vars'].items():
-                    # much of the customization of the output is controlled through the generator key
-                    if varData['generator']:
-                        if varData['generator'][:7]=='tracker':
-                            # trackers are used for improved logging output in the code
-                            tracker = True
-                            trackerVar = var
-                            braceContents = trackerFind.search(varData['generator'])
-                            if braceContents:
-                                trackerType = f"{braceContents.group(1).strip()}"
-                                if trackerType != 'length':
-                                    trackerType = f"tracker:{trackerType}"
-                        if varData['generator'] == 'datapath':
-                            # support for data transfer backdoor
-                            datapathVar = var
-                        if varData['generator'] == 'next':
-                            # inplaceList customization
-                            nextVar = var
-                        if varData['generator'] == 'register':
-                            # structure is used in a register, so we will want to add some stuff in the struct
-                            register = True
-                    # if arraySize is already an integer use it as is
-                    try:
-                        arraySize = int(varData['arraySize'])
-                    except ValueError:
-                        # otherwise lookup the constant based on the key version
-                        arraySize = prj.getConst(varData['arraySizeKey'])
-                    varData['arraySizeValue'] = arraySize
-                    if arraySize == 0:
-                        varData['isArray'] = False
-                    else:
-                        varData['isArray'] = True
-                    if varData['entryType'] == 'Reserved':
-                        bitwidth = varData['align']
-                        typeInfo = {'enum': False}
-                        varData['isSigned'] = False  # Reserved fields are always unsigned
-                        for myType in self.dataTypeMappings:
-                            if bitwidth <= myType['maxSize']:
-                                # Reserved fields are always unsigned
-                                varData['varType'] = myType['unsignedType']
-                                break
+        for struct, structData in data['structures'].items():
+            tracker = False
+            trackerType = ""
+            trackerVar = ""
+            datapathVar = ""
+            nextVar = ""
+            register = False
+            for var, varData in structData['vars'].items():
+                # much of the customization of the output is controlled through the generator key
+                if varData['generator']:
+                    if varData['generator'][:7]=='tracker':
+                        # trackers are used for improved logging output in the code
+                        tracker = True
+                        trackerVar = var
+                        braceContents = trackerFind.search(varData['generator'])
+                        if braceContents:
+                            trackerType = f"{braceContents.group(1).strip()}"
+                            if trackerType != 'length':
+                                trackerType = f"tracker:{trackerType}"
+                    if varData['generator'] == 'datapath':
+                        # support for data transfer backdoor
+                        datapathVar = var
+                    if varData['generator'] == 'next':
+                        # inplaceList customization
+                        nextVar = var
+                    if varData['generator'] == 'register':
+                        # structure is used in a register, so we will want to add some stuff in the struct
+                        register = True
+                # if arraySize is already an integer use it as is
+                try:
+                    arraySize = int(varData['arraySize'])
+                except ValueError:
+                    # otherwise lookup the constant based on the key version
+                    arraySize = prj.getConst(varData['arraySizeKey'])
+                varData['arraySizeValue'] = arraySize
+                if arraySize == 0:
+                    varData['isArray'] = False
+                else:
+                    varData['isArray'] = True
+                if varData['entryType'] == 'Reserved':
+                    bitwidth = varData['width']
+                    typeInfo = {'enum': False}
+                    varData['isSigned'] = False  # Reserved fields are always unsigned
+                    for myType in self.dataTypeMappings:
+                        if bitwidth <= myType['maxSize']:
+                            # Reserved fields are always unsigned
+                            varData['varType'] = myType['unsignedType']
+                            break
 
-                    elif varData['entryType'] == 'NamedStruct':
-                        structInfo = prj.data['structures'][varData['subStructKey']]
-                        bitwidth = structInfo['width']
-                        varData['isSigned'] = False  # Structures are not signed
-                    else:
-                        typeInfo = prj.data['types'][varData['varTypeKey']]
-                        bitwidth = prj.resolveTypeWidth(typeInfo)
-                        # Capture isSigned status from type
-                        varData['isSigned'] = typeInfo['isSigned']
-                    if not isinstance(bitwidth, int):
-                        bitwidth = prj.getConst( bitwidth )
-                    varData['bitwidth'] = bitwidth
-                    varData['arraywidth'] = bitwidth * arraySize if varData['isArray'] else bitwidth
-                    # Above one, the field's C++ member is word[]. A parameterizable
-                    # type is declared for its maxBitwidth, whatever its default width.
-                    paramType = varData['entryType'] in ('NamedVar', 'NamedType') and typeInfo['isParameterizable']
-                    storageWidth = typeInfo['maxBitwidth'] if paramType else bitwidth
-                    varData['varLoopCount'] = (storageWidth + 63) // 64
+                elif varData['entryType'] == 'NamedStruct':
+                    structInfo = prj.data['structures'][varData['subStructKey']]
+                    bitwidth = structInfo['width']
+                    varData['isSigned'] = False  # Structures are not signed
+                else:
+                    typeInfo = prj.data['types'][varData['varTypeKey']]
+                    bitwidth = prj.resolveTypeWidth(typeInfo)
+                    # Capture isSigned status from type
+                    varData['isSigned'] = typeInfo['isSigned']
+                if not isinstance(bitwidth, int):
+                    bitwidth = prj.getConst( bitwidth )
+                varData['bitwidth'] = bitwidth
+                varData['arraywidth'] = bitwidth * arraySize if varData['isArray'] else bitwidth
+                # Above one, the field's C++ member is word[]. A parameterizable
+                # type is declared for its maxBitwidth, whatever its default width.
+                paramType = varData['entryType'] in ('NamedVar', 'NamedType') and typeInfo['isParameterizable']
+                storageWidth = typeInfo['maxBitwidth'] if paramType else bitwidth
+                varData['varLoopCount'] = (storageWidth + 63) // 64
 
-                    # build a format string here to avoid doing it in jinja
-                    if arraySize :
-                        varData['format'] = f"Array:{varData['variable']}:NotShown "
+                # build a format string here to avoid doing it in jinja
+                if arraySize :
+                    varData['format'] = f"Array:{varData['variable']}:NotShown "
+                else:
+                    if varData["entryType"]=="NamedStruct":
+                        varData['format'] = f"{varData['variable']}:[%s]"
                     else:
-                        if varData["entryType"]=="NamedStruct":
-                            varData['format'] = f"{varData['variable']}:[%s]"
+                        varData['enum']=False
+                        if var == datapathVar:
+                            varData['format'] = f"{varData['variable']}:%p"
                         else:
-                            varData['enum']=False
-                            if var == datapathVar:
-                                varData['format'] = f"{varData['variable']}:%p"
+                            if typeInfo['enum']:
+                                varData['format'] = f"{varData['variable']}:%s"
+                                varData['enum']=True
                             else:
-                                if typeInfo['enum']:
-                                    varData['format'] = f"{varData['variable']}:%s"
-                                    varData['enum']=True
+                                if bitwidth == 1:
+                                    varData['format'] = f"{varData['variable']}:%i"
                                 else:
-                                    if bitwidth == 1:
-                                        varData['format'] = f"{varData['variable']}:%i"
-                                    else:
 
-                                        # convert to closest hex width
-                                        hexwidth = ( bitwidth + 3 ) // 4      #4 bits per hex digit
+                                    # convert to closest hex width
+                                    hexwidth = ( bitwidth + 3 ) // 4      #4 bits per hex digit
 
-                                        varData['format'] = f"{varData['variable']}:"
-                                        varData['hexwidth'] = hexwidth
+                                    varData['format'] = f"{varData['variable']}:"
+                                    varData['hexwidth'] = hexwidth
 
-                # The first YAML field is the MSB, as in pack() and the SV packed
-                # struct, so the last field sits at bit 0.
-                offset = 0
-                for varData in reversed(structData['vars'].values()):
-                    varData['bitshift'] = offset
-                    offset = offset + varData['arraywidth']
-                # remove space from the end of format string
-                structData['trackerValid'] = tracker
-                structData['trackerVar'] = trackerVar
-                structData['trackerType'] = trackerType
-                structData['register'] = register
-                if datapathVar:
-                    structData['vars'][datapathVar]['entryType'] = 'NamedType'
-                    structData['vars'][datapathVar]['varType'] = 'uint8_t *'
-                    structData['vars'][datapathVar]['desc'] = 'Datapath backdoor'
-                structData['next'] = nextVar
+            # The first YAML field is the MSB, as in pack() and the SV packed
+            # struct, so the last field sits at bit 0.
+            offset = 0
+            for varData in reversed(structData['vars'].values()):
+                varData['bitshift'] = offset
+                offset = offset + varData['arraywidth']
+            # remove space from the end of format string
+            structData['trackerValid'] = tracker
+            structData['trackerVar'] = trackerVar
+            structData['trackerType'] = trackerType
+            structData['register'] = register
+            if datapathVar:
+                structData['vars'][datapathVar]['entryType'] = 'NamedType'
+                structData['vars'][datapathVar]['varType'] = 'uint8_t *'
+                structData['vars'][datapathVar]['desc'] = 'Datapath backdoor'
+            structData['next'] = nextVar
 
     def _handler_generic(self, args, prj, data):
         vars = {'prj': prj, 'block': data, 'args': args}

@@ -41,6 +41,8 @@ typedef uint32_t apbDataT; // [32] for the data sent or received via APB
 typedef uint8_t aAddrBitsT; // [5] size of memory A address in bits
 typedef uint64_t aDataBitsT; // [63] size of memory A data in bits
 typedef uint8_t bAddrBitsT; // [5] size of memory B address in bits
+typedef uint8_t u3T; // [3] three bit integral type
+typedef uint8_t u4T; // [4] four bit integral type
 typedef uint8_t u8T; // [8] Byte integral type
 typedef uint16_t u16T; // [16] sixteen bit integral type
 typedef uint32_t u32T; // [32] thirty two bit integral type
@@ -237,6 +239,96 @@ struct arrRegSt {
     explicit arrRegSt(
         u16T d_) :
         d(d_)
+    {}
+
+};
+struct alignRegSt {
+    u3T lo; /* [2:0] */ //Low bits
+    uint8_t reserved0; /* [7:3] */ //Reserved
+    u8T mid; /* [15:8] */ //Middle byte
+    u4T tag; /* [19:16] */ //Tag nibble
+    uint8_t reserved1; /* [23:20] */ //Reserved
+    u8T hi; /* [31:24] */ //High byte
+
+    alignRegSt() { memset(this, 0, sizeof(alignRegSt)); }
+
+    static constexpr uint16_t _bitWidth = 3 + 5 + 8 + 4 + 4 + 8;
+    static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
+    typedef uint32_t _packedSt;
+    inline void pack(_packedSt &_ret) const
+    {
+        memset(&_ret, 0, sizeof(_ret));
+        _ret = lo;
+        _ret |= (uint32_t)reserved0 << (3 & 31);
+        _ret |= (uint32_t)mid << (8 & 31);
+        _ret |= (uint32_t)tag << (16 & 31);
+        _ret |= (uint32_t)reserved1 << (20 & 31);
+        _ret |= (uint32_t)hi << (24 & 31);
+    }
+    inline void unpack(const _packedSt &_src)
+    {
+        uint16_t _pos{0};
+        lo = (u3T)((_src >> (_pos & 31)) & ((1ULL << 3) - 1));
+        _pos += 3;
+        reserved0 = (uint8_t)((_src >> (_pos & 31)) & ((1ULL << 5) - 1));
+        _pos += 5;
+        mid = (u8T)((_src >> (_pos & 31)) & ((1ULL << 8) - 1));
+        _pos += 8;
+        tag = (u4T)((_src >> (_pos & 31)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        reserved1 = (uint8_t)((_src >> (_pos & 31)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        hi = (u8T)((_src >> (_pos & 31)) & ((1ULL << 8) - 1));
+    }
+    explicit alignRegSt(
+        u3T lo_,
+        uint8_t reserved0_,
+        u8T mid_,
+        u4T tag_,
+        uint8_t reserved1_,
+        u8T hi_) :
+        lo(lo_),
+        reserved0(reserved0_),
+        mid(mid_),
+        tag(tag_),
+        reserved1(reserved1_),
+        hi(hi_)
+    {}
+
+};
+struct rsvdRegSt {
+    u4T lo; /* [3:0] */ //Copy of rwAlign tag
+    uint8_t rsvd; /* [7:4] */ //Reserved
+    u8T hi; /* [15:8] */ //Copy of rwAlign mid
+
+    rsvdRegSt() { memset(this, 0, sizeof(rsvdRegSt)); }
+
+    static constexpr uint16_t _bitWidth = 4 + 4 + 8;
+    static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
+    typedef uint16_t _packedSt;
+    inline void pack(_packedSt &_ret) const
+    {
+        memset(&_ret, 0, sizeof(_ret));
+        _ret = lo;
+        _ret |= (uint16_t)rsvd << (4 & 15);
+        _ret |= (uint16_t)hi << (8 & 15);
+    }
+    inline void unpack(const _packedSt &_src)
+    {
+        uint16_t _pos{0};
+        lo = (u4T)((_src >> (_pos & 15)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        rsvd = (uint8_t)((_src >> (_pos & 15)) & ((1ULL << 4) - 1));
+        _pos += 4;
+        hi = (u8T)((_src >> (_pos & 15)) & ((1ULL << 8) - 1));
+    }
+    explicit rsvdRegSt(
+        u4T lo_,
+        uint8_t rsvd_,
+        u8T hi_) :
+        lo(lo_),
+        rsvd(rsvd_),
+        hi(hi_)
     {}
 
 };

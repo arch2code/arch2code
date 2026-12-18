@@ -22,6 +22,7 @@ import pysrc.evalExpr as evalExpr
 import pysrc.yamlReadCache as yamlReadCache
 import pysrc.clockTree as clockTree
 from pysrc.memoryPortAccess import memoryRegisterPort
+from pysrc.regAccessTypes import ACCESS_TYPES
 
 # Current user-YAML authoring format. A migrated project carries a single
 # top-level `yamlFormat:` field in its project.yaml equal to this value; its
@@ -38,9 +39,12 @@ REG_BUS_WIDTH_BYTES = 4
 UVM_REG_DATA_WIDTH = 64
 
 # DRIVE_SKEW of common/systemVerilog/uvm/a2c_clk_if.sv. A UVM agent drives
-# this long after a rising edge and samples at the falling edge, so the skew
-# must end before the falling edge.
+# this long after a rising edge, and a SystemC BFM reads the agent's pins from
+# the offer point on, halfway through the clock's high phase. On a clock with
+# a 50% duty cycle the offer point is period // 4 ps after the edge, so the
+# shortest period that puts it after the skew is 4 * (skew + 1).
 UVM_DRIVE_SKEW_PS = 100
+UVM_MIN_PERIOD_PS = 4 * (UVM_DRIVE_SKEW_PS + 1)
 PS_PER_TIME_UNIT = {'ps': 1, 'ns': 1000, 'us': 1000000}
 
 # Names a register, memory or field of the generated register model cannot
@@ -1166,6 +1170,104 @@ class projectOpen:
         return [dict(row, countValue=self.registerArrayValue(row, 'count'))
                 for row in self.data['registers'].values()]
 
+    @staticmethod
+    def baseAddrDefine(instance):
+        """The firmware header define of an instance's base address."""
+        return f"BASE_ADDR_{instance.upper()}"
+
+    @staticmethod
+    def regAddrDefine(block, name):
+        """The firmware header define of a register's or memory's offset in
+        its block, or of a register array's _STRIDE or _COUNT."""
+        return f"REG_{block.upper()}_{name.upper()}"
+
+    def getRegSpecView(self):
+        """The firmware-visible registers and memories of the design and the
+        windows that hold them, for the register specification, from the
+        address map and layouts projectCreate stores (calcRegisterSpec). A
+        register or memory carries one layout per distinct result over its
+        block's windows, with the instances that have it, and each field its
+        share of the register's defaultValue. Every row keeps declaration
+        order.
+        """
+        spec = self.config.getConfig('REGISTERSPEC')
+        if spec is None:
+            printError(f"Project '{self.config.getConfig('PROJECTNAME')}' has no topInstance (a definitions-only "
+                       f"project), so it has no design tree and no address map.")
+            exit(warningAndErrorReport())
+        top = self.data['instances'][spec['top']]
+        windows = [dict(w, block=self.data['blocks'][w['blockKey']]['block'],
+                        baseDefines=[self.baseAddrDefine(name) for name in w['headerPath']])
+                   for w in spec['windows']]
+
+        def fieldRow(field, reset):
+            typeRow = self.data['types'][field['typeKey']] if field['typeKey'] else None
+            return {'name': field['name'], 'base': field['base'], 'index': field['index'], 'msb': field['msb'],
+                    'lsb': field['lsb'], 'width': field['width'], 'reserved': field['reserved'],
+                    'desc': field['desc'] or (typeRow['desc'] if typeRow else ''),
+                    'type': typeRow['type'] if typeRow else '',
+                    'enum': [{'name': item['enumName'], 'value': item['value'], 'desc': item['desc']}
+                             for item in (typeRow['enum'] if typeRow else None) or []],
+                    'reset': (reset >> field['lsb']) & ((1 << field['width']) - 1)}
+
+        def layouts(blockWindows, objKey, reset):
+            # One entry per distinct resolved layout, with the instances at it
+            # in window order.
+            found = dict()
+            for w in blockWindows:
+                obj = w['objects'][objKey]
+                signature = (obj['width'], obj['depth'], tuple((f['name'], f['msb'], f['lsb']) for f in obj['fields']))
+                entry = found.setdefault(signature, {
+                    'width': obj['width'], 'depth': obj['depth'], 'reset': reset & ((1 << obj['width']) - 1),
+                    'fields': [fieldRow(f, reset) for f in obj['fields']], 'instances': []})
+                entry['instances'].append({'instance': w['instance'], 'path': w['path'], 'values': w['values']})
+            return list(found.values())
+
+        blocks = list()
+        for blockKey, blockRow in self.data['blocks'].items():
+            # A block outside this build's design tree has no window.
+            blockWindows = [w for w in windows if w['blockKey'] == blockKey]
+            if not blockWindows:
+                continue
+            registers = list()
+            for key, row in self.data['registers'].items():
+                if row['blockKey'] != blockKey:
+                    continue
+                reset = self.getConst(row['defaultValue'], require_int=True, context_msg="a register defaultValue")
+                registers.append({
+                    'name': row['register'], 'regType': row['regType'], 'accessType': row['accessType'],
+                    'desc': row['desc'],
+                    'define': self.regAddrDefine(blockRow['block'], row['register']),
+                    'strideDefine': self.regAddrDefine(blockRow['block'], row['register'] + '_STRIDE'),
+                    'offset': int(row['offset']), 'decodeSize': int(row['decodeSize']), 'stride': int(row['stride']),
+                    'count': self.registerArrayValue(row, 'count'), 'countName': row['count'],
+                    'structure': self.data['structures'][row['structureKey']]['structure'],
+                    'isParameterizable': bool(row['isParameterizable']), 'depthName': row['wordLines'],
+                    'layouts': layouts(blockWindows, key, reset),
+                })
+            memories = list()
+            for key, row in self.data['memories'].items():
+                if row['blockKey'] != blockKey or not row['regAccess']:
+                    continue
+                struct = self.data['structures'][row['structureKey']]
+                memories.append({
+                    'name': row['memory'], 'access': row['regAccess'], 'desc': row['desc'],
+                    'define': self.regAddrDefine(blockRow['block'], row['memory']),
+                    'offset': int(row['offset']), 'size': int(row['decodeSize']),
+                    'rowBytes': memoryRowBytes(struct), 'structure': struct['structure'], 'depthName': row['wordLines'],
+                    'isParameterizable': bool(row['isParameterizable']),
+                    'layouts': layouts(blockWindows, key, 0),
+                })
+            blocks.append({'blockKey': blockKey, 'block': blockRow['block'], 'desc': blockRow['desc'],
+                           'context': blockRow['_context'], 'registers': registers, 'memories': memories,
+                           'windows': blockWindows})
+
+        return {'project': self.config.getConfig('PROJECTNAME'),
+                'top': {'instance': top['instance'], 'block': top['instanceType'],
+                        'desc': self.data['blocks'][top['instanceTypeKey']]['desc']},
+                'baseDefinePattern': self.baseAddrDefine('<instance>'),
+                'windows': windows, 'blocks': blocks}
+
     def registerArrayValue(self, row, field):
         """The integer a register's count or a registerConnections row's index
         resolves to, or None when the row leaves the field out."""
@@ -1272,11 +1374,9 @@ class projectOpen:
             if entryType == 'NamedStruct':
                 storage = self.structureStorageSignature(varData['subStructKey'])
             elif entryType == 'Reserved':
-                # A padding field is emitted as one unsigned container of its
-                # alignment width, never as a word array.
-                storageBits, _ = self.storageBucket(
-                    self.getConst(varData['align'], require_int=True,
-                                  context_msg="a reserved field width"))
+                # A reserved field is emitted as one unsigned container of its
+                # width, never as a word array.
+                storageBits, _ = self.storageBucket(varData['width'])
                 storage = ('int', storageBits, False, 1)
             else:
                 typeInfo = self.data['types'][varData['varTypeKey']]
@@ -1397,16 +1497,12 @@ class projectOpen:
             for k in self.yamlContext[context]:
                 ret['includeContext'][k] = 0
         objects = ['constants', 'types', 'structures', 'encoders']
-        ret['specialStructures'] = OrderedDict()
         for object in objects:
             ret[object] = OrderedDict()
             for key, value in self.data[object].items():
                 if value['_context'] in contexts:
                     if object=='structures':
-                        if key in self.data['specialStructures']:
-                            ret['specialStructures'][key] = value
-                        else:
-                            ret[object][key] = value
+                        ret[object][key] = value
                     if object=='constants':
                         ret[object][key] = value
                         safeValue = self.getConst(value["value"])
@@ -2637,6 +2733,11 @@ class projectOpen:
                     ret['temp']['typeContexts'][self.datatypeRef('types', structInfo['structureKey'])['context']] = 0
                 else:
                     ret['temp']['structs'][structInfo['structureKey']] = 0
+        # A maxTransferSize naming a constant is spelled by that name in the
+        # channel constructor, so the constant's context is imported even when
+        # the block uses nothing else of it.
+        if intfData['maxTransferSizeKey']:
+            ret['temp']['consts'][intfData['maxTransferSizeKey']] = 0
         # Store qualified interface type key for direct lookup later. The parser
         # validates interfaceType against interface_defs and writes the
         # qualified key onto every interfaces row, so it is always present.
@@ -3270,6 +3371,10 @@ class projectOpen:
             connVal['interfaceName'] = connectionChannelName(connVal)
             intfInfo = self.data['interfaces'][connVal['interfaceKey']]
             self.getBDGetIntfStructs(ret, intfData=intfInfo)
+            # So is a connection's maxTransferSize override, in this block's
+            # constructor.
+            if connVal['maxTransferSizeKey']:
+                ret['temp']['consts'][connVal['maxTransferSizeKey']] = 0
             connVal['interfaceType'] = intfInfo['interfaceType']
             for end, endVal in connVal['ends'].items():
                 endVal['name'] = endVal['portName']
@@ -5292,6 +5397,7 @@ class projectCreate:
         self.validateParameterizedSocketHasModel()
         # reject a hasUvm block the UVM testbench cannot drive
         self.validateUvmBlocks(tree)
+        self.calcRegisterSpec()
         self.validateBlockTimeouts(tree)
         self.calcForeignConfigHeaders()
         self.deriveSvWrapperNames()
@@ -6366,12 +6472,13 @@ class projectCreate:
                 failed = True
             for name in [name for name, decl in domain.clocks.items() if decl.direction == 'input']:
                 periodPs = domain.resolvedPeriod[name] * PS_PER_TIME_UNIT[domain.resolvedTimeUnit[name]]
-                if periodPs <= 2 * UVM_DRIVE_SKEW_PS:
+                if periodPs < UVM_MIN_PERIOD_PS:
                     printError(
                         f"{where} but its clock '{name}' has a period of "
                         f"{domain.resolvedPeriod[name]} {domain.resolvedTimeUnit[name]}. A UVM agent "
-                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge and samples at the "
-                        f"falling edge, so the period must exceed {2 * UVM_DRIVE_SKEW_PS} ps. "
+                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge, and the SystemC BFMs "
+                        f"read its pins from halfway through the clock's high phase, so the period "
+                        f"must be at least {UVM_MIN_PERIOD_PS} ps. "
                         f"Lengthen the period of '{name}', or clear hasUvm.")
                     failed = True
             # Each boundary port's interface type key, how the agent check
@@ -6937,31 +7044,119 @@ class projectCreate:
             }
         self.config.setConfig('UVMNAMES', self.uvmNames, bin=True)
 
+    def resolvedMembers(self, resolver, structKey):
+        """Each member of a structure, in declaration order, with its element
+        width and array count at the resolver's parameter values."""
+        members = dict()
+        for name, varRow in self.flatData['structures'][structKey]['vars'].items():
+            count = resolver.arraySize(varRow, field_name=f"field '{name}' arraySize")
+            members[name] = {'width': resolver.varWidth(varRow, field_name=name) // count, 'count': count}
+        return members
+
+    @staticmethod
+    def resolvedWordLines(resolver, key, objRow):
+        return resolver.value(objRow['wordLinesKey'] or objRow['wordLines'], label=f"wordLines of '{key}'")
+
     def resolveUvmRegisterWidths(self, blockKey, resolver):
         # A parameter can size a register field or a memory depth, and only
         # the create-time resolver evaluates one at a variant's values. Per
         # register and per memory with regAccess, by qualified key: each
         # structure member in declaration order, and the depth of a memory or
-        # regType memory register. Members come from flatData, which holds
-        # the padding a specialStructures entry adds beside the members it
-        # copies from its base structure.
+        # regType memory register.
         widths = {'registers': dict(), 'memories': dict()}
         for section, rows in widths.items():
             for key, objRow in self.flatData[section].items():
                 if objRow['blockKey'] != blockKey or (section == 'memories' and not objRow['regAccess']):
                     continue
-                structVars = self.flatData['structures'][objRow['structureKey']]['vars']
                 # A bare block param name resolves through the block's own
                 # include chain, which is where its backing constant lives.
                 isMemory = section == 'memories' or objRow['regType'] == 'memory'
-                fields = [{'name': name, 'width': resolver.varWidth(varRow, field_name=name)}
-                          for name, varRow in structVars.items()]
+                fields = [{'name': name, 'width': member['width'] * member['count']}
+                          for name, member in self.resolvedMembers(resolver, objRow['structureKey']).items()]
                 rows[key] = {
                     'fields': fields,
-                    'wordLines': resolver.value(objRow['wordLinesKey'] or objRow['wordLines'],
-                                                label=f"wordLines of '{key}'") if isMemory else None,
+                    'wordLines': self.resolvedWordLines(resolver, key, objRow) if isMemory else None,
                 }
         return widths
+
+    def calcRegisterSpec(self):
+        # The register specification's address map, from this build's top
+        # instance: one window per instance of a block with registers or
+        # regAccess memories, with its base (the sum of the instance offsets on
+        # its path), its size (set by the routed instance nearest it) and, per
+        # register and memory, the fields at the instance's parameter values.
+        # A definitions-only project has no top instance and stores None.
+        instances = self.flatData['instances']
+        top = next((row for row in instances.values() if row['container'] == '_topInstance'), None)
+        if top is None:
+            self.config.setConfig('REGISTERSPEC', None, bin=True)
+            return
+        reachable = self.config.getConfig('REACHABLEINSTANCES')
+        blocks = self.flatData['blocks']
+        routers = {(self.contextOwningProject[row['_context']], row['addressBlock']['addressGroup']): row['addressBlock']
+                   for row in blocks.values() if row.get('addressBlock')}
+        owned = dict()
+        for section in ('registers', 'memories'):
+            for key, row in self.flatData[section].items():
+                if section == 'registers' or row['regAccess']:
+                    owned.setdefault(row['blockKey'], []).append((section, key, row))
+        paramsByBlock, childrenOf, instanceValues = self.uvmInstanceTree()
+        windows = list()
+
+        def fields(resolver, structKey, msb, prefix):
+            rows = list()
+            members = self.resolvedMembers(resolver, structKey)
+            for name, var in self.flatData['structures'][structKey]['vars'].items():
+                width, count = members[name]['width'], members[name]['count']
+                isArray = bool(var['arraySizeKey']) or var['arraySize'] not in (0, '0')
+                for index in (range(count - 1, -1, -1) if isArray else [None]):
+                    base = prefix + name
+                    fullName = base if index is None else f"{base}[{index}]"
+                    if var['entryType'] == 'NamedStruct':
+                        rows += fields(resolver, var['subStructKey'], msb, fullName + '.')
+                    else:
+                        rows.append({'name': fullName, 'base': base, 'index': index, 'msb': msb,
+                                     'lsb': msb - width + 1, 'width': width, 'desc': var['desc'],
+                                     'typeKey': var['varTypeKey'], 'reserved': var['entryType'] == 'Reserved'})
+                    msb -= width
+            return rows
+
+        def visit(inst, path, base, slot, containerValues):
+            values = instanceValues(inst, containerValues)
+            blockKey = inst['instanceTypeKey']
+            base += int(inst['offset'])
+            path = path + [inst['instance']]
+            if inst['addressGroup']:
+                router = routers[(self.contextOwningProject[inst['_context']], inst['addressGroup'])]
+                slot = {'size': router['addressIncrement'] * inst['addressMultiples'],
+                        'headerPath': slot['headerPath'] + [inst['instance']] if slot else [inst['instance']]}
+            if blockKey in owned:
+                resolver = ValueResolver(self, values={p['paramSourceKey']: values[p['param']]
+                                                       for p in paramsByBlock.get(blockKey, [])},
+                                         context=blocks[blockKey]['_context'])
+                objects = dict()
+                for section, key, row in owned[blockKey]:
+                    members = self.resolvedMembers(resolver, row['structureKey'])
+                    width = sum(m['width'] * m['count'] for m in members.values())
+                    objFields = fields(resolver, row['structureKey'], width - 1, '')
+                    if objFields[-1]['lsb'] != 0:
+                        printError(f"Internal error: the fields of structure '{row['structureKey']}' end at bit "
+                                   f"{objFields[-1]['lsb']}, not 0.")
+                        exit(warningAndErrorReport())
+                    isMemory = section == 'memories' or row['regType'] == 'memory'
+                    objects[key] = {'width': width, 'fields': objFields,
+                                    'depth': self.resolvedWordLines(resolver, key, row) if isMemory else None}
+                windows.append({'instance': inst['instance'], 'instanceKey': inst['instanceKey'], 'path': path,
+                                'blockKey': blockKey, 'base': base, 'size': slot['size'],
+                                'headerPath': slot['headerPath'], 'values': values, 'objects': objects})
+            for child in childrenOf.get(blockKey, []):
+                # A composed child's own root declaration is kept as an
+                # instance its block contains; it is not part of the tree.
+                if child['instanceKey'] in reachable and child['instanceTypeKey'] != blockKey:
+                    visit(child, path, base, slot, values)
+
+        visit(top, [], 0, None, dict())
+        self.config.setConfig('REGISTERSPEC', {'top': top['instanceKey'], 'windows': windows}, bin=True)
 
     def validateSvDesignUnitNames(self):
         # Every SV module and package a build emits. Verilator keeps modules
@@ -7134,19 +7329,20 @@ class projectCreate:
             return
         flat = self.flatData
         for row in flat['registerConnections'].values():
-            if flat['registers'][row['registerBlockKey']]['regType'] != 'ext':
+            register = flat['registers'][row['registerBlockKey']]
+            if register['regType'] != 'ext':
                 continue
             owner = flat['instances'][row['instanceKey']]
             ownerBlock = flat['blocks'][owner['instanceTypeKey']]
             if not ownerBlock['hasVl']:
                 continue
             self.logError(
-                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, ext register "
+                f"In {self.diagnosticLocation(row['_context'], row.get('lc'))}, {register['accessType']} register "
                 f"'{row['register']}' of block '{row['block']}' goes to instance "
                 f"'{row['instance']}' of hasVl block '{ownerBlock['block']}', whose model/RTL "
                 f"wrapper does not carry pslverr yet. Set fileGeneration.regBusErrorResponses: "
                 f"false, clear hasVl on '{ownerBlock['block']}', or remove the registerConnections "
-                f"row so that '{row['block']}' owns the register itself.")
+                f"row so that '{row['block']}' owns the register itself.{self._builtAs(register)}")
 
     # Keys in hierarchicalDirs that locate project-scope artifacts rather than a
     # fileMap basePath segment: the authored-YAML subdir of a node (yaml), the
@@ -10777,7 +10973,7 @@ class projectCreate:
                 if 'values' in validator:
                     # the validator can be a simple list of valid options
                     if ret[field] not in validator['values']:
-                        self.logError(f"In file {self.diagnosticLocation(yamlFile, ret.get('lc'))}, section {section}, key:{anchor} field {field}, {item[field]} is not in the allowed values, check schema for valid valued")
+                        self.logError(f"In file {self.diagnosticLocation(yamlFile, ret.get('lc'))}, section {section}, key:{anchor} field {field}, {item[field]} is not in the allowed values: {', '.join(str(v).lower() if isinstance(v, bool) else str(v) for v in validator['values'])}")
                 else:
                     # more complex validation necessary
                     # however we do have to avoid some special cases (for example _topInstance) which will by definition fail validation
@@ -11152,6 +11348,27 @@ class projectCreate:
             self._validateBackpressureOverride(
                 f"interface '{itemkey}'", item, item['interfaceType'],
                 self.flatData['interface_defs'][item['interfaceTypeKey']], yamlFile)
+        if item['multiCycleMode'] != '' and 'interfaceTypeKey' in item:
+            # multicycle_types is optional, and an empty list is stored as absent.
+            supported = self.flatData['interface_defs'][item['interfaceTypeKey']]['sc_channel'].get('multicycle_types', [])
+            if not supported:
+                # The channel of a type with no modes takes no mode argument,
+                # so generation drops the setting.
+                self.logWarning(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                                f"sets multiCycleMode: {item['multiCycleMode']}, which has no effect on "
+                                f"interfaceType '{item['interfaceType']}', because it has no multi-cycle modes. "
+                                f"Remove the setting.")
+            elif item['multiCycleMode'] not in supported:
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']}, but interfaceType "
+                              f"'{item['interfaceType']}' does not support it. "
+                              f"Its multicycle_types are: {', '.join(supported)}.")
+            elif item['multiCycleMode'] == 'api_list_tracker' and item['trackerType'] == '':
+                # An api_list_tracker channel finds the tracker that holds
+                # each burst only through trackerType.
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']} with no trackerType. This mode "
+                              f"keeps each burst in a tracker's buffers, so it needs trackerType to name the tracker.")
         return item
 
     def _post_validatePortBackpressure(self, itemkey, item, yamlFile):
@@ -11305,53 +11522,78 @@ class projectCreate:
             #self.addRecord('interfacesstructures', yamlFile, itemkey, ret, self.schema['interfacesstructures'])
         return ret
 
+    def _post_alignStructure(self, itemkey, item, yamlFile):
+        # A field with align N starts on a multiple of N counted from bit 0, the
+        # last field. Padding goes directly below it, numbered from bit 0 upward.
+        varsNode = self.schema.get_node('structuresvars')
+        varschema = varsNode.get_fields_dict()
+        placed = []
+        bitpos = 0
+        padCount = 0
+        padWidth = 0
+        belowIsParameterizable = False
+        for var, varData in reversed(item['vars'].items()):
+            where = f"In {self.diagnosticLocation(yamlFile, varData.get('lc'))}, structure '{itemkey}' field '{var}'"
+            if not str(varData['align']).isdigit():
+                self.logError(f"{where}: align {varData['align']!r} must be a non-negative integer bit count.")
+            align = int(varData['align'])
+            if align > 1:
+                if belowIsParameterizable:
+                    self.logError(f"{where}: align {align} cannot place this field, because a field below it has a "
+                                  f"parameterizable width and moves it with the variant. Declare the "
+                                  f"parameterizable fields above this one, or remove align.")
+                # A padding field is at most 64 bits, so a wider gap takes several.
+                pad = -bitpos % align
+                while pad:
+                    padName = f"reserved{padCount}"
+                    if padName in item['vars']:
+                        self.logError(f"{where}: align {align} adds padding field '{padName}', which the structure "
+                                      f"already declares. Rename the declared field.")
+                    chunk = min(pad, 64)
+                    padItem = {'entryType': 'Reserved', 'width': chunk}
+                    padRow = self.processSimple('vars', padName, padItem, yamlFile, schema=varschema,
+                                                context='structures', outer=item)
+                    self.data['structuresvars'][yamlFile][padRow[varsNode.storage_key_field]] = padRow
+                    self.addFlatRecord('structuresvars', padRow)
+                    placed.append((padName, padRow))
+                    padCount += 1
+                    padWidth += chunk
+                    bitpos += chunk
+                    pad -= chunk
+            placed.append((var, varData))
+            bitpos += self._parserResolver.varWidth(varData, field_name=f"structure '{itemkey}' field '{var}'")
+            belowIsParameterizable = (belowIsParameterizable
+                                      or self._structVarIsParameterizable(itemkey, var, varData, yamlFile, item))
+        if padWidth:
+            item['vars'] = OrderedDict(reversed(placed))
+            item['width'] += padWidth
+            if item['isParameterizable']:
+                item['maxBitwidth'] += padWidth
+        return item
+
     def _specialStructures(self, itemkey, item, yamlFile):
+        # A copy of the base structure, padding included, under the entry's own name.
         ret = self.processSimple('specialStructures', itemkey, item, yamlFile)
         (varInfo, varContext) = self.lookupInScope('structures', yamlFile, ret['baseStruct'])
         if not varInfo:
             self.logError(f"Processing specialStructures in {yamlFile} and entry:{itemkey} does not reference valid baseStruct")
             exit(warningAndErrorReport())
 
-        varschema = self.schema.get_node('structuresvars').get_fields_dict() if self.schema.get_node('structuresvars') else {}
-        newStruct = OrderedDict()
-        newStructVars = OrderedDict()
-        reserved = 0
-        for k, v in varInfo.items():
-            if k == 'structure':
-                v = ret['structure']
-            if k == 'structureKey':
-                v = ret['structureKey']
-            if k != 'vars':
-                newStruct[k] = v
-
-        # now handle alignment
-        bitpos = 0
-        for var, varData in varInfo['vars'].items():
-            # convert 0 to 1
-            align = max(int(varData['align']), 1)
-            # from the alignment calculate the correctly aligned position by rounding up to next aligned spot
-            newBitpos = ((bitpos + align - 1) // align) * align
-            if newBitpos != bitpos:
-                # we are not naturally aligned so we need to add a reserved field for padding
-                varName = 'reserved'+str(reserved)
-                reserved = reserved + 1
-                newItem = {
-                    'structure':    ret['structure'],
-                    'variable':     varName,
-                    'entryType':    'Reserved',
-                    'desc':         'Reserved Field for padding',
-                    'align':        newBitpos-bitpos
-                }
-                # use process simple here to reduce maintenance if more fields added to schema
-                newVar = self.processSimple("vars", varName, newItem, yamlFile, schema = varschema, context="structures", outer=newStruct)
-                bitpos = newBitpos
-                newStructVars[varName] = newVar
-            newStructVars[var] = varData
-            bitpos = bitpos + self._parserResolver.varWidth(varData)
-        newStruct['vars'] = newStructVars
-        newStruct['width'] = bitpos
-        # add our newly constructed struct to the tables and db
-        self.data["structures"][yamlFile][itemkey] = newStruct
+        newStruct = OrderedDict(varInfo)
+        newStruct['_context'] = yamlFile
+        newStruct['structure'] = ret['structure']
+        newStruct['structureKey'] = ret['structureKey']
+        varsNode = self.schema.get_node('structuresvars')
+        keyField = varsNode.storage_key_field
+        newStruct['vars'] = OrderedDict()
+        for var, varRow in varInfo['vars'].items():
+            varCopy = dict(varRow, structure=ret['structure'], structureKey=ret['structureKey'])
+            varCopy[keyField] = ''.join(varCopy[source] for source in varsNode.combo_key_sources_qualified)
+            varCopy[varsNode.storage_key_field_qualified] = varCopy[keyField] + '/' + yamlFile
+            newStruct['vars'][var] = varCopy
+            self.data['structuresvars'].setdefault(yamlFile, OrderedDict())[varCopy[keyField]] = varCopy
+            self.addFlatRecord('structuresvars', varCopy)
+        self.data["structures"].setdefault(yamlFile, OrderedDict())[itemkey] = newStruct
         self.addFlatRecord("structures", newStruct)
         self.addRecord("structures", yamlFile, itemkey, newStruct, self.schema.data['schema']["structures"])
         return ret
@@ -11467,8 +11709,24 @@ class projectCreate:
         subStruct = item.get("subStruct", "")
         varType = item.get("varType", "")
         entryType = item.get("entryType", "")
+        where = (f"In {self.diagnosticLocation(yamlFile, processed.get('lc'))}, "
+                 f"structure '{processed['structure']}' field '{itemkey}'")
         if entryType == "Reserved":
-            return "Reserved"
+            for sizing in ('align', 'varType', 'subStruct', 'arraySize'):
+                if sizing in item:
+                    self.logError(f"{where}: a Reserved field takes its size from width alone, not {sizing}. "
+                                  f"Remove {sizing} and give the bit count in width.")
+            width = item.get('width')
+            if not isinstance(width, int) or isinstance(width, bool) or width <= 0:
+                self.logError(f"{where}: a Reserved field needs width, a positive integer bit count, "
+                              f"for example {{entryType: Reserved, width: 4}}.")
+            if width > 64:
+                self.logError(f"{where}: Reserved width {width} is over 64 bits. Split it into "
+                              f"several Reserved fields of at most 64 bits each.")
+            return {'entryType': 'Reserved', 'desc': item.get('desc', 'Reserved')}
+        if 'width' in item:
+            self.logError(f"{where}: width sizes a Reserved field only. Size this field with varType "
+                          f"or subStruct, and place it with align.")
         # need to figure out what has been specified
         if subStruct:
             ret = "NamedStruct"
@@ -11819,40 +12077,43 @@ class projectCreate:
     def _auto_structIsParameterizable(self, section, itemkey, item, field, yamlFile, processed):
         # A structure is parameterizable iff any field references a
         # parameterizable type, sub-structure, or array-size constant.
-        for var, varinfo in processed['vars'].items():
-            # Type field
-            varTypeKey = varinfo['varTypeKey']
-            if varTypeKey and '/' in varTypeKey:
-                tEntry = self._rowByQualifiedKey('types', varTypeKey)
-                if tEntry['isParameterizable']:
-                    return True
-            elif varTypeKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed varTypeKey '{varTypeKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
-            # Sub-structure
-            subKey = varinfo['subStructKey']
-            if subKey and '/' in subKey:
-                sEntry = self._rowByQualifiedKey('structures', subKey)
-                if sEntry['isParameterizable']:
-                    return True
-            elif subKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed subStructKey '{subKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
-            # Array size: arraySizeKey may be qualified ('NAME/file')
-            arrKey = varinfo['arraySizeKey']
-            if arrKey and '/' in arrKey:
-                cEntry = self._parserResolver.lookupNamedRow(arrKey, 'constant')
-                if cEntry['isParameterizable']:
-                    return True
-            elif arrKey:
-                printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
-                           f"has malformed arraySizeKey '{arrKey}' for field '{var}' "
-                           f"(expected 'name/yamlFile').")
-                exit(warningAndErrorReport())
+        return any(self._structVarIsParameterizable(itemkey, var, varinfo, yamlFile, processed)
+                   for var, varinfo in processed['vars'].items())
+
+    def _structVarIsParameterizable(self, itemkey, var, varinfo, yamlFile, processed):
+        # Type field
+        varTypeKey = varinfo['varTypeKey']
+        if varTypeKey and '/' in varTypeKey:
+            tEntry = self._rowByQualifiedKey('types', varTypeKey)
+            if tEntry['isParameterizable']:
+                return True
+        elif varTypeKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed varTypeKey '{varTypeKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
+        # Sub-structure
+        subKey = varinfo['subStructKey']
+        if subKey and '/' in subKey:
+            sEntry = self._rowByQualifiedKey('structures', subKey)
+            if sEntry['isParameterizable']:
+                return True
+        elif subKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed subStructKey '{subKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
+        # Array size: arraySizeKey may be qualified ('NAME/file')
+        arrKey = varinfo['arraySizeKey']
+        if arrKey and '/' in arrKey:
+            cEntry = self._parserResolver.lookupNamedRow(arrKey, 'constant')
+            if cEntry['isParameterizable']:
+                return True
+        elif arrKey:
+            printError(f"Internal error: structure '{itemkey}' in {self.diagnosticLocation(yamlFile, processed.get('lc'))} "
+                       f"has malformed arraySizeKey '{arrKey}' for field '{var}' "
+                       f"(expected 'name/yamlFile').")
+            exit(warningAndErrorReport())
         return False
 
     def _rowByQualifiedKey(self, section, qualifiedKey):
@@ -11943,6 +12204,22 @@ class projectCreate:
         wlIsParam = bool(wlConst and wlConst['isParameterizable'])
         return structIsParam or wlIsParam
 
+    def _auto_regAccessType(self, section, itemkey, item, field, yamlFile, processed):
+        if 'accessType' in item:
+            self.logError(f"In {self.diagnosticLocation(yamlFile, processed.get('lc'))}, register "
+                          f"'{processed['register']}' sets accessType. accessType is derived from regType and "
+                          f"must not be written; remove it and give the access type in regType.")
+        authored = processed['regType']
+        return {'accessType': authored, 'regType': ACCESS_TYPES[authored].regType}
+
+    @staticmethod
+    def _builtAs(register):
+        """A sentence naming the type a register is built as when it differs
+        from the regType written, else ''."""
+        if register['accessType'] == register['regType']:
+            return ''
+        return f" The generators build {register['accessType']} registers as {register['regType']}."
+
     def _auto_regIsParameterizable(self, section, itemkey, item, field, yamlFile, processed):
         # Register is parameterizable iff its structure is parameterizable,
         # plus (for memory-type registers) its wordLines constant.
@@ -12029,18 +12306,19 @@ class projectCreate:
             width = self._regWorstWidth(item['structureKey'])
             limit = REG_BUS_WIDTH_BYTES * 8
             if width > limit:
-                where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, ext register "
+                where = (f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, {item['accessType']} register "
                          f"'{registerName}' of block '{item['block']}'")
                 if item['isParameterizable']:
                     self.logError(f"{where} can be up to {width} bits wide, the width of structure "
                                   f"'{item['structure']}' with its parameterizable fields at their maximum, wider "
                                   f"than the {limit}-bit register bus. Narrow its fixed fields, or lower the "
                                   f"maxBitwidth of its field types and the maxValue of any parameterizable "
-                                  f"constant that sets their width, so the structure fits in {limit} bits.")
+                                  f"constant that sets their width, so the structure fits in {limit} bits."
+                                  f"{self._builtAs(item)}")
                 else:
                     self.logError(f"{where} is {width} bits wide, wider than the {limit}-bit register bus. "
                                   f"An ext register must fit one bus access, so narrow it to {limit} bits or "
-                                  f"split it into several ext registers.")
+                                  f"split it into several ext registers.{self._builtAs(item)}")
                 return item
 
         if regType == 'memory':
@@ -12301,28 +12579,31 @@ class projectCreate:
         if register['regType'] not in ('ro', 'ext'):
             return
         owner = "drives" if register['regType'] == 'ro' else "answers"
+        written = register['accessType']
+        article = 'An' if written[0] in 'aefhilmnorsx' else 'A'
+        builtAs = self._builtAs(register)
         if register['count'] == '':
             if len(rows) > 1:
                 self.logError(
                     f"{where(rows[1])}: instances {', '.join(row['instance'] for row in rows)} "
-                    f"each take the {register['regType']} register. An {register['regType']} "
-                    f"register has one consumer, which {owner} it. Connect it to one instance.")
+                    f"each take the {written} register. {article} {written} "
+                    f"register has one consumer, which {owner} it. Connect it to one instance.{builtAs}")
             return
         whole = [row for row in rows if row['index'] == '']
         indexed = [row for row in rows if row['index'] != '']
         if whole and indexed:
             self.logError(
                 f"{where(whole[0])}: instance '{whole[0]['instance']}' takes the whole "
-                f"{register['regType']} array and instance '{indexed[0]['instance']}' takes an "
-                f"element of it. Each element of an {register['regType']} register has one "
+                f"{written} array and instance '{indexed[0]['instance']}' takes an "
+                f"element of it. Each element of {article.lower()} {written} register has one "
                 f"consumer, which {owner} it. Connect the whole array to one instance, or "
-                f"give each element its own index row.")
+                f"give each element its own index row.{builtAs}")
         if len(whole) > 1:
             self.logError(
                 f"{where(whole[1])}: instances {', '.join(row['instance'] for row in whole)} "
-                f"each take the whole {register['regType']} array. Each element of an "
-                f"{register['regType']} register has one consumer, which {owner} it. Connect "
-                f"the array to one instance, or give each instance its own elements with index.")
+                f"each take the whole {written} array. Each element of "
+                f"{article.lower()} {written} register has one consumer, which {owner} it. Connect "
+                f"the array to one instance, or give each instance its own elements with index.{builtAs}")
         if not indexed:
             return
         count = self._registerArrayConst(register, 'count')['value']
@@ -12333,16 +12614,16 @@ class projectCreate:
             if len(indexRows) > 1:
                 self.logError(
                     f"{where(indexRows[1])}: element {index} goes to instances "
-                    f"{', '.join(row['instance'] for row in indexRows)}. Each element of an "
-                    f"{register['regType']} register has one consumer, which {owner} it. Give "
-                    f"element {index} to one instance.")
+                    f"{', '.join(row['instance'] for row in indexRows)}. Each element of "
+                    f"{article.lower()} {written} register has one consumer, which {owner} it. Give "
+                    f"element {index} to one instance.{builtAs}")
         uncovered = [str(index) for index in range(count) if index not in byIndex]
         if uncovered:
             self.logError(
                 f"{where(indexed[0])}: element(s) {', '.join(uncovered)} of the "
-                f"{register['regType']} array have no index row. Each element of an "
-                f"{register['regType']} register has one consumer, which {owner} it. Give each "
-                f"of them an index row, or connect the whole array to one instance.")
+                f"{written} array have no index row. Each element of "
+                f"{article.lower()} {written} register has one consumer, which {owner} it. Give each "
+                f"of them an index row, or connect the whole array to one instance.{builtAs}")
 
     def _validateRegisterArrayNames(self, register, rows):
         """The firmware header spells an array's stride and count as

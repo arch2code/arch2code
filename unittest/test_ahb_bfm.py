@@ -112,9 +112,10 @@ The scenarios:
   unlocks in the time step its `sendAddr()` returns, and 20 ns later when the
   manager unlocks 20 ns later. Each release, including those between two
   sequences back to back, reaches the subordinate before the next transfer.
-- `resetAssert`, run on its own because its assert stops the simulation: reset
-  asserted while a write waits in its data phase. `ahb_dst_bfm` must assert
-  rather than return OKAY for a write the subordinate dropped.
+- `resetAbandon`, run on its own: reset asserted while a write waits in its
+  data phase. `ahb_dst_bfm` must abandon the write with an ERROR response
+  rather than return OKAY for a write the subordinate dropped, and the run
+  passes. `test_ahb_reset_probe.py` covers the rest of reset.
 - `lockSplit` and `relock`, each run on its own for the same reason: a locked
   INCR4 whose second beat follows `hmastUnlock()`, unlocked, or after a fresh
   `hmastLock()`, locked. `ahb_dst_bfm` must assert `ahb hmastLock() or
@@ -186,8 +187,7 @@ EXPECTED_SCENARIOS = [
     'scenario chanLock transfers:8 releasesNs:10,40,80,100,100,100',
     'scenario contractBreaks lateResp:1 lateRespFixed:1 lateRespRand:1 heldData:1 heldAddr:1 other:0 exitCode:1',
 ]
-RESET_ASSERT = '[Q_ASSERT][reset.bfm] ahb reset during a transfer is not supported'
-RESET_SCENARIO = 'scenario resetAssert responses:0 exitCode:1'
+RESET_SCENARIO = 'scenario resetAbandon responses:1 hresp:1 exitCode:-1'
 RESET_SUMMARY = 'checks:3 failures:0'
 LOCK_SPLIT_ASSERT = 'ahb hmastLock() or hmastUnlock() between the beats of a burst'
 
@@ -199,7 +199,7 @@ def test_ahb_bfms_drive_and_answer_the_pins_correctly():
     build_dir = tempfile.mkdtemp(prefix='a2c_ahb_bfm_')
     try:
         result, binary = thunker_runtime.build_and_run(build_dir, env, FIXTURE)
-        reset = subprocess.run([binary, 'resetAssert'], capture_output=True, text=True, timeout=300)
+        reset = subprocess.run([binary, 'resetAbandon'], capture_output=True, text=True, timeout=300)
         splits = {mode: subprocess.run([binary, mode], capture_output=True, text=True, timeout=300)
                   for mode in ('lockSplit', 'relock')}
     finally:
@@ -222,12 +222,12 @@ def test_ahb_bfms_drive_and_answer_the_pins_correctly():
 
     reset_output = reset.stdout + reset.stderr
     reset_lines = reset_output.splitlines()
-    assert any(line.startswith(RESET_ASSERT) for line in reset_lines), \
-        f"ahb_dst_bfm did not assert on reset during a transfer:\n{reset_output}"
+    assert not any(line.startswith('[Q_ASSERT]') for line in reset_lines), \
+        f"ahb_dst_bfm asserted on reset during a transfer:\n{reset_output}"
     for expected in (RESET_SCENARIO, RESET_SUMMARY):
         assert expected in reset_lines, f"missing line {expected!r}:\n{reset_output}"
-    assert reset.returncode == 0, f"resetAssert exited {reset.returncode}:\n{reset_output}"
-    print("  reset during a transfer asserts and returns no response")
+    assert reset.returncode == 0, f"resetAbandon exited {reset.returncode}:\n{reset_output}"
+    print("  reset during a transfer abandons it with one ERROR response")
 
     for mode, run in splits.items():
         split_output = run.stdout + run.stderr
