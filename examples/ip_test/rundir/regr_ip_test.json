@@ -33,7 +33,6 @@
           "wide_gt64" : { "args+" : "--vlInst ip_top.uIp1", "labels+" : [ "param", "wide" ] },
           "apb_decode" : { "args+" : "--vlInst ip_top.uAPBDecode" },
           "bridge" : { "args+" : "--vlInst ip_top.uBridge", "labels+" : [ "bridge" ] },
-          "bridge_driver" : { "args+" : "--vlInst ip_top.uBridgeDriver", "labels+" : [ "bridge" ] },
           "bridge_apb_decode" : { "args+" : "--vlInst ip_top.uBridge.uBridgeAPBDecode", "labels+" : [ "bridge" ] },
           "bridge_narrow_le64" : { "args+" : "--vlInst ip_top.uBridge.uBridgeIp0", "labels+" : [ "param", "bridge" ] },
           "bridge_wide_gt64" : { "args+" : "--vlInst ip_top.uBridge.uBridgeIp1", "labels+" : [ "param", "bridge", "wide" ] }

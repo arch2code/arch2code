@@ -101,12 +101,13 @@ void bvhSnk::receive(void)
         return;
     }
     const std::string mode = env;
-    const bool known = mode == "single" || mode == "burst" || mode == "hold" || mode == "pause" || mode == "poweron";
+    const bool known = mode == "single" || mode == "burst" || mode == "hold" || mode == "pause" || mode == "poweron"
+                       || mode == "refuse";
     Q_ASSERT(known, "unknown BVH_MODE " + mode);
     if (!known) {
         return;
     }
-    const unsigned beats = (mode == "single" || mode == "poweron") ? 1 : 16;
+    const unsigned beats = (mode == "single" || mode == "poweron") ? 1 : mode == "refuse" ? 4 : 16;
     const sc_time shift = std::getenv("BVH_ON_EDGE") ? sc_time(2, SC_NS) : SC_ZERO_TIME;
     if (mode == "hold") {
         const sc_in<bool> *clk = waitEdgeAfter(name(), in.get_interface(), sc_time(487, SC_NS));
