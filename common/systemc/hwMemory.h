@@ -76,6 +76,13 @@ public:
             m_memType(memType_),
             m_fwAccess(fwAccess_)
     {
+        // A row's storage holds bits beyond its fields' widths that do not exist in hardware: clear them. The
+        // bits that exist keep whatever the allocation held, uninitialised as in hardware.
+        for (auto &row : m_mem) {
+            typename MEM_DATA::_packedSt packed;
+            row.pack(packed);
+            row.unpack(packed);
+        }
         memories_.addMemory(this, m_name);
     }
     void cpu_write(uint64_t address, uint32_t val) override {
