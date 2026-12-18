@@ -312,6 +312,7 @@ module mcRcv_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck inRL_xcheck (.clk(clk), .rst_n(rst_n), .intf(inRL));
     rdy_vld_xcheck inRK_xcheck (.clk(clk), .rst_n(rst_n), .intf(inRK));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) inSF_xcheck (.clk(clk), .rst_n(rst_n), .intf(inSF));
@@ -322,6 +323,7 @@ module mcRcv_hdl_sv_wrapper
     axi_write_xcheck #(.CHECK_AWID(1'b0), .CHECK_AWUSER(1'b0), .CHECK_WID(1'b0), .CHECK_WUSER(1'b0), .CHECK_BID(1'b0), .CHECK_BUSER(1'b0)) inWF_xcheck (.clk(clk), .rst_n(rst_n), .intf(inWF));
     axi_write_xcheck #(.CHECK_AWID(1'b0), .CHECK_AWUSER(1'b0), .CHECK_WID(1'b0), .CHECK_WUSER(1'b0), .CHECK_BID(1'b0), .CHECK_BUSER(1'b0)) inWL_xcheck (.clk(clk), .rst_n(rst_n), .intf(inWL));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : mcRcv_hdl_sv_wrapper

@@ -132,6 +132,7 @@ module rdyVldSnd_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     rdy_vld_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     rdy_vld_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
@@ -140,6 +141,7 @@ module rdyVldSnd_hdl_sv_wrapper
     rdy_vld_xcheck outM2_xcheck (.clk(clk), .rst_n(rst_n), .intf(outM2));
     rdy_vld_xcheck outM4_xcheck (.clk(clk), .rst_n(rst_n), .intf(outM4));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : rdyVldSnd_hdl_sv_wrapper

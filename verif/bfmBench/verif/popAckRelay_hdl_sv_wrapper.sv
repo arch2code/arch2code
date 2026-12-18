@@ -106,12 +106,14 @@ module popAckRelay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     pop_ack_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     pop_ack_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     pop_ack_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     pop_ack_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     pop_ack_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     pop_ack_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
+    `endif
     `endif
 
 endmodule : popAckRelay_hdl_sv_wrapper

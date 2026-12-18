@@ -93,12 +93,14 @@ module notifyAckRelay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     notify_ack_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     notify_ack_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     notify_ack_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     notify_ack_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     notify_ack_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     notify_ack_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
+    `endif
     `endif
 
 endmodule : notifyAckRelay_hdl_sv_wrapper

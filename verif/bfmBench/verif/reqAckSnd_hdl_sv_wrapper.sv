@@ -86,10 +86,12 @@ module reqAckSnd_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     req_ack_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     req_ack_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     req_ack_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : reqAckSnd_hdl_sv_wrapper

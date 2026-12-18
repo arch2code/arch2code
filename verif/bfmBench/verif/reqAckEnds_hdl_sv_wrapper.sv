@@ -144,6 +144,7 @@ module reqAckEnds_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     req_ack_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     req_ack_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     req_ack_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
@@ -152,6 +153,7 @@ module reqAckEnds_hdl_sv_wrapper
     req_ack_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     push_ack_xcheck sndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(rcvDone));
+    `endif
     `endif
 
 endmodule : reqAckEnds_hdl_sv_wrapper
