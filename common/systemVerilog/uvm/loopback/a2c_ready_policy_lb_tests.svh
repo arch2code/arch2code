@@ -202,7 +202,7 @@
             rv_config_t dst_cfg = rv_config_t::type_id::create("dst_cfg");
             super.build_phase(phase);
             a2c_ready_policy::type_id::set_type_override(a2c_pattern_ready_policy::get_type());
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
             src_cfg.role      = A2C_SRC;

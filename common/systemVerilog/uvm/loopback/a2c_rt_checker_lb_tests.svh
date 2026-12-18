@@ -2015,7 +2015,7 @@
             super.build_phase(phase);
             demoter = lb_rt_demoter::type_id::create("demoter");
             uvm_report_cb::add(null, demoter);
-            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", vif)) `uvm_fatal("LB_CFG", "no virtual push_ack_if 'pa'")
+            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_push_ack_if 'pa'")
             src_cfg.vif = vif;
             dst_cfg.vif = vif;
             src_cfg.clk_vif = clk_vif;

@@ -1,9 +1,10 @@
 // Fails the run on the first X or Z at an rdy_vld port of an HDL wrapper.
 // vld and rdy are always checked, data only while vld is high.
+`include "a2c_if_names.svh"
 module rdy_vld_xcheck (
     input logic clk,
     input logic rst_n,
-    rdy_vld_if  intf
+    `A2C_IF(rdy_vld)  intf
 );
 `include "a2c_xcheck.svh"
 

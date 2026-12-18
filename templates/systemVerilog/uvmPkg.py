@@ -48,7 +48,7 @@ def agent_typedefs(port):
     return [f"typedef {intfType}_agent{params} {name}_agent_t;",
             f"typedef {name}_agent_t::item_t {name}_item_t;",
             f"typedef {name}_agent_t::config_t {name}_config_t;",
-            f"typedef virtual {intfType}_if{params} {name}_vif_t;"]
+            f"typedef virtual {port['svInterface']}{params} {name}_vif_t;"]
 
 
 def render_items(prj, data, variant):
@@ -373,7 +373,7 @@ def internal_monitor_build(mon):
     agent = mon['agent']
     return [f'{name}_config_t {cfg} = {name}_config_t::type_id::create("{cfg}");',
             f'if (!uvm_config_db#({name}_vif_t)::get(this, "", "{name}", {cfg}.vif)) begin',
-            f'    `uvm_fatal("A2C_CFG", "no virtual {mon["interfaceType"]}_if \'{name}\'")',
+            f'    `uvm_fatal("A2C_CFG", "no virtual {mon["svInterface"]} \'{name}\'")',
             'end',
             f"{cfg}.clk_vif = {mon['clockVif']};",
             f"{cfg}.role = a2c_uvm_pkg::A2C_DST;",
@@ -390,7 +390,7 @@ def agent_build(port, variant):
     # An agent plays the side opposite the DUT port's modport.
     name = port['name']
     cfg = f"{name}_cfg"
-    vif = f"virtual {port['interfaceType']}_if"
+    vif = f"virtual {port['svInterface']}"
     lines = [f'        {cfg} = {name}_config_t::type_id::create("{cfg}");',
              f'        if (!{cfg}.randomize()) `uvm_fatal("A2C_RAND", "{cfg}: randomize() failed")',
              f'        if (!uvm_config_db#({name}_vif_t)::get(this, "", "{name}", {cfg}.vif)) begin',

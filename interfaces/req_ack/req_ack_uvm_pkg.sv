@@ -1,9 +1,10 @@
+`include "a2c_if_names.svh"
 `ifndef REQ_ACK_UVM_PKG_SV
 `define REQ_ACK_UVM_PKG_SV
 
 `timescale 1ns/1ps
 
-// UVM agent for req_ack_if. A transfer is a clock with req and ack both high;
+// UVM agent for a2c_req_ack_if. A transfer is a clock with req and ack both high;
 // rdata is valid with ack, and req still high on the next clock is a new
 // request. The A2C_SRC driver sends one sequence item at a time and writes
 // the rdata it gets back into that item before item_done(). The A2C_DST
@@ -83,7 +84,7 @@ package req_ack_uvm_pkg;
     endclass : req_ack_item
 
     class req_ack_config #(type data_t = logic, type rdata_t = logic)
-        extends a2c_agent_config #(virtual req_ack_if #(.data_t(data_t), .rdata_t(rdata_t)));
+        extends a2c_agent_config #(virtual `A2C_IF(req_ack) #(.data_t(data_t), .rdata_t(rdata_t)));
         `uvm_object_param_utils(req_ack_config#(data_t, rdata_t))
 
         function new(string name = "req_ack_config");
@@ -155,7 +156,7 @@ package req_ack_uvm_pkg;
     // returns the DUT lane's rdata in req, or the model lane's once the DUT
     // lane is dead.
     class req_ack_driver #(type data_t = logic, type rdata_t = logic)
-        extends a2c_lane_driver #(req_ack_item#(data_t, rdata_t), virtual req_ack_if #(.data_t(data_t), .rdata_t(rdata_t)),
+        extends a2c_lane_driver #(req_ack_item#(data_t, rdata_t), virtual `A2C_IF(req_ack) #(.data_t(data_t), .rdata_t(rdata_t)),
                                   req_ack_config#(data_t, rdata_t), rdata_t);
         // src role: the rdata each lane returned.
         protected rdata_t rdata[2];
@@ -254,7 +255,7 @@ package req_ack_uvm_pkg;
     class req_ack_monitor #(type data_t = logic, type rdata_t = logic) extends a2c_monitor implements a2c_starvation_source;
         req_ack_config#(data_t, rdata_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual req_ack_if #(.data_t(data_t), .rdata_t(rdata_t)) vif;
+        virtual `A2C_IF(req_ack) #(.data_t(data_t), .rdata_t(rdata_t)) vif;
         // One item per completed transfer, with data and rdata.
         uvm_analysis_port #(req_ack_item#(data_t, rdata_t)) ap;
         // One item per request, data only, on the clock the request is first
@@ -347,7 +348,7 @@ package req_ack_uvm_pkg;
         endfunction
     endclass : req_ack_monitor
 
-    class req_ack_agent #(type data_t = logic, type rdata_t = logic) extends a2c_lane_agent #(virtual req_ack_if #(.data_t(data_t), .rdata_t(rdata_t)));
+    class req_ack_agent #(type data_t = logic, type rdata_t = logic) extends a2c_lane_agent #(virtual `A2C_IF(req_ack) #(.data_t(data_t), .rdata_t(rdata_t)));
         typedef req_ack_item#(data_t, rdata_t)   item_t;
         typedef req_ack_config#(data_t, rdata_t) config_t;
         typedef a2c_wait_coverage #(item_t) cov_t;

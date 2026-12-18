@@ -1,9 +1,10 @@
+`include "a2c_if_names.svh"
 `ifndef EXTERNAL_REG_UVM_PKG_SV
 `define EXTERNAL_REG_UVM_PKG_SV
 
 `timescale 1ns/1ps
 
-// UVM agent for external_reg_if, a register that lives in the dst block. A
+// UVM agent for a2c_external_reg_if, a register that lives in the dst block. A
 // write is one clock with write != 0, carrying wdata; rdata is a level the
 // register's owner drives on every clock. There is no handshake. The
 // A2C_SRC driver sends each item as a one-clock write strobe. The A2C_DST
@@ -87,7 +88,7 @@ package external_reg_uvm_pkg;
         endfunction
     endclass : external_reg_item
 
-    class external_reg_config #(type data_t = logic [31:0]) extends a2c_agent_config #(virtual external_reg_if #(.data_t(data_t)));
+    class external_reg_config #(type data_t = logic [31:0]) extends a2c_agent_config #(virtual `A2C_IF(external_reg) #(.data_t(data_t)));
         // dst role: the value the driver holds on rdata. A test may change it
         // at any time.
         data_t value = '0;
@@ -102,7 +103,7 @@ package external_reg_uvm_pkg;
     endclass : external_reg_config
 
     class external_reg_driver #(type data_t = logic [31:0])
-        extends a2c_lane_driver #(external_reg_item#(data_t), virtual external_reg_if #(.data_t(data_t)), external_reg_config#(data_t));
+        extends a2c_lane_driver #(external_reg_item#(data_t), virtual `A2C_IF(external_reg) #(.data_t(data_t)), external_reg_config#(data_t));
         // dst role in paired mode: the model lane's level, and the last value
         // of cfg.value the driver set or saw, so a test's change is told
         // apart from the DUT lane's writes.
@@ -220,7 +221,7 @@ package external_reg_uvm_pkg;
     class external_reg_monitor #(type data_t = logic [31:0]) extends a2c_monitor;
         external_reg_config#(data_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual external_reg_if #(.data_t(data_t))     vif;
+        virtual `A2C_IF(external_reg) #(.data_t(data_t))     vif;
         // One item per write.
         uvm_analysis_port #(external_reg_item#(data_t)) ap;
         // One item with rdata after reset release, and one per change of it.
@@ -290,7 +291,7 @@ package external_reg_uvm_pkg;
         endfunction
     endclass : external_reg_comparator
 
-    class external_reg_agent #(type data_t = logic [31:0]) extends a2c_lane_agent #(virtual external_reg_if #(.data_t(data_t)));
+    class external_reg_agent #(type data_t = logic [31:0]) extends a2c_lane_agent #(virtual `A2C_IF(external_reg) #(.data_t(data_t)));
         typedef external_reg_item#(data_t)   item_t;
         typedef external_reg_config#(data_t) config_t;
 

@@ -1,9 +1,10 @@
 // Fails the run on the first X or Z at a pop_ack port of an HDL wrapper.
 // pop and ack are always checked, rdata only while ack is high.
+`include "a2c_if_names.svh"
 module pop_ack_xcheck (
     input logic clk,
     input logic rst_n,
-    pop_ack_if  intf
+    `A2C_IF(pop_ack)  intf
 );
 `include "a2c_xcheck.svh"
 

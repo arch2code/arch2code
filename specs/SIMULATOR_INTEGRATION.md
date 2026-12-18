@@ -224,7 +224,7 @@ The topology variables (`VL_INST`, `VL_TYPE`, `VL_TANDEM`, `DUT_*`) are in secti
 | `VCS_DEBUG` | optional | unset | `1` adds `-kdb -debug_access` to the link and `+define+VCS_DEBUG` to `vlogan`, for FSDB dumps with `+fsdbTrace` at run time | `1` |
 | `WAVES` | optional | unset | `1` sets `VCS_DEBUG`, and the UVM run script adds `+fsdbTrace +fsdbfile+waves.fsdb`, so each run writes `waves.fsdb` in the directory it starts from. A non-UVM run passes `+fsdbTrace` itself (section 9.14) | `1` |
 | `WAVES_SCOPE` | optional, read at run time | the UVM testbench module | the instance a `WAVES=1` UVM run dumps, passed to the simv as `+a2c_waves_scope` | `sc_main.uvmMem.tb_hdl.dut` |
-| `VCS_LIB_SV_FILES` | optional | every `interfaces/*/*_if.sv`, every `interfaces/*/*_xcheck.sv` and every `common/systemVerilog/*.sv` except `flops.sv` | units `vlogan` analyses explicitly because it does not search `-y` directories | |
+| `VCS_LIB_SV_FILES` | optional | every `interfaces/*/a2c_*_if.sv` (each declares its interface under the project's `svInterfaceNames`; the `<type>_if.sv` beside it only includes it, for the `-y` search), every `interfaces/*/*_xcheck.sv` and every `common/systemVerilog/*.sv` except `flops.sv` | units `vlogan` analyses explicitly because it does not search `-y` directories | |
 | `VCS_RUNDIR` | optional | `$(PROJECT_RUNDIR)` | working directory of `vlogan` and `vcs` | |
 | `SNPSLMD_LICENSE_FILE` | tool | | Synopsys licence servers | `27000@<license-server>` |
 | `VG_GNU_PACKAGE` | tool | | Synopsys GNU toolchain selection, where the VCS release uses it | `<vcs-gnu-install>` |

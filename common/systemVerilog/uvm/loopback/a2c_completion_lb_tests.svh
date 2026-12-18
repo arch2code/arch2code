@@ -48,8 +48,8 @@
                 want_text.push_back("2 missing");
             end
             super.build_phase(phase);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv_model'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv_model'")
             for (int unsigned i = 0; i < n_items; i++) begin
                 rv_item_t it = rv_item_t::type_id::create("it");
                 rv_item_t m;
@@ -152,8 +152,8 @@
             want_errors = waive ? 0 : 1;
             if (!waive) want_text.push_back("agent.model_cmp: the test compared no pair");
             super.build_phase(phase);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv_model'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv_model'")
             cfg = rv_config_t::type_id::create("cfg");
             cfg.vif       = vif;
             cfg.model_vif = model_vif;

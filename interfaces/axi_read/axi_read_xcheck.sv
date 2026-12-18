@@ -6,6 +6,7 @@
 // payload. A port that leaves a payload unbound, id_t included, gets no check
 // on its signals by design. The defaults are off, so a checker instantiated
 // without the parameters never fails on one.
+`include "a2c_if_names.svh"
 module axi_read_xcheck #(
     parameter bit CHECK_ARID   = 1'b0,
     parameter bit CHECK_ARUSER = 1'b0,
@@ -14,7 +15,7 @@ module axi_read_xcheck #(
 ) (
     input logic clk,
     input logic rst_n,
-    axi_read_if intf
+    `A2C_IF(axi_read) intf
 );
 `include "a2c_xcheck.svh"
 

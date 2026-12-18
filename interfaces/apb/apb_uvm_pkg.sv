@@ -1,9 +1,10 @@
+`include "a2c_if_names.svh"
 `ifndef APB_UVM_PKG_SV
 `define APB_UVM_PKG_SV
 
 `timescale 1ns/1ps
 
-// UVM agent for apb_if: an APB3 master driver for the A2C_SRC role, a slave
+// UVM agent for a2c_apb_if: an APB3 master driver for the A2C_SRC role, a slave
 // driver for the A2C_DST role, a monitor and the register adapter. AMBA 5
 // calls the two sides Requester and Completer. Items carry 32-bit address and
 // data; addr_t and data_t are the interface's packed types. Pin timing
@@ -65,7 +66,7 @@ package apb_uvm_pkg;
     } apb_addr_range_t;
 
     class apb_config #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_agent_config #(virtual apb_if #(.addr_t(addr_t), .data_t(data_t)));
+        extends a2c_agent_config #(virtual `A2C_IF(apb) #(.addr_t(addr_t), .data_t(data_t)));
         // A2C_DST role. Byte k of the bus is the byte at paddr + k in mem,
         // which the agent creates when the test leaves it null. pready rises
         // after 0 to max_wait wait clocks of the access phase, drawn per
@@ -85,7 +86,7 @@ package apb_uvm_pkg;
     endclass : apb_config
 
     class apb_master_driver #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_lane_driver #(apb_item, virtual apb_if #(.addr_t(addr_t), .data_t(data_t)), apb_config#(addr_t, data_t));
+        extends a2c_lane_driver #(apb_item, virtual `A2C_IF(apb) #(.addr_t(addr_t), .data_t(data_t)), apb_config#(addr_t, data_t));
         `uvm_component_param_utils(apb_master_driver#(addr_t, data_t))
 
         function new(string name, uvm_component parent);
@@ -201,7 +202,7 @@ package apb_uvm_pkg;
     // and the sample point after it can see the next setup phase, so
     // back-to-back transfers are served.
     class apb_slave_driver #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_lane_driver #(apb_item, virtual apb_if #(.addr_t(addr_t), .data_t(data_t)), apb_config#(addr_t, data_t),
+        extends a2c_lane_driver #(apb_item, virtual `A2C_IF(apb) #(.addr_t(addr_t), .data_t(data_t)), apb_config#(addr_t, data_t),
                                   logic [$bits(data_t):0]);
         localparam int unsigned BYTES = $bits(data_t) / 8;
 
@@ -275,7 +276,7 @@ package apb_uvm_pkg;
     class apb_monitor #(type addr_t = logic [31:0], type data_t = logic [31:0]) extends a2c_monitor;
         apb_config#(addr_t, data_t)  cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual apb_if #(.addr_t(addr_t), .data_t(data_t)) vif;
+        virtual `A2C_IF(apb) #(.addr_t(addr_t), .data_t(data_t)) vif;
         uvm_analysis_port #(apb_item) ap;
 
         `uvm_component_param_utils(apb_monitor#(addr_t, data_t))
@@ -395,7 +396,7 @@ package apb_uvm_pkg;
     endclass : apb_coverage
 
     class apb_agent #(type addr_t = logic [31:0], type data_t = logic [31:0])
-        extends a2c_lane_agent #(virtual apb_if #(.addr_t(addr_t), .data_t(data_t)));
+        extends a2c_lane_agent #(virtual `A2C_IF(apb) #(.addr_t(addr_t), .data_t(data_t)));
         typedef apb_item                    item_t;
         typedef apb_config#(addr_t, data_t) config_t;
         typedef apb_coverage #(addr_t, data_t) cov_t;

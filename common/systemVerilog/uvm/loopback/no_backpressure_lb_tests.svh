@@ -25,8 +25,8 @@
             rv_config_t   rv_cfg[2];
             axis_config_t axis_cfg[2];
             super.build_phase(phase);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", rv_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
-            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", axis_vif)) `uvm_fatal("LB_CFG", "no virtual axi4_stream_if 'axis'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", rv_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
+            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", axis_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi4_stream_if 'axis'")
             foreach (rv_cfg[i]) begin
                 rv_cfg[i] = rv_config_t::type_id::create($sformatf("rv_cfg%0d", i));
                 rv_cfg[i].vif       = rv_vif;
@@ -117,8 +117,8 @@
             rv_config_t   rv_cfg;
             axis_config_t axis_cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", rv_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
-            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", axis_vif)) `uvm_fatal("LB_CFG", "no virtual axi4_stream_if 'axis'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", rv_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
+            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", axis_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi4_stream_if 'axis'")
             rv_cfg = rv_config_t::type_id::create("rv_cfg");
             rv_cfg.vif             = rv_vif;
             rv_cfg.clk_vif         = clk_vif;

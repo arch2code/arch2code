@@ -6,10 +6,11 @@
 // write on every clock until hreadyout ends it, and hrdata on a read in its
 // last clock, hreadyout high, when hresp is OKAY, as a read answered ERROR
 // has no data.
+`include "a2c_if_names.svh"
 module ahb_xcheck (
     input logic clk,
     input logic rst_n,
-    ahb_if      intf
+    `A2C_IF(ahb)  intf
 );
 `include "a2c_xcheck.svh"
 

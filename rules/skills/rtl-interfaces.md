@@ -40,6 +40,8 @@ Every interface has two modports and no others:
 
 The SV definitions are in `builder/base/interfaces/<name>/<name>_if.sv`.
 
+A project file may set `svInterfaceNames: a2c`. The generated RTL then names each of these interfaces `a2c_<name>_if`, for example `a2c_apb_if.dst`, so a third-party module or interface called `apb_if` or `ahb_if` cannot clash with it. Hand-written RTL of that project names them the same way. The default, `legacy`, keeps the names in the table. A project and the child projects whose RTL it builds set the same value; `make db` rejects a difference.
+
 ### 3. `rdy_vld_if`
 A transfer happens in a cycle where `vld && rdy`. The source must not wait for `rdy` before raising `vld`, and once `vld` is high it holds `vld` and `data` until the transfer completes; `rdy` may wait for `vld`. A FIFO whose `vld` follows its occupancy complies: it does not wait for `rdy` to offer what it holds. The same holds for `push` against `ack` on `push_ack_if`, and for `tvalid` against `tready` on `axi4_stream_if`, as AMBA requires. The UVM real-time checks read a clock with valid high and ready low as an offered beat the destination refused. A pass-through stage passes backpressure upstream:
 

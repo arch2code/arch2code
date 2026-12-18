@@ -454,12 +454,12 @@ def check_typedefs():
     bound = {'structureType': 'data_t', 'structure': 'ubSt', 'isNull': False}
     unbound = {'structureType': 'user_t', 'structure': None, 'isNull': True}
     cases = [
-        ({'name': 'p', 'interfaceType': 'rdy_vld', 'paramBindings': [bound, unbound]},
+        ({'name': 'p', 'interfaceType': 'rdy_vld', 'svInterface': 'rdy_vld_if', 'paramBindings': [bound, unbound]},
          ['typedef rdy_vld_agent #(.data_t(ubSt)) p_agent_t;',
           'typedef p_agent_t::item_t p_item_t;',
           'typedef p_agent_t::config_t p_config_t;',
           'typedef virtual rdy_vld_if #(.data_t(ubSt)) p_vif_t;']),
-        ({'name': 'q', 'interfaceType': 'notify_ack', 'paramBindings': [unbound]},
+        ({'name': 'q', 'interfaceType': 'notify_ack', 'svInterface': 'notify_ack_if', 'paramBindings': [unbound]},
          ['typedef notify_ack_agent q_agent_t;',
           'typedef q_agent_t::item_t q_item_t;',
           'typedef q_agent_t::config_t q_config_t;',

@@ -1,11 +1,12 @@
 // memory agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef logic [5:0] lb_mem_addr_t;
     typedef memory_agent #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_agent_t;
     typedef mem_agent_t::item_t mem_item_t;
     typedef mem_agent_t::config_t mem_config_t;
-    typedef virtual memory_if #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_vif_t;
+    typedef virtual `A2C_IF(memory) #(.addr_t(lb_mem_addr_t), .data_t(lb_data_t)) mem_vif_t;
     typedef a2c_mem_model #(lb_data_t) lb_word_mem_t;
 
     // A model lane's peer that keeps the contract of a model's memory BFM in
@@ -162,7 +163,7 @@
             mem_config_t dst_cfg;
             mem_vif_t    vif;
             if (!uvm_config_db#(mem_vif_t)::get(this, "", vif_name, vif)) begin
-                `uvm_fatal("LB_CFG", $sformatf("no virtual memory_if '%s'", vif_name))
+                `uvm_fatal("LB_CFG", $sformatf("no virtual a2c_memory_if '%s'", vif_name))
             end
             src_cfg = mem_config_t::type_id::create({src_name, "_cfg"});
             src_cfg.vif       = vif;
@@ -512,8 +513,8 @@
             a2c_role_e peer_role = (role == A2C_SRC) ? A2C_DST : A2C_SRC;
             bit [31:0] seed = $urandom();
             super.build_phase(phase);
-            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem", vif)) `uvm_fatal("LB_CFG", "no virtual memory_if 'mem'")
-            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual memory_if 'mem_model'")
+            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_memory_if 'mem'")
+            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_memory_if 'mem_model'")
             agent_cfg = lane_cfg("agent_cfg", vif, role, "mem");
             agent_cfg.model_vif = model_vif;
             peer_cfg       = lane_cfg("peer_cfg", vif, peer_role, "mem");
@@ -1595,9 +1596,9 @@
             for (int p = 0; p < 2; p++) begin
                 mem_config_t peer_cfg;
                 mem_config_t model_peer_cfg;
-                if (!uvm_config_db#(mem_vif_t)::get(this, "", port[p], vif)) `uvm_fatal("LB_CFG", {"no virtual memory_if ", port[p]})
+                if (!uvm_config_db#(mem_vif_t)::get(this, "", port[p], vif)) `uvm_fatal("LB_CFG", {"no virtual a2c_memory_if ", port[p]})
                 if (!uvm_config_db#(mem_vif_t)::get(this, "", {port[p], "_model"}, model_vif)) begin
-                    `uvm_fatal("LB_CFG", {"no virtual memory_if ", port[p], "_model"})
+                    `uvm_fatal("LB_CFG", {"no virtual a2c_memory_if ", port[p], "_model"})
                 end
                 agent_cfg[p] = lane_cfg({port[p], "_agent_cfg"}, vif, A2C_DST, port[p]);
                 agent_cfg[p].model_vif = model_vif;
@@ -1757,10 +1758,10 @@
             mem_vif_t    vif;
             mem_vif_t    model_vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", rv_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", rv_model_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv_model'")
-            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem", vif)) `uvm_fatal("LB_CFG", "no virtual memory_if 'mem'")
-            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual memory_if 'mem_model'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", rv_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", rv_model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv_model'")
+            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_memory_if 'mem'")
+            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_memory_if 'mem_model'")
             rv_cfg = rv_config_t::type_id::create("rv_cfg");
             rv_cfg.vif       = rv_vif;
             rv_cfg.model_vif = rv_model_vif;

@@ -1,9 +1,10 @@
+`include "a2c_if_names.svh"
 `ifndef PUSH_ACK_UVM_PKG_SV
 `define PUSH_ACK_UVM_PKG_SV
 
 `timescale 1ns/1ps
 
-// UVM agent for push_ack_if. A transfer is a clock with push and ack both
+// UVM agent for a2c_push_ack_if. A transfer is a clock with push and ack both
 // high, and push still high on the next clock is a new transfer. The A2C_SRC
 // driver pushes sequence items; the A2C_DST driver only acks, so it has no
 // sequencer. Pin timing follows a2c_clk_if: drive at drive_edge(), sample at
@@ -65,7 +66,7 @@ package push_ack_uvm_pkg;
         endfunction
     endclass : push_ack_item
 
-    class push_ack_config #(type data_t = logic) extends a2c_agent_config #(virtual push_ack_if #(.data_t(data_t)));
+    class push_ack_config #(type data_t = logic) extends a2c_agent_config #(virtual `A2C_IF(push_ack) #(.data_t(data_t)));
         // dst role: extra clocks, drawn per transfer, that the driver waits
         // after it samples push before it raises ack. The policy's delay
         // counts from the transfer's own clock, so the default policy draws
@@ -87,7 +88,7 @@ package push_ack_uvm_pkg;
     // rises only after push has been sampled, so with no delay a transfer
     // takes two clocks; a policy delay of 0 acks in the transfer's own clock.
     class push_ack_driver #(type data_t = logic)
-        extends a2c_lane_driver #(push_ack_item#(data_t), virtual push_ack_if #(.data_t(data_t)), push_ack_config#(data_t));
+        extends a2c_lane_driver #(push_ack_item#(data_t), virtual `A2C_IF(push_ack) #(.data_t(data_t)), push_ack_config#(data_t));
         `uvm_component_param_utils(push_ack_driver#(data_t))
 
         function new(string name, uvm_component parent);
@@ -158,7 +159,7 @@ package push_ack_uvm_pkg;
     class push_ack_monitor #(type data_t = logic) extends a2c_monitor implements a2c_flow_counts;
         push_ack_config#(data_t)                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual push_ack_if #(.data_t(data_t))      vif;
+        virtual `A2C_IF(push_ack) #(.data_t(data_t))      vif;
         uvm_analysis_port #(push_ack_item#(data_t)) ap;
 
         // The counts a2c_rt_checker reads (a2c_flow_counts), from the reset release.
@@ -246,7 +247,7 @@ package push_ack_uvm_pkg;
         endfunction
     endclass : push_ack_monitor
 
-    class push_ack_agent #(type data_t = logic) extends a2c_lane_agent #(virtual push_ack_if #(.data_t(data_t)));
+    class push_ack_agent #(type data_t = logic) extends a2c_lane_agent #(virtual `A2C_IF(push_ack) #(.data_t(data_t)));
         typedef push_ack_item#(data_t)   item_t;
         typedef push_ack_config#(data_t) config_t;
         typedef a2c_flow_coverage #(item_t) cov_t;

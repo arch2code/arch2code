@@ -867,7 +867,7 @@
             apb_vif_t    model_vif;
             apb_config_t agent_cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb'")
             agent_cfg = lb_apb_cfg("agent_cfg", vif, clk_vif, A2C_SRC, "apb");
             peer_cfg  = lb_apb_cfg("peer_cfg", vif, clk_vif, A2C_DST, "apb");
             peer_cfg.mem = apb_mem_t::type_id::create("peer_mem");
@@ -876,7 +876,7 @@
             peer = apb_agent_t::type_id::create("peer", this);
             if (paired) begin
                 bit [31:0] word = dut_status ^ model_xor;
-                if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb_model'")
+                if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb_model'")
                 agent_cfg.model_vif = model_vif;
                 model_peer_cfg = lb_apb_cfg("model_peer_cfg", model_vif, clk_vif, A2C_DST, "apb_model");
                 model_peer_cfg.mem = apb_mem_t::type_id::create("model_peer_mem");

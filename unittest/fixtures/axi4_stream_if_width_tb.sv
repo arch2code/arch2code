@@ -1,4 +1,4 @@
-// Self-checking testbench for interfaces/axi4_stream/axi4_stream_if.sv, built
+// Self-checking testbench for interfaces/axi4_stream/a2c_axi4_stream_if.sv, built
 // standalone by unittest/test_axi4_stream_if_width_sim.py with Verilator
 // `--binary --timing`. tkeep and tstrb must carry one bit per tdata byte.
 // For logic [3:0][7:0], $size and $bits differ on every simulator; the

@@ -1,3 +1,4 @@
+import pysrc.intf_gen_utils as intf_gen_utils
 # args from generator line
 # prj object
 # data set dict
@@ -9,6 +10,13 @@ def render(args, prj, data):
     # rather than its yaml source tree. The template only formats these dirs.
     contextRtlDir = data['contextRtlDir']
     rtlOutputContexts = data['rtlOutputContexts']
+    # The a2c library's SV names its interface types through `A2C_IF
+    # (common/systemVerilog/a2c_if_names.svh), whose default follows the
+    # default of svInterfaceNames; a project with the other value gets its
+    # define here.
+    mode = prj.config.getConfig('SVINTERFACENAMES', failOk=True)
+    if mode and mode != intf_gen_utils.SV_INTERFACE_NAMES_DEFAULT:
+        out.append('+define+A2C_LEGACY_IF_NAMES' if mode == 'legacy' else '+define+A2C_NS_IF_NAMES')
     incdirs = dict()
     for context in data['compileContexts']:
         if context not in rtlOutputContexts:

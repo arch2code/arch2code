@@ -1,22 +1,5 @@
-// AMBA APB3 Protocol
-interface apb_if #(
-        parameter type data_t = logic,
-        parameter type addr_t = logic
-    );
-
-    addr_t paddr;
-    logic  psel;
-    logic  penable;
-    logic  pwrite; // one write, zero read
-    data_t pwdata;
-    logic  pready;
-    data_t prdata;
-    logic  pslverr;
-
-    // Source
-    modport src (output paddr, psel, penable, pwrite, pwdata, input  pready, prdata, pslverr);
-
-    // Destination
-    modport dst (input  paddr, psel, penable, pwrite, pwdata, output pready, prdata, pslverr);
-
-endinterface : apb_if
+// apb_if, the name of the apb interface type under svInterfaceNames: legacy
+// (a2c_if_names.svh). Verilator, xrun and vlog look a design unit up by file
+// name in a2c.f's -y directories, so this file names the legacy unit and
+// takes its declaration from a2c_apb_if.sv.
+`include "a2c_apb_if.sv"

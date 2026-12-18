@@ -1,10 +1,11 @@
 // external_reg agent loopback tests, included in a2c_uvm_loopback_pkg after
 // the scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef external_reg_agent #(.data_t(lb_data_t)) er_agent_t;
     typedef er_agent_t::item_t er_item_t;
     typedef er_agent_t::config_t er_config_t;
-    typedef virtual external_reg_if #(.data_t(lb_data_t)) er_vif_t;
+    typedef virtual `A2C_IF(external_reg) #(.data_t(lb_data_t)) er_vif_t;
 
     // Sends each item of items as it is.
     class er_seq extends uvm_sequence #(er_item_t);
@@ -44,7 +45,7 @@
             er_config_t src_cfg;
             er_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(er_vif_t)::get(this, "", "er", vif)) `uvm_fatal("LB_CFG", "no virtual external_reg_if 'er'")
+            if (!uvm_config_db#(er_vif_t)::get(this, "", "er", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_external_reg_if 'er'")
             src_cfg = er_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -257,8 +258,8 @@
             er_vif_t   model_vif;
             lb_data_t  level = '0;
             super.build_phase(phase);
-            if (!uvm_config_db#(er_vif_t)::get(this, "", "er", vif)) `uvm_fatal("LB_CFG", "no virtual external_reg_if 'er'")
-            if (!uvm_config_db#(er_vif_t)::get(this, "", "er_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual external_reg_if 'er_model'")
+            if (!uvm_config_db#(er_vif_t)::get(this, "", "er", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_external_reg_if 'er'")
+            if (!uvm_config_db#(er_vif_t)::get(this, "", "er_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_external_reg_if 'er_model'")
             agent_cfg = lane_cfg("agent_cfg", vif, role, "er");
             agent_cfg.model_vif = model_vif;
             peer_cfg       = lane_cfg("peer_cfg", vif, peer_role, "er");

@@ -1,10 +1,11 @@
 // rdy_vld agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef rdy_vld_agent #(.data_t(lb_data_t)) rv_agent_t;
     typedef rv_agent_t::item_t rv_item_t;
     typedef rv_agent_t::config_t rv_config_t;
-    typedef virtual rdy_vld_if #(.data_t(lb_data_t)) rv_vif_t;
+    typedef virtual `A2C_IF(rdy_vld) #(.data_t(lb_data_t)) rv_vif_t;
 
     class rv_seq extends uvm_sequence #(rv_item_t);
         int unsigned              n;
@@ -56,7 +57,7 @@
             rv_config_t src_cfg;
             rv_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
             src_cfg = rv_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -194,8 +195,8 @@
             rv_config_t model_peer_cfg;
             a2c_role_e  peer_role = (role == A2C_SRC) ? A2C_DST : A2C_SRC;
             super.build_phase(phase);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv_model'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv_model'")
             for (int unsigned i = 0; i < n_items; i++) begin
                 rv_item_t it = rv_item_t::type_id::create("it");
                 rv_item_t m;
