@@ -8,7 +8,7 @@ template, and project database code.
 2. Simplest solution first. Implement the simplest thing that could work. Do not add abstractions or flexibility that were not requested.
 3. Don't touch unrelated code. If a file or function is not part of the current task, do not modify it, even if you think it could be improved.
 4. Flag uncertainty. If you are not confident about an approach or technical detail, say so before proceeding.
-5. `builder/base` is a git submodule. Do not stage or commit any changes. The user manages them.
+5. `builder/base` is a git submodule. Agents may commit and push on a branch as needed. Changes reach `main` only through a pull request.
 6. Write every document through the `unslop` skill. Load it at the start of the session and apply it before handing anything back.
 
 ## Skill routing
