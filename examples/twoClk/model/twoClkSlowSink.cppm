@@ -6,7 +6,7 @@ module;
 #include "systemc.h"
 #include "logging.h"
 #include "instanceFactory.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 // GENERATED_CODE_END
 // user #includes here
 #include "watchDog.h"
@@ -77,7 +77,7 @@ void twoClkSlowSink::receiveIn(void)
     sc_time last;
     for (unsigned i = 0; i < TWO_CLK_TICK_WORDS; ++i) {
         twoClkDataSt d;
-        in->pushReceive(d);
+        in->read(d);
         sc_time now = sc_time_stamp();
         Q_ASSERT(d.data == (twoClkDataT)i,
                  "twoClkSlowSink received an unexpected tick value");
@@ -92,8 +92,7 @@ void twoClkSlowSink::receiveIn(void)
         log_.logPrint(std::format("{} received tick {} = 0x{:02x} on in at {}",
                                   this->name(), i, (uint64_t)d.data, now.to_string()), LOG_IMPORTANT);
         last = now;
-        in->ack();
-        // A checked word that has been acked is consumed traffic, so this is the
+        // A checked word that has been read is consumed traffic, so this is the
         // sink's only honest evidence that the connection is still moving.
         watchDog::tickleWatchdog();
     }

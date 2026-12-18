@@ -220,7 +220,9 @@ public:
 
     SC_HAS_PROCESS (memory_dst_bfm);
 
-    memory_dst_bfm(sc_module_name modulename) : log_(name()), m_readDataChanged(name()) {
+    memory_dst_bfm(sc_module_name modulename) :
+        log_(name()),
+        m_readDataChanged(name(), "HDL changed read data after the offer point where the model received it") {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         SC_METHOD(clock_rise);
@@ -300,6 +302,7 @@ public:
                 waitOrder(stamp, is_write, addr);
             }
             m_clock.waitDrivePoint(clk);
+            m_clock.driving();
             hdl_if_p->enable = true;
             hdl_if_p->addr = addr.sc_pack();
             if (is_write) {
@@ -320,16 +323,14 @@ public:
             hdl_if_p->wr_en = false;
             hdl_if_p->write_data = VL_DATA_T(0);
             if (!is_write) {
-                // read_data changes after the access edge: deltas later from RTL,
-                // one drive skew later from a UVM agent. It is stable by the
-                // sample point before the falling edge, so the read completes
-                // there and an access the model makes next, in zero time, is
-                // on the pins before the falling edge where UVM monitors
-                // sample and is taken on the next rising edge, as RTL that
-                // drives its next access from read_data does. Until a high
-                // phase has been measured the read completes at the next
-                // rising edge, so the pins never change while the clock is low.
-                if (m_clock.waitSamplePointInClock(clk)) {
+                // read_data changes after the access edge: deltas later from RTL, one drive skew
+                // later from a UVM agent. It is stable by the offer point, halfway through the
+                // high phase, so the read completes there and an access the model makes next, in
+                // zero time, is on the pins before the falling edge where UVM monitors sample
+                // and is taken on the next rising edge, as RTL that drives its next access from
+                // read_data does. Until a high phase has been measured the read completes at the
+                // next rising edge, so the pins never change while the clock is low.
+                if (m_clock.waitOfferPointInClock(clk)) {
                     data.sc_unpack(hdl_if_p->read_data);
                     m_readDataChanged.sample(hdl_if_p->read_data.read());
                     m_readDataDue = true;
@@ -347,7 +348,7 @@ public:
     }
 
     // The driver thread may already have the model's next access on the
-    // pins, so the edge after a read completed at the sample point is
+    // pins, so the edge after a read completed at the offer point is
     // checked here.
     void clock_rise() {
         m_clock.rose();

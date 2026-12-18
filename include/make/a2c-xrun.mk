@@ -91,8 +91,20 @@ XRUN_SNAPSHOT_OPTS = $(XRUN_OPTS) $(EXTRA_XRUN_OPTS) $(DUT_ELAB_ARGS) $(XRUN_LD_
 XRUN_OPTS_STAMP = $(XRUN_STAMP_DIR)/opts
 $(shell mkdir -p $(XRUN_STAMP_DIR); [ "$$(cat $(XRUN_OPTS_STAMP) 2>/dev/null)" = "$(XRUN_SNAPSHOT_OPTS)" ] || printf '%s\n' "$(XRUN_SNAPSHOT_OPTS)" > $(XRUN_OPTS_STAMP))
 
+# The snapshot command names every object and source list by its absolute path,
+# so its length grows with the object count times the path length. make hands a
+# recipe line to /bin/sh -c as one argument, which Linux caps at 128 KiB
+# (MAX_ARG_STRLEN): past that, "execvp: /bin/sh: Argument list too long". make
+# therefore writes the command, unchanged, to a script ($(file), GNU make 4.0 or
+# newer) that the shell reads from disk; only the total argument size of xrun's
+# own exec (ARG_MAX) then applies. The script is rewritten on every snapshot build.
+XRUN_SNAPSHOT_CMD = cd $(XRUN_RUNDIR) && $(XRUN) $(XRUN_OPTS) -clean -xmlibdirname $(XRUN_SNAPSHOT_DIR) $(EXTRA_XRUN_OPTS) $(XRUN_HDL) $(OBJ) $(XRUN_LD_LIBS) $(addprefix +systemc_args+,$(DUT_ELAB_ARGS)) -l xrun_$(XRUN_SNAPSHOT_DIR:%.d=%).log
+XRUN_SNAPSHOT_SH = $(XRUN_STAMP_DIR)/snapshot.sh
+
 $(XRUN_STAMP): $(OBJ) $(XRUN_HDL_DEPS) $(XRUN_OPTS_STAMP)
-	cd $(XRUN_RUNDIR) && $(XRUN) $(XRUN_OPTS) -clean -xmlibdirname $(XRUN_SNAPSHOT_DIR) $(EXTRA_XRUN_OPTS) $(XRUN_HDL) $(OBJ) $(XRUN_LD_LIBS) $(addprefix +systemc_args+,$(DUT_ELAB_ARGS)) -l xrun_$(XRUN_SNAPSHOT_DIR:%.d=%).log
+	$(file >$(XRUN_SNAPSHOT_SH),$(XRUN_SNAPSHOT_CMD))
+	@echo "xrun snapshot $(XRUN_SNAPSHOT_DIR): $(XRUN_SNAPSHOT_SH) ($$(wc -c < $(XRUN_SNAPSHOT_SH)) bytes)"
+	/bin/sh $(XRUN_SNAPSHOT_SH)
 	touch $@
 
 # The script passes + arguments to the simulator and the rest to sc_main as

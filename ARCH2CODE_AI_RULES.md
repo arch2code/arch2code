@@ -470,6 +470,10 @@ structures:
     field_name: {varType: <type_name>, arraySize: <number>, desc: "<description>"}
     # Optional generator tag
     field_name: {varType: <type_name>, generator: <tag>, desc: "<description>"}
+    # Field whose least-significant bit sits on a multiple of N bits
+    field_name: {varType: <type_name>, align: <N>, desc: "<description>"}
+    # Reserved bits
+    field_name: {entryType: Reserved, width: <N>}
 ```
 
 #### Rules
@@ -482,6 +486,8 @@ structures:
 6. **Generator Tags**: Optional tags for code generation (e.g., `address`, `data`, `tracker(name)`)
 7. **Representation**: SystemVerilog and SystemC representations are generated from the same YAML structure contract; see `STRUCTURES_AND_DATA_TYPES_REFERENCE.md`
 8. **Field Order**: Field order is hardware-significant; the first YAML field is the MSB side of the SystemVerilog packed struct. See `STRUCTURES_AND_DATA_TYPES_REFERENCE.md` for the matching SystemC packed-form behavior.
+9. **Alignment**: `align: N` puts a field's least-significant bit on a multiple of N, counted from bit 0, the last field. `make db` inserts reserved fields named `reserved0`, `reserved1`, ... directly below any field that needs padding. Prefer `align` to declaring padding. See `rules/skills/design-types-structures.md`.
+10. **Reserved Fields**: `{entryType: Reserved, width: N}` declares N reserved bits by hand. `width` is required, an integer from 1 to 64, so split a wider gap into several fields. `make db` rejects `align`, `varType`, `subStruct` and `arraySize` on a Reserved field. A reserved field keeps a `desc` written on it and is otherwise described as "Reserved". It is stored like any other field.
 
 #### Examples
 
@@ -1211,7 +1217,7 @@ Registers are memory-mapped control and status elements.
 ```yaml
 registers:
   - register: <register_name>
-    regType: <rw|ro|ext|memory>
+    regType: <rw|ro|ext|memory|wo|w1c|w1s|rc|w1p|w1t|w0c|w0s|w0t|wc|ws|rs|wrc|wrs|w1|wo1>
     block: <owner_block_name>
     structure: <structure_name>
     addressStruct: <structure_name> # Optional structure for memory reg
@@ -1227,6 +1233,7 @@ registers:
    - `ro`: Read-only register (status)
    - `ext`: External register (control handled by user logic, eg for registers that create actions on write). Its structure is at most 32 bits wide, the register bus width, and `make db` rejects a wider one, checking a parameterizable structure at its `maxBitwidth`
    - `memory`: Memory-style register with `wordLines` and `addressStruct`
+   - `wo`, `w1c`, `w1s`, `rc`, `w1p`, `w1t`, `w0c`, `w0s`, `w0t`, `wc`, `ws`, `rs`, `wrc`, `wrs`, `w1` and `wo1`: further access types. `w1` means write once. The generators build each of them as `ext` until they support it natively. Its model, RTL, firmware header and UVM register model are those of an `ext` register. The register specification shows the type as written. Reads do not reach the owning block yet, so `rc`, `rs`, `wrc` and `wrs` do not clear or set on read. `make db` rejects any other value and lists the accepted names
 2. **Block**: The block that owns this register
 3. **Structure**: Data structure defining register fields
 4. **Memory Register Depth**: For `regType: memory`, `wordLines` is a literal integer or a constant

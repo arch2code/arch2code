@@ -1,0 +1,93 @@
+# apb bench, selected with +bench=apb. uSnd -> uRelay -> uRcv carries two
+# lanes, and so does uEnds -> uRelay2 -> uEnds, which puts both BFMs face to
+# face around a model relay when uEnds runs as RTL (T5). Each sender writes a
+# payload and reads it back from the same address; the completer keeps 16
+# words per lane and answers addresses with the top bit set with PSLVERR. The
+# relay is a bridge: a completer port in and a requester port out.
+# Plan: interfaces/apb/apb_testplan.md.
+
+include:
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
+
+constants:
+    AP_LANE_A: { value: 0, desc: "Lane A, 8-bit address and 32-bit data" }
+    AP_LANE_B: { value: 1, desc: "Lane B, 12-bit address and 37-bit data; carries the oracle and misuse faults" }
+    AP_LANES:  { value: 2, desc: "Lanes in each apb chain" }
+    AP_WORDS:  { value: 16, desc: "Words a completer lane keeps, addressed by paddr[5:2]" }
+
+types:
+    apbAddr8T:  { width: 8,  desc: "Lane A byte address; bit 7 selects the PSLVERR range" }
+    apbAddr12T: { width: 12, desc: "Lane B byte address; bit 11 selects the PSLVERR range" }
+    apbData32T: { width: 32, desc: "Lane A data" }
+
+structures:
+    apbAddr8St:
+        address: { varType: apbAddr8T, generator: address }
+    apbAddr12St:
+        address: { varType: apbAddr12T, generator: address }
+    apbData32St:
+        data: { varType: apbData32T, generator: data }
+    apbData37St:
+        data: { varType: benchBit37T, generator: data }
+
+interfaces:
+    apbLaneAIf:
+        interfaceType: apb
+        desc: "Lane A, 8-bit address and 32-bit data"
+        structures:
+            - { structure: apbAddr8St, structureType: addr_t }
+            - { structure: apbData32St, structureType: data_t }
+    apbLaneBIf:
+        interfaceType: apb
+        desc: "Lane B, 12-bit address and 37-bit data"
+        structures:
+            - { structure: apbAddr12St, structureType: addr_t }
+            - { structure: apbData37St, structureType: data_t }
+
+blocks:
+    apbSnd:
+        desc: "Plays the seeded write and read-back sequence on each lane, checks each response, then reports done"
+        hasVl: true
+    apbRelay:
+        desc: "Bridge per lane: forwards each transfer from its completer port to its requester port and returns the response a clock later"
+        hasVl: true
+    apbRcv:
+        desc: "Completer per lane: checks each transfer, keeps the written words, answers with its wait-state pattern, then reports done"
+        hasVl: true
+    apbEnds:
+        desc: "A sender and a receiver whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    apbBench:
+        desc: "The apb chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: apbBench, instanceType: apbSnd }
+    uRelay:  { container: apbBench, instanceType: apbRelay }
+    uRcv:    { container: apbBench, instanceType: apbRcv }
+    uEnds:   { container: apbBench, instanceType: apbEnds }
+    uRelay2: { container: apbBench, instanceType: apbRelay }
+    uEndSnd: { container: apbEnds,  instanceType: apbSnd }
+    uEndRcv: { container: apbEnds,  instanceType: apbRcv }
+
+connections:
+    - { interface: apbLaneAIf, src: uSnd, srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA }
+    - { interface: apbLaneBIf, src: uSnd, srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB }
+    - { interface: apbLaneAIf, src: uRelay, srcport: outA, dst: uRcv, dstport: inA, interfaceName: relayRcvA }
+    - { interface: apbLaneBIf, src: uRelay, srcport: outB, dst: uRcv, dstport: inB, interfaceName: relayRcvB }
+    - { interface: apbLaneAIf, src: uEnds, srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: apbLaneBIf, src: uEnds, srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: apbLaneAIf, src: uRelay2, srcport: outA, dst: uEnds, dstport: inA, interfaceName: relayEndsA }
+    - { interface: apbLaneBIf, src: uRelay2, srcport: outB, dst: uEnds, dstport: inB, interfaceName: relayEndsB }
+
+connectionMaps:
+    - { interface: apbLaneAIf, block: apbEnds, direction: src, instance: uEndSnd, port: outA, instancePort: outA }
+    - { interface: apbLaneBIf, block: apbEnds, direction: src, instance: uEndSnd, port: outB, instancePort: outB }
+    - { interface: apbLaneAIf, block: apbEnds, direction: dst, instance: uEndRcv, port: inA, instancePort: inA }
+    - { interface: apbLaneBIf, block: apbEnds, direction: dst, instance: uEndRcv, port: inB, instancePort: inB }
+    - { interface: benchDoneIf, block: apbEnds,  direction: src, instance: uEndSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: apbEnds,  direction: src, instance: uEndRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: apbBench, direction: src, instance: uSnd,    port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: apbBench, direction: src, instance: uRcv,    port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: apbBench, direction: src, instance: uEnds,   port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: apbBench, direction: src, instance: uEnds,   port: endsRcvDone, instancePort: rcvDone }

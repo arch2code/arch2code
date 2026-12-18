@@ -93,7 +93,7 @@ def sv_struct_width_expression(struct_key, prj):
         elif var_data['entryType'] == 'NamedStruct':
             expr = sv_struct_width_expression(var_data['subStructKey'], prj)
         elif var_data['entryType'] == 'Reserved':
-            expr = str(var_data['bitwidth'])
+            expr = str(var_data['width'])
         else:
             expr = str(var_data['bitwidth'])
 
@@ -852,6 +852,8 @@ def sc_class_dependency_includes(prj, data):
                 out.append(('import', line))
     if data['addressDecode']['isRegBusRouter']:
         out.append(('include', '#include "regBusDecode.h"'))
+    if data['timeouts']:
+        out.append(('include', '#include "a2cTimeout.h"'))
     return out
 
 def sc_class_module_usings(prj, data):

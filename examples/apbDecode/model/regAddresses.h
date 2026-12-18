@@ -19,6 +19,8 @@
 //register addresses
 #define REG_BLOCKB_RWUN0B                   0x200
 #define REG_BLOCKB_ROB                      0x208
+#define REG_BLOCKB_RWALIGN                  0x210
+#define REG_BLOCKB_RORSVD                   0x218
 #define REG_BLOCKA_ROA                      0x240
 #define REG_BLOCKA_RWUN0A                   0x248
 #define REG_BLOCKA_ROUN0A                   0x250

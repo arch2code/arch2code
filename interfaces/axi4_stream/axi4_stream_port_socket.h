@@ -26,6 +26,11 @@ void port_socket(axi4_stream_out<TDATA, TID, TDEST, TUSER> &port, const std::str
     if (fd < 0) {
         return;
     }
+    // A socket moves one beat per transaction, so it cannot carry the bursts
+    // of a multicycle channel.
+    auto *ch = dynamic_cast<axi4_stream_channel<TDATA, TID, TDEST, TUSER> *>(port.get_interface());
+    Q_ASSERT_CTX(ch == nullptr || !ch->isMultiCycle(), port.name(),
+                 "axi4_stream socket does not support a multicycle channel (multiCycleMode); it moves single beats");
 
     auto beat_event = ThreadSafeEventFactory::newEvent((interface_name + "_axis").c_str());
 
@@ -113,6 +118,11 @@ void port_socket(axi4_stream_in<TDATA, TID, TDEST, TUSER> &port, const std::stri
     if (fd < 0) {
         return;
     }
+    // A socket moves one beat per transaction, so it cannot carry the bursts
+    // of a multicycle channel.
+    auto *ch = dynamic_cast<axi4_stream_channel<TDATA, TID, TDEST, TUSER> *>(port.get_interface());
+    Q_ASSERT_CTX(ch == nullptr || !ch->isMultiCycle(), port.name(),
+                 "axi4_stream socket does not support a multicycle channel (multiCycleMode); it moves single beats");
 
     auto rdy_event = ThreadSafeEventFactory::newEvent((interface_name + "_axis_rdy").c_str());
 

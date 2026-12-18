@@ -278,6 +278,7 @@ private:
                 return reinterpret_cast<uint8_t*>( m_shadow.data() );
             }
         }
+        uint32_t getReceiveBeatCount( void ) override { return this->m_up->getReceiveBeatCount(); }
         void push_burst( uint32_t burstCount ) override { this->m_up->push_burst( burstCount ); }
         void setCycleTransaction( portType type_ ) override
         {
