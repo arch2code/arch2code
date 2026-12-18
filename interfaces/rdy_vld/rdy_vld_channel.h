@@ -15,6 +15,7 @@
 #include "multiCycleBase.h"
 #include "pingPongBuffer.h"
 #include "synchLock.h"
+#include "bfmContractCheck.h"
 #include <format>
 
 
@@ -36,6 +37,9 @@ public:
     // before it accepts it.
     virtual void peek( T& ) = 0;
     virtual uint8_t * getReadPtr(void) = 0;
+    // The size in bytes of the burst read() last returned (fixed_size and
+    // api_list_size).
+    virtual uint32_t getReadBufferSize(void) = 0;
     virtual int getReadCycle(void) = 0;
     virtual bool get_rdy() const = 0;
     virtual void push_context(uint32_t) = 0;
@@ -121,7 +125,11 @@ public:
         m_writer(nullptr),
         m_burst_size(sizeof(T)),
         m_pingpong_size(pingpong_size_),
-        m_multicycle(multiCycleFactory::createMultiCycle(std::string(name_), multiCycleType_, sizeof(T), pingpong_size_, trackerName_))
+        // A header_tracker interface with no trackerType keeps its bursts in
+        // the tracker its beat structure's tracker field names.
+        m_multicycle(multiCycleFactory::createMultiCycle(std::string(name_), multiCycleType_, sizeof(T), pingpong_size_,
+                                                         multiCycleType_ == "header_tracker" && trackerName_.empty()
+                                                             ? std::string(T::getValueType()) : trackerName_))
         {
             std::string trackerString(T::getValueType());
             if (trackerString == "") {
@@ -159,13 +167,17 @@ public:
         return m_multicycle->getReadCycle();
     }
     virtual uint8_t * getReadPtr( void ) override;
-    uint32_t getReadBufferSize(void)
+    virtual uint32_t getReadBufferSize(void) override
     {
         Q_ASSERT(m_multicycle != nullptr, "getReadBufferSize requires a burst buffer");
         Q_ASSERT(tracker_==nullptr, "getReadBufferSize not supported with tracker");
         return m_multicycle->getReadBufferSize(0);
     }
-    virtual void push_context(uint32_t size) override { m_multicycle->push_context(size); }
+    virtual void push_context(uint32_t size) override
+    {
+        Q_ASSERT(m_multicycle != nullptr, "push_context requires a burst buffer");
+        m_multicycle->push_context(size);
+    }
     virtual uint32_t get_context(void) override
     {
         if (m_tee_handle_context) {
@@ -305,6 +317,12 @@ protected:
     sc_time m_write_entered_time;
     sc_dt::uint64 m_write_entered_delta = 0;
     const sc_object *m_write_entered_process = nullptr;
+    // Whether the last write's timed delay took time, and when it ended; and
+    // whether the beat update() moved to the reader ended such a delay in the
+    // timestep of the move.
+    bool m_value_delayed = false;
+    sc_time m_value_delay_end;
+    bool m_transferred_on_delay_end = false;
     const int m_burst_size;
     const int m_pingpong_size;
     int cycleTransactionCount = 0;
@@ -317,6 +335,7 @@ protected:
             // order. A BFM writer may offer its next beat before the reader
             // runs, so read() returns this copy, not m_value.
             m_transferred = m_value;
+            m_transferred_on_delay_end = m_value_delayed && m_value_delay_end == sc_time_stamp();
             m_valid = false;
             m_ready = false;
             m_channel_sync_event.notify(SC_ZERO_TIME);
@@ -372,6 +391,12 @@ inline void rdy_vld_channel<T>::read( T& val_ )
     m_read_entered_event.notify();
     sc_prim_channel::request_update();
     sc_core::wait(m_channel_sync_event);
+    // A writer's timed delay that ended on a clock edge brings the reader
+    // back in that edge's first deltas, as a wait on the clock would. The
+    // clock-paced check does not count the reader's next calls there.
+    if (m_transferred_on_delay_end) {
+        bfmClockPaced::hdlWokeModel();
+    }
     val_ = m_transferred;
     m_value_written = false;
     int64_t tag;
@@ -428,6 +453,8 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     m_write_entered_process = sc_get_current_process_handle().get_process_object();
     m_multi_writer = true;
     interfaceBase::delay(m_value_written == true);
+    m_value_delayed = sc_time_stamp() > m_write_entered_time;
+    m_value_delay_end = sc_time_stamp();
     m_value_written = true;
     m_value = val_;
     m_valid = true;
@@ -468,6 +495,7 @@ template <class T>
 inline uint8_t * rdy_vld_channel<T>::getReadPtr()
 {
     Q_ASSERT(tracker_==nullptr, "getReadPtr not supported with tracker");
+    Q_ASSERT(m_multicycle != nullptr, "getReadPtr requires a burst buffer");
     return m_multicycle->getReadPtr(0);
 }
 
@@ -476,6 +504,7 @@ template <class T>
 inline uint8_t * rdy_vld_channel<T>::getWritePtr()
 {
     Q_ASSERT(tracker_==nullptr, "getWritePtr not supported with tracker");
+    Q_ASSERT(m_multicycle != nullptr, "getWritePtr requires a burst buffer");
     return m_multicycle->getWritePtr(0);
 }
 

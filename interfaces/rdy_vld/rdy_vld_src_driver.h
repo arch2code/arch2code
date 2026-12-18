@@ -12,18 +12,18 @@
 // the model waits in read(), so the BFM never takes a beat the model has no
 // room for. The driver sets ready one time-resolution step after a rising
 // edge, once the model's zero-time work at that edge is done. A read() that
-// starts later in the clock, up to the sample point one step before the
+// starts later in the clock, up to the last sample point one step before the
 // falling edge, raises ready then. A reader leaves read() only with a beat,
 // so ready that is high on an edge with no transfer stays high without a new
 // sample.
 //
-// A beat the RTL holds with ready low is offered at the sample point, where
-// every source has settled its pins, so a model that reads only an active
-// port sees it and its read() raises ready in time for the next rising edge.
-// A send that blocks across an edge, as under --delay, offers the beat that
-// edge left with the RTL as soon as it returns. An offer is withdrawn when
-// the RTL lowers vld with no handshake, at the sample point or the next
-// rising edge, and on a rising edge in reset.
+// A beat the RTL holds with ready low is offered at the offer point, halfway
+// through the high phase, where every source has settled its pins, so a
+// model that reads only an active port sees it and its read() raises ready
+// in time for the next rising edge. A send that blocks across an edge, as
+// under --delay, offers the beat that edge left with the RTL as soon as it
+// returns. An offer is withdrawn when the RTL lowers vld with no handshake,
+// at the offer point or the next rising edge, and on a rising edge in reset.
 template <class T>
 class rdyVldSrcDriver {
 
@@ -137,32 +137,31 @@ private:
         }
     }
 
-    // True once ready() holds by this clock's sample point. At the sample
+    // True once ready() holds by this clock's last sample point. At the offer
     // point a beat the RTL holds is offered, or an offer it dropped is
     // withdrawn.
     bool raiseInClock() {
-        const sc_time step = sc_get_time_resolution();
-        if (m_clock.high_ <= step) {
+        if (!m_clock.measured()) {
             return false;
         }
-        const sc_time last = m_clock.rise_ + m_clock.high_ - step;
+        const sc_time offerAt = m_clock.offerPoint();
+        const sc_time last = m_clock.lastSamplePoint();
         while (m_clk.read() && sc_time_stamp() <= last) {
             if (m_ready()) {
                 m_clock.driving();
                 return true;
             }
-            if (sc_time_stamp() < last) {
-                wait(last - sc_time_stamp(), m_ch.readEnteredEvent());
-                continue;
+            const sc_time now = sc_time_stamp();
+            if (now == offerAt) {
+                if (m_offered && !m_vld.read()) {
+                    withdraw();
+                } else if (!m_offered && m_rst_n.read() && m_vld.read()) {
+                    T beat;
+                    m_unpack(beat);
+                    offer(beat);
+                }
             }
-            if (m_offered && !m_vld.read()) {
-                withdraw();
-            } else if (!m_offered && m_rst_n.read() && m_vld.read()) {
-                T beat;
-                m_unpack(beat);
-                offer(beat);
-            }
-            wait(step, m_ch.readEnteredEvent());
+            wait((now < offerAt ? offerAt : last + sc_get_time_resolution()) - now, m_ch.readEnteredEvent());
         }
         return false;
     }

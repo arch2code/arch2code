@@ -87,8 +87,14 @@ $(VCS_RTL_STAMP): $(VCS_SV_DEPS) $(VCS_LIB_SV_FILES) $(A2C_ROOT)/common/systemVe
 
 # One shell per top. vlogan -sc_model takes a single source file and the runs
 # share AN.DB, so they are sequenced in one recipe.
+# The sequence grows with the number of tops, each line carrying every wrapper
+# include dir, so it is written to a script the shell reads from disk, as the
+# link below (MAX_ARG_STRLEN, 128 KiB per argument).
+VCS_SC_MODEL_SH = $(VCS_STAMP_DIR)/sc_model.sh
 $(VCS_SC_MODEL_STAMP): $(VCS_RTL_STAMP) $(VCS_TOP_SV) $(VCS_PORTMAPS) $(VCS_VLOGAN_STAMP)
-	cd $(VCS_RUNDIR) && $(foreach t,$(A2C_VL_TOPS),$(VLOGAN) $(VLOGAN_OPTS) $(EXTRA_VLOGAN_OPTS) -sc_model $(t) -sc_portmap $(A2C_VL_PORTMAP_$(t)) $(VCS_INCDIRS) $(A2C_VL_SV_$(t)) -l vlogan_$(t).log &&) true
+	$(file >$(VCS_SC_MODEL_SH),cd $(VCS_RUNDIR) && $(foreach t,$(A2C_VL_TOPS),$(VLOGAN) $(VLOGAN_OPTS) $(EXTRA_VLOGAN_OPTS) -sc_model $(t) -sc_portmap $(A2C_VL_PORTMAP_$(t)) $(VCS_INCDIRS) $(A2C_VL_SV_$(t)) -l vlogan_$(t).log &&) true)
+	@echo "vlogan -sc_model: $(VCS_SC_MODEL_SH) ($$(wc -c < $(VCS_SC_MODEL_SH)) bytes, $(words $(A2C_VL_TOPS)) tops)"
+	/bin/sh $(VCS_SC_MODEL_SH)
 	touch $@
 
 # The port maps are outputs of the boundary generation step (a2c-common.mk).
@@ -122,11 +128,17 @@ VCS_SIMV = $(BIN_DIR)/$(BIN)$(if $(USE_UVM),.simv)
 # so both analysis steps are redone after a failure.
 # VCS's own internal make must not inherit this make's jobserver fds, so they
 # are cleared from its environment before invoking vcs.
+# The link names every object by its absolute path, so, as a2c-xrun.mk's snapshot
+# command, it is written to a script that the shell reads from disk: a recipe line
+# is one /bin/sh -c argument, capped at 128 KiB (MAX_ARG_STRLEN).
+VCS_LINK_SH = $(VCS_STAMP_DIR)/$(BIN).link.sh
 $(VCS_SIMV): $(VCS_LINK_DEPS) $(VCS_ELAB_STAMP)
 	mkdir -p $(@D)
-	cd $(VCS_RUNDIR) || exit 1; for skel in csrc/sysc/*/sysc_skeleton.v; do [ -e "$$skel" ] && $(RM) -r "$${skel%/*}"; done; \
+	$(file >$(VCS_LINK_SH),cd $(VCS_RUNDIR) || exit 1; for skel in csrc/sysc/*/sysc_skeleton.v; do [ -e "$$skel" ] && $(RM) -r "$${skel%/*}"; done; \
 		MAKEFLAGS= MFLAGS= $(VCS) $(VCS_OPTS) $(VCS_ELAB_OPTS) $(addprefix -syscelab ,$(DUT_ELAB_ARGS)) $(EXTRA_VCS_OPTS) -l vcs.log $(VCS_LD_FLAGS) $(OBJ) sc_main -o $@ \
-		|| { $(RM) -rf csrc AN.DB $(VCS_RTL_STAMP) $(VCS_SC_MODEL_STAMP); exit 1; }
+		|| { $(RM) -rf csrc AN.DB $(VCS_RTL_STAMP) $(VCS_SC_MODEL_STAMP); exit 1; })
+	@echo "vcs link $(BIN): $(VCS_LINK_SH) ($$(wc -c < $(VCS_LINK_SH)) bytes)"
+	/bin/sh $(VCS_LINK_SH)
 
 ifdef USE_UVM
 # In the vlogan flow -ntb_opts uvm-1.2 only adds the UVM include dirs, so

@@ -68,6 +68,8 @@ A library instance (A2C Pro `memArb`, `rdyVldFifo` and so on) on another clock b
 
 Never write `always_ff` directly, with two exceptions. The first is a reset supplier's assertion path, such as a reset synchroniser's asynchronous input flop or a PLL wrapper's raw output reset. Write those with explicit asynchronous flops so the domain resets while its clock is stopped. The second (A2C Pro) is a simulation-only `` `ifdef VERILATOR `` block that holds no flop and only calls `synch_lock_arb` to publish lock sites (`systemc-synchlock`).
 
+A project that wants another reset style keeps the macros and selects its `A2C_RESET_*` define (section 4), so generated and hand-written flops match. A project may instead set its own flop convention, such as hand-written `always_ff` blocks, in its project rules: the `AGENTS.append.md` beside a directory in `EXTRA_A2C_RULES_DIRS`, or a skill in that directory's `skills/`, deployed by `make agents-setup`. Then follow that rule instead of the flop macros in this skill, and do not mix it with the reset macros in one file. Unreset storage (`DFFNR`) and the two exceptions above are not a mix.
+
 The macros live in `flops.sv`. Each family has a bare, a `_CLK` and a `_DOM` form:
 *   `_DOM` takes the clock and the reset as its first two arguments, and holds the only flop body.
 *   `_CLK` takes the clock as its first argument and passes `rst_n` to `_DOM`.

@@ -216,7 +216,7 @@ def includeAddresses(args, prj, data):
         # not descend from the active topInstance.
         if key not in prj.reachableInstances:
             continue
-        out.append(f"#define BASE_ADDR_{ value['instance'].upper() } {  ' ' * ( 20 - (len(value['instance']) ))}0x{int(value['offset']):x}")
+        out.append(f"#define { prj.baseAddrDefine(value['instance']) } {  ' ' * ( 20 - (len(value['instance']) ))}0x{int(value['offset']):x}")
 
     return("\n".join(out))
 
@@ -226,15 +226,15 @@ def includeRegAddresses(args, prj, data):
     out.append("//register addresses")
 
     for value in prj.getRegisterAddressRows():
-        out.append(f"#define REG_{ value['block'].upper() }_{ value['register'].upper() } {  ' ' * ( 30 - (len(value['block'])) - (len(value['register']))) }0x{(int(value['offset'])):x}")
+        out.append(f"#define { prj.regAddrDefine(value['block'], value['register']) } {  ' ' * ( 30 - (len(value['block'])) - (len(value['register']))) }0x{(int(value['offset'])):x}")
         if value['countValue'] is not None:
             for suffix, text in (('_STRIDE', f"0x{int(value['stride']):x}"), ('_COUNT', f"{value['countValue']}")):
                 name = value['register'] + suffix
-                out.append(f"#define REG_{ value['block'].upper() }_{ name.upper() } {  ' ' * ( 30 - (len(value['block'])) - (len(name))) }{text}")
+                out.append(f"#define { prj.regAddrDefine(value['block'], name) } {  ' ' * ( 30 - (len(value['block'])) - (len(name))) }{text}")
 
     out.append("//memories base addresses")
     for key, value in prj.data['memories'].items():
         if value['regAccess']:
-            out.append(f"#define REG_{ value['block'].upper() }_{ value['memory'].upper() } {  ' ' * ( 30 - (len(value['block'])) - (len(value['memory']))) }0x{(int(value['offset'])):x}")
+            out.append(f"#define { prj.regAddrDefine(value['block'], value['memory']) } {  ' ' * ( 30 - (len(value['block'])) - (len(value['memory']))) }0x{(int(value['offset'])):x}")
 
     return("\n".join(out))

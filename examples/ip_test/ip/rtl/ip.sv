@@ -115,17 +115,21 @@ memory_dp #(.DEPTH(IP_MEM_DEPTH_X4), .data_t(ipMemSt), .PORTA_READ_ONLY(1'b0), .
 // GENERATED_CODE_END
 
     // Capture incoming push data into ipLastData (status_if to ipRegs).
-    // Ack on the same cycle a push is observed.
+    // ack is registered: it rises the cycle after push and drops for a cycle
+    // after each transfer, so the port takes one push every 2 clocks. The
+    // push is taken in a cycle where push && ack.
+    `DFF_INST(logic, ipDataAck)
     `DFF_INST(ipDataSt, lastData)
 
     always_comb begin
+        n_ipDataAck = ipDataIf.push && !ipDataAck;
         n_lastData = lastData;
-        ipDataIf.ack = 1'b0;
-        if (ipDataIf.push) begin
+        if (ipDataIf.push && ipDataAck) begin
             n_lastData = ipDataIf.data;
-            ipDataIf.ack = 1'b1;
         end
     end
+
+    assign ipDataIf.ack = ipDataAck;
 
     assign ipLastData.data = lastData;
 

@@ -84,15 +84,27 @@ XRUN_SNAPSHOT_DIR = xcelium_$(DUT_TOPOLOGY).d
 XRUN_STAMP_DIR = $(BUILD_DIR)/xrun/$(XRUN_SNAPSHOT_DIR)
 
 XRUN_STAMP = $(XRUN_STAMP_DIR)/snapshot
-# Options, elaboration arguments, link libraries, and the HDL compile command
-# (include dirs and source lists) shape the snapshot; record them so a change
-# rebuilds it even when no named file's mtime moves.
-XRUN_SNAPSHOT_OPTS = $(XRUN_OPTS) $(EXTRA_XRUN_OPTS) $(DUT_ELAB_ARGS) $(XRUN_LD_LIBS) $(XRUN_HDL)
+# The xrun command, options, elaboration arguments, link libraries, and the HDL
+# compile command (include dirs and source lists) shape the snapshot; record
+# them so a change rebuilds it even when no named file's mtime moves.
+XRUN_SNAPSHOT_OPTS = $(XRUN) $(XRUN_OPTS) $(EXTRA_XRUN_OPTS) $(DUT_ELAB_ARGS) $(XRUN_LD_LIBS) $(XRUN_HDL)
 XRUN_OPTS_STAMP = $(XRUN_STAMP_DIR)/opts
 $(shell mkdir -p $(XRUN_STAMP_DIR); [ "$$(cat $(XRUN_OPTS_STAMP) 2>/dev/null)" = "$(XRUN_SNAPSHOT_OPTS)" ] || printf '%s\n' "$(XRUN_SNAPSHOT_OPTS)" > $(XRUN_OPTS_STAMP))
 
+# The snapshot command names every object and source list by its absolute path,
+# so its length grows with the object count times the path length. make hands a
+# recipe line to /bin/sh -c as one argument, which Linux caps at 128 KiB
+# (MAX_ARG_STRLEN): past that, "execvp: /bin/sh: Argument list too long". make
+# therefore writes the command, unchanged, to a script ($(file), GNU make 4.0 or
+# newer) that the shell reads from disk; only the total argument size of xrun's
+# own exec (ARG_MAX) then applies. The script is rewritten on every snapshot build.
+XRUN_SNAPSHOT_CMD = cd $(XRUN_RUNDIR) && $(XRUN) $(XRUN_OPTS) -clean -xmlibdirname $(XRUN_SNAPSHOT_DIR) $(EXTRA_XRUN_OPTS) $(XRUN_HDL) $(OBJ) $(XRUN_LD_LIBS) $(addprefix +systemc_args+,$(DUT_ELAB_ARGS)) -l xrun_$(XRUN_SNAPSHOT_DIR:%.d=%).log
+XRUN_SNAPSHOT_SH = $(XRUN_STAMP_DIR)/snapshot.sh
+
 $(XRUN_STAMP): $(OBJ) $(XRUN_HDL_DEPS) $(XRUN_OPTS_STAMP)
-	cd $(XRUN_RUNDIR) && $(XRUN) $(XRUN_OPTS) -clean -xmlibdirname $(XRUN_SNAPSHOT_DIR) $(EXTRA_XRUN_OPTS) $(XRUN_HDL) $(OBJ) $(XRUN_LD_LIBS) $(addprefix +systemc_args+,$(DUT_ELAB_ARGS)) -l xrun_$(XRUN_SNAPSHOT_DIR:%.d=%).log
+	$(file >$(XRUN_SNAPSHOT_SH),$(XRUN_SNAPSHOT_CMD))
+	@echo "xrun snapshot $(XRUN_SNAPSHOT_DIR): $(XRUN_SNAPSHOT_SH) ($$(wc -c < $(XRUN_SNAPSHOT_SH)) bytes)"
+	/bin/sh $(XRUN_SNAPSHOT_SH)
 	touch $@
 
 # The script passes + arguments to the simulator and the rest to sc_main as
@@ -104,7 +116,7 @@ $(XRUN_STAMP): $(OBJ) $(XRUN_HDL_DEPS) $(XRUN_OPTS_STAMP)
 # waves.shm in the directory it starts from, A2C_WAVES_DIR. The build's
 # licence setting goes in too, so a test launched outside make finds the same
 # servers. What the script holds is recorded so a change rewrites it.
-XRUN_R_OPTS_TEXT = $(XRUN_R_OPTS) $(EXTRA_XRUN_R_OPTS) $(LM_LICENSE_FILE) $(UVM_TEST) $(UVM_COV)
+XRUN_R_OPTS_TEXT = $(XRUN) $(XRUN_R_OPTS) $(EXTRA_XRUN_R_OPTS) $(LM_LICENSE_FILE) $(UVM_TEST) $(UVM_COV)
 XRUN_R_OPTS_STAMP = $(XRUN_STAMP_DIR)/r_opts
 $(shell [ "$$(cat $(XRUN_R_OPTS_STAMP) 2>/dev/null)" = "$(XRUN_R_OPTS_TEXT)" ] || printf '%s\n' "$(XRUN_R_OPTS_TEXT)" > $(XRUN_R_OPTS_STAMP))
 

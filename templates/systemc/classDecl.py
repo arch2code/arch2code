@@ -249,6 +249,22 @@ def render_default(args, prj, data):
             dataStruct = intf_gen_utils.sc_structure_field_type(memData, 'structure', 'structureKey', prj)
             out.append( indent + f'memory_channel<{addrStruct}, {dataStruct}> {channelName};')
 
+    if data['timeouts']:
+        # C++ builds members in declaration order, and each timeout reads the
+        # locks as it is built.
+        out.append('')
+        out.append(indent + '// timeouts, all sharing the block\'s one a2cTimeoutLocks')
+        out.append(indent + 'a2cTimeoutLocks timeoutLocks{ *this, getAltName() };')
+        for timeout in data['timeouts']:
+            name = timeout['timeout']
+            # A line comment ends at the first newline of a multi-line desc.
+            comment = f' // {" ".join(timeout["desc"].split())}' if timeout['desc'] else ''
+            if timeout['isArray']:
+                out.append(indent + f'sc_vector<a2cTimeout> {name}{{ "{name}", {timeout["count"]}, [this](const char *n, size_t) '
+                           f'{{ return new a2cTimeout(n, timeoutLocks); }} }};{comment}')
+            else:
+                out.append(indent + f'a2cTimeout {name}{{ "{name}", timeoutLocks }};{comment}')
+
     # Re-import inherited parameterized types from the templated base so block
     # code uses the bare type name (no <Config>). Two-phase lookup does not
     # search a dependent base, so the using-declarations are what make the bare

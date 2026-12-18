@@ -32,13 +32,13 @@ QUESTA_VOPT_OPTS ?= -64 -noscmainscopename -suppress 10003 -enablescstdout
 QUESTA_VSIM_OPTS ?= -64 -batch -nolog -t 1ps -noscmainscopename -suppress 10003 -scasyncupdate
 # The Tcl the simulation runs. A project replaces it to wrap the run, e.g.
 # QUESTA_VSIM_DO = do $(REPO_ROOT)/include/make/my.tcl, with a script that ends
-# in run -all. onerror/onbreak: under -batch, an error that stops the run (a
+# in run -all. The run script passes it in double quotes, so its shell expands
+# a $ and removes " and ': quote Tcl with braces, or use a do file. onerror/onbreak: under -batch, an error that stops the run (a
 # Fatal SystemC error, an HDL $fatal) would otherwise end vsim with code 0.
 QUESTA_VSIM_DO ?= onerror {quit -code 1}; onbreak {quit -code 1}; run -all
 
-# Library names, also their directories in QUESTA_RUNDIR.
-QUESTA_DUT_LIB ?= a2c_dut
-QUESTA_SC_LIB  ?= a2c_sc
+# The HDL library is a2c_dut and the SystemC library a2c_sc, each a directory in
+# QUESTA_RUNDIR (clean and .gitignore name them).
 # a2c's instance names join with '.', and Questa's SystemC names follow
 # PathSeparator, so the flow reads its own ini; it takes everything else,
 # library mappings included, from the install's.
@@ -53,13 +53,15 @@ QUESTA_LD_LIBS = $(BOOST_LIBS) -ldl -lrt -lpthread $(A2C_LAYER_LD_FLAGS) $(EXTRA
 
 QUESTA_STAMP_DIR = $(BUILD_DIR)/questa
 QUESTA_SC_MAIN = $(A2C_ROOT)/common/systemc/questa/questa_sc_main.cpp
+# The ptrarray specializations the stub defines (and systemc.h declares extern).
+QUESTA_PTRARRAY_DEF = $(A2C_ROOT)/common/systemc/questa/a2c_questa_ptrarray.def
 
 # The HDL: the arguments of a2c-xrun.mk's DUT library. vlog compiles in
 # command-line order, the HDL hooks and EXTRA_QUESTA_VLOG_OPTS after a2c.f.
 QUESTA_INCDIRS = $(addprefix +incdir+,$(A2C_VL_WRAP_DIRS))
 QUESTA_TOP_SV = $(sort $(foreach t,$(A2C_VL_TOPS),$(A2C_VL_SV_$(t))))
 ifdef VL_DUT
-QUESTA_VLOG_ARGS = $(strip $(QUESTA_VLOG_OPTS) -work $(QUESTA_DUT_LIB) -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
+QUESTA_VLOG_ARGS = $(strip $(QUESTA_VLOG_OPTS) -work a2c_dut -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
 	$(A2C_HDL_ARGS) $(EXTRA_QUESTA_VLOG_OPTS) \
 	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(QUESTA_INCDIRS) $(QUESTA_TOP_SV))
 # vlog reaches the X/Z checkers and a builder layer's -y units through the same
@@ -68,43 +70,49 @@ QUESTA_HDL_DEPS = $(wildcard $(A2C_SV_DEP_FILES) $(EXTRA_SV_GEN_FILES)) $(A2C_RT
 	$(wildcard $(A2C_ROOT)/interfaces/*/*_xcheck.sv) $(A2C_ROOT)/common/systemVerilog/a2c_xcheck.svh \
 	$(A2C_LAYER_VCS_LIB_SV_FILES)
 QUESTA_VLOG_STAMP = $(QUESTA_STAMP_DIR)/vlog
-QUESTA_VOPT_LIBS = -L $(QUESTA_DUT_LIB) -L $(QUESTA_SC_LIB)
+QUESTA_VOPT_LIBS = -L a2c_dut -L a2c_sc
 # The foreign-module shells the registrars include are generated under .gen/vl.
 $(A2C_VL_REGISTRAR_SRC:%.cpp=$(BUILD_DIR)/%.o): $(VL_BOUNDARY_STAMP)
 else
 QUESTA_VLOG_STAMP =
-QUESTA_VOPT_LIBS = -L $(QUESTA_SC_LIB)
+QUESTA_VOPT_LIBS = -L a2c_sc
 endif
 
 # Each tool command's arguments are recorded at parse time, so a change reruns
-# that step even when no named file's mtime moves. The records are stripped:
-# an empty hook appended to in a sub-make adds blanks, which would otherwise
-# rewrite a record on every build and rerun its step.
+# that step even when no named file's mtime moves. Each record starts with the
+# tools the step runs, so another release reruns it too. The records are
+# stripped: an empty hook appended to in a sub-make adds blanks, which would
+# otherwise rewrite a record on every build and rerun its step.
 QUESTA_VLOG_OPTS_STAMP = $(QUESTA_STAMP_DIR)/vlog_opts
-QUESTA_SCLINK_ARGS = $(strip $(QUESTA_SCCOM_OPTS) $(QUESTA_LD_LIBS))
+QUESTA_VLOG_RECORD = $(strip $(VLIB) $(VLOG) $(QUESTA_VLOG_ARGS))
+QUESTA_SCLINK_ARGS = $(strip $(VLIB) $(SCCOM) $(QUESTA_SCCOM_OPTS) $(QUESTA_LD_LIBS))
 QUESTA_SCLINK_OPTS_STAMP = $(QUESTA_STAMP_DIR)/sclink_opts
 $(shell mkdir -p $(QUESTA_STAMP_DIR); \
-	[ "$$(cat $(QUESTA_VLOG_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VLOG_ARGS)" ] || printf '%s\n' "$(QUESTA_VLOG_ARGS)" > $(QUESTA_VLOG_OPTS_STAMP); \
+	[ "$$(cat $(QUESTA_VLOG_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VLOG_RECORD)" ] || printf '%s\n' "$(QUESTA_VLOG_RECORD)" > $(QUESTA_VLOG_OPTS_STAMP); \
 	[ "$$(cat $(QUESTA_SCLINK_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_SCLINK_ARGS)" ] || printf '%s\n' "$(QUESTA_SCLINK_ARGS)" > $(QUESTA_SCLINK_OPTS_STAMP))
 
 ifdef VL_DUT
 $(QUESTA_VLOG_STAMP): $(QUESTA_HDL_DEPS) $(QUESTA_VLOG_OPTS_STAMP)
-	cd $(QUESTA_RUNDIR) && rm -rf $(QUESTA_DUT_LIB) && $(VLIB) $(QUESTA_DUT_LIB) && $(VLOG) $(QUESTA_VLOG_ARGS)
+	cd $(QUESTA_RUNDIR) && rm -rf a2c_dut && $(VLIB) a2c_dut && $(VLOG) $(QUESTA_VLOG_ARGS)
 	touch $@
 endif
 
 # sccom -link needs at least one object sccom compiled itself, which the
 # sc_main stub is; the Clang objects then join it in the library's systemc.so.
 # $(OBJ) names an object twice when its source is both in a source directory
-# and on EXTRA_CPP_SRC; the native link takes $^, which lists it once, so this
-# link does too, keeping the first occurrence.
-questa_uniq = $(if $(1),$(firstword $(1)) $(call questa_uniq,$(filter-out $(firstword $(1)),$(1))))
-QUESTA_LINK_OBJ := $(call questa_uniq,$(OBJ))
+# and on EXTRA_CPP_SRC; the link takes the objects from $^, which lists each
+# prerequisite once, as the native link does.
+# The link names every object by its absolute path, so, as a2c-xrun.mk's
+# snapshot command, it is written to a script the shell reads from disk: a
+# recipe line is one /bin/sh -c argument, capped at 128 KiB (MAX_ARG_STRLEN).
 QUESTA_SCLINK_STAMP = $(QUESTA_STAMP_DIR)/sclink
-$(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_SCLINK_OPTS_STAMP)
-	cd $(QUESTA_RUNDIR) && rm -rf $(QUESTA_SC_LIB) && $(VLIB) $(QUESTA_SC_LIB) && \
-	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) $(QUESTA_SC_MAIN) && \
-	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work $(QUESTA_SC_LIB) -link $(QUESTA_LINK_OBJ) $(QUESTA_LD_LIBS)
+QUESTA_SCLINK_SH = $(QUESTA_STAMP_DIR)/sclink.sh
+$(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_PTRARRAY_DEF) $(QUESTA_SCLINK_OPTS_STAMP)
+	$(file >$(QUESTA_SCLINK_SH),cd $(QUESTA_RUNDIR) && rm -rf a2c_sc && $(VLIB) a2c_sc && \
+	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work a2c_sc $(QUESTA_SC_MAIN) && \
+	$(SCCOM) $(QUESTA_SCCOM_OPTS) -work a2c_sc -link $(filter %.o,$^) $(QUESTA_LD_LIBS))
+	@echo "sccom -link: $(QUESTA_SCLINK_SH) ($$(wc -c < $(QUESTA_SCLINK_SH)) bytes)"
+	/bin/sh $(QUESTA_SCLINK_SH)
 	touch $@
 
 # One optimized design per DUT topology, in its own library so the vopt runs of
@@ -116,10 +124,11 @@ $(QUESTA_SCLINK_STAMP): $(OBJ) $(QUESTA_SC_MAIN) $(QUESTA_SCLINK_OPTS_STAMP)
 QUESTA_SNAPSHOT = opt_$(subst .,__,$(DUT_TOPOLOGY))
 QUESTA_OPT_LIB = a2c_opt_$(subst .,__,$(DUT_TOPOLOGY))
 QUESTA_SNAP_STAMP_DIR = $(QUESTA_STAMP_DIR)/$(QUESTA_OPT_LIB)
-QUESTA_VOPT_ARGS = $(strip $(QUESTA_VOPT_OPTS) $(EXTRA_QUESTA_VOPT_OPTS) $(QUESTA_VOPT_LIBS) $(QUESTA_SC_LIB).sc_main \
+QUESTA_VOPT_ARGS = $(strip $(QUESTA_VOPT_OPTS) $(EXTRA_QUESTA_VOPT_OPTS) $(QUESTA_VOPT_LIBS) a2c_sc.sc_main \
 	$(addprefix -sc_arg ,$(DUT_ELAB_ARGS)))
 QUESTA_VOPT_OPTS_STAMP = $(QUESTA_SNAP_STAMP_DIR)/opts
-$(shell mkdir -p $(QUESTA_SNAP_STAMP_DIR); [ "$$(cat $(QUESTA_VOPT_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VOPT_ARGS)" ] || printf '%s\n' "$(QUESTA_VOPT_ARGS)" > $(QUESTA_VOPT_OPTS_STAMP))
+QUESTA_VOPT_RECORD = $(strip $(VLIB) $(VOPT) $(QUESTA_VOPT_ARGS))
+$(shell mkdir -p $(QUESTA_SNAP_STAMP_DIR); [ "$$(cat $(QUESTA_VOPT_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_VOPT_RECORD)" ] || printf '%s\n' "$(QUESTA_VOPT_RECORD)" > $(QUESTA_VOPT_OPTS_STAMP))
 
 QUESTA_STAMP = $(QUESTA_SNAP_STAMP_DIR)/snapshot
 $(QUESTA_STAMP): $(QUESTA_SCLINK_STAMP) $(QUESTA_VLOG_STAMP) $(QUESTA_VOPT_OPTS_STAMP)
@@ -130,11 +139,11 @@ $(QUESTA_STAMP): $(QUESTA_SCLINK_STAMP) $(QUESTA_VLOG_STAMP) $(QUESTA_VOPT_OPTS_
 # vsim resolves the HDL units SystemC instantiates by name again, so it searches
 # the libraries vopt did. The script carries the licence setting the build ran
 # with, so a test launched outside this make environment finds the same
-# servers. Its per-simulation options and licence setting are recorded so a
-# change rewrites the script.
+# servers. Its vsim, per-simulation options and licence setting are recorded so
+# a change rewrites the script.
 QUESTA_RUN_ARGS = $(QUESTA_VSIM_OPTS) $(EXTRA_QUESTA_VSIM_OPTS)
 QUESTA_R_OPTS_STAMP = $(QUESTA_SNAP_STAMP_DIR)/r_opts
-QUESTA_R_OPTS = $(strip $(QUESTA_RUN_ARGS) $(QUESTA_VSIM_DO) $(SALT_LICENSE_SERVER))
+QUESTA_R_OPTS = $(strip $(VSIM) $(QUESTA_RUN_ARGS) $(QUESTA_VSIM_DO) $(SALT_LICENSE_SERVER))
 $(shell [ "$$(cat $(QUESTA_R_OPTS_STAMP) 2>/dev/null)" = "$(QUESTA_R_OPTS)" ] || printf '%s\n' "$(QUESTA_R_OPTS)" > $(QUESTA_R_OPTS_STAMP))
 
 # vsim exits 0 after an HDL $error or a failed assertion, even under the
