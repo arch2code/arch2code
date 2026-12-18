@@ -236,6 +236,7 @@ module blockD_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck cStuffIf_xcheck (.clk(clk), .rst_n(rst_n), .intf(cStuffIf));
     rdy_vld_xcheck dee0_xcheck (.clk(clk), .rst_n(rst_n), .intf(dee0));
     rdy_vld_xcheck dee1_xcheck (.clk(clk), .rst_n(rst_n), .intf(dee1));
@@ -253,6 +254,7 @@ module blockD_hdl_sv_wrapper
     external_reg_xcheck extArr_3_xcheck (.clk(clk), .rst_n(rst_n), .intf(extArr[3]));
     memory_xcheck blockBTable1_xcheck (.clk(clk), .rst_n(rst_n), .intf(blockBTable1));
     memory_xcheck blockBTableSP_xcheck (.clk(clk), .rst_n(rst_n), .intf(blockBTableSP));
+    `endif
     `endif
 
 endmodule : blockD_hdl_sv_wrapper

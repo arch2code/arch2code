@@ -130,6 +130,7 @@ module blockF_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck cStuffIf_xcheck (.clk(clk), .rst_n(rst_n), .intf(cStuffIf));
     rdy_vld_xcheck dStuffIf_xcheck (.clk(clk), .rst_n(rst_n), .intf(dStuffIf));
     rdy_vld_xcheck dSin_xcheck (.clk(clk), .rst_n(rst_n), .intf(dSin));
@@ -141,6 +142,7 @@ module blockF_hdl_sv_wrapper
     status_xcheck rwArr_3_xcheck (.clk(clk), .rst_n(rst_n), .intf(rwArr[3]));
     external_reg_xcheck extFArr_xcheck (.clk(clk), .rst_n(rst_n), .intf(extFArr));
     status_xcheck roFArr_xcheck (.clk(clk), .rst_n(rst_n), .intf(roFArr));
+    `endif
     `endif
 
 endmodule : blockF_hdl_sv_wrapper

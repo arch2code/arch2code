@@ -819,6 +819,7 @@ The HDL wrapper's pins and the testbench module's pins are two-state `bit`, so a
 
 - The checks run in every VCS and Xcelium run with an RTL DUT, UVM or not.
 - Verilator never compiles them. The instances sit inside `` `ifndef VERILATOR ``.
+- Synthesis and the static tools (CDC, RDC), which define `SYNTHESIS`, leave them out: the instances also sit inside `` `ifndef SYNTHESIS ``.
 - Under Xcelium the snapshot build stops at elaboration and simulates no time, so an X or Z fails a test run, never the build.
 - The run's summary line shows the `A2C_XZ` reason unless a later `errorCode::fail` replaced it, because `errorCode::fail` keeps only the last reason. The `A2C_XZ` `$display` in the log always names the port and signal.
 

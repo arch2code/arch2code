@@ -6,7 +6,7 @@ output reaches SystemC as 0 and the run passes. The SV wrapper therefore
 instantiates `<type>_xcheck` on the reconstructed interface of every port
 whose interface type declares `uvmAgent: true`, clocked and reset by that
 port's own domain. Verilator is two-state, so the instances sit under
-`ifndef VERILATOR`.
+`ifndef VERILATOR` and `ifndef SYNTHESIS`.
 
 A signal typed by an optional payload, axi4_stream's tuser, is checked only
 when the port binds that payload, through the checker's CHECK_<SIGNAL>
@@ -276,8 +276,9 @@ def test_wrapper_instances(proj, dut):
     if instances:
         first = lines.index(instances[0])
         last = lines.index(instances[-1])
-        check(lines[first - 1] == '`ifndef VERILATOR' and lines[last + 1] == '`endif',
-              "the checkers sit in one `ifndef VERILATOR block")
+        check(lines[first - 2] == '`ifndef VERILATOR' and lines[first - 1] == '`ifndef SYNTHESIS'
+              and lines[last + 1] == '`endif' and lines[last + 2] == '`endif',
+              "the checkers sit in one `ifndef VERILATOR / `ifndef SYNTHESIS block")
         check(first > next(i for i, line in enumerate(lines) if line.endswith(' dut (')),
               "the checkers follow the DUT instance")
 
@@ -297,9 +298,10 @@ def test_body_instances(proj, pdut):
         "the body checks every port, with CHECK_TUSER on only for the port that binds tuser_t")
     if instances:
         first = lines.index(instances[0])
-        check(lines[first - 1] == '`ifndef VERILATOR'
-              and lines[lines.index(instances[-1]) + 1] == '`endif',
-              "the body's checkers sit in one `ifndef VERILATOR block")
+        check(lines[first - 2] == '`ifndef VERILATOR' and lines[first - 1] == '`ifndef SYNTHESIS'
+              and lines[lines.index(instances[-1]) + 1] == '`endif'
+              and lines[lines.index(instances[-1]) + 2] == '`endif',
+              "the body's checkers sit in one `ifndef VERILATOR / `ifndef SYNTHESIS block")
 
 
 def main():

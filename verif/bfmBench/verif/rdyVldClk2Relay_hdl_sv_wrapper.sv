@@ -80,10 +80,12 @@ module rdyVldClk2Relay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     rdy_vld_xcheck inA_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(inA));
     rdy_vld_xcheck inB_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(inB));
     rdy_vld_xcheck outA_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(outA));
     rdy_vld_xcheck outB_xcheck (.clk(clk2), .rst_n(rst2_n), .intf(outB));
+    `endif
     `endif
 
 endmodule : rdyVldClk2Relay_hdl_sv_wrapper

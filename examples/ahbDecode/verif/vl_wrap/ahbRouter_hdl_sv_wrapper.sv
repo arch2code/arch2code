@@ -160,10 +160,12 @@ module ahbRouter_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     ahb_xcheck ahbReg_uLeafA_xcheck (.clk(clk), .rst_n(rst_n), .intf(ahbReg_uLeafA));
     ahb_xcheck ahbReg_uLeafB_xcheck (.clk(clk), .rst_n(rst_n), .intf(ahbReg_uLeafB));
     ahb_xcheck ahbReg_uSubSys_xcheck (.clk(clk), .rst_n(rst_n), .intf(ahbReg_uSubSys));
     ahb_xcheck ahbReg_xcheck (.clk(clk), .rst_n(rst_n), .intf(ahbReg));
+    `endif
     `endif
 
 endmodule : ahbRouter_hdl_sv_wrapper
