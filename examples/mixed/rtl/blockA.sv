@@ -35,18 +35,13 @@ blockARegs uBlockARegs (
 // Memory storage for blockATableLocal
 aRegSt blockATableLocal_mem [0:BSIZE-1];
 
-// Initialize with pattern i * 0x22
+// Memory responder for blockATableLocal. Reset loads the pattern i * 0x22
+// into the array, so one process drives the array.
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
         for (int i = 0; i < BSIZE; i++) begin
             blockATableLocal_mem[i] <= aRegSt'(i * 7'h22);
         end
-    end
-end
-
-// Memory responder for blockATableLocal
-always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
         blockATableLocal.read_data <= '0;
     end else if (blockATableLocal.enable) begin
         if (blockATableLocal.wr_en) begin
@@ -59,18 +54,13 @@ end
 // Memory storage for blockATable37Bit
 test37BitRegSt blockATable37Bit_mem [0:BSIZE-1];
 
-// Initialize memory with pattern (i << 32) | i
+// Memory responder for blockATable37Bit. Reset loads the pattern (i << 32) | i
+// into the array, so one process drives the array.
 always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
         for (int i = 0; i < BSIZE; i++) begin
             blockATable37Bit_mem[i] <= test37BitRegSt'({i[4:0], i[31:0]});
         end
-    end
-end
-
-// Memory responder for blockATable37Bit
-always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
         blockATable37Bit.read_data <= '0;
     end else if (blockATable37Bit.enable) begin
         if (blockATable37Bit.wr_en) begin

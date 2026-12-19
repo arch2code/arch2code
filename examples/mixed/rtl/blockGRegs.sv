@@ -24,7 +24,7 @@ module blockGRegs
     dRegSt rwG_reg;
     logic rwG_reg_update_0;
     assign rwG.data = rwG_reg;
-    `DFFREN_DOM(clk, rst_n, rwG_reg[6:0], apbReg.pwdata[6:0], rwG_reg_update_0, 7'h00000000)
+    `DFFREN_DOM(clk, rst_n, rwG_reg[6:0], apbReg.pwdata[6:0], rwG_reg_update_0, 7'h00)
 
     logic wr_select;
     logic rd_select;

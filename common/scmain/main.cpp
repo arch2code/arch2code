@@ -15,7 +15,9 @@
 #include <thread>
 #include "randFactory.h"
 #include <csignal>
+#ifndef _WIN32
 #include <sys/utsname.h>
+#endif
 #include <filesystem>
 #include "instanceFactory.h"
 #include "testBenchConfigFactory.h"
@@ -283,10 +285,14 @@ int sc_main(int argc, char* argv[])
     {
         std::string logHeaderStr;
         std::string sysInfoStr;
+#ifndef _WIN32
         struct utsname unameData;
         uname(&unameData);
-        sysInfoStr = std::string(unameData.sysname) + "/" + std::string(unameData.machine) + ", " +
-                "SystemC " + sc_core::sc_release();
+        sysInfoStr = std::string(unameData.sysname) + "/" + std::string(unameData.machine);
+#else
+        sysInfoStr = "Windows/x86_64";
+#endif
+        sysInfoStr += std::string(", SystemC ") + sc_core::sc_release();
         logHeaderStr = "\n" + testBenchName + " " + VERSION + " (" + sysInfoStr + ") " + COPYRIGHT + "\n";
         std::cout << logHeaderStr << std::endl;
     }

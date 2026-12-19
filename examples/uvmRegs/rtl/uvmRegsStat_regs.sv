@@ -42,7 +42,7 @@ module uvmRegsStat_regs
     uvmRegsModeSt mode_reg;
     logic mode_reg_update_0;
     assign mode.data = mode_reg;
-    `DFFREN_DOM(clk, rst_n, mode_reg[0:0], apbReg.pwdata[0:0], mode_reg_update_0, 1'h00000000)
+    `DFFREN_DOM(clk, rst_n, mode_reg[0:0], apbReg.pwdata[0:0], mode_reg_update_0, 1'h0)
 
     uvmRegsCountSt count_reg;
     assign count_reg = count.data;

@@ -58,7 +58,7 @@ module blockBRegs
     dRegSt rwD_reg;
     logic rwD_reg_update_0;
     assign rwD.data = rwD_reg;
-    `DFFREN_DOM(clk, rst_n, rwD_reg[6:0], apbReg.pwdata[6:0], rwD_reg_update_0, 7'h00000000)
+    `DFFREN_DOM(clk, rst_n, rwD_reg[6:0], apbReg.pwdata[6:0], rwD_reg_update_0, 7'h00)
 
     bSizeRegSt roBsize_reg;
     assign roBsize_reg = roBsize.data;
@@ -66,22 +66,22 @@ module blockBRegs
     dRegSt rwArr_0_reg;
     logic rwArr_0_reg_update_0;
     assign rwArr[0].data = rwArr_0_reg;
-    `DFFREN_DOM(clk, rst_n, rwArr_0_reg[6:0], apbReg.pwdata[6:0], rwArr_0_reg_update_0, 7'h00000000)
+    `DFFREN_DOM(clk, rst_n, rwArr_0_reg[6:0], apbReg.pwdata[6:0], rwArr_0_reg_update_0, 7'h00)
 
     dRegSt rwArr_1_reg;
     logic rwArr_1_reg_update_0;
     assign rwArr[1].data = rwArr_1_reg;
-    `DFFREN_DOM(clk, rst_n, rwArr_1_reg[6:0], apbReg.pwdata[6:0], rwArr_1_reg_update_0, 7'h00000000)
+    `DFFREN_DOM(clk, rst_n, rwArr_1_reg[6:0], apbReg.pwdata[6:0], rwArr_1_reg_update_0, 7'h00)
 
     dRegSt rwArr_2_reg;
     logic rwArr_2_reg_update_0;
     assign rwArr[2].data = rwArr_2_reg;
-    `DFFREN_DOM(clk, rst_n, rwArr_2_reg[6:0], apbReg.pwdata[6:0], rwArr_2_reg_update_0, 7'h00000000)
+    `DFFREN_DOM(clk, rst_n, rwArr_2_reg[6:0], apbReg.pwdata[6:0], rwArr_2_reg_update_0, 7'h00)
 
     dRegSt rwArr_3_reg;
     logic rwArr_3_reg_update_0;
     assign rwArr[3].data = rwArr_3_reg;
-    `DFFREN_DOM(clk, rst_n, rwArr_3_reg[6:0], apbReg.pwdata[6:0], rwArr_3_reg_update_0, 7'h00000000)
+    `DFFREN_DOM(clk, rst_n, rwArr_3_reg[6:0], apbReg.pwdata[6:0], rwArr_3_reg_update_0, 7'h00)
 
     dRegSt extArr_0_reg;
     assign extArr_0_reg = extArr[0].rdata;
