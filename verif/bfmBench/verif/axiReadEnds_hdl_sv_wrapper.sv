@@ -203,12 +203,14 @@ module axiReadEnds_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     axi_read_xcheck #(.CHECK_ARID(1'b0), .CHECK_ARUSER(1'b0), .CHECK_RID(1'b0), .CHECK_RUSER(1'b0)) outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     axi_read_xcheck #(.CHECK_ARID(1'b1), .CHECK_ARUSER(1'b1), .CHECK_RID(1'b1), .CHECK_RUSER(1'b1)) outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     axi_read_xcheck #(.CHECK_ARID(1'b0), .CHECK_ARUSER(1'b0), .CHECK_RID(1'b0), .CHECK_RUSER(1'b0)) inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     axi_read_xcheck #(.CHECK_ARID(1'b1), .CHECK_ARUSER(1'b1), .CHECK_RID(1'b1), .CHECK_RUSER(1'b1)) inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     push_ack_xcheck sndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(rcvDone));
+    `endif
     `endif
 
 endmodule : axiReadEnds_hdl_sv_wrapper

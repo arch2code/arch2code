@@ -88,9 +88,11 @@ module apbRcv_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     apb_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     apb_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : apbRcv_hdl_sv_wrapper

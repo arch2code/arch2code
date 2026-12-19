@@ -132,6 +132,7 @@ module popAckEnds_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     pop_ack_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     pop_ack_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     pop_ack_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
@@ -140,6 +141,7 @@ module popAckEnds_hdl_sv_wrapper
     pop_ack_xcheck inC_xcheck (.clk(clk), .rst_n(rst_n), .intf(inC));
     push_ack_xcheck sndDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(sndDone));
     push_ack_xcheck rcvDone_xcheck (.clk(clk), .rst_n(rst_n), .intf(rcvDone));
+    `endif
     `endif
 
 endmodule : popAckEnds_hdl_sv_wrapper

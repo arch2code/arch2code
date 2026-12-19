@@ -121,10 +121,12 @@ module apbRelay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     apb_xcheck inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     apb_xcheck inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     apb_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     apb_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
+    `endif
     `endif
 
 endmodule : apbRelay_hdl_sv_wrapper

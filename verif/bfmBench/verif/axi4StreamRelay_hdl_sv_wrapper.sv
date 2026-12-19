@@ -179,12 +179,14 @@ module axi4StreamRelay_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b1)) inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) inN_xcheck (.clk(clk), .rst_n(rst_n), .intf(inN));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b1)) outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) outN_xcheck (.clk(clk), .rst_n(rst_n), .intf(outN));
+    `endif
     `endif
 
 endmodule : axi4StreamRelay_hdl_sv_wrapper

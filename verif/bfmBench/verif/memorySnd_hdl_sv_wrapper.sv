@@ -76,9 +76,11 @@ module memorySnd_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     memory_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     memory_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : memorySnd_hdl_sv_wrapper

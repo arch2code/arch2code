@@ -68,10 +68,12 @@ module statusSnd_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     status_xcheck outA_xcheck (.clk(clk), .rst_n(rst_n), .intf(outA));
     status_xcheck outB_xcheck (.clk(clk), .rst_n(rst_n), .intf(outB));
     status_xcheck outC_xcheck (.clk(clk), .rst_n(rst_n), .intf(outC));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : statusSnd_hdl_sv_wrapper

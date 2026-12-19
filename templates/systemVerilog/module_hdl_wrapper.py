@@ -184,8 +184,10 @@ def xcheck_instances(prj, data):
     # element of an interface-array port, on the port's own clock and reset. A signal typed by an optional payload gets a
     # CHECK_<SIGNAL> parameter, on only when the port binds that payload: an
     # unbound one is an undriven placeholder. The checkers use four-state
-    # values, so the Verilated wrapper leaves them out. A block with no clock
-    # has no clock pin to check on, so it gets none.
+    # values, so the Verilated wrapper leaves them out. They are simulation
+    # checkers (DPI, initial blocks), so synthesis and the static tools, which
+    # define SYNTHESIS, leave them out too. A block with no clock has no clock
+    # pin to check on, so it gets none.
     if not data['clocks']:
         return ''
     lines = []
@@ -207,7 +209,7 @@ def xcheck_instances(prj, data):
                              f".rst_n({port_data['domainReset']}), .intf({intf_ref}));")
     if not lines:
         return ''
-    return '\n`ifndef VERILATOR\n' + '\n'.join(lines) + '\n`endif\n'
+    return '\n`ifndef VERILATOR\n`ifndef SYNTHESIS\n' + '\n'.join(lines) + '\n`endif\n`endif\n'
 
 def render_body(args, prj, data, mp_sig, blk_name):
     # Canonical default-less parameterized wrapper body (include-only .svh). The

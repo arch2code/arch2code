@@ -117,10 +117,12 @@ module axi4StreamRcv_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) inA_xcheck (.clk(clk), .rst_n(rst_n), .intf(inA));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b1)) inB_xcheck (.clk(clk), .rst_n(rst_n), .intf(inB));
     axi4_stream_xcheck #(.CHECK_TUSER(1'b0)) inN_xcheck (.clk(clk), .rst_n(rst_n), .intf(inN));
     push_ack_xcheck done_xcheck (.clk(clk), .rst_n(rst_n), .intf(done));
+    `endif
     `endif
 
 endmodule : axi4StreamRcv_hdl_sv_wrapper

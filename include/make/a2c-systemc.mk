@@ -325,12 +325,11 @@ endif
 # Clang 18 and later no longer check declarations in a global module fragment
 # for that (Clang 18 release notes, llvm-project #79240), so the maps are
 # passed only to an older or unrecognised compiler, and always with
-# QUESTA_PTRARRAY_COPY=1 (not tested without them). QUESTA_MACRO_PREFIX_MAP=1
-# or 0 forces the choice.
+# QUESTA_PTRARRAY_COPY=1 (not tested without them). Both inputs select the
+# flavour or the compiler, so no setting of its own chooses it.
 QUESTA_CLANG_MAJOR := $(shell $(CXX) --version 2>/dev/null | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -1)
-QUESTA_MACRO_PREFIX_MAP ?= $(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),1,$(shell [ "0$(QUESTA_CLANG_MAJOR)" -ge 18 ] && echo 0 || echo 1))
 QUESTA_SC_INC = $(QUESTA_HOME)/include/systemc
-ifeq ($(QUESTA_MACRO_PREFIX_MAP),1)
+ifeq ($(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),1,$(shell [ "0$(QUESTA_CLANG_MAJOR)" -ge 18 ] && echo 0 || echo 1)),1)
 QUESTA_SYSC_DIRS := $(sort $(foreach h,$(wildcard $(QUESTA_SC_INC)/sysc/*/*.h $(QUESTA_SC_INC)/sysc/*/*/*.h),\
 	$(if $(wildcard $(QUESTA_SC_INC)/$(notdir $(h))),$(dir $(h)))))
 CXX_FLAGS += $(foreach d,$(QUESTA_SYSC_DIRS),-fmacro-prefix-map=$(d)=$(QUESTA_SC_INC)/)
@@ -387,7 +386,9 @@ CPP_MODULE_OBJ_FLAGS := $(filter-out -I% -isystem/% -fmacro-prefix-map=%,$(CXX_F
 # prerequisite of every flag-carrying compile rule forces just the affected
 # objects to recompile (and the binary to relink) on a flip, without changing any
 # output path that downstream consumers of build/run depend on.
-BUILD_FLAVOR := $(if $(USE_VCS),vcs-,)$(if $(USE_XCELIUM),xrun-,)$(if $(USE_QUESTA),questa-$(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),ptrarray-copy-),)$(if $(VL_DUT),vl$(if $(VL_COV),-cov,),model)
+# The Xcelium and Questa flavors also name the release (XCELIUM_TOOLS,
+# QUESTA_HOME): the objects compile against its SystemC headers.
+BUILD_FLAVOR := $(if $(USE_VCS),vcs-,)$(if $(USE_XCELIUM),xrun-$(XCELIUM_TOOLS)-,)$(if $(USE_QUESTA),questa-$(QUESTA_HOME)-$(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),ptrarray-copy-),)$(if $(VL_DUT),vl$(if $(VL_COV),-cov,),model)
 FLAVOR_STAMP := $(BUILD_DIR)/.build_flavor
 $(shell mkdir -p $(BUILD_DIR); [ "$$(cat $(FLAVOR_STAMP) 2>/dev/null)" = "$(BUILD_FLAVOR)" ] || printf '%s\n' "$(BUILD_FLAVOR)" > $(FLAVOR_STAMP))
 
