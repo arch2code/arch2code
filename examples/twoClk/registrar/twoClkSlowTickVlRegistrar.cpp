@@ -21,8 +21,6 @@ namespace {
 using twoClkSlowTick_hdl_sv_wrapper_dut_t = VtwoClkSlowTick_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using twoClkSlowTick_hdl_sv_wrapper_dut_t = twoClkSlowTick_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using twoClkSlowTick_hdl_sv_wrapper_dut_t = twoClkSlowTick_hdl_sv_wrapper;
 #else
 using twoClkSlowTick_hdl_sv_wrapper_dut_t = twoClkSlowTick_hdl_sv_wrapper;
 #endif

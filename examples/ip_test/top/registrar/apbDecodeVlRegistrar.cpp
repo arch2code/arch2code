@@ -21,8 +21,6 @@ namespace {
 using apbDecode_hdl_sv_wrapper_dut_t = VapbDecode_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using apbDecode_hdl_sv_wrapper_dut_t = apbDecode_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using apbDecode_hdl_sv_wrapper_dut_t = apbDecode_hdl_sv_wrapper;
 #else
 using apbDecode_hdl_sv_wrapper_dut_t = apbDecode_hdl_sv_wrapper;
 #endif

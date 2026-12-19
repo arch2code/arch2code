@@ -22,8 +22,6 @@ namespace {
 using uvmReuseLeaf_w4_hdl_sv_wrapper_dut_t = VuvmReuseLeaf_w4_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using uvmReuseLeaf_w4_hdl_sv_wrapper_dut_t = uvmReuseLeaf_w4_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using uvmReuseLeaf_w4_hdl_sv_wrapper_dut_t = uvmReuseLeaf_w4_hdl_sv_wrapper;
 #else
 using uvmReuseLeaf_w4_hdl_sv_wrapper_dut_t = uvmReuseLeaf_w4_hdl_sv_wrapper;
 #endif

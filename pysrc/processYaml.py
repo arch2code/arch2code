@@ -6123,7 +6123,6 @@ class projectCreate:
                                 'vcsDutHeader': f'{topModule}.h',
                                 'xceliumDutClass': topModule,
                                 'xceliumDutHeader': f'{topModule}_xcelium.h',
-                                'questaDutClass': topModule,
                                 'questaDutHeader': f'{topModule}_questa.h',
                             }, parent['block'], child['block'])
         for pair in pairs.values():

@@ -21,8 +21,6 @@ namespace {
 using someRapper_hdl_sv_wrapper_dut_t = VsomeRapper_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using someRapper_hdl_sv_wrapper_dut_t = someRapper_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using someRapper_hdl_sv_wrapper_dut_t = someRapper_hdl_sv_wrapper;
 #else
 using someRapper_hdl_sv_wrapper_dut_t = someRapper_hdl_sv_wrapper;
 #endif

@@ -21,8 +21,6 @@ namespace {
 using pySocket_hdl_sv_wrapper_dut_t = VpySocket_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using pySocket_hdl_sv_wrapper_dut_t = pySocket_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using pySocket_hdl_sv_wrapper_dut_t = pySocket_hdl_sv_wrapper;
 #else
 using pySocket_hdl_sv_wrapper_dut_t = pySocket_hdl_sv_wrapper;
 #endif

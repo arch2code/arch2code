@@ -21,8 +21,6 @@ namespace {
 using bridgeApbDecode_hdl_sv_wrapper_dut_t = VbridgeApbDecode_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using bridgeApbDecode_hdl_sv_wrapper_dut_t = bridgeApbDecode_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using bridgeApbDecode_hdl_sv_wrapper_dut_t = bridgeApbDecode_hdl_sv_wrapper;
 #else
 using bridgeApbDecode_hdl_sv_wrapper_dut_t = bridgeApbDecode_hdl_sv_wrapper;
 #endif

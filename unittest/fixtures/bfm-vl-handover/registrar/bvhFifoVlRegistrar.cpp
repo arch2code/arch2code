@@ -21,8 +21,6 @@ namespace {
 using bvhFifo_hdl_sv_wrapper_dut_t = VbvhFifo_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using bvhFifo_hdl_sv_wrapper_dut_t = bvhFifo_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using bvhFifo_hdl_sv_wrapper_dut_t = bvhFifo_hdl_sv_wrapper;
 #else
 using bvhFifo_hdl_sv_wrapper_dut_t = bvhFifo_hdl_sv_wrapper;
 #endif
