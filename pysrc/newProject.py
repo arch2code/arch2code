@@ -76,10 +76,9 @@ addressObjects:
 # schema flag for it. The entry merges by key over the inherited base file map.
 firmwareFileMapTemplate = \
 """  # Firmware header generation: one <context>IncludesFW.{{h,cpp}} per yaml
-  # context that has firmware-visible content. make newmodule creates them once
-  # the context's yaml file declares constants, types or structures, or
-  # arch2code adds types to it for an encoders: section or an addressBlock:
-  # router.
+  # context with constants, types or structures in its file, or the types
+  # arch2code adds for an encoders: section or an addressBlock: router.
+  # make newmodule creates them.
   fileMap:
     includeFW   : {{ name : "IncludesFW", ext: {{hdr: "h", src: "cpp"}}, cond: {{smartInclude: true}}, mode: context, basePath: fwInc, langDomain: fw, desc: "yaml based fw include file"}}
     # name: is used verbatim as the basename.

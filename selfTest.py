@@ -5,7 +5,7 @@ Reports the tools, Python packages and environment variables a new project's
 build reads, then creates a throwaway project in a temporary directory and runs
 it through the README's getting-started flow. Prints one pass/fail table and
 exits non-zero when any row fails. A failed project step keeps the temporary
-directory and prints the step's log.
+directory and prints the end of its log.
 
 usage: selfTest.py <builder root>
 """
@@ -64,8 +64,12 @@ def checkHeader(rows, name, cxx, includeVar, header, versionOf):
         rows.append((f"tool: {name}", False, f"cannot include <{header}>"))
         return
     macros = dict(re.findall(r'^#define (\w+) (.*)$', result.stdout, re.M))
-    # -H lists each included header; the first line is the one included above.
-    path = result.stderr.splitlines()[0].removeprefix('. ')
+    # -H prints every included header to stderr, one dot per include depth, among any diagnostics.
+    paths = [line.removeprefix('. ') for line in result.stderr.splitlines() if line.startswith('. ')]
+    if not paths:
+        rows.append((f"tool: {name}", False, f"no header path in {cxx} -H output for <{header}>"))
+        return
+    path = paths[0]
     rows.append((f"tool: {name}", True, f"{versionOf(macros)} ({path})"))
 
 
@@ -137,8 +141,10 @@ def addDesignChange(designFile, log):
 
 
 def runStep(argv, cwd, log, stdin=None):
+    # Each step runs as the user's own top-level make, not as a sub-make of make selftest.
+    env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL')}
     with open(log, 'w') as f:
-        return subprocess.run(argv, cwd=cwd, input=stdin, stdout=f,
+        return subprocess.run(argv, cwd=cwd, input=stdin, stdout=f, env=env,
                               stderr=subprocess.STDOUT, text=True).returncode == 0
 
 

@@ -18,7 +18,7 @@ make -C builder selftest
 ./builder/arch2code.py --newproject
 ```
 
-`make -C builder selftest` checks the environment before you create a project. It checks the tools and Python packages the build needs and the SystemC and Boost environment variables. Then it creates a throwaway project in a temporary directory and takes it through the steps below: create, run, a first design change, build, lint and run again. It prints one pass/fail table and exits non-zero if any row fails. Tool and Python rows show the version found, and each step row names its log. When a step fails, the selftest keeps the temporary directory and prints the end of that step's log.
+`make -C builder selftest` checks the machine before you create a project. It reports the tools, the Python packages in `requirements.txt`, and the SystemC and Boost environment variables. Then it builds a throwaway project in a temporary directory through the steps below: create, first run, a first design change, build, lint and a second run. It prints one pass/fail table and exits non-zero if any row fails. A failed step keeps the temporary directory and prints the end of its log. It takes under a minute on a typical workstation.
 
 ## What `--newproject` asks and produces
 

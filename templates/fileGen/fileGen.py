@@ -765,7 +765,7 @@ def testBench_cppm(args, prj, data):
 # The placeholder test and end-of-test voter seeded into a fresh External's
 # member slot, and their registration lines for its constructor body, so a new
 # project's first run completes. The migration port removes these exact lines.
-def tb_external_placeholder_members(fileName):
+def tbExternalPlaceholderMembers(fileName):
     lines = [
         '// Your tests go here. A test is a member function that takes no arguments.',
         '// Its name is the test name, and it must match a name in the Config\'s',
@@ -818,7 +818,7 @@ def tbExternal_cppm(args, prj, data):
     out.append('\n')
     out.append('    // GENERATED_CODE_END\n')
     out.append('    // external implementation members\n\n')
-    out += tb_external_placeholder_members(data["headerName"])
+    out += tbExternalPlaceholderMembers(data["headerName"])
     out.append('\n')
     out.append('};\n\n')
     out.append('// GENERATED_CODE_BEGIN --template=tbExternal --section=init\n')

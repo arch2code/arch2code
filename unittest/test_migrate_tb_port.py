@@ -452,7 +452,7 @@ def test_external_test_controller_include_is_not_duplicated():
 
 def test_external_edited_placeholder_is_left_whole():
     """An edited placeholder is not the scaffold's text, so the port removes none of
-    it. The run then stops on the unlisted test instead of losing user code."""
+    it."""
     print("test_external_edited_placeholder_is_left_whole")
     with tempfile.TemporaryDirectory() as root:
         p = _stageExternal(root)

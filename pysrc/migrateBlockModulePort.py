@@ -84,7 +84,7 @@ from pysrc.migrateCommon import (_read, _write, _isGenerated, _loc, _regions,
                                  restampParamLine, userRegionLines)
 from pysrc.migrateOrphans import LEGACY_FILEMAP, TODO_USER_INCLUDE
 from pysrc.artifactPaths import expandNewModulePath, fileMapCondMatch
-from templates.fileGen.fileGen import (tb_external_placeholder_members,
+from templates.fileGen.fileGen import (tbExternalPlaceholderMembers,
                                        TB_EXTERNAL_PLACEHOLDER_REGISTRATIONS)
 
 
@@ -495,13 +495,12 @@ def _dropTbPlaceholder(cppmText, fileName):
     """Remove the placeholder test, the voter and their registrations that the
     scaffold seeds into a fresh External. A ported External must not run them: its
     Config does not list test_replace_me, and the legacy code ends the run itself.
-    Unless every seeded line is present unedited, nothing is removed, and the run
-    stops on the unlisted test instead of losing user code."""
+    Unless every seeded line is present unedited, nothing is removed."""
     lines = cppmText.splitlines(keepends=True)
     regions = _regions(cppmText)
     cls = _find(regions, TB_EXTERNAL_SHAPE.classTemplate, TB_EXTERNAL_SHAPE.classSection)
     bod = _find(regions, TB_EXTERNAL_SHAPE.ctorTemplate, "body")
-    members = tb_external_placeholder_members(fileName)
+    members = tbExternalPlaceholderMembers(fileName)
     regs = TB_EXTERNAL_PLACEHOLDER_REGISTRATIONS
     m = _seqIndex(lines, members, cls.end + 1, bod.begin)
     r = _seqIndex(lines, regs, bod.end + 1, len(lines))
