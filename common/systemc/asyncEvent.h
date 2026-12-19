@@ -1,7 +1,6 @@
 #ifndef ASYCHEVENT_H
 #define ASYCHEVENT_H
 #include "systemc.h"
-#include <unistd.h>
 #include <map>
 // from https://forums.accellera.org/topic/29-async_request_update-example/
 

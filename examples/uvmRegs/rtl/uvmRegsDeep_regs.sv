@@ -28,7 +28,7 @@ module uvmRegsDeep_regs
     uvmRegsByteSt cfg_reg;
     logic cfg_reg_update_0;
     assign cfg.data = cfg_reg;
-    `DFFREN_DOM(clk, rst_n, cfg_reg[7:0], apbReg.pwdata[7:0], cfg_reg_update_0, 8'h0000005a)
+    `DFFREN_DOM(clk, rst_n, cfg_reg[7:0], apbReg.pwdata[7:0], cfg_reg_update_0, 8'h5a)
 
     logic wr_select;
     logic rd_select;
