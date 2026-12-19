@@ -1,0 +1,96 @@
+# pop_ack bench, selected with +bench=pop_ack. uSnd pops from uRelay, which
+# pops from uRcv, on three lanes, and uEnds pops from itself through uRelay2,
+# which puts both BFMs face to face around a model relay when uEnds runs as RTL
+# (T5). Data flows against the requests: uRcv answers pop k with payload k.
+# The RTL relay and receiver ack in the request's first clock or a clock
+# later, as +ack_mode says. Plan: interfaces/pop_ack/pop_ack_testplan.md.
+
+include:
+    - ../../bfmBenchCommon/yaml/bfmBenchTypes.yaml
+
+constants:
+    PO_LANE_A: { value: 0, desc: "Lane A, 1-bit response" }
+    PO_LANE_B: { value: 1, desc: "Lane B, 37-bit response; carries the oracle and misuse faults" }
+    PO_LANE_C: { value: 2, desc: "Lane C, 130-bit response; its pop is the far end of the +bad_comb interlock" }
+    PO_LANES:  { value: 3, desc: "Lanes in each pop_ack chain" }
+
+interfaces:
+    poPay1If:
+        interfaceType: pop_ack
+        desc: "Lane A, 1-bit response"
+        structures:
+            - { structure: pay1St, structureType: rdata_t }
+    poPay37If:
+        interfaceType: pop_ack
+        desc: "Lane B, 37-bit response"
+        structures:
+            - { structure: pay37St, structureType: rdata_t }
+    poPay130If:
+        interfaceType: pop_ack
+        desc: "Lane C, 130-bit struct response"
+        structures:
+            - { structure: pay130St, structureType: rdata_t }
+
+blocks:
+    popAckSnd:
+        desc: "Pops each lane on its seeded gap pattern, checks each response, then reports done"
+        hasVl: true
+    popAckRelay:
+        desc: "Two-entry stage per lane that pops ahead; input ack follows the fill level, the relay's own pattern and +ack_mode"
+        hasVl: true
+        # The UVM rows' DUT (pop_ack_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: poPay1If,   direction: dst }
+            inB:   { interface: poPay37If,  direction: dst }
+            inC:   { interface: poPay130If, direction: dst }
+            outA:  { interface: poPay1If,   direction: src }
+            outB:  { interface: poPay37If,  direction: src }
+            outC:  { interface: poPay130If, direction: src }
+    popAckRcv:
+        desc: "Answers pop k with payload k on each lane, on a seeded ack pattern in the +ack_mode timing, then reports done"
+        hasVl: true
+    popAckEnds:
+        desc: "A sender and a receiver whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    popAckBench:
+        desc: "The pop_ack chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: popAckBench, instanceType: popAckSnd }
+    uRelay:  { container: popAckBench, instanceType: popAckRelay }
+    uRcv:    { container: popAckBench, instanceType: popAckRcv }
+    uEnds:   { container: popAckBench, instanceType: popAckEnds }
+    uRelay2: { container: popAckBench, instanceType: popAckRelay }
+    uEndSnd: { container: popAckEnds,  instanceType: popAckSnd }
+    uEndRcv: { container: popAckEnds,  instanceType: popAckRcv }
+
+connections:
+    - { interface: poPay1If, src: uSnd, srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA }
+    - { interface: poPay37If, src: uSnd, srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB }
+    - { interface: poPay130If, src: uSnd, srcport: outC, dst: uRelay, dstport: inC, interfaceName: sndRelayC }
+    - { interface: poPay1If, src: uRelay, srcport: outA, dst: uRcv, dstport: inA, interfaceName: relayRcvA }
+    - { interface: poPay37If, src: uRelay, srcport: outB, dst: uRcv, dstport: inB, interfaceName: relayRcvB }
+    - { interface: poPay130If, src: uRelay, srcport: outC, dst: uRcv, dstport: inC, interfaceName: relayRcvC }
+    - { interface: poPay1If, src: uEnds, srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: poPay37If, src: uEnds, srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: poPay130If, src: uEnds, srcport: outC, dst: uRelay2, dstport: inC, interfaceName: endsRelayC }
+    - { interface: poPay1If, src: uRelay2, srcport: outA, dst: uEnds, dstport: inA, interfaceName: relayEndsA }
+    - { interface: poPay37If, src: uRelay2, srcport: outB, dst: uEnds, dstport: inB, interfaceName: relayEndsB }
+    - { interface: poPay130If, src: uRelay2, srcport: outC, dst: uEnds, dstport: inC, interfaceName: relayEndsC }
+
+connectionMaps:
+    - { interface: poPay1If, block: popAckEnds, direction: src, instance: uEndSnd, port: outA, instancePort: outA }
+    - { interface: poPay37If, block: popAckEnds, direction: src, instance: uEndSnd, port: outB, instancePort: outB }
+    - { interface: poPay130If, block: popAckEnds, direction: src, instance: uEndSnd, port: outC, instancePort: outC }
+    - { interface: poPay1If, block: popAckEnds, direction: dst, instance: uEndRcv, port: inA, instancePort: inA }
+    - { interface: poPay37If, block: popAckEnds, direction: dst, instance: uEndRcv, port: inB, instancePort: inB }
+    - { interface: poPay130If, block: popAckEnds, direction: dst, instance: uEndRcv, port: inC, instancePort: inC }
+    - { interface: benchDoneIf, block: popAckEnds,  direction: src, instance: uEndSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: popAckEnds,  direction: src, instance: uEndRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: popAckBench, direction: src, instance: uSnd,    port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: popAckBench, direction: src, instance: uRcv,    port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: popAckBench, direction: src, instance: uEnds,   port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: popAckBench, direction: src, instance: uEnds,   port: endsRcvDone, instancePort: rcvDone }

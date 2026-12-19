@@ -16,6 +16,8 @@ import twoClk_twoClkSink.base;
 #include "twoClkSink_hdl_sv_wrapper.h"
 #elif defined(XCELIUM_DUT)
 #include "twoClkSink_hdl_sv_wrapper_xcelium.h"
+#elif defined(QUESTA_DUT)
+#include "twoClkSink_hdl_sv_wrapper_questa.h"
 #else
 #include "VtwoClkSink_hdl_sv_wrapper.h"
 #endif
@@ -28,14 +30,25 @@ import twoClk_twoClkSink.base;
 #endif
 import twoClkIp;
 using namespace twoClkIp_ns;
-#include "push_ack_bfm.h"
+#include "rdy_vld_bfm.h"
 
 #include "socketSync.h"
+// Time-0 levels of the generated clocks and resets. The 4-state simulators
+// start the clocks low with the resets asserted, so no flop sees a clock edge
+// at time 0 while its reset is X; Verilator keeps a rising clock edge and a
+// reset negedge at time 0, which its 2-state flops need to be reset then.
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
+#define A2C_HDL_CLOCK_START false
+#define A2C_HDL_RESET_BORN false
+#else
+#define A2C_HDL_CLOCK_START true
+#define A2C_HDL_RESET_BORN true
+#endif
 class twoClkSink_hdl_sc_wrapper: public sc_module, public blockBase, public twoClkSinkBase {
 
 public:
 
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
     twoClkSink_hdl_sv_wrapper *dut_hdl;
 #else
     VtwoClkSink_hdl_sv_wrapper *dut_hdl;
@@ -43,7 +56,7 @@ public:
 
     sc_signal<bool> clk;
 
-    push_ack_dst_bfm<twoClkDataSt, sc_bv<8>> in_bfm_inst;
+    rdy_vld_dst_bfm<twoClkDataSt, sc_bv<8>> in_bfm_inst;
 
     SC_HAS_PROCESS (twoClkSink_hdl_sc_wrapper);
 
@@ -53,18 +66,18 @@ public:
         twoClkSinkBase(name(), variant),
         clk("clk"),
         in_bfm_inst("in_bfm_inst"),
-        rst_n("rst_n", true),
+        rst_n("rst_n", A2C_HDL_RESET_BORN),
         clk_half_(sc_time(1, SC_NS) / 2)
     {
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
         dut_hdl = new twoClkSink_hdl_sv_wrapper("dut_hdl");
 #else
         dut_hdl = new VtwoClkSink_hdl_sv_wrapper("dut_hdl");
 #endif
 
-        dut_hdl->in_push(in_hdl_inst.push);
+        dut_hdl->in_vld(in_hdl_inst.vld);
         dut_hdl->in_data(in_hdl_inst.data);
-        dut_hdl->in_ack(in_hdl_inst.ack);
+        dut_hdl->in_rdy(in_hdl_inst.rdy);
         dut_hdl->clk(clk);
         dut_hdl->rst_n(rst_n);
 
@@ -73,7 +86,7 @@ public:
         in_bfm_inst.clk(clk);
         in_bfm_inst.rst_n(rst_n);
 
-        clk.write(true);
+        clk.write(A2C_HDL_CLOCK_START);
         SC_THREAD(clock_gen_clk);
         SC_THREAD(reset_driver_rst_n);
 
@@ -91,7 +104,7 @@ public:
 
 private:
 
-    push_ack_hdl_if<sc_bv<8>> in_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<8>> in_hdl_inst;
 
     sc_signal<bool> rst_n;
     sc_time clk_half_;

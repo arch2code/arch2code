@@ -55,7 +55,9 @@ module ip_top_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     apb_xcheck cpu_main_xcheck (.clk(clk), .rst_n(rst_n), .intf(cpu_main));
+    `endif
     `endif
 
 endmodule : ip_top_hdl_sv_wrapper

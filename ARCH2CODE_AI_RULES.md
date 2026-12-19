@@ -470,6 +470,10 @@ structures:
     field_name: {varType: <type_name>, arraySize: <number>, desc: "<description>"}
     # Optional generator tag
     field_name: {varType: <type_name>, generator: <tag>, desc: "<description>"}
+    # Field whose least-significant bit sits on a multiple of N bits
+    field_name: {varType: <type_name>, align: <N>, desc: "<description>"}
+    # Reserved bits
+    field_name: {entryType: Reserved, width: <N>}
 ```
 
 #### Rules
@@ -482,6 +486,8 @@ structures:
 6. **Generator Tags**: Optional tags for code generation (e.g., `address`, `data`, `tracker(name)`)
 7. **Representation**: SystemVerilog and SystemC representations are generated from the same YAML structure contract; see `STRUCTURES_AND_DATA_TYPES_REFERENCE.md`
 8. **Field Order**: Field order is hardware-significant; the first YAML field is the MSB side of the SystemVerilog packed struct. See `STRUCTURES_AND_DATA_TYPES_REFERENCE.md` for the matching SystemC packed-form behavior.
+9. **Alignment**: `align: N` puts a field's least-significant bit on a multiple of N, counted from bit 0, the last field. `make db` inserts reserved fields named `reserved0`, `reserved1`, ... directly below any field that needs padding. Prefer `align` to declaring padding. See `rules/skills/design-types-structures.md`.
+10. **Reserved Fields**: `{entryType: Reserved, width: N}` declares N reserved bits by hand. `width` is required, an integer from 1 to 64, so split a wider gap into several fields. `make db` rejects `align`, `varType`, `subStruct` and `arraySize` on a Reserved field. A reserved field keeps a `desc` written on it and is otherwise described as "Reserved". It is stored like any other field.
 
 #### Examples
 
@@ -605,6 +611,7 @@ Based on the `builder/base/interfaces/` directory (`lmmi` is in `builder/pro/int
 | `axi4_stream` | AXI4-Stream | High-performance streaming |
 | `axi_read` | AXI4 read channel | Memory read transactions |
 | `axi_write` | AXI4 write channel | Memory write transactions |
+| `ahb` | AMBA AHB-Lite, one manager, point to point | Memory-mapped access to AHB IP. A register bus: it can feed `apbDecode` |
 | `status` | Status signal (no handshake) | State only (config, mode, enable, lock, lifecycle, register mirrors, monitoring, boundary pin levels). Never control |
 | `notify_ack` | Notify-acknowledge | Event notifications |
 | `memory` | Memory interface | SRAM/ROM access |
@@ -962,7 +969,7 @@ instances:
 - Set `addressGroup` on each instance a router dispatches to, as Rule 6 describes
 - Do not write `addressID` or `offset`. Address generation assigns them in instance order
 - Use hierarchical instances to mirror the physical design hierarchy
-- **The register-bus decoder/router is a generated block** — declare it as a block with a populated `addressBlock:` and instance it in the container of the leaves it serves; its RTL comes from the `apbDecodeModule` template (`make newmodule` selects it automatically). Do not hand-author a top-level decoder.
+- **The register-bus decoder/router is a generated block** — declare it as a block with a populated `addressBlock:` and instance it in the container of the leaves it serves; its RTL comes from the `regBusDecodeModule` template (`make newmodule` selects it automatically). Do not hand-author a top-level decoder.
 - **Block-level register handlers** (e.g., `u_<blockname>_regs`, suffix from `fileGeneration.regBlockNaming.blockSuffix`) are generated. Do not create them.
 - A routed leaf instance names the serving router's address group via `addressGroup:`; the register-bus fan-out below the primary router is synthesized. See the "Register/Memory Decode" skill (`design-register-decode.md`).
 
@@ -1210,7 +1217,7 @@ Registers are memory-mapped control and status elements.
 ```yaml
 registers:
   - register: <register_name>
-    regType: <rw|ro|ext|memory>
+    regType: <rw|ro|ext|memory|wo|w1c|w1s|rc|w1p|w1t|w0c|w0s|w0t|wc|ws|rs|wrc|wrs|w1|wo1>
     block: <owner_block_name>
     structure: <structure_name>
     addressStruct: <structure_name> # Optional structure for memory reg
@@ -1226,6 +1233,7 @@ registers:
    - `ro`: Read-only register (status)
    - `ext`: External register (control handled by user logic, eg for registers that create actions on write). Its structure is at most 32 bits wide, the register bus width, and `make db` rejects a wider one, checking a parameterizable structure at its `maxBitwidth`
    - `memory`: Memory-style register with `wordLines` and `addressStruct`
+   - `wo`, `w1c`, `w1s`, `rc`, `w1p`, `w1t`, `w0c`, `w0s`, `w0t`, `wc`, `ws`, `rs`, `wrc`, `wrs`, `w1` and `wo1`: further access types. `w1` means write once. The generators build each of them as `ext` until they support it natively. Its model, RTL, firmware header and UVM register model are those of an `ext` register. The register specification shows the type as written. Reads do not reach the owning block yet, so `rc`, `rs`, `wrc` and `wrs` do not clear or set on read. `make db` rejects any other value and lists the accepted names
 2. **Block**: The block that owns this register
 3. **Structure**: Data structure defining register fields
 4. **Memory Register Depth**: For `regType: memory`, `wordLines` is a literal integer or a constant
@@ -1265,7 +1273,7 @@ hand-written. You declare it; the framework synthesises its RTL and the
 register-bus fan-out below it.
 
 1. **Router Block**: declare a block with a populated `addressBlock:` section.
-   Its RTL is emitted by the `apbDecodeModule` template, which `make newmodule`
+   Its RTL is emitted by the `regBusDecodeModule` template, which `make newmodule`
    selects automatically because the block carries `addressBlock:`. Never
    hand-write decode/demux logic.
 
@@ -1288,7 +1296,7 @@ skill (`design-register-decode.md`).
 ```yaml
 blocks:
   apb_decode:
-    desc: "APB register decoder (RTL generated from apbDecodeModule)"
+    desc: "APB register decoder (RTL generated from regBusDecodeModule)"
     hasRtl: true
     hasMdl: true
     addressBlock:
@@ -1311,7 +1319,7 @@ instances:
 # In your architecture YAML
 # ============================================
 
-# 1. Declare the GENERATED router block (RTL from apbDecodeModule)
+# 1. Declare the GENERATED router block (RTL from regBusDecodeModule)
 blocks:
   apb_decode:
     desc: "APB decoder routing to multiple blocks"
@@ -1373,7 +1381,7 @@ blocks:
 ```
 
 **Key Points:**
-- **Generated (you declare)**: the `apb_decode` router (`addressBlock:`); RTL from `apbDecodeModule`.
+- **Generated (you declare)**: the `apb_decode` router (`addressBlock:`); RTL from `regBusDecodeModule`.
 - **Auto-generated (you do nothing)**: `dma_controller_regs` handler + the router→leaf dispatch.
 - **Authored by hand**: only the upstream feed into the primary router (master→DUT connection, plus a DUT-boundary connectionMap when the master is outside the router's container).
 - The router serves its **siblings** (and nested routers); it never decodes its own container block.
@@ -1576,7 +1584,7 @@ the framework synthesises the RTL and the bus fan-out.
 ```
 CPU → [Router (addressBlock:)] → [Block-Level Handler] → Registers/Memories
       (GENERATED block,            (AUTO-GENERATED,
-       apbDecodeModule RTL)         <blockname> + blockSuffix)
+       regBusDecodeModule RTL)         <blockname> + blockSuffix)
 
       apb_decode                   dma_controller_regs
       (you DECLARE addressBlock:)  (arch2code creates this)
@@ -1591,7 +1599,7 @@ synthesized.
 - **Role**: Routes the register bus to the correct served instance based on
   high-order address bits.
 - **What it is**: a block with a populated `addressBlock:`; its RTL is emitted by
-  the `apbDecodeModule` template, auto-selected by `make newmodule`.
+  the `regBusDecodeModule` template, auto-selected by `make newmodule`.
 - **You declare**:
   - the router block with its `addressBlock:` section, and
   - an instance of it in the **same container** as the routed leaves it serves.
@@ -1616,7 +1624,7 @@ synthesized.
 #### Complete Flow Example
 
 ```yaml
-# YOU DECLARE: the GENERATED router (RTL from apbDecodeModule)
+# YOU DECLARE: the GENERATED router (RTL from regBusDecodeModule)
 blocks:
   apb_decode:
     desc: "System APB decoder"
@@ -2127,7 +2135,7 @@ interfaces:
       - {structure: apb_addr_t, structureType: addr_t}
       - {structure: apb_data_t, structureType: data_t}
 
-# 3. DECLARE the GENERATED router (RTL from apbDecodeModule)
+# 3. DECLARE the GENERATED router (RTL from regBusDecodeModule)
 blocks:
   apb_decode:
     desc: "APB decoder for system bus"
@@ -2947,7 +2955,7 @@ instances:
 # ✅ GOOD - declare the GENERATED router and co-locate it with the leaf
 blocks:
   apb_decode:
-    desc: "APB router (RTL generated from apbDecodeModule)"
+    desc: "APB router (RTL generated from regBusDecodeModule)"
     hasRtl: true
     hasMdl: true
     addressBlock:
@@ -2994,7 +3002,7 @@ include:
 - Ensure each `addressGroup` an instance names is declared by an `addressBlock:` router in the same project
 - Use consistent naming conventions throughout
 - Remember: blocks default to `hasRtl: true` and `hasMdl: true` (only specify if different)
-- **Declare the register-bus router as a generated `addressBlock:` block** and instance it in the container of the leaves it serves - its RTL (`apbDecodeModule`) and the bus fan-out below it are synthesized
+- **Declare the register-bus router as a generated `addressBlock:` block** and instance it in the container of the leaves it serves - its RTL (`regBusDecodeModule`) and the bus fan-out below it are synthesized
 - **Never manually create block-level register handlers** (e.g., `<blockname>_regs`) - these are auto-generated
 - Author only the upstream feed into the primary router; tag routed leaves with `addressGroup:`. See `design-register-decode.md`
 - Do not write `addressID` or `offset`. Address generation assigns them
@@ -3038,10 +3046,9 @@ Key templates in `builder/base/templates/systemVerilog/`:
 | Template | Purpose | Output |
 |----------|---------|--------|
 | `package.py` | Types, enums, structures | `*_package.sv` |
-| `constantsTypesEnumsStructures.py` | Package contents | Embedded in packages |
 | `moduleInterfacesInstances.py` | Module ports & instances | Module skeletons |
 | `moduleRegs.py` | Register blocks | Register decode logic |
-| `apbDecodeModule.py` | APB decoder | Address decoder modules |
+| `regBusDecodeModule.py` | APB decoder | Address decoder modules |
 | `encoder.py` | Encoding logic | Encode/decode functions |
 
 ### SystemC Templates
@@ -3373,7 +3380,7 @@ container, or the upstream feed is missing.
 # 1. DECLARE the router as a generated addressBlock: block
 blocks:
   apb_decode:
-    desc: "APB router (RTL generated from apbDecodeModule)"
+    desc: "APB router (RTL generated from regBusDecodeModule)"
     hasRtl: true
     hasMdl: true
     addressBlock:
@@ -3464,6 +3471,7 @@ registers:
 | `axi4_stream` | TVALID/TREADY | Unidirectional | High-speed streaming | `tdata_t`, `tid_t`, `tdest_t` (optional `tuser_t`) |
 | `axi_read` | AXI4 | Bidirectional | Memory read | `addr_t`, `data_t` (optional `aruser_t`, `ruser_t`, `id_t`) |
 | `axi_write` | AXI4 | Bidirectional | Memory write | `addr_t`, `data_t`, `strb_t` (optional `awuser_t`, `wuser_t`, `buser_t`, `id_t`) |
+| `ahb` | AHB-Lite | Bidirectional | Memory-mapped access | `addr_t`, `data_t` |
 | `status` | None | Unidirectional | State only, never control | `data_t` |
 | `notify_ack` | notify/ack | Unidirectional | Event notification | None |
 | `external_reg` | `write` | Bidirectional | Register owned outside the handler | `data_t` |
@@ -3479,7 +3487,7 @@ Each interface directory contains:
 - `<type>_if.sv`: SystemVerilog interface
 - `<type>_channel.h`: SystemC channel
 - `<type>_bfm.h`: Bus functional model
-- `<type>_port_thunker.h` and `<type>_port_socket.h`: thunker and socket support, where the interface has them. `notify_ack` has no thunker. `external_reg`, `memory`, `raw` and `lmmi` have no socket
+- `<type>_port_thunker.h` and `<type>_port_socket.h`: thunker and socket support, where the interface has them. `notify_ack` has no thunker. `external_reg`, `memory`, `raw`, `ahb` and `lmmi` have no socket
 
 ### B. Built-in Types
 

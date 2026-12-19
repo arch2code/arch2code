@@ -126,6 +126,12 @@ echo "Test Suite 13c: Thunker Runtime Bridge"
 echo "------------------------------------------------------------------------"
 python3 test_thunker_runtime.py || FAILED=1
 
+# Test 13c2: the AHB-Lite BFMs and channel put the right cycles on the pins
+echo ""
+echo "Test Suite 13c2: AHB BFM Pin-Level Protocol"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_bfm.py || FAILED=1
+
 # Test 13d: the power-of-two helpers obey their contracts across the 64-bit domain
 echo ""
 echo "Test Suite 13d: Bit Twiddling Runtime Contract"
@@ -391,6 +397,7 @@ ADDRCTL_TESTS=(
     "unresolved address group reference"        "test_error_addrgroup_unresolved_reference.py"
     "registerPorts independent of ports"        "test_register_ports_independent_of_ports.py"
     "migrated ip_test view"                     "test_addrctl_ip_test_view.py"
+    "register specification site"               "test_regspec.py"
     "zero-instance exported leaf ports"         "test_zero_instance_ported_block.py"
     "socket catalog view"                       "test_socket_catalog_view.py"
 )
@@ -482,6 +489,24 @@ python3 test_param_type_signedness.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: enum width from width, widthLog2 or widthLog2minus1"
+echo "------------------------------------------------------------------------"
+python3 test_enum_width.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: align pads structure fields from bit 0, Reserved fields emit as logic"
+echo "------------------------------------------------------------------------"
+python3 test_struct_align.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: Reserved width and align diagnostics"
+echo "------------------------------------------------------------------------"
+python3 test_error_reserved_width.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: parameterized interface across project boundaries"
 echo "------------------------------------------------------------------------"
 python3 test_param_cross_project_linkage.py || FAILED=1
@@ -557,6 +582,12 @@ echo ""
 echo "Test Suite ${idx}: instance count other than 1 is rejected"
 echo "------------------------------------------------------------------------"
 python3 test_error_instance_count.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a block's timeouts: rows are checked and reach the model view"
+echo "------------------------------------------------------------------------"
+python3 test_error_block_timeouts.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -638,6 +669,12 @@ python3 test_memory_dp_ports_sim.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: memory models with a parameter-sized address struct"
+echo "------------------------------------------------------------------------"
+python3 test_memory_param_addr.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: memory_dp lint"
 echo "------------------------------------------------------------------------"
 python3 test_memory_dp_lint.py || FAILED=1
@@ -674,6 +711,12 @@ python3 test_clock_local_nets.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: clockless blocks (clocks: {})"
+echo "------------------------------------------------------------------------"
+python3 test_clockless_block.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: interface definition data contracts"
 echo "------------------------------------------------------------------------"
 python3 test_interface_def_contracts.py || FAILED=1
@@ -698,9 +741,117 @@ python3 test_bfm_backpressure_checks.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: rdy_vld BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_rdy_vld_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi4_stream BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_axi4_stream_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: push_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_push_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: notify_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_notify_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: req_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_req_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: pop_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_pop_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: apb src BFM answers no transfer a reset abandoned (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_apb_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: ahb BFMs abandon a transfer a reset cuts and take the next afresh"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: apb src BFM drives PREADY in the clock the model answers"
+echo "------------------------------------------------------------------------"
+python3 test_apb_src_bfm_answer_point.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_read BFMs recover from a reset with R in flight"
+echo "------------------------------------------------------------------------"
+python3 test_axi_read_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_write BFMs recover from a reset with B in flight"
+echo "------------------------------------------------------------------------"
+python3 test_axi_write_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: memory BFMs keep every access across a reset (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_memory_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: external_reg src BFM takes no strobe in reset (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_external_reg_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: registeredFifo frees a read slot on the clock after the read, as rdyVldFifo does"
 echo "------------------------------------------------------------------------"
 python3 test_registered_fifo.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: rdy_vld peek() shows the next beat without taking it, model to model and through the src BFM"
+echo "------------------------------------------------------------------------"
+python3 test_rdy_vld_peek.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: rdy_vld read() returns the beat transferred, whichever side runs first"
+echo "------------------------------------------------------------------------"
+python3 test_rdy_vld_read_latch.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: ack-style, APB and AXI BFMs hold no transfer of their own, and their contract checks fire"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_handshake_contract.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: memory BFMs return the right read word and count the accesses they skip"
+echo "------------------------------------------------------------------------"
+python3 test_memory_bfms.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: generated sc_pack(), sc_unpack(), pack() and unpack() put every field at the RTL's bit"
+echo "------------------------------------------------------------------------"
+python3 test_sc_pack_word_path.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -710,9 +861,21 @@ python3 test_bfm_pin_timing.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a src BFM whose request a reset abandoned is not named in a precondition break"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_abandoned_drive.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: axi_write src BFM delivers W beats an HDL master sends before AW"
 echo "------------------------------------------------------------------------"
 python3 test_axi_write_src_bfm_w_first.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_read and axi_write dst BFMs drive no valid in reset"
+echo "------------------------------------------------------------------------"
+python3 test_axi_dst_bfm_reset_hold.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -725,6 +888,18 @@ echo ""
 echo "Test Suite ${idx}: req_ack and AXI BFMs drop req / hold ready low while a delayed model call blocks"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_delayed_call.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: BFMs hand each beat over at the RTL handshake edge (expected failures mark today's hidden beat)"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_handover.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: BFMs hand each beat over at the RTL handshake edge on a Verilated FIFO (expected failures mark the hidden beats, the late ready and the late reset release)"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_vl_handover.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -764,6 +939,12 @@ python3 test_apb_decode_rtl_empty_slot.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: router files naming apbDecodeModule regenerate as regBusDecodeModule"
+echo "------------------------------------------------------------------------"
+python3 test_reg_bus_decode_template_alias.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: model register handler reads 0xBADDC0DE and drops writes at an address gap"
 echo "------------------------------------------------------------------------"
 python3 test_register_handler_gap.py || FAILED=1
@@ -773,6 +954,24 @@ echo ""
 echo "Test Suite ${idx}: generated RTL register block reads 32'hBADD_C0DE and drops writes at an address gap"
 echo "------------------------------------------------------------------------"
 python3 test_regs_rtl_gap_read.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: regBusErrorResponses raises PSLVERR for unmapped accesses and refused ext writes, RTL and model"
+echo "------------------------------------------------------------------------"
+python3 test_reg_bus_error_responses.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: regBusErrorResponses captures each ext array element's own pslverr on a write"
+echo "------------------------------------------------------------------------"
+python3 test_reg_bus_error_ext_array.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: regBusErrorResponses rejects an ext register whose owner is behind a hasVl wrapper"
+echo "------------------------------------------------------------------------"
+python3 test_reg_bus_error_ext_wrapper.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -824,6 +1023,12 @@ python3 test_hw_register_wide_word_write.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: registerHandler maps a register only at the word offsets the generated RTL decodes"
+echo "------------------------------------------------------------------------"
+python3 test_register_handler_word_decode.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: each word write to a wide hwRegisterIf rw register reaches the child"
 echo "------------------------------------------------------------------------"
 python3 test_hw_register_if_wide_word_write.py || FAILED=1
@@ -860,6 +1065,12 @@ python3 test_register_array_generation.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: every regType name generates as its implemented type and shows its own name on the register specification"
+echo "------------------------------------------------------------------------"
+python3 test_register_access_types.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: generated model declares a read-only register read-only"
 echo "------------------------------------------------------------------------"
 python3 test_hw_register_ro_render.py || FAILED=1
@@ -881,6 +1092,42 @@ echo ""
 echo "Test Suite ${idx}: external_reg_dst_bfm drives every back-to-back write to the RTL in order"
 echo "------------------------------------------------------------------------"
 python3 test_external_reg_dst_bfm.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: apb_channel keeps posted writes posted and carries PSLVERR on request"
+echo "------------------------------------------------------------------------"
+python3 test_apb_channel_response.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: ahb_channel register-bus calls wait for every response and carry HRESP ERROR"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_channel_response.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: make db rejects structures named after the ahb_channel payload templates"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_channel_structure_names.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a routed leaf's register bus is its handler's port, not an address-bus data path"
+echo "------------------------------------------------------------------------"
+python3 test_leaf_register_bus_handler_map.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: UVM counts and monitors address-bus data paths, not the register bus"
+echo "------------------------------------------------------------------------"
+python3 test_uvm_register_bus_ports.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: generated AHB router and register handler RTL answer AHB-Lite transfers"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_reg_bus.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -938,9 +1185,39 @@ python3 test_regr_run_dir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a VL_COV run writes its coverage file in its own run directory"
+echo "------------------------------------------------------------------------"
+python3 test_vl_cov_run_dir.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: regrLauncher stops a run's whole process group"
+echo "------------------------------------------------------------------------"
+python3 test_regr_timeout_group.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: uvm.json fails a run on UVM error reports and a missing or non-zero summary"
 echo "------------------------------------------------------------------------"
 python3 test_regr_rules_uvm.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: expect_exit and expect_lines decide a negative control's verdict"
+echo "------------------------------------------------------------------------"
+python3 test_regr_launcher_expect.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a step that times out leaves none of its processes behind"
+echo "------------------------------------------------------------------------"
+python3 test_regr_launcher_timeout.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: regrLauncher fails an interrupted run session"
+echo "------------------------------------------------------------------------"
+python3 test_regr_interrupt_status.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -953,6 +1230,12 @@ echo ""
 echo "Test Suite ${idx}: typeStruct schema field type"
 echo "------------------------------------------------------------------------"
 python3 test_type_struct_field.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: schemaExtensions schema fragments"
+echo "------------------------------------------------------------------------"
+python3 test_schema_extensions.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1010,6 +1293,36 @@ python3 test_multicycle_ctor_args.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: multiCycleMode must be one the interfaceType lists"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_mode_validation.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: multicycle channels move whole bursts of the size the design gives"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_bursts.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an axi4_stream model written for one beat per call stops on a multicycle channel"
+echo "------------------------------------------------------------------------"
+python3 test_axi4_stream_packet_calls.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a header_tracker channel moves each burst its first beat's tag names"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_header_tracker.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an api_list_tracker burst with no tag and no push_context stops the run"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_tracker_no_tag.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: A register-bus interface may not carry a parameterizable structure"
 echo "------------------------------------------------------------------------"
 python3 test_addressbus_not_parameterizable.py || FAILED=1
@@ -1049,6 +1362,18 @@ echo ""
 echo "Test Suite ${idx}: The Xcelium link reads BOOST_LIBS and keeps the LD_BOOST check"
 echo "------------------------------------------------------------------------"
 python3 test_xcelium_boost_libs.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: USE_QUESTA builds the Questa flow: vlog, sccom, vopt per topology, vsim script"
+echo "------------------------------------------------------------------------"
+python3 test_questa_flow.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: another Questa or Xcelium release reruns every build step that uses it"
+echo "------------------------------------------------------------------------"
+python3 test_sim_release_records.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1112,6 +1437,12 @@ python3 test_stale_registrar_cleanup.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a named maxTransferSize imports the constant's context"
+echo "------------------------------------------------------------------------"
+python3 test_mts_foreign_const.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: stale vl_wrap file cleanup"
 echo "------------------------------------------------------------------------"
 python3 test_stale_vl_wrap_cleanup.py || FAILED=1
@@ -1157,6 +1488,12 @@ echo ""
 echo "Test Suite ${idx}: Renaming the vlScWrap fileMap entry renames the header, not the class"
 echo "------------------------------------------------------------------------"
 python3 test_vl_sc_wrap_name.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a composing build Verilates only the child-project blocks it places"
+echo "------------------------------------------------------------------------"
+python3 test_vl_tops_reach.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1217,6 +1554,12 @@ echo ""
 echo "Test Suite ${idx}: each EXTRA_* user hook reaches its own tool command only"
 echo "------------------------------------------------------------------------"
 python3 test_make_user_hooks.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: simulator commands above 128 KiB run from a script"
+echo "------------------------------------------------------------------------"
+python3 test_long_command_scripts.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1301,6 +1644,48 @@ echo ""
 echo "Test Suite ${idx}: VL_TIMING=1 links and runs a Verilated top with an RTL delay"
 echo "------------------------------------------------------------------------"
 python3 test_vl_timing.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: make db resolves the tandem: status-compare policy and rejects its misuse"
+echo "------------------------------------------------------------------------"
+python3 test_tandem_status_policy.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: every channel on a register's path starts at the register's defaultValue"
+echo "------------------------------------------------------------------------"
+python3 test_register_channel_initial_value.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: external_reg_channel legs, wakeup deltas and Tandem hooks"
+echo "------------------------------------------------------------------------"
+python3 test_external_reg_channel.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an external_reg write completes only after the owner handles it"
+echo "------------------------------------------------------------------------"
+python3 test_external_reg_owner_ack.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: external_reg_src_bfm forwards each RTL strobe and asserts on a slow owner"
+echo "------------------------------------------------------------------------"
+python3 test_external_reg_src_bfm.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: external_reg reg_write() and firmware writes share one command slot"
+echo "------------------------------------------------------------------------"
+python3 test_external_reg_command_slot.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: scaffolded makefiles find a project nested below the git top level"
+echo "------------------------------------------------------------------------"
+python3 test_scaffold_git_subdir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""

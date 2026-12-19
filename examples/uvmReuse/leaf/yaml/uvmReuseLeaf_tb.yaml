@@ -18,8 +18,6 @@ blocks:
         hasRtl: false
         hasMdl: true
         hasTb: false
-        ports:
-            apbReg: { interface: apbReg, direction: src }
     uvmReuseLeafRouter:
         desc: "Register decoder of the harness"
         hasVl: false
@@ -40,16 +38,12 @@ blocks:
         hasRtl: false
         hasMdl: true
         hasTb: false
-        ports:
-            out: { interface: uvmReuseStreamIf, direction: src }
     uvmReuseLeafSink:
         desc: "Stream sink"
         hasVl: false
         hasRtl: false
         hasMdl: true
         hasTb: false
-        ports:
-            in: { interface: uvmReuseStreamIf, direction: dst }
 
 instances:
     uvmReuseLeaf_tb: { container: uvmReuseLeaf_tb, instanceType: uvmReuseLeaf_tb, instGroup: top }

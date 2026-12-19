@@ -89,8 +89,6 @@ blocks:
             clkTick: { default: true, period: 3, timeUnit: ns }
         resets:
             rstTick_n: { clock: clkTick }
-        ports:
-            out: { interface: uvmReuseTickIf, direction: src }
     uvmReuseTock:
         desc: "Acks every count"
         hasVl: false
@@ -101,25 +99,18 @@ blocks:
             clkTock: { default: true, period: 3, timeUnit: ns }
         resets:
             rstTock_n: { clock: clkTock }
-        ports:
-            in: { interface: uvmReuseTickIf, direction: dst }
     uvmReuseDrv:
         desc: "Programs both offsets and sends UVM_REUSE_PACKETS packets"
         hasVl: false
         hasRtl: false
         hasMdl: true
         hasTb: false
-        ports:
-            apbReg: { interface: apbReg, direction: src }
-            out: { interface: uvmReuseStreamIf, direction: src }
     uvmReuseSink:
         desc: "Checks each word against the offsets uDrv programs"
         hasVl: false
         hasRtl: false
         hasMdl: true
         hasTb: false
-        ports:
-            in: { interface: uvmReuseStreamIf, direction: dst }
 
 instances:
     uvmReuse_tb: { container: uvmReuse_tb, instanceType: uvmReuse_tb, instGroup: top,

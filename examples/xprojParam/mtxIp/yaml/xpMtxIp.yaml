@@ -86,6 +86,10 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
+        # This project has no instance of this block, so its ports come
+        # only from ports:.
+        # No assembler connects on this interface, so every channel reaches
+        # the port through an adapter.
         ports:
             out: { interface: miSrcLitIf, direction: src }
     xpMtxSrcPar:
@@ -103,6 +107,10 @@ blocks:
         hasVl: false
         hasTb: false
         hasRtl: false
+        # This project has no instance of this block, so its ports come
+        # only from ports:.
+        # No assembler connects on this interface, so every channel reaches
+        # the port through an adapter.
         ports:
             in: { interface: miDstLitIf, direction: dst }
     xpMtxDstPar:

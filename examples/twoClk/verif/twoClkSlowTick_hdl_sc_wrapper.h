@@ -16,6 +16,8 @@ import twoClk_twoClkSlowTick.base;
 #include "twoClkSlowTick_hdl_sv_wrapper.h"
 #elif defined(XCELIUM_DUT)
 #include "twoClkSlowTick_hdl_sv_wrapper_xcelium.h"
+#elif defined(QUESTA_DUT)
+#include "twoClkSlowTick_hdl_sv_wrapper_questa.h"
 #else
 #include "VtwoClkSlowTick_hdl_sv_wrapper.h"
 #endif
@@ -28,14 +30,25 @@ import twoClk_twoClkSlowTick.base;
 #endif
 import twoClkIp;
 using namespace twoClkIp_ns;
-#include "push_ack_bfm.h"
+#include "rdy_vld_bfm.h"
 
 #include "socketSync.h"
+// Time-0 levels of the generated clocks and resets. The 4-state simulators
+// start the clocks low with the resets asserted, so no flop sees a clock edge
+// at time 0 while its reset is X; Verilator keeps a rising clock edge and a
+// reset negedge at time 0, which its 2-state flops need to be reset then.
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
+#define A2C_HDL_CLOCK_START false
+#define A2C_HDL_RESET_BORN false
+#else
+#define A2C_HDL_CLOCK_START true
+#define A2C_HDL_RESET_BORN true
+#endif
 class twoClkSlowTick_hdl_sc_wrapper: public sc_module, public blockBase, public twoClkSlowTickBase {
 
 public:
 
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
     twoClkSlowTick_hdl_sv_wrapper *dut_hdl;
 #else
     VtwoClkSlowTick_hdl_sv_wrapper *dut_hdl;
@@ -43,7 +56,7 @@ public:
 
     sc_signal<bool> clkTick;
 
-    push_ack_src_bfm<twoClkDataSt, sc_bv<8>> out_bfm_inst;
+    rdy_vld_src_bfm<twoClkDataSt, sc_bv<8>> out_bfm_inst;
 
     SC_HAS_PROCESS (twoClkSlowTick_hdl_sc_wrapper);
 
@@ -53,18 +66,18 @@ public:
         twoClkSlowTickBase(name(), variant),
         clkTick("clkTick"),
         out_bfm_inst("out_bfm_inst"),
-        rstTick_n("rstTick_n", true),
+        rstTick_n("rstTick_n", A2C_HDL_RESET_BORN),
         clkTick_half_(sc_time(3, SC_NS) / 2)
     {
-#if defined(VCS_DUT) || defined(XCELIUM_DUT)
+#if defined(VCS_DUT) || defined(XCELIUM_DUT) || defined(QUESTA_DUT)
         dut_hdl = new twoClkSlowTick_hdl_sv_wrapper("dut_hdl");
 #else
         dut_hdl = new VtwoClkSlowTick_hdl_sv_wrapper("dut_hdl");
 #endif
 
-        dut_hdl->out_push(out_hdl_inst.push);
+        dut_hdl->out_vld(out_hdl_inst.vld);
         dut_hdl->out_data(out_hdl_inst.data);
-        dut_hdl->out_ack(out_hdl_inst.ack);
+        dut_hdl->out_rdy(out_hdl_inst.rdy);
         dut_hdl->clkTick(clkTick);
         dut_hdl->rstTick_n(rstTick_n);
 
@@ -73,7 +86,7 @@ public:
         out_bfm_inst.clk(clkTick);
         out_bfm_inst.rst_n(rstTick_n);
 
-        clkTick.write(true);
+        clkTick.write(A2C_HDL_CLOCK_START);
         SC_THREAD(clock_gen_clkTick);
         SC_THREAD(reset_driver_rstTick_n);
 
@@ -91,7 +104,7 @@ public:
 
 private:
 
-    push_ack_hdl_if<sc_bv<8>> out_hdl_inst;
+    rdy_vld_hdl_if<sc_bv<8>> out_hdl_inst;
 
     sc_signal<bool> rstTick_n;
     sc_time clkTick_half_;

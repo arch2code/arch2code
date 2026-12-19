@@ -56,7 +56,9 @@ module twoClk_hdl_sv_wrapper
     `endif
 
     `ifndef VERILATOR
+    `ifndef SYNTHESIS
     apb_xcheck twoClkReg_xcheck (.clk(clk), .rst_n(rst_n), .intf(twoClkReg));
+    `endif
     `endif
 
 endmodule : twoClk_hdl_sv_wrapper

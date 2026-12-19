@@ -5,9 +5,12 @@
 
 #include "systemc.h"
 #include "axi_read_channel.h"
+#include "rdy_vld_src_driver.h"
 #include "optionalPayload.h"
 #include "bfmContractCheck.h"
 #include "q_assert.h"
+
+#include <optional>
 
 // The ARUSER and RUSER sidebands are optional, so both of each one's template
 // arguments sit in the argument tail: the payload type (ARU, RU) and the
@@ -56,9 +59,11 @@ struct axi_read_hdl_if: public sc_interface {
 // while it is low, and lowered on a transfer, so the BFM never takes a beat
 // the model has no room for. Where the model sends, the BFM shows the beat
 // the model offers on the pins from a point in the clock's high phase and
-// reads it at the sample point before the edge the HDL transfers it
+// reads it at a sample point before the edge the HDL transfers it
 // (bfmSameClockAnswer::waitTaken()), so the model's send returns before that
-// edge. Either way the BFM holds no beat of its own.
+// edge. Either way the BFM holds no beat of its own, except that an R
+// channel carrying bursts to a cycle-mode BFM is read a burst at a time,
+// when the burst's first beat goes on the pins.
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T,
          typename VL_ARUSER_T = bool, typename VL_RUSER_T = bool, typename VL_ID_T = sc_bv<4>,
          typename ARU = std::monostate, typename RU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
@@ -93,8 +98,16 @@ public:
         m_r = dynamic_cast<rdy_vld_channel<axiReadRespSt<DATA_T, RU, ID, IDW>> *>(m_chnl->m_data_in.get_interface());
         Q_ASSERT_CTX(m_r != nullptr, name(), "axi_read channel does not carry R on a rdy_vld_channel");
         m_r->setExternalEvent(&m_rOffer);
-        m_ar = dynamic_cast<rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW>> *>(m_chnl->m_addr_in.get_interface());
+        m_ar = dynamic_cast<rdy_vld_channel<arT> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_ar != nullptr, name(), "axi_read channel does not carry AR on a rdy_vld_channel");
+        m_arDriver.emplace(*m_ar, clk, rst_n, hdl_if_p->arvalid, hdl_if_p->arready, m_clock, [this](arT &ar_data) {
+            ar_data.arid = (ID) hdl_if_p->arid.read().to_uint();
+            ar_data.araddr.sc_unpack(hdl_if_p->araddr);
+            ar_data.arlen = (uint8_t) hdl_if_p->arlen.read().to_uint();
+            ar_data.arsize = (_axiSizeT) hdl_if_p->arsize.read().to_uint();
+            ar_data.arburst = (_axiBurstT) hdl_if_p->arburst.read().to_uint();
+            if constexpr (hasOptionalPayload<ARU>) { ar_data.user.sc_unpack(hdl_if_p->aruser); }
+        });
     }
 
     virtual void end_of_simulation() {
@@ -102,66 +115,51 @@ public:
     }
 
     void bfm_driver_ar_thread() {
-        axiReadAddressSt<ADDR_T, ARU, ID, IDW> ar_data;
-        bool sample = true;
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
-        while (true) {
-            if (sample) {
-                wait(sc_get_time_resolution());
-                hdl_if_p->arready = m_ar->get_rdy();
-                if (!m_ar->get_rdy() && m_clock.waitReadyInClock(clk, m_ar->readEnteredEvent(), [this] { return m_ar->get_rdy(); })) {
-                    hdl_if_p->arready = true;
-                }
-            }
-            wait(clk.posedge_event());
-            if (!rst_n.read()) {
-                hdl_if_p->arready = 0;
-                while (!rst_n.read()) {
-                    wait(clk.posedge_event());
-                }
-                sample = true;
-                continue;
-            }
-            if (!(hdl_if_p->arvalid && hdl_if_p->arready)) {
-                sample = !hdl_if_p->arready;
-                continue;
-            }
-            sample = true;
-            ar_data.arid = (ID) hdl_if_p->arid.read().to_uint();
-            ar_data.araddr.sc_unpack(hdl_if_p->araddr);
-            ar_data.arlen = (uint8_t) hdl_if_p->arlen.read().to_uint();
-            ar_data.arsize = (_axiSizeT) hdl_if_p->arsize.read().to_uint();
-            ar_data.arburst = (_axiBurstT) hdl_if_p->arburst.read().to_uint();
-            if constexpr (hasOptionalPayload<ARU>) { ar_data.user.sc_unpack(hdl_if_p->aruser); }
-            // A delayed send blocks across clock edges, and the HDL must not
-            // transfer on them.
-            hdl_if_p->arready = false;
-            if_p->sendAddr(ar_data);
-        }
+        m_arDriver->run([this](arT &ar_data) { if_p->sendAddr(ar_data); }, [this] { m_arDriver->waitOutReset(); });
     }
 
     // During ARESETn the port_socket drains outstanding AR with dummy beats.
     // The BFM takes them at once and drives none, as the DUT ignores R in
-    // reset; a beat waiting on the pins when reset asserts is dropped too.
+    // reset, and takes a beat whose drive point comes in reset there, undriven.
+    // A beat waiting on the pins when reset asserts is dropped too: it
+    // leaves the pins in the delta after rst_n falls (bfmDrivenBeat), and
+    // the next edge takes it.
     void bfm_driver_r_thread() {
         axiReadRespSt<DATA_T, RU, ID, IDW> r_data;
-        wait(SC_ZERO_TIME);
-        while (true) {
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->rvalid = 0;
             hdl_if_p->rid = VL_ID_T(0);
             hdl_if_p->rdata = VL_DATA_T(0);
             hdl_if_p->rresp = 0;
             hdl_if_p->rlast = 0;
             if constexpr (hasOptionalPayload<RU>) { hdl_if_p->ruser = VL_RUSER_T(0); }
-            while (!m_r->offered(r_data)) {
-                wait(m_rOffer);
+        });
+        wait(SC_ZERO_TIME);
+        while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            beat.lower();
+            // A burst on a multicycle channel is read when its first beat
+            // goes on the pins.
+            const bool bursts = m_r->isMultiCycle();
+            if (bursts) {
+                if_p->receiveDataCycle(r_data);
+            } else {
+                while (!m_r->offered(r_data)) {
+                    wait(m_rOffer);
+                }
+            }
+            if (rst_n.read()) {
+                m_clock.waitDrivePoint(clk);
             }
             if (!rst_n.read()) {
-                if_p->receiveDataCycle(r_data);
+                if (!bursts) {
+                    if_p->receiveDataCycle(r_data);
+                }
                 continue;
             }
-            m_clock.waitDrivePoint(clk);
+            m_clock.driving();
             hdl_if_p->rvalid = 1;
             hdl_if_p->rid = r_data.rid;
             hdl_if_p->rdata = r_data.rdata.sc_pack();
@@ -169,12 +167,18 @@ public:
             hdl_if_p->rlast = r_data.rlast;
             if constexpr (hasOptionalPayload<RU>) { hdl_if_p->ruser = r_data.user.sc_pack(); }
             auto taken = [this] { return !rst_n.read() || hdl_if_p->rready.read(); };
-            const bool certain = m_clock.waitTaken(clk, taken, [] {});
-            if_p->receiveDataCycle(r_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, taken, m_lowered)) {
+            if (bursts) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
+                } while (!taken());
+                continue;
+            }
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(beat, taken, [] {}, sampled);
+            if_p->receiveDataCycle(r_data);
+            if (certain && !m_clock.waitTakenEdge(beat, taken, sampled, m_lowered)) {
+                do {
+                    beat.heldEdge();
                 } while (!taken());
             }
         }
@@ -182,6 +186,7 @@ public:
 
     void clock_rise() {
         m_clock.rose();
+        m_arDriver->sampleEdge();
     }
 
     void clock_fall() {
@@ -190,9 +195,12 @@ public:
 
 private:
 
+    using arT = axiReadAddressSt<ADDR_T, ARU, ID, IDW>;
+
     axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW> * m_chnl = nullptr;
     rdy_vld_channel<axiReadRespSt<DATA_T, RU, ID, IDW>> * m_r = nullptr;
-    rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW>> * m_ar = nullptr;
+    rdy_vld_channel<arT> * m_ar = nullptr;
+    std::optional<rdyVldSrcDriver<arT>> m_arDriver;
     sc_event m_rOffer;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
@@ -233,18 +241,26 @@ public:
         m_ar = dynamic_cast<rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW>> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_ar != nullptr, name(), "axi_read channel does not carry AR on a rdy_vld_channel");
         m_ar->setExternalEvent(&m_arOffer);
-        m_r = dynamic_cast<rdy_vld_channel<axiReadRespSt<DATA_T, RU, ID, IDW>> *>(m_chnl->m_data_in.get_interface());
+        m_r = dynamic_cast<rdy_vld_channel<rT> *>(m_chnl->m_data_in.get_interface());
         Q_ASSERT_CTX(m_r != nullptr, name(), "axi_read channel does not carry R on a rdy_vld_channel");
+        m_rDriver.emplace(*m_r, clk, rst_n, hdl_if_p->rvalid, hdl_if_p->rready, m_clock, [this](rT &r_data) {
+            r_data.rid = (ID) hdl_if_p->rid.read().to_uint();
+            r_data.rdata.sc_unpack(hdl_if_p->rdata);
+            r_data.rresp = (_axiResponseT) hdl_if_p->rresp.read().to_uint();
+            r_data.rlast = (bool) hdl_if_p->rlast.read();
+            if constexpr (hasOptionalPayload<RU>) { r_data.user.sc_unpack(hdl_if_p->ruser); }
+        });
     }
 
     virtual void end_of_simulation() {
         m_lowered.report();
     }
 
+    // A reset takes the AR off the pins until the first edge out of it
+    // (bfmDrivenBeat).
     void bfm_driver_ar_thread() {
         axiReadAddressSt<ADDR_T, ARU, ID, IDW> ar_data;
-        wait(SC_ZERO_TIME);
-        while (true) {
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->arvalid = 0;
             hdl_if_p->arid = VL_ID_T(0);
             hdl_if_p->araddr = VL_ADDR_T(0);
@@ -252,10 +268,7 @@ public:
             hdl_if_p->arsize = 0;
             hdl_if_p->arburst = 0;
             if constexpr (hasOptionalPayload<ARU>) { hdl_if_p->aruser = VL_ARUSER_T(0); }
-            while (!m_ar->offered(ar_data)) {
-                wait(m_arOffer);
-            }
-            m_clock.waitDrivePoint(clk);
+        }, [this, &ar_data] {
             hdl_if_p->arvalid = 1;
             hdl_if_p->arid = ar_data.arid;
             hdl_if_p->araddr = ar_data.araddr.sc_pack();
@@ -263,49 +276,38 @@ public:
             hdl_if_p->arsize = ar_data.arsize;
             hdl_if_p->arburst = ar_data.arburst;
             if constexpr (hasOptionalPayload<ARU>) { hdl_if_p->aruser = ar_data.user.sc_pack(); }
+        });
+        wait(SC_ZERO_TIME);
+        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_clock.rose();
+        while (true) {
+            // The beat just taken leaves the pins one step after its edge.
+            beat.lower();
+            while (!m_ar->offered(ar_data)) {
+                wait(m_arOffer);
+            }
+            beat.raise();
             auto arready = [this] { return hdl_if_p->arready.read(); };
-            const bool certain = m_clock.waitTaken(clk, arready, [] {});
+            sc_time sampled;
+            const bool certain = m_clock.waitTaken(beat, arready, [] {}, sampled);
             if_p->receiveAddr(ar_data);
-            if (certain && !m_clock.waitTakenEdge(clk, rst_n, arready, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, arready, sampled, m_lowered)) {
                 do {
-                    wait(clk.posedge_event());
-                    m_clock.rose();
+                    beat.heldEdge();
                 } while (!arready());
             }
         }
     }
 
     void bfm_driver_r_thread() {
-        axiReadRespSt<DATA_T, RU, ID, IDW> r_data;
-        bool sample = true;
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
-        while (true) {
-            if (sample) {
-                wait(sc_get_time_resolution());
-                hdl_if_p->rready = m_r->get_rdy();
-                if (!m_r->get_rdy() && m_clock.waitReadyInClock(clk, m_r->readEnteredEvent(), [this] { return m_r->get_rdy(); })) {
-                    hdl_if_p->rready = true;
-                }
-            }
-            wait(clk.posedge_event());
-            if (!(hdl_if_p->rvalid && hdl_if_p->rready)) {
-                sample = !hdl_if_p->rready;
-                continue;
-            }
-            sample = true;
-            r_data.rid = (ID) hdl_if_p->rid.read().to_uint();
-            r_data.rdata.sc_unpack(hdl_if_p->rdata);
-            r_data.rresp = (_axiResponseT) hdl_if_p->rresp.read().to_uint();
-            r_data.rlast = (bool) hdl_if_p->rlast.read();
-            if constexpr (hasOptionalPayload<RU>) { r_data.user.sc_unpack(hdl_if_p->ruser); }
-            hdl_if_p->rready = false;
-            if_p->sendDataCycle(r_data);
-        }
+        m_rDriver->run([this](rT &r_data) { if_p->sendDataCycle(r_data); }, nullptr);
     }
 
     void clock_rise() {
         m_clock.rose();
+        m_rDriver->sampleEdge();
     }
 
     void clock_fall() {
@@ -314,9 +316,12 @@ public:
 
 private:
 
+    using rT = axiReadRespSt<DATA_T, RU, ID, IDW>;
+
     axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW> * m_chnl = nullptr;
     rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW>> * m_ar = nullptr;
-    rdy_vld_channel<axiReadRespSt<DATA_T, RU, ID, IDW>> * m_r = nullptr;
+    rdy_vld_channel<rT> * m_r = nullptr;
+    std::optional<rdyVldSrcDriver<rT>> m_rDriver;
     sc_event m_arOffer;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;

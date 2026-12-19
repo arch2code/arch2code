@@ -1,5 +1,10 @@
 // copyright QiStor 2022
 
+#ifdef QUESTA
+// Questa calls an sc_main compiled by sccom (common/systemc/questa/
+// questa_sc_main.cpp), which calls this one.
+#define sc_main a2c_sc_main
+#endif
 #include "systemc.h"
 #include <boost/program_options.hpp>
 #include <string>
@@ -26,8 +31,13 @@ import a2c.endOfTest;
 #ifdef VL_COV
 // coveragep() needs the full VerilatedCovContext; verilated.h only forward declares it.
 #include "verilated_cov.h"
+#include <cstdlib>
+#include <unistd.h>
 #endif
 #endif
+
+// Generated sc_pack and sc_unpack copy sc_bv data as 32-bit sc_digit words.
+static_assert(sizeof(sc_dt::sc_digit) == 4, "generated sc_pack and sc_unpack assume 32-bit sc_digit words");
 
 #ifdef VCS
 extern "C" void VcsSetExitFunc(int (*)(int));
@@ -92,8 +102,8 @@ int sc_main(int argc, char* argv[])
 #ifdef VCS
     VcsSetExitFunc(exit_handler);
 #endif
-#if defined(VCS) || defined(XCELIUM)
-    // VCS and Xcelium root every SystemC instance under sc_main.
+#if defined(VCS) || defined(XCELIUM) || defined(QUESTA)
+    // VCS, Xcelium and Questa root every SystemC instance under sc_main.
     synchLockFactoryRegistery::getInstance().setHierarchyPrefix("sc_main");
 #endif
 
@@ -388,6 +398,16 @@ int sc_main(int argc, char* argv[])
     if (try_sc_start(false, SC_ZERO_TIME) != 0) {
         goto exit_goto;
     }
+#ifdef QUESTA
+    // vopt runs sc_main to elaborate the topology and its sc_start returns at
+    // once; the elaboration ends here, as xmelab's does with its exception.
+    // cout and cerr leave logOut first, as at exit_goto.
+    if (mti_IsVoptMode()) {
+        std::cout.rdbuf(cout_buff);
+        std::cerr.rdbuf(cerr_buff);
+        return 0;
+    }
+#endif
     simController::setTimingMode();
     if (instVerbosity != VERBOSITY_UNKNOWN) {
         instanceFactory::setLogging(instVerbosity);
@@ -431,7 +451,18 @@ int sc_main(int argc, char* argv[])
 
 #if defined(VERILATOR) and defined(VL_COV)
     if (vlInst != "" ) {
-        Verilated::threadContextp()->coveragep()->write("build/coverage.dat");
+        // regrLauncher names each run's directory in RL_RUN_DIR, so the runs of a
+        // parallel regression do not share one file. A second Verilated binary in
+        // the same run writes coverage_<pid>.dat beside the first. Outside the
+        // launcher the file stays build/coverage.dat.
+        std::filesystem::path covFile = "build/coverage.dat";
+        if (const char* runDir = std::getenv("RL_RUN_DIR"); runDir != nullptr && *runDir != '\0') {
+            covFile = std::filesystem::path(runDir) / "coverage.dat";
+            if (std::filesystem::exists(covFile)) {
+                covFile.replace_filename("coverage_" + std::to_string(::getpid()) + ".dat");
+            }
+        }
+        Verilated::threadContextp()->coveragep()->write(covFile.string());
     }
 #endif
 

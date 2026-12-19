@@ -213,7 +213,9 @@ blocks:
         hasTb: true
         hasRtl: true
         # Declares ports bottom-up, matching the inferred shape, so
-        # projectCreate.validateDeclaredPorts accepts them unchanged.
+        # projectCreate.validateDeclaredPorts accepts them unchanged. A
+        # reusable IP boundary owns its port shape.
+        ownsPorts: true
         ports:
             ipDataIf: { interface: ipDataIf, direction: dst }
         registerPorts:

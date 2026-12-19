@@ -19,7 +19,7 @@ structures:
 interfaces:
     twoClkDataIf:
         desc: "twoClkIpSrc -> assembler sink data stream"
-        interfaceType: push_ack
+        interfaceType: rdy_vld
         structures:
             - { structure: twoClkDataSt, structureType: data_t }
 
@@ -32,5 +32,7 @@ blocks:
         hasRtl: true
         clocks:
             clk: { period: 3, timeUnit: ns }
+        # This project has no instance of this block, so its ports come
+        # only from ports:.
         ports:
             out: { interface: twoClkDataIf, direction: src }

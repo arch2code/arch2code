@@ -1,0 +1,29 @@
+# DUT top connecting the sender to the receiver. The connection overrides the
+# interface's maxTransferSize with a constant of a third context.
+
+include:
+    - mtsUser.yaml
+    - mtsAlt.yaml
+
+blocks:
+    mtsTop:
+        desc: "DUT top"
+        hasMdl: true
+        hasTb: true
+        hasRtl: false
+        hasVl: false
+    mtsTop_tb:
+        desc: "Testbench container for mtsTop"
+        hasMdl: false
+        hasTb: false
+        hasRtl: false
+        hasVl: false
+
+instances:
+    mtsTop_tb: { container: mtsTop_tb, instanceType: mtsTop_tb, instGroup: top }
+    u_mtsTop:  { container: mtsTop_tb, instanceType: mtsTop,    instGroup: top }
+    uUser:     { container: mtsTop,    instanceType: mtsUser,   instGroup: top }
+    uSink:     { container: mtsTop,    instanceType: mtsSink,   instGroup: top }
+
+connections:
+    - { interface: mtsLinkIf, src: uUser, srcport: dOut, dst: uSink, dstport: dIn, maxTransferSize: MTS_ALT_BYTES }

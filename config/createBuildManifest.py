@@ -67,12 +67,12 @@ def _writeBuildManifestMk(rootDir, manifest):
         lines.append(f"A2C_VL_SV_{name} := {top['physicalSv']}")
     # Per-top boundary files written by `arch2code.py --vlBoundary` under
     # .gen/vl: the VCS port map (pin widths and SystemC types for
-    # `vlogan -sc_model`) and the Xcelium foreign-module shell header.
+    # `vlogan -sc_model`) and the Xcelium and Questa foreign-module shell headers.
     for top in manifest['vlTops']:
         lines.append(f"A2C_VL_PORTMAP_{top['qualifiedTop']} := {top['portmap']}")
     lines.append(f"A2C_VL_GEN_INC := {os.path.join(genDir, 'vl')}")
     # The compiled registration TUs that include the per-top DUT headers, so
-    # the VCS and Xcelium flows can order them after shell generation.
+    # the VCS, Xcelium and Questa flows can order them after shell generation.
     lines.append(f"A2C_VL_REGISTRAR_SRC := {asList(manifest['vlRegistrarFiles'])}")
     # UVM testbench tops of the harness owner's hasUvm blocks. Only the UVM flow
     # reads these; each top's port map sits beside the RTL tops' under .gen/vl.
@@ -374,6 +374,12 @@ def create(prj):
             continue
         if not isVlSvTop(row['fileDef'], row['layout']):
             continue
+        # A child project's block this build does not place gets no compiled
+        # RTL, so it has no Verilated top either. Only child-owned rows are
+        # filtered: a root-owned row must still reach svGenFiles below, or the
+        # project's own make gen stops regenerating that wrapper.
+        if row['owner'] != rootProject and row['blockKey'] not in reachableBlockKeys:
+            continue
         topName = vlTopName(row)
         recordVlTop(row['fileDef'], row['stem'], topName)
         # Every top here is verilated; only an owned one is regenerated here.
@@ -464,7 +470,8 @@ def create(prj):
     svDepFiles.update(svPackageFiles)
 
     projectYaml = os.path.join(g.yamlBasePath, os.path.basename(prj.projFile))
-    yamlFiles = sorted({os.path.abspath(f) for f in prj.includeValid} | {projectYaml})
+    yamlFiles = sorted({os.path.abspath(f) for f in prj.includeValid} | {projectYaml}
+                       | set(prj.schemaExtensionFiles))
 
     manifest = {
         'mode':          rootLayout['mode'],

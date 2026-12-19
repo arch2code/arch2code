@@ -1,8 +1,10 @@
 ---
 name: verify-testbench
-description: Guide for creating testbenches, configuring verification components, and using scoreboards in SystemC
+description: Guide for creating testbenches, configuring verification components, using scoreboards, and injecting hardware timeouts (a2cTimeout) in SystemC
 ---
 # Skill: Verify testbench
+
+Decide which tests to write with **verify-test-plan** before you write them.
 
 ## Create the testbench
 1.  Set `hasTb: true` on the DUT block in the YAML.
@@ -143,6 +145,27 @@ Comparing the RTL with the model catches a disagreement and misses an error both
 *   In the UVM testbench, a scoreboard in `<block>_tb_env`, a contract-style check the bench writes, or an assertion; see `verify-uvm`.
 *   Nothing warns about an output with no such check. Decide per output, and say in the bench why an output has none.
 
+## Timeouts
+A model carries each hardware timeout in an `a2cTimeout` object, which holds no time (**systemc-patterns**, "Timeouts"). The testbench decides which waits time out, with the calls in `builder/base/common/systemc/a2cTimeoutInject.h`, namespace `a2cTimeoutInject`. In a run where models decide, a test that wants a timeout injects it, by object and site, and a test that wants the response sends it. Such a test never lets time pass to make a timeout fire, and never sweeps time across a deadline. **verify-test-plan** lists the cases each site needs.
+
+*   **Pattern.** A glob (`*`, `?`) matched against an object's registry name, `<altName>.<basename>`, such as `tb.toDemo.uCtrl0.rspTo_1`, or against a suffix of it that starts after a `.`. A pattern that matches no object fails the run at once. One that matches several objects places an independent injection on each.
+*   **`inject(pattern, site, when)`.** `site` is the YAML site constant, or `ANY_SITE` for any site of the object. `when` selects the waits, counted in `start()` calls at the site:
+    *   `nth(n)`: the n-th wait from now. The default, `nth(1)`, is the running wait, or the next one if none runs.
+    *   `atWait(k)`: wait k since the start of simulation. It fails at once if wait k has already started and is not the running wait.
+    *   `times(n)`: the next n waits.
+    *   `sticky()`: every wait until `clear()`, as for a dead device.
+    *   `every(n)`: every n-th wait from now until `clear()`.
+*   **`injectRandom(pattern, p, seed)`.** Each wait started at any site times out with probability `p`. A wait already running is not decided. The answers depend only on the seed, the object's name and the order of its waits.
+*   **`expectNone(pattern, site)`.** No wait at the site may time out. A timeout there fails the run.
+*   **`pending(pattern, site)`.** True while an injection at the site is still placed: not yet taken, a `times(n)` taken fewer than n times, or a `sticky()` or `every()` not cleared.
+*   **`clear(pattern)`.** Withdraws the injections, random settings and `expectNone()` guards on the matching objects. Tests in one run share the objects, so a test clears what it placed.
+*   **An injection never taken fails the run** unless `clear()` withdrew it: an `nth()` or `atWait()` not taken, a `times(n)` taken fewer than n times, or a `sticky()` or `every()` that no wait took.
+*   **The end-of-run report** lists each object's waits per site, with the timeouts among them. Nothing checks it automatically. Review it against the plan: every planned site timed out at each planned occurrence and ended by response at least once.
+
+Injection reaches models only. It works in a run of the models alone and in model/model Tandem (A2C Pro), where the producer, the copy that built the locks first, takes the injection and the other copy replays its decisions. A block that runs as RTL has no object in the registry, because the model copy that replays the RTL is not registered. A pattern that matches only such blocks fails at once. A wildcard that also matches model blocks injects into those and skips the RTL blocks without a message.
+
+A run with the RTL deciding, with the RTL in place of the model or in RTL/model Tandem, sees a timeout only when a test makes a real one. The test keeps the device silent and lets the RTL's counter run out, ideally under a short programmable limit, and waits for the reply, not for time. Such a run may also hold a response and release it at each clock around the RTL's deadline, to prove the same-clock rule (**review-model** section 3). `builder/pro/examples/timeoutDemo/model/toHost.cppm` (A2C Pro) has a test for each call and the RTL tests. Its `t_rtlSilent` checks the expiry against `TO_RSP_CYCLES` on the RTL's own ports, so neither BFM latency nor `--delay` enters the measurement.
+
 ## Test sequencing with `testController`
 *   A testbench lists its tests, in run order, with `testController::GetInstance().set_test_names({...})` from `createTestBench` or `handleProgramOptions`. Call it before any block that uses `ADD_TEST` is built, so put it before `createTbTop()`. The scaffolded `final()` asserts `are_all_tests_complete()`, which fails until every listed test has completed.
 *   **`ADD_TEST` is the recommended form.** A test is a member function of a block or the External. It takes no arguments and returns `void`. Its name is the test name and must match a listed name exactly. Register it in the constructor body, after the generated region, with `ADD_TEST(name);`, as `SC_THREAD(name);` registers a thread. The framework starts the function when its turn comes and completes the test when it returns, so the function never calls `register_test_name`, `wait_test` or `test_complete`. The macro needs `#include "testController.h"` in the `// user #includes here` slot. In the `// user imports here` slot the header would attach `testController` to this module, which then gets a second, empty singleton that the testbench's `set_test_names` never reaches.
@@ -161,7 +184,6 @@ SC_THREAD(endOfTestVoter);
 
 void myBlock::test_req_ack(void)
 {
-    wait(1, SC_NS);          // start delay, if the test needs one
     // ... drive and check ...
 }
 
@@ -174,8 +196,8 @@ void myBlock::endOfTestVoter(void)
 ```
 
 *   **Run order.** The `set_test_names` list sets the order across every block. The order of the `ADD_TEST` lines and of block construction does not matter. A test must not rely on an earlier one, because `--test` can run it alone. In `examples/mixed`, `--test test_mem_hier_cpu_read` fails for this reason: it reads memory that `test_mem_hier_blockd_write` writes.
-*   **Start delay.** `ADD_TEST` takes no delay. When you convert a `wait_test` thread that passes a start delay, make `wait(...)` the first line of the `ADD_TEST` function. Leaving it out raises no error, but the test starts earlier and its timestamps change.
-*   **One test in several blocks.** Functions with the same name in different blocks form one test, which completes when all of them have returned. Every instance of a block that adds the function adds one more. `examples/mixed` splits `test_reg_cpu_rwg` this way: `cpu` writes the register and `blockGLeaf` checks the value it receives.
+*   **Start delay.** `ADD_TEST` takes no delay. When you convert a `wait_test` thread that passes a start delay, keep it as a `wait(...)` on the first line of the `ADD_TEST` function only to preserve the test's log time stamps. Nothing may depend on the delay for ordering. A test that needs a design event first waits on its message. A wait that sets up a case is covered in **review-model** section 3.
+*   **One test in several blocks.** Functions with the same name in different blocks form one test, which completes when all of them have returned. Every instance of a block that adds the function adds one more. `examples/mixed` splits `test_reg_cpu_rwg` this way: `cpu` writes the register and `blockGLeaf` checks the value it receives. The example shows how to split a test across blocks, not how to wait. Its `blockGLeaf` half waits 1 ns and then blocks on a `status` `read()`, which breaks **review-model** section 3.
 *   **End-of-test voter.** Vote from one separate thread that waits on `wait_all_tests_complete()`, as above. Never put a voter inside an `ADD_TEST` function. It would register only when its test starts, so an earlier test could vote and end the run before later tests register their voters.
 *   **Mixing the forms.** One testbench can run some tests with `ADD_TEST` and others with `wait_test` threads, so you can convert a testbench one block at a time. Each test uses one form. `examples/ip_test`'s `fwModelMain::startupInit` uses the `wait_test` form because it is one procedure, not one function per test. It runs two tests in a row and holds the end-of-test voter, so a `--test` run of that testbench never completes.
 *   **Two functions in one block under one test name.** One class cannot hold two functions with the same name, so `ADD_TEST` cannot express this. `testController::GetInstance().add_test("name", [this]() { secondHalf(); });` registers a second function under the same name. Capture only `this`. A lambda that captures a constructor local by reference reads freed memory when the test runs.

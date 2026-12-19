@@ -19,6 +19,8 @@ namespace fw_ns { using namespace axi4sDemo_tb; }
 // GENERATED_CODE_BEGIN --template=includes --section=constants
 namespace fw_ns::axi4sDemo_tb {
 //constants
+inline constexpr uint32_t AXIS_T1_FRAME_BEATS = 1024;  // Beats in one axi4str_t1 frame, sent as one burst
+inline constexpr uint32_t AXIS_T2_FRAME_BEATS = 4096;  // Beats in one axi4str_t2 frame: each 256-bit t1 beat splits into four 64-bit t2 beats
 
 } // namespace fw_ns::axi4sDemo_tb
 // GENERATED_CODE_END

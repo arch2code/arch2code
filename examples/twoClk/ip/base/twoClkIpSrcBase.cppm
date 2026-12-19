@@ -4,7 +4,7 @@
 // GENERATED_CODE_BEGIN --template=moduleScaffold --section=baseModuleHeader
 module;
 #include "systemc.h"
-#include "push_ack_channel.h"
+#include "rdy_vld_channel.h"
 
 export module twoClkIp_twoClkIpSrc.base;
 import twoClkIp;
@@ -19,7 +19,7 @@ public:
     virtual ~twoClkIpSrcBase() = default;
     // src ports
     // twoClkDataIf->External: twoClkIpSrc -> assembler sink data stream
-    push_ack_out< twoClkDataSt > out;
+    rdy_vld_out< twoClkDataSt > out;
 
 
     twoClkIpSrcBase(std::string name, const char * variant) :
@@ -40,7 +40,7 @@ export class twoClkIpSrcInverted : public virtual blockPortBase
 public:
     // src ports
     // twoClkDataIf->External: twoClkIpSrc -> assembler sink data stream
-    push_ack_in< twoClkDataSt > out;
+    rdy_vld_in< twoClkDataSt > out;
 
 
     twoClkIpSrcInverted(std::string name) :
@@ -61,11 +61,11 @@ export class twoClkIpSrcChannels
 public:
     // src ports
     // twoClkIpSrc -> assembler sink data stream
-    push_ack_channel< twoClkDataSt > out;
+    rdy_vld_channel< twoClkDataSt > out;
 
 
     twoClkIpSrcChannels(std::string name, std::string srcName) :
-    out(("out"+name).c_str(), srcName)
+    out(("out"+name).c_str(), srcName, BACKPRESSURE_ALLOWED)
     {};
     void bind( twoClkIpSrcBase *a, twoClkIpSrcInverted *b)
     {
