@@ -106,6 +106,11 @@ struct litSt {
         v(v_)
     {}
     explicit litSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(v, _s.v, 16);
+    }
 
 };
 template<uint32_t TC_GAIN>
@@ -186,6 +191,12 @@ struct tcSt_v {
         tag(tag_)
     {}
     explicit tcSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(val, _s.val, TC_GAIN);
+    }
 
 };
 template<typename Config> using tcSt = tcSt_v<Config::TC_GAIN>;
@@ -264,6 +275,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);
