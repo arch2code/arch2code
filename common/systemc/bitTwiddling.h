@@ -5,6 +5,7 @@
 #include <bit>
 #include <cassert>
 #include <cstdint>
+#include <cstring>
 #include <type_traits>
 #include "clog2.h"
 // https://www.techiedelight.com/round-next-highest-power-2/
@@ -183,6 +184,43 @@ inline void unpack_scalar_bits(T& field, const uint64_t* src, uint16_t srcPos, u
     field = static_cast<T>(wide);
 }
 
+// One field of a generated assignFrom(): the destination field becomes what
+// unpack() would make of the source field's packed bits. The value is masked to
+// `bits` and a signed destination is sign-extended from bit `bits` - 1. A field
+// stored as a word[] array, a type wider than 64 bits or a parameterizable type
+// whose maximum is, takes the low `bits` bits through unpack_bits. Either side
+// may be a scalar or a word[] array, because equal widths can still pick
+// different storage on the two sides.
+template <typename T, typename S>
+inline void assign_field_bits(T& out, const S& in, uint16_t bits)
+{
+    constexpr bool scalarIn = std::is_arithmetic_v<S> || std::is_enum_v<S>;
+    if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) {
+        uint64_t v;
+        if constexpr (scalarIn) {
+            v = static_cast<uint64_t>(in);
+        } else {
+            v = in.word[0];
+        }
+        const uint64_t mask = ~0ULL >> (64 - bits);
+        v &= mask;
+        if constexpr (std::is_signed_v<T>) {
+            if (bits < 64 && ((v >> (bits - 1)) & 1)) {
+                v |= ~mask;
+            }
+        }
+        out = static_cast<T>(v);
+    } else {
+        std::memset(&out, 0, sizeof(out));
+        if constexpr (scalarIn) {
+            const uint64_t v = static_cast<uint64_t>(in);
+            unpack_bits(out.word, 0, &v, 0, bits);
+        } else {
+            unpack_bits(out.word, 0, in.word, 0, bits);
+        }
+    }
+}
+
 // How copyPayload() converts a payload onto the differently-declared payload
 // on the other side of a cross-interface adapter. C++ cannot compare two
 // unrelated class types' declarations, so the generator picks the mode for each
@@ -190,8 +228,9 @@ inline void unpack_scalar_bits(T& field, const uint64_t* src, uint16_t srcPos, u
 //   packed  packs the source, copies _bitWidth bits and unpacks. It is correct
 //           for any two bit-equivalent declarations, and the slowest.
 //   fields  calls the destination's generated assignFrom(), which assigns each
-//           field from the source field in the same position. The generator
-//           selects it only for declarations it proves field-congruent.
+//           field from the source field of the same name. The generator
+//           selects it only for structures with the same field names, nesting
+//           and array extents.
 //   direct  bit_casts the whole object. The generator selects it when the two
 //           declarations emit identical member storage.
 // Two identical types are assigned whatever the mode.

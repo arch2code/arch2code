@@ -217,6 +217,17 @@ that share the same **active packed-form bit layout** using:
   generated `assignFrom()`. `payloadCopy::packed` takes the payload through its
   packed form with
   `copy_packed_bits(OutPacked& out, const InPacked& in, uint16_t bits)`.
+* `template <class _S> void S::assignFrom(const _S &_s)`: payload to payload
+  by field name, emitted on every model and module structure without a
+  datapath field. Each scalar field goes through
+  `assign_field_bits(out, in, bits)`, which leaves what `unpack()` would: the
+  value masked to the declared width, sign-extended when the destination is
+  signed, and a field wider than 64 bits copied through `unpack_bits`. A
+  nested structure calls its own `assignFrom()`, and an array copies element
+  by element after a `static_assert` that both array extents are equal. The
+  generator picks `payloadCopy::fields` only for two structures with the same
+  field names, nesting and array extents, so the source member of every name
+  exists.
 
 Thunkers exist because "same bits" is not the same thing as "same C++ type."
 Two structures can be layout-compatible at the hardware boundary while being
@@ -583,7 +594,7 @@ representation rules belong here:
 * **Codegen that emits the primitives:** `templates/systemc/structures.py`
   (search for `pack_bits` / `unpack_bits`)
 * **Per-protocol thunker headers:** `builder/base/interfaces/<protocol>/<protocol>_port_thunker.h`
-* **`copyPayload` and `copy_packed_bits` templates:** `common/systemc/bitTwiddling.h`
+* **`copyPayload`, `copy_packed_bits` and `assign_field_bits` templates:** `common/systemc/bitTwiddling.h`
 * **Canary template:** `templates/systemc/structures.py`, search for
   `testStructsCPP`
 * **Compatibility check that gates cross-interface thunker emission:**

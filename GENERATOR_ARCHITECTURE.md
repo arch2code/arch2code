@@ -821,7 +821,7 @@ own owner:
 | :-- | :-- | :-- |
 | Same packed layout: protocol, structure list, field widths and offsets | accept or reject | `validatePorts` / `checkInterfacePair`, at `make db` |
 | Same C++ type | whether an adapter is needed at all | value-keyed payload types (`<name>_v<values>`) |
-| Same emitted member storage | which copy an adapter uses | `buildThunkerView` in `projectOpen` |
+| Same emitted member storage, or same field names, nesting and array extents | which copy an adapter uses | `buildThunkerView` in `projectOpen` |
 
 The first is the only one that rejects. A junction whose end takes its values
 from a container, through `inheritContainerParam` or `containerParam:`, is
@@ -831,8 +831,18 @@ on one interface name one type and bind directly, while a container-sourced end
 facing a literal end keeps a same-interface thunker
 (`specs/spec-parameter-inheritance.md`, "Payload types at a junction"). The
 third never rejects. It emits one `payloadCopy` mode per required payload,
-`direct` or `packed`, which the thunker template takes as a `payloadCopy`
-argument.
+which the thunker template takes as a `payloadCopy` argument:
+
+- `direct` when both declarations emit identical member storage
+  (`structureStorageSignature`, or `typeStorage` for a `types` payload).
+- `fields` when two structures without a datapath field have the same field
+  names, nesting and array extents where each end types them
+  (`structureFieldSignature`). Each end resolves its extents on its own Config
+  selection through `_paramValueAtEnd`. An extent still taken from a container
+  at that end cannot be decided, so the pair gets `packed`. Field widths are
+  not compared here, because `checkInterfacePair` has already rejected a
+  junction whose widths differ.
+- `packed` otherwise.
 
 A testbench External built with `--excludeInst` drops the DUT's end of each
 boundary connection. The pruned connection keeps the excluded instance's Config

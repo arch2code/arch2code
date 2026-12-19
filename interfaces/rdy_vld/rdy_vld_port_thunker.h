@@ -9,54 +9,21 @@
 
 // rdy_vld_port_thunker
 //
-// Header-only forwarding adapter held as a member of a generated container
-// class. Bridges an upstream rdy_vld consumer-side endpoint carrying UpT to
-// a downstream rdy_vld consumer port carrying DownT, when the two types are
-// per-field _bitWidth equivalent but differ in nested _packedSt width. The
-// per-field equivalence is validated elsewhere; this class performs the
-// runtime payload bridge via copyPayload().
+// Connects a child rdy_vld port carrying DownT to a parent side carrying UpT
+// when the two types have the same per-field _bitWidth but different storage.
+// The child port binds to an adapter that implements the child's interface and
+// forwards each call to the parent-side interface, converting the payload with
+// copyPayload<DataCopy>(). No process or channel sits between them, so the child
+// sees the parent channel's handshake directly.
 //
-// DataCopy is the generator's choice of copyPayload() mode for the one payload
-// pair this protocol carries (data_t). It defaults to payloadCopy::packed,
-// which is always correct and the slowest, so a hand-written instantiation need
-// not supply it.
+// DataCopy is the copyPayload() mode for data_t. The packed default is always
+// correct and the slowest.
 //
-// Up always denotes the parent side and Down the owned child channel; this
-// is a topological position, not a data-flow direction (the producer shape
-// below flows Down -> Up).
-//
-// Four construction shapes are supported, spanning a 2x2 family: the child
-// (down) end is either a consumer (rdy_vld_in<DownT>&) or a producer
-// (rdy_vld_out<DownT>&), and the parent (up) end is either a fully-bound
-// channel interface base (captured eagerly) or an unbound parent port
-// (resolved lazily on the spawned thread's first iteration, since the port's
-// interface is not available until SystemC elaboration completes):
-//   * connectionMap shape (consumer child, up port) — up is a parent port
-//     rdy_vld_in<UpT>&, resolved lazily in thunkIn().
-//   * connections shape (consumer child, up channel) — up is the parent-side
-//     channel bound directly by its rdy_vld_in_if<UpT> interface base,
-//     captured immediately.
-//   * producer (out) shape (producer child, up channel) — the child producer
-//     port rdy_vld_out<DownT>& writes into the owned channel; the thunker
-//     reads from it and writes the bridged payload onto the parent-side
-//     channel's rdy_vld_out_if<UpT>, captured immediately. Data flows
-//     child -> parent, the reverse of the consumer shapes.
-//   * producer (out) port shape (producer child, up port) — as the producer
-//     shape, but the up side is an unbound parent port rdy_vld_out<UpT>&
-//     (e.g. a testbench External's inherited <DUT>Inverted boundary port),
-//     resolved lazily in thunkOut(). Used when a parameterized producer
-//     instance feeds a non-parameterized boundary at an excluded-instance
-//     (tb/DUT) boundary.
-//
-// In every shape the child-side port bind to the owned channel must occur
-// during SystemC elaboration; that bind is performed in the constructor
-// body (which is only reached when the thunker is held as a container
-// member).
-// Thread-free bridge. The child port binds to an adapter that implements the
-// child's interface type and forwards every call to the parent-side interface,
-// converting the payload with copyPayload(). Each beat crosses one channel and
-// no extra process, so a child connected through a thunker sees the parent
-// channel's handshake directly.
+// Up is the parent side and Down the child side, whichever way data flows. The
+// child is a consumer (rdy_vld_in) or a producer (rdy_vld_out). The parent side
+// is a bound channel, given by its interface, or a parent port, which the
+// adapter resolves on its first call because the port is bound only after
+// elaboration.
 template <class UpT, class DownT, payloadCopy DataCopy>
 class rdy_vld_in_thunk_adapter : public rdy_vld_in_if<DownT>
 {

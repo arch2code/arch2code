@@ -602,7 +602,7 @@ def main():
 
         status, out = runs['axisThunker']
         print("\n[axisThunker] a port thunker on a multicycle axi4_stream channel")
-        check(status != 0 and re.search(r'^\[Q_ASSERT\]\[p\.th_ch\] axi4_stream thunker does not support a multicycle '
+        check(status != 0 and re.search(r'^\[Q_ASSERT\]\[p\.th\] axi4_stream thunker does not support a multicycle '
                                         r'channel \(multiCycleMode\); it moves single beats', out, re.M),
               f"the thunker stops the run (status {status})\n{out}")
 

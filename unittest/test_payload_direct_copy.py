@@ -5,8 +5,8 @@ A cross-interface adapter always bridges two DIFFERENT payload declarations. Whe
 those two declarations happen to emit identical member storage, the adapter can
 transfer the payload whole instead of packing every field to its bit position and
 unpacking it again. `projectOpen.structureStorageSignature()` decides that, and
-`buildThunkerView` records one `payloadCopy` mode per payload pair, 'direct' or
-'packed', which the SystemC layer spells as a `payloadCopy` template argument on
+`buildThunkerView` records one `payloadCopy` mode per payload pair, 'direct',
+'fields' or 'packed', which the SystemC layer spells as a `payloadCopy` template argument on
 the emitted thunker member, after the required payloads and before any optional
 ones. The thunker's copy sites pass that mode to the shared `copyPayload()`
 helper.
@@ -70,13 +70,14 @@ EXPECTED_VERDICTS = {
     'uLeafEq':    'direct',
     # Reversed member storage order: {uint8_t, uint64_t} against
     # {uint64_t, uint8_t}. Equal sizeof and trivially copyable, and a byte copy
-    # would still scramble the payload.
-    'uLeafOrder': 'packed',
-    # Differing signedness only. A copy would in fact be correct here; the
-    # predicate is "the definitions are identical", not "a copy happens to work".
-    'uLeafSign':  'packed',
+    # would still scramble the payload. The field names match, so assignFrom()
+    # copies by name.
+    'uLeafOrder': 'fields',
+    # Differing signedness only. The storage differs, the field names match.
+    'uLeafSign':  'fields',
     # Nested against flat: three members against four, sizeof 24 against 16,
-    # because the nested header's trailing padding is elided when inlined.
+    # because the nested header's trailing padding is elided when inlined. The
+    # field names differ too, so only the packed copy is safe.
     'uLeafNest':  'packed',
 }
 
@@ -84,14 +85,14 @@ EXPECTED_VERDICTS = {
 # spelled qualified by their owning context's namespace (a composed container may
 # import several same-named payloads from different projects). push_ack carries
 # one payload pair, so each declaration carries exactly one trailing payloadCopy
-# mode, and only the eligible junction's is direct.
+# mode.
 EXPECTED_MEMBERS = [
     'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapEqSt<Config>, xpCppLeaf_ns::leafEqSt<xpCppAxis_xpCppLeafEqV0Config>, payloadCopy::direct>'
     ' thunker_uLeafEq;',
     'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapOrderSt<Config>, xpCppLeaf_ns::leafOrderSt<xpCppAxis_xpCppLeafOrderV0Config>,'
-    ' payloadCopy::packed> thunker_uLeafOrder;',
+    ' payloadCopy::fields> thunker_uLeafOrder;',
     'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapSignSt<Config>, xpCppLeaf_ns::leafSignSt<xpCppAxis_xpCppLeafSignV0Config>,'
-    ' payloadCopy::packed> thunker_uLeafSign;',
+    ' payloadCopy::fields> thunker_uLeafSign;',
     'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapNestSt<Config>, xpCppLeaf_ns::leafNestSt<xpCppAxis_xpCppLeafNestV0Config>,'
     ' payloadCopy::packed> thunker_uLeafNest;',
 ]
@@ -263,8 +264,8 @@ def test_cpp_axis_pair_verdicts():
     finally:
         cleanup([db])
     if ok:
-        print("  PASS: eligible on corresponding storage; ineligible on reversed "
-              "order, differing signedness and nesting")
+        print("  PASS: direct on corresponding storage; fields on reversed order "
+              "and differing signedness; packed on nesting")
     return ok
 
 
@@ -287,7 +288,7 @@ def test_cpp_axis_member_flag_emission():
     finally:
         cleanup([db])
     if ok:
-        print("  PASS: trailing flag is true for wrapEqSt/leafEqSt only")
+        print("  PASS: each member carries its junction's payloadCopy mode")
     return ok
 
 

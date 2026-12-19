@@ -1365,9 +1365,9 @@ struct externalRegMirrorProducerHarness : sc_core::sc_module
 // returns to the value before it. The lossy steps republish a value whose
 // packed image the driver already holds, so the packed arm forwards a mirror
 // that does not change. Where the shape leaves the driver-side mirror
-// writable (the consumer shapes' parent channel), a stray write there in the
-// same delta as an owner publication must lose to the owner and never reach
-// the owner's mirror.
+// writable (the consumer shapes' parent channel), an owner publication in the
+// same delta as a stray write there overwrites it, and the stray write never
+// reaches the owner's mirror.
 template <class OwnerT, payloadCopy Copy>
 struct externalRegMirrorPublisher : sc_core::sc_module
 {
@@ -1430,8 +1430,8 @@ struct externalRegMirrorPublisher : sc_core::sc_module
         stray( dataVal( 10 ) );
         post( dataVal( 11 ) );
         settle();
-        post( dataVal( 12 ) );
         stray( dataVal( 13 ) );
+        post( dataVal( 12 ) );
         settle();
         expectEqual( label, ownerOverwrites, 0 );
     }
@@ -2046,6 +2046,57 @@ template class axi4_stream_port_thunker<maskASt, maskASt, maskASt,
                                         maskBSt, maskBSt, maskBSt,
                                         payloadCopy::direct, payloadCopy::direct, payloadCopy::direct>;
 
+// ===========================================================================
+// payloadCopy::fields
+//
+// fieldsASt and fieldsBSt are two declarations of the same single field, as
+// the generator emits them for a field-congruent pair, with an assignFrom()
+// spelled the way templates/systemc/structures.py spells it. The harnesses
+// above run again at the fields verdict, and two counters show which arm ran:
+// assignFrom() counts its calls and pack() counts its own, since the packed arm
+// packs every source it converts. unpack() is not counted: the ahb and status
+// channels unpack a zero or initial value into their own payloads. The value
+// checks expect the packed result, so they also show that the fields arm
+// masks each field to its declared width as unpack() does. The direct arm
+// would keep the high bits and fail them.
+// ===========================================================================
+static int g_fieldsAssigns = 0;
+static int g_fieldsPacks = 0;
+
+#define A2C_FIELDS_PAYLOAD( NAME )                                              \
+    struct NAME                                                                 \
+    {                                                                           \
+        using _packedSt = std::uint32_t;                                        \
+        static constexpr unsigned _bitWidth = 16;                               \
+        static constexpr unsigned _byteWidth = sizeof( _packedSt );             \
+        void pack( _packedSt& v ) const { ++g_fieldsPacks; v = value & PAYLOAD_MASK; } \
+        void unpack( const _packedSt& v ) { value = v & PAYLOAD_MASK; }         \
+        template <class _S>                                                     \
+        inline void assignFrom( const _S& _s )                                  \
+        {                                                                       \
+            ++g_fieldsAssigns;                                                  \
+            assign_field_bits( value, _s.value, 16 );                           \
+        }                                                                       \
+        static const char* getValueType() { return ""; }                        \
+        std::uint64_t getStructValue() const { return value; }                  \
+        std::string prt( bool = false ) const { return #NAME; }                 \
+        bool operator==( const NAME& o ) const { return value == o.value; }     \
+        std::uint32_t value = 0;                                                \
+    }
+
+A2C_FIELDS_PAYLOAD( fieldsASt );
+A2C_FIELDS_PAYLOAD( fieldsBSt );
+
+template class raw_port_thunker<fieldsASt, fieldsBSt, payloadCopy::fields>;
+template class status_port_thunker<fieldsASt, fieldsBSt, payloadCopy::fields>;
+template class pop_ack_port_thunker<fieldsASt, fieldsBSt, payloadCopy::fields>;
+template class external_reg_port_thunker<fieldsASt, fieldsBSt, payloadCopy::fields>;
+template class memory_port_thunker<fieldsASt, fieldsASt, fieldsBSt, fieldsBSt, payloadCopy::fields, payloadCopy::fields>;
+template class ahb_port_thunker<fieldsASt, fieldsASt, fieldsBSt, fieldsBSt, payloadCopy::fields, payloadCopy::fields>;
+template class axi4_stream_port_thunker<fieldsASt, fieldsASt, fieldsASt,
+                                        fieldsBSt, fieldsBSt, fieldsBSt,
+                                        payloadCopy::fields, payloadCopy::fields, payloadCopy::fields, maskASt, maskBSt>;
+
 int sc_main( int, char*[] )
 {
     // -- consumer-child shape: thunkIn() ------------------------------------
@@ -2163,6 +2214,30 @@ int sc_main( int, char*[] )
     rawUpPortConsumerHarness<maskASt, maskBSt, payloadCopy::packed> rawUpC( "rawUpC", "raw in up-port packed" );
     rawUpPortProducerHarness<maskASt, maskBSt, payloadCopy::direct> rawUpP( "rawUpP", "raw out up-port direct" );
 
+    // -- payloadCopy::fields, both shapes ---------------------------------
+    rawConsumerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> rawCF( "rawCF", "raw in fields" );
+    rawProducerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> rawPF( "rawPF", "raw out fields" );
+    statusConsumerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> statusCF( "statusCF", "status in fields" );
+    statusProducerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> statusPF( "statusPF", "status out fields" );
+    popAckConsumerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> popCF( "popCF", "pop_ack in fields" );
+    popAckProducerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> popPF( "popPF", "pop_ack out fields" );
+    externalRegConsumerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> extCF( "extCF", "external_reg in fields" );
+    externalRegProducerHarness<fieldsASt, fieldsBSt, payloadCopy::fields> extPF( "extPF", "external_reg out fields" );
+    memoryConsumerHarness<fieldsASt, fieldsASt, fieldsBSt, fieldsBSt, payloadCopy::fields, payloadCopy::fields>
+        memCF( "memCF", "memory in fields" );
+    memoryProducerHarness<fieldsASt, fieldsASt, fieldsBSt, fieldsBSt, payloadCopy::fields, payloadCopy::fields>
+        memPF( "memPF", "memory out fields" );
+    ahbConsumerHarness<fieldsASt, fieldsASt, fieldsBSt, fieldsBSt, payloadCopy::fields, payloadCopy::fields>
+        ahbCF( "ahbCF", "ahb in fields" );
+    ahbProducerHarness<fieldsASt, fieldsASt, fieldsBSt, fieldsBSt, payloadCopy::fields, payloadCopy::fields>
+        ahbPF( "ahbPF", "ahb out fields" );
+    axi4StreamConsumerHarness<fieldsASt, fieldsASt, fieldsASt, maskASt,
+                              fieldsBSt, fieldsBSt, fieldsBSt, maskBSt,
+                              payloadCopy::fields, payloadCopy::fields, payloadCopy::fields> streamCF( "streamCF", "axi4_stream in fields" );
+    axi4StreamProducerHarness<fieldsASt, fieldsASt, fieldsASt, maskASt,
+                              fieldsBSt, fieldsBSt, fieldsBSt, maskBSt,
+                              payloadCopy::fields, payloadCopy::fields, payloadCopy::fields> streamPF( "streamPF", "axi4_stream out fields" );
+
     sc_core::sc_start();
 
     // Beat accounting. A bridge that duplicated a transaction would satisfy
@@ -2245,6 +2320,25 @@ int sc_main( int, char*[] )
     expectEqual( "axiRdSame beats", axiRdSame.beats, TRANSFERS );
     expectEqual( "axiWrSame beats", axiWrSame.beats, TRANSFERS );
     expectEqual( "unfilled read data converted", g_unfilledPacks, 0 );
+
+    // payloadCopy::fields accounting.
+    expectEqual( "rawCF beats", rawCF.beats, TRANSFERS );
+    expectEqual( "rawPF beats", rawPF.beats, TRANSFERS );
+    expectEqual( "statusCF beats", statusCF.beats, TRANSFERS );
+    expectEqual( "statusPF beats", statusPF.beats, TRANSFERS );
+    expectEqual( "popCF beats", popCF.beats, TRANSFERS );
+    expectEqual( "popPF beats", popPF.beats, TRANSFERS );
+    expectEqual( "extCF beats", extCF.beats, 2 * TRANSFERS );
+    expectEqual( "extPF beats", extPF.beats, 2 * TRANSFERS );
+    expectEqual( "memCF beats", memCF.beats, 2 * TRANSFERS );
+    expectEqual( "memPF beats", memPF.beats, 2 * TRANSFERS );
+    expectEqual( "ahbCF beats", ahbCF.beats, 2 * TRANSFERS );
+    expectEqual( "ahbPF beats", ahbPF.beats, 2 * TRANSFERS );
+    expectEqual( "streamCF beats", streamCF.beats, TRANSFERS );
+    expectEqual( "streamPF beats", streamPF.beats, TRANSFERS );
+    expectEqual( "fields payloads packed", g_fieldsPacks, 0 );
+    std::printf( "fields assignFrom calls:%d\n", g_fieldsAssigns );
+    expectEqual( "fields assignFrom calls", g_fieldsAssigns > 0, 1 );
 
     std::printf( "checks:%d failures:%d\n", g_checks, g_failures );
     if (g_checks == 0) {

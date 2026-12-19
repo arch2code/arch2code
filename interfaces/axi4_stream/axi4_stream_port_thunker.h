@@ -47,10 +47,6 @@
 //     field sequences imply equal total width.
 // tlast is a plain bool on both sides and is assigned directly.
 //
-// Up always denotes the parent side and Down the owned child channel; this
-// is a topological position, not a data-flow direction (the producer shape
-// below flows Down -> Up).
-//
 // axi4_stream_if.yaml lists three required struct parameters (tdata_t, tid_t,
 // tdest_t) and one optional (tuser_t). Template argument order matches the
 // generator (pysrc/intf_gen_utils.py _thunker_member_type): up-required,
@@ -59,42 +55,13 @@
 // default. tstrb_t and tkeep_t are hdlparams rather than struct parameters and
 // carry no mode of their own.
 //
-// Four construction shapes are supported, spanning a 2x2 family: the child
-// (down) end is either a consumer (axi4_stream_in<Down...>&) or a producer
-// (axi4_stream_out<Down...>&), and the parent (up) end is either a fully-bound
-// channel interface base (captured eagerly) or an unbound parent port
-// (resolved lazily on the spawned thread's first iteration, since the port's
-// interface is not available until SystemC elaboration completes):
-//   * connectionMap shape (consumer child, up port) — up is a parent port
-//     axi4_stream_in<Up...>&, resolved lazily in thunkIn().
-//   * connections shape (consumer child, up channel) — up is the parent-side
-//     channel bound directly by its axi4_stream_in_if<Up...> interface base,
-//     captured immediately.
-//   * producer (out) shape (producer child, up channel) — the child producer
-//     port axi4_stream_out<Down...>& sends into the owned channel; the thunker
-//     receives from it and sends the bridged envelope onto the parent-side
-//     channel's axi4_stream_out_if<Up...>, captured immediately. Data flows
-//     child -> parent, the reverse of the consumer shapes.
-//   * producer (out) port shape (producer child, up port) — as the producer
-//     shape, but the up side is an unbound parent port
-//     axi4_stream_out<Up...>& (e.g. a testbench External's inherited
-//     <DUT>Inverted boundary port), resolved lazily in thunkOut(). Used when a
-//     parameterized producer instance feeds a non-parameterized boundary at an
-//     excluded-instance (tb/DUT) boundary.
-//
-// Single-beat semantics only: the forwarding loop pulls one stream beat per
-// iteration and forwards tlast unchanged, so a multi-beat packet crosses the
-// adapter as its individual beats.
-//
-// In every shape the child-side port bind to the owned channel must occur
-// during SystemC elaboration; that bind is performed in the constructor
-// body (which is only reached when the thunker is held as a container
-// member). The overloaded constructors are disambiguated by the child
-// end's port type (axi4_stream_in vs axi4_stream_out), so the container
-// generator emits identical wiring for both directions.
-// Thread-free bridge, as rdy_vld_port_thunker: the child port binds to an
-// adapter that converts each envelope and forwards the call to the parent-side
-// interface, so a beat crosses one channel and no extra process.
+// The child port binds to an adapter that implements the child's interface
+// type and forwards every call to the parent-side interface, converting the
+// envelope with copyInfo(). Up is the parent side whichever way data flows.
+// An up side given as an unbound parent port is resolved on first use, once
+// elaboration has bound it. The adapter moves single beats: a parent channel
+// with multiCycleMode stops the run as soon as the adapter reaches it, and the
+// burst calls stop it when called.
 template <class UpTDATA, class UpTID, class UpTDEST, class UpTUSER,
           class DownTDATA, class DownTID, class DownTDEST, class DownTUSER,
           payloadCopy TdataCopy, payloadCopy TidCopy, payloadCopy TdestCopy>
@@ -122,6 +89,16 @@ struct axi4_stream_thunk_copy
     }
 };
 
+// A channel with multiCycleMode keeps isMultiCycle() until both of its ends go
+// cycle-based, and the adapter's end makes only single-beat calls.
+template <class UpIf, class TDATA, class TID, class TDEST, class TUSER>
+void axi4StreamThunkCheckSingle( UpIf* up, const std::string& ctx )
+{
+    auto* ch = dynamic_cast<axi4_stream_channel<TDATA, TID, TDEST, TUSER>*>( up );
+    Q_ASSERT_CTX( ch == nullptr || !ch->isMultiCycle(), ctx,
+                  "axi4_stream thunker does not support a multicycle channel (multiCycleMode); it moves single beats" );
+}
+
 #define A2C_AXIS_THUNK_FWD_PORTBASE \
     void setMultiDriver(std::string n, std::function<std::string(const uint64_t&)> prt = nullptr) override { up()->setMultiDriver(n, prt); } \
     std::shared_ptr<trackerBase> getTracker(void) override { return up()->getTracker(); } \
@@ -140,8 +117,8 @@ class axi4_stream_in_thunk_adapter : public axi4_stream_in_if<DownTDATA, DownTID
 {
     using UpIf = axi4_stream_in_if<UpTDATA, UpTID, UpTDEST, UpTUSER>;
 public:
-    axi4_stream_in_thunk_adapter(UpIf* upIface, axi4_stream_in<UpTDATA, UpTID, UpTDEST, UpTUSER>* upPort)
-      : m_up(upIface), m_up_port(upPort) {}
+    axi4_stream_in_thunk_adapter(UpIf* upIface, axi4_stream_in<UpTDATA, UpTID, UpTDEST, UpTUSER>* upPort, std::string ctx)
+      : m_up(upIface), m_up_port(upPort), m_ctx(ctx) { if (m_up != nullptr) { checkSingle(m_up, m_ctx); } }
     void receiveInfo( axi4StreamInfoSt<DownTDATA, DownTID, DownTDEST, DownTUSER>& v ) override
     { axi4StreamInfoSt<UpTDATA, UpTID, UpTDEST, UpTUSER> t; up()->receiveInfo(t); Copy::copyInfo(v, t); }
     void receiveInfoCycle( axi4StreamInfoSt<DownTDATA, DownTID, DownTDEST, DownTUSER>& ) override { noBurst(); }
@@ -155,17 +132,18 @@ public:
     A2C_AXIS_THUNK_FWD_PORTBASE
 private:
     static void noBurst() { SC_REPORT_FATAL("axi4_stream_port_thunker", "a thunked axi4_stream port moves single beats"); }
+    static void checkSingle( UpIf* up, const std::string& ctx ) { axi4StreamThunkCheckSingle<UpIf, UpTDATA, UpTID, UpTDEST, UpTUSER>( up, ctx ); }
     UpIf* up()
     {
         if (m_up == nullptr) {
             m_up = m_up_port->operator->();
-            auto* ch = dynamic_cast<axi4_stream_channel<UpTDATA, UpTID, UpTDEST, UpTUSER>*>( m_up );
-            if (ch != nullptr && ch->isMultiCycle()) { noBurst(); }
+            checkSingle(m_up, m_ctx);
         }
         return m_up;
     }
     UpIf* m_up;
     axi4_stream_in<UpTDATA, UpTID, UpTDEST, UpTUSER>* m_up_port;
+    std::string m_ctx;
 };
 
 template <class UpTDATA, class UpTID, class UpTDEST, class UpTUSER,
@@ -174,8 +152,8 @@ class axi4_stream_out_thunk_adapter : public axi4_stream_out_if<DownTDATA, DownT
 {
     using UpIf = axi4_stream_out_if<UpTDATA, UpTID, UpTDEST, UpTUSER>;
 public:
-    axi4_stream_out_thunk_adapter(UpIf* upIface, axi4_stream_out<UpTDATA, UpTID, UpTDEST, UpTUSER>* upPort)
-      : m_up(upIface), m_up_port(upPort) {}
+    axi4_stream_out_thunk_adapter(UpIf* upIface, axi4_stream_out<UpTDATA, UpTID, UpTDEST, UpTUSER>* upPort, std::string ctx)
+      : m_up(upIface), m_up_port(upPort), m_ctx(ctx) { if (m_up != nullptr) { checkSingle(m_up, m_ctx); } }
     void sendInfo( const axi4StreamInfoSt<DownTDATA, DownTID, DownTDEST, DownTUSER>& v, std::optional<std::string> str = std::nullopt ) override
     { axi4StreamInfoSt<UpTDATA, UpTID, UpTDEST, UpTUSER> t; Copy::copyInfo(t, v); up()->sendInfo(t, str); }
     void sendInfo( const axi4StreamInfoSt<DownTDATA, DownTID, DownTDEST, DownTUSER>&, int ) override { noBurst(); }
@@ -184,17 +162,18 @@ public:
     A2C_AXIS_THUNK_FWD_PORTBASE
 private:
     static void noBurst() { SC_REPORT_FATAL("axi4_stream_port_thunker", "a thunked axi4_stream port moves single beats"); }
+    static void checkSingle( UpIf* up, const std::string& ctx ) { axi4StreamThunkCheckSingle<UpIf, UpTDATA, UpTID, UpTDEST, UpTUSER>( up, ctx ); }
     UpIf* up()
     {
         if (m_up == nullptr) {
             m_up = m_up_port->operator->();
-            auto* ch = dynamic_cast<axi4_stream_channel<UpTDATA, UpTID, UpTDEST, UpTUSER>*>( m_up );
-            if (ch != nullptr && ch->isMultiCycle()) { noBurst(); }
+            checkSingle(m_up, m_ctx);
         }
         return m_up;
     }
     UpIf* m_up;
     axi4_stream_out<UpTDATA, UpTID, UpTDEST, UpTUSER>* m_up_port;
+    std::string m_ctx;
 };
 
 template <class UpTDATA, class UpTID, class UpTDEST,
@@ -208,27 +187,32 @@ class axi4_stream_port_thunker
     using InAdapter = axi4_stream_in_thunk_adapter<UpTDATA, UpTID, UpTDEST, UpTUSER, DownTDATA, DownTID, DownTDEST, DownTUSER, Copy>;
     using OutAdapter = axi4_stream_out_thunk_adapter<UpTDATA, UpTID, UpTDEST, UpTUSER, DownTDATA, DownTID, DownTDEST, DownTUSER, Copy>;
 public:
-    axi4_stream_port_thunker( const char*, axi4_stream_in<UpTDATA, UpTID, UpTDEST, UpTUSER>& upPort,
+    axi4_stream_port_thunker( const char* name_, axi4_stream_in<UpTDATA, UpTID, UpTDEST, UpTUSER>& upPort,
                               axi4_stream_in<DownTDATA, DownTID, DownTDEST, DownTUSER>& downPort,
                               std::string, channelBackpressure )
-      : m_in(nullptr, &upPort), m_out(nullptr, nullptr) { downPort( m_in ); }
+      : m_in(nullptr, &upPort, hierName(name_)), m_out(nullptr, nullptr, "") { downPort( m_in ); }
 
-    axi4_stream_port_thunker( const char*, axi4_stream_in_if<UpTDATA, UpTID, UpTDEST, UpTUSER>& upInIface,
+    axi4_stream_port_thunker( const char* name_, axi4_stream_in_if<UpTDATA, UpTID, UpTDEST, UpTUSER>& upInIface,
                               axi4_stream_in<DownTDATA, DownTID, DownTDEST, DownTUSER>& downPort,
                               std::string, channelBackpressure )
-      : m_in(&upInIface, nullptr), m_out(nullptr, nullptr) { downPort( m_in ); }
+      : m_in(&upInIface, nullptr, hierName(name_)), m_out(nullptr, nullptr, "") { downPort( m_in ); }
 
-    axi4_stream_port_thunker( const char*, axi4_stream_out_if<UpTDATA, UpTID, UpTDEST, UpTUSER>& upOutIface,
+    axi4_stream_port_thunker( const char* name_, axi4_stream_out_if<UpTDATA, UpTID, UpTDEST, UpTUSER>& upOutIface,
                               axi4_stream_out<DownTDATA, DownTID, DownTDEST, DownTUSER>& downPort,
                               std::string, channelBackpressure )
-      : m_in(nullptr, nullptr), m_out(&upOutIface, nullptr) { downPort( m_out ); }
+      : m_in(nullptr, nullptr, ""), m_out(&upOutIface, nullptr, hierName(name_)) { downPort( m_out ); }
 
-    axi4_stream_port_thunker( const char*, axi4_stream_out<UpTDATA, UpTID, UpTDEST, UpTUSER>& upPort,
+    axi4_stream_port_thunker( const char* name_, axi4_stream_out<UpTDATA, UpTID, UpTDEST, UpTUSER>& upPort,
                               axi4_stream_out<DownTDATA, DownTID, DownTDEST, DownTUSER>& downPort,
                               std::string, channelBackpressure )
-      : m_in(nullptr, nullptr), m_out(nullptr, &upPort) { downPort( m_out ); }
+      : m_in(nullptr, nullptr, ""), m_out(nullptr, &upPort, hierName(name_)) { downPort( m_out ); }
 
 private:
+    static std::string hierName( const char* name_ )
+    {
+        sc_core::sc_object* parent = sc_core::sc_get_current_object();
+        return parent != nullptr ? std::string( parent->name() ) + "." + name_ : std::string( name_ );
+    }
     InAdapter  m_in;
     OutAdapter m_out;
 };
