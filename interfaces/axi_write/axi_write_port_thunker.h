@@ -16,20 +16,20 @@
 // are per-field _bitWidth equivalent but distinct C++ types. Up is the parent
 // side and Down the child, whatever the data direction.
 //
-// DirectAddr, DirectData and DirectStrb are the generator's verdicts for the
-// addr_t, data_t and strb_t pairs: true when the pair's two declarations emit
-// identical member storage. Sharing the burst buffer (kDirectData) needs
-// DirectData and DirectStrb, and WU and ID to be the same C++ type on both
-// sides. A false verdict is always correct and merely slower. The verdicts
-// precede the optional parameters, so a hand-written instantiation that
-// supplies any user-signal or id parameter must spell all three first.
+// AddrCopy, DataCopy and StrbCopy are the generator's choices of copyPayload()
+// mode for the addr_t, data_t and strb_t pairs. Sharing the burst buffer
+// (kDirectData) needs DataCopy and StrbCopy to be payloadCopy::direct, and WU
+// and ID to be the same C++ type on both sides. payloadCopy::packed is always
+// correct and the slowest. The modes precede the optional parameters, so a
+// hand-written instantiation that supplies any user-signal or id parameter must
+// spell all three first.
 //
 // It owns no channel and no thread. The adapter converts every child call,
 // portBase calls such as setCycleTransaction included, and makes it on the
 // parent's channel, so timing and API mode are those of a direct bind.
 //
-// Where a verdict is false, copyPayload's packed arm masks each field to its
-// declared width. A value with bits outside its range is then cleaned up here
+// Where a mode is not payloadCopy::direct, copyPayload() masks each field to
+// its declared width. A value with bits outside its range is then cleaned up here
 // instead of failing fast as it would on a direct bind. This is an accepted
 // limitation.
 //
@@ -44,15 +44,15 @@
 // in pysrc/intf_gen_utils.py. block_ is unused.
 template <class UpA, class UpD, class UpS,
           class DownA, class DownD, class DownS,
-          bool DirectAddr = false, bool DirectData = false, bool DirectStrb = false,
+          payloadCopy AddrCopy = payloadCopy::packed, payloadCopy DataCopy = payloadCopy::packed, payloadCopy StrbCopy = payloadCopy::packed,
           class UpAWU = std::monostate, class UpWU = std::monostate, class UpBU = std::monostate, class UpID = _axiIdT, unsigned UpIDW = 4,
           class DownAWU = std::monostate, class DownWU = std::monostate, class DownBU = std::monostate, class DownID = _axiIdT, unsigned DownIDW = 4>
 class axi_write_port_thunker
 {
     static_assert(UpIDW == DownIDW, "a cross-interface bind must carry the same id_t width on both ends");
-    static_assert(!DirectAddr || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
-    static_assert(!DirectData || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
-    static_assert(!DirectStrb || sizeof(UpS) == sizeof(DownS), "direct copy requires equal payload size");
+    static_assert(AddrCopy != payloadCopy::direct || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
+    static_assert(DataCopy != payloadCopy::direct || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
+    static_assert(StrbCopy != payloadCopy::direct || sizeof(UpS) == sizeof(DownS), "direct copy requires equal payload size");
 
     using UpAddr = axiWriteAddressSt<UpA, UpAWU, UpID, UpIDW>;
     using DownAddr = axiWriteAddressSt<DownA, DownAWU, DownID, DownIDW>;
@@ -65,7 +65,7 @@ class axi_write_port_thunker
     using DownIn = axi_write_in_if<DownA, DownD, DownS, DownAWU, DownWU, DownBU, DownID, DownIDW>;
     using DownOut = axi_write_out_if<DownA, DownD, DownS, DownAWU, DownWU, DownBU, DownID, DownIDW>;
 
-    static constexpr bool kDirectData = DirectData && DirectStrb && std::is_same_v<UpWU, DownWU> && std::is_same_v<UpID, DownID>;
+    static constexpr bool kDirectData = DataCopy == payloadCopy::direct && StrbCopy == payloadCopy::direct && std::is_same_v<UpWU, DownWU> && std::is_same_v<UpID, DownID>;
     static_assert(!kDirectData || sizeof(UpData) == sizeof(DownData), "a shared burst buffer requires equal envelope size");
     static constexpr unsigned kMaxBurst = 1u << UpAddr::lenWidth;
 
@@ -116,12 +116,12 @@ private:
     static void copyAddr( To& out, const From& in )
     {
         out.awid = static_cast<decltype(out.awid)>( in.awid );
-        copyPayload<DirectAddr>( out.awaddr, in.awaddr );
+        copyPayload<AddrCopy>( out.awaddr, in.awaddr );
         out.awlen = in.awlen;
         out.awsize = in.awsize;
         out.awburst = in.awburst;
         if constexpr (hasOptionalPayload<decltype(out.user)> && hasOptionalPayload<decltype(in.user)>) {
-            copyPayload<false>( out.user, in.user );
+            copyPayload<payloadCopy::packed>( out.user, in.user );
         }
     }
 
@@ -129,11 +129,11 @@ private:
     static void copyData( To& out, const From& in )
     {
         out.wid = static_cast<decltype(out.wid)>( in.wid );
-        copyPayload<DirectData>( out.wdata, in.wdata );
-        copyPayload<DirectStrb>( out.wstrb, in.wstrb );
+        copyPayload<DataCopy>( out.wdata, in.wdata );
+        copyPayload<StrbCopy>( out.wstrb, in.wstrb );
         out.wlast = in.wlast;
         if constexpr (hasOptionalPayload<decltype(out.user)> && hasOptionalPayload<decltype(in.user)>) {
-            copyPayload<false>( out.user, in.user );
+            copyPayload<payloadCopy::packed>( out.user, in.user );
         }
     }
 
@@ -143,7 +143,7 @@ private:
         out.bid = static_cast<decltype(out.bid)>( in.bid );
         out.bresp = in.bresp;
         if constexpr (hasOptionalPayload<decltype(out.user)> && hasOptionalPayload<decltype(in.user)>) {
-            copyPayload<false>( out.user, in.user );
+            copyPayload<payloadCopy::packed>( out.user, in.user );
         }
     }
 

@@ -17,12 +17,10 @@
 // runtime payload bridge via copyPayload() and preserves the pop_ack
 // pop / acknowledge handshake at both ends.
 //
-// DirectRdata is the generator's verdict for the one payload pair this
-// protocol carries (rdata_t): true when the two declarations emit identical
-// member storage, which lets copyPayload() transfer the value whole instead of
-// packing and unpacking it field by field. It defaults to false, which is
-// always correct and merely slower, so a hand-written instantiation need not
-// supply it.
+// RdataCopy is the generator's choice of copyPayload() mode for the one payload
+// pair this protocol carries (rdata_t). It defaults to payloadCopy::packed,
+// which is always correct and the slowest, so a hand-written instantiation need
+// not supply it.
 //
 // pop_ack carries its payload on the acknowledge rather than on the request:
 // the requester pops and the completer answers with rdata_t. The bridged value
@@ -59,7 +57,7 @@
 // member). The overloaded constructors are disambiguated by the child
 // end's port type (pop_ack_in vs pop_ack_out), so the container generator
 // emits identical wiring for both directions.
-template <class UpT, class DownT, bool DirectRdata = false>
+template <class UpT, class DownT, payloadCopy RdataCopy = payloadCopy::packed>
 class pop_ack_port_thunker
 {
 public:
@@ -143,8 +141,8 @@ private:
             // the parent's ack is deferred until the child has answered.
             upIn->popReceive();
             m_down_channel.pop( inVal );
-            static_assert( !DirectRdata || sizeof(UpT) == sizeof(DownT), "pop_ack rdata_t direct copy requires equal payload size" );
-            copyPayload<DirectRdata>( outVal, inVal );
+            static_assert( RdataCopy != payloadCopy::direct || sizeof(UpT) == sizeof(DownT), "pop_ack rdata_t direct copy requires equal payload size" );
+            copyPayload<RdataCopy>( outVal, inVal );
             upIn->ack( outVal );
         }
     }
@@ -165,8 +163,8 @@ private:
             DownT outVal;
             m_down_channel.popReceive();
             upOut->pop( inVal );
-            static_assert( !DirectRdata || sizeof(DownT) == sizeof(UpT), "pop_ack rdata_t direct copy requires equal payload size" );
-            copyPayload<DirectRdata>( outVal, inVal );
+            static_assert( RdataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "pop_ack rdata_t direct copy requires equal payload size" );
+            copyPayload<RdataCopy>( outVal, inVal );
             m_down_channel.ack( outVal );
         }
     }

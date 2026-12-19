@@ -9,7 +9,7 @@ perfectly.
 This suite therefore builds and RUNS `fixtures/thunker-runtime/thunker_runtime.cpp`
 under the SystemC kernel. That program instantiates each covered template
 explicitly and drives real transactions through each, in both forwarding
-directions and at both settings of the adapter's direct-copy verdict, except
+directions and at both the packed and the direct `payloadCopy` mode, except
 `axi_read` and `axi_write`, which run only in the consumer shape at a direct
 verdict.
 
@@ -17,7 +17,7 @@ WHAT MAKES THE RUN EVIDENCE RATHER THAN A SMOKE TEST, in the fixture's own words
 and pinned here so a future edit that weakens it is visible:
 
 - The two payload declarations have identical storage but a `_bitWidth` narrower
-  than that storage, so `copyPayload`'s two arms disagree - the packed arm drops
+  than that storage, so `copyPayload`'s packed and direct arms disagree - the packed arm drops
   the bits above `_bitWidth`, the direct arm keeps them. Every asserted value
   therefore says WHICH ARM RAN.
 - The multi-payload protocols are instantiated at complementary verdict

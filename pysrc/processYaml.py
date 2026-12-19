@@ -3568,15 +3568,15 @@ class projectOpen:
                     return self.typeStorage(typeInfo)
                 return self.structureStorageSignature(payload['structureKey'])
 
-            # directCopy: the two declarations emit identical member storage, so
-            # the adapter can transfer the payload whole instead of packing field
-            # by field. The comparison is structural because the two ends may be
-            # the same declaration instantiated at differing Configs. One verdict
-            # per REQUIRED parameter, in declaration order: the thunker templates
-            # take exactly that many positional bools. Optional payloads carry no
-            # verdict; the template decides their copy from the C++ types
-            # themselves, since identical spellings on both sides are identical
-            # storage.
+            # payloadCopy: how the adapter converts the payload, 'direct' when
+            # the two declarations emit identical member storage, so the payload
+            # crosses whole, and 'packed' otherwise. The comparison is structural
+            # because the two ends may be the same declaration instantiated at
+            # differing Configs. One mode per REQUIRED parameter, in declaration
+            # order: the thunker templates take exactly that many positional
+            # payloadCopy arguments. Optional payloads carry no mode; the template
+            # decides their copy from the C++ types themselves, since identical
+            # spellings on both sides are identical storage.
             parentByType = {p['structureType']: p for p in payloads if p['side'] == 'parent'}
             childByType = {p['structureType']: p for p in payloads if p['side'] == 'child'}
             payloadPairs = []
@@ -3589,8 +3589,9 @@ class projectOpen:
                 payloadPairs.append({
                     'parent': parentPayload,
                     'child': childPayload,
-                    'directCopy': (parentSignature is not None
-                                   and parentSignature == payloadSignature(childPayload)),
+                    'payloadCopy': ('direct' if parentSignature is not None
+                                    and parentSignature == payloadSignature(childPayload)
+                                    else 'packed'),
                 })
 
             return {

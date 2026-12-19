@@ -17,12 +17,10 @@
 // performs the runtime payload bridge via copyPayload() in both directions
 // and preserves the memory request / completion handshake at both ends.
 //
-// DirectAddr and DirectData are the generator's verdicts for the two payload
-// pairs this protocol carries (addr_t and data_t, in that order): true when the
-// pair's two declarations emit identical member storage, which lets
-// copyPayload() transfer the value whole instead of packing and unpacking it
-// field by field. Both default to false, which is always correct and merely
-// slower, so a hand-written instantiation need not supply them.
+// AddrCopy and DataCopy are the generator's choices of copyPayload() mode for
+// the two payload pairs this protocol carries (addr_t and data_t, in that
+// order). Both default to payloadCopy::packed, which is always correct and the
+// slowest, so a hand-written instantiation need not supply them.
 //
 // Up always denotes the parent side and Down the owned child channel; this
 // is a topological position, not a data-flow direction (the producer shape
@@ -76,7 +74,7 @@
 // end's port type (memory_in vs memory_out), so the container generator
 // emits identical wiring for both directions.
 template <class UpA, class UpD, class DownA, class DownD,
-          bool DirectAddr = false, bool DirectData = false>
+          payloadCopy AddrCopy = payloadCopy::packed, payloadCopy DataCopy = payloadCopy::packed>
 class memory_port_thunker
 {
 public:
@@ -171,13 +169,13 @@ private:
             DownA addrOut;
             DownD dataOut;
             upIn->reqReceive( isWrite, addrIn, dataIn );
-            static_assert( !DirectAddr || sizeof(DownA) == sizeof(UpA), "memory addr_t direct copy requires equal payload size" );
-            copyPayload<DirectAddr>( addrOut, addrIn );
+            static_assert( AddrCopy != payloadCopy::direct || sizeof(DownA) == sizeof(UpA), "memory addr_t direct copy requires equal payload size" );
+            copyPayload<AddrCopy>( addrOut, addrIn );
             // reqReceive() fills dataIn only for a write; a read carries
             // no data toward the completer.
             if (isWrite) {
-                static_assert( !DirectData || sizeof(DownD) == sizeof(UpD), "memory data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( dataOut, dataIn );
+                static_assert( DataCopy != payloadCopy::direct || sizeof(DownD) == sizeof(UpD), "memory data_t direct copy requires equal payload size" );
+                copyPayload<DataCopy>( dataOut, dataIn );
             }
             // request() blocks until the read response arrives, and posts
             // the write without waiting for writes.
@@ -188,8 +186,8 @@ private:
                 // already acknowledged by memory_channel::reqReceive() —
                 // calling complete() on a write would trip its assertion.
                 UpD dataUp;
-                static_assert( !DirectData || sizeof(UpD) == sizeof(DownD), "memory data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( dataUp, dataOut );
+                static_assert( DataCopy != payloadCopy::direct || sizeof(UpD) == sizeof(DownD), "memory data_t direct copy requires equal payload size" );
+                copyPayload<DataCopy>( dataUp, dataOut );
                 upIn->complete( dataUp );
             }
         }
@@ -213,13 +211,13 @@ private:
             UpA   addrOut;
             UpD   dataOut;
             m_down_channel.reqReceive( isWrite, addrIn, dataIn );
-            static_assert( !DirectAddr || sizeof(UpA) == sizeof(DownA), "memory addr_t direct copy requires equal payload size" );
-            copyPayload<DirectAddr>( addrOut, addrIn );
+            static_assert( AddrCopy != payloadCopy::direct || sizeof(UpA) == sizeof(DownA), "memory addr_t direct copy requires equal payload size" );
+            copyPayload<AddrCopy>( addrOut, addrIn );
             // reqReceive() fills dataIn only for a write; a read carries
             // no data toward the completer.
             if (isWrite) {
-                static_assert( !DirectData || sizeof(UpD) == sizeof(DownD), "memory data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( dataOut, dataIn );
+                static_assert( DataCopy != payloadCopy::direct || sizeof(UpD) == sizeof(DownD), "memory data_t direct copy requires equal payload size" );
+                copyPayload<DataCopy>( dataOut, dataIn );
             }
             upOut->request( isWrite, addrOut, dataOut );
             if (!isWrite) {
@@ -228,8 +226,8 @@ private:
                 // already acknowledged by memory_channel::reqReceive() —
                 // calling complete() on a write would trip its assertion.
                 DownD respDown;
-                static_assert( !DirectData || sizeof(DownD) == sizeof(UpD), "memory data_t direct copy requires equal payload size" );
-                copyPayload<DirectData>( respDown, dataOut );
+                static_assert( DataCopy != payloadCopy::direct || sizeof(DownD) == sizeof(UpD), "memory data_t direct copy requires equal payload size" );
+                copyPayload<DataCopy>( respDown, dataOut );
                 m_down_channel.complete( respDown );
             }
         }

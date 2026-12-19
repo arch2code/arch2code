@@ -18,12 +18,10 @@
 // in both directions and preserves the req_ack request / acknowledge
 // handshake at both ends.
 //
-// DirectData and DirectRdata are the generator's verdicts for the two payload
-// pairs this protocol carries (data_t and rdata_t, in that order): true when
-// the pair's two declarations emit identical member storage, which lets
-// copyPayload() transfer the value whole instead of packing and unpacking it
-// field by field. Both default to false, which is always correct and merely
-// slower, so a hand-written instantiation need not supply them.
+// DataCopy and RdataCopy are the generator's choices of copyPayload() mode for
+// the two payload pairs this protocol carries (data_t and rdata_t, in that
+// order). Both default to payloadCopy::packed, which is always correct and the
+// slowest, so a hand-written instantiation need not supply them.
 //
 // Up always denotes the parent side and Down the owned child channel; this
 // is a topological position, not a data-flow direction (the producer shape
@@ -59,7 +57,7 @@
 // end's port type (req_ack_in vs req_ack_out), so the container generator
 // emits identical wiring for both directions.
 template <class UpR, class UpA, class DownR, class DownA,
-          bool DirectData = false, bool DirectRdata = false>
+          payloadCopy DataCopy = payloadCopy::packed, payloadCopy RdataCopy = payloadCopy::packed>
 class req_ack_port_thunker
 {
 public:
@@ -141,11 +139,11 @@ private:
             DownA ackIn;
             UpA   ackOut;
             upIn->reqReceive( reqIn );
-            static_assert( !DirectData || sizeof(DownR) == sizeof(UpR), "req_ack data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( reqOut, reqIn );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(DownR) == sizeof(UpR), "req_ack data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( reqOut, reqIn );
             m_down_channel.req( reqOut, ackIn );
-            static_assert( !DirectRdata || sizeof(UpA) == sizeof(DownA), "req_ack rdata_t direct copy requires equal payload size" );
-            copyPayload<DirectRdata>( ackOut, ackIn );
+            static_assert( RdataCopy != payloadCopy::direct || sizeof(UpA) == sizeof(DownA), "req_ack rdata_t direct copy requires equal payload size" );
+            copyPayload<RdataCopy>( ackOut, ackIn );
             upIn->ack( ackOut );
         }
     }
@@ -167,11 +165,11 @@ private:
             UpA   ackIn;
             DownA ackOut;
             m_down_channel.reqReceive( reqIn );
-            static_assert( !DirectData || sizeof(UpR) == sizeof(DownR), "req_ack data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( reqOut, reqIn );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(UpR) == sizeof(DownR), "req_ack data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( reqOut, reqIn );
             upOut->req( reqOut, ackIn );
-            static_assert( !DirectRdata || sizeof(DownA) == sizeof(UpA), "req_ack rdata_t direct copy requires equal payload size" );
-            copyPayload<DirectRdata>( ackOut, ackIn );
+            static_assert( RdataCopy != payloadCopy::direct || sizeof(DownA) == sizeof(UpA), "req_ack rdata_t direct copy requires equal payload size" );
+            copyPayload<RdataCopy>( ackOut, ackIn );
             m_down_channel.ack( ackOut );
         }
     }

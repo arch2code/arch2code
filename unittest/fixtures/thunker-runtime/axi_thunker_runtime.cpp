@@ -312,7 +312,7 @@ static void rdResponder( typename T::in& p, const rdScenario& sc, axiRun& run )
     run.receiverDone = true;
 }
 
-template <class Up, class Down, bool DA, bool DD>
+template <class Up, class Down, payloadCopy DA, payloadCopy DD>
 struct rdThunkHarness : sc_core::sc_module
 {
     using thunker_t = axi_read_port_thunker<typename Up::A, typename Up::D, typename Down::A, typename Down::D, DA, DD,
@@ -592,7 +592,7 @@ static void wrReceiver( typename T::in& p, const wrScenario& sc, axiRun& run )
     run.receiverDone = true;
 }
 
-template <class Up, class Down, bool DA, bool DD, bool DS>
+template <class Up, class Down, payloadCopy DA, payloadCopy DD, payloadCopy DS>
 struct wrThunkHarness : sc_core::sc_module
 {
     using thunker_t = axi_write_port_thunker<typename Up::A, typename Up::D, typename Up::S,
@@ -770,7 +770,7 @@ static int totalBeats( const std::vector<axiBurst>& bursts )
     return n;
 }
 
-template <class Up, class Down, bool DA, bool DD>
+template <class Up, class Down, payloadCopy DA, payloadCopy DD>
 static caseEntry rdCase( const std::string& stem, shape s, const rdScenario& sc, bool direct, bool userDirect,
                          bool userCrosses )
 {
@@ -789,7 +789,7 @@ static caseEntry rdCase( const std::string& stem, shape s, const rdScenario& sc,
     } };
 }
 
-template <class Up, class Down, bool DA, bool DD, bool DS>
+template <class Up, class Down, payloadCopy DA, payloadCopy DD, payloadCopy DS>
 static caseEntry wrCase( const std::string& stem, shape s, const wrScenario& sc, bool direct, bool userDirect,
                          bool userCrosses )
 {
@@ -815,43 +815,43 @@ static std::vector<caseEntry> allCases()
     std::vector<caseEntry> cases;
 
     for (shape s : ALL) {
-        cases.push_back( rdCase<rdUp, rdDown, false, false>( "cycle256", s, RD_CYCLE, false, false, true ) );
-        cases.push_back( rdCase<rdUp, rdDown, false, false>( "burst", s, RD_BURST, false, false, true ) );
-        cases.push_back( rdCase<rdUp, rdDown, false, false>( "fixed", s, RD_FIXED, false, false, true ) );
-        cases.push_back( rdCase<rdUp, rdDown, false, false>( "fixedMax", s, RD_FIXED_MAX, false, false, true ) );
-        cases.push_back( rdCase<rdMaskA, rdMaskB, true, true>( "fixedDirect", s, RD_FIXED, true, true, true ) );
+        cases.push_back( rdCase<rdUp, rdDown, payloadCopy::packed, payloadCopy::packed>( "cycle256", s, RD_CYCLE, false, false, true ) );
+        cases.push_back( rdCase<rdUp, rdDown, payloadCopy::packed, payloadCopy::packed>( "burst", s, RD_BURST, false, false, true ) );
+        cases.push_back( rdCase<rdUp, rdDown, payloadCopy::packed, payloadCopy::packed>( "fixed", s, RD_FIXED, false, false, true ) );
+        cases.push_back( rdCase<rdUp, rdDown, payloadCopy::packed, payloadCopy::packed>( "fixedMax", s, RD_FIXED_MAX, false, false, true ) );
+        cases.push_back( rdCase<rdMaskA, rdMaskB, payloadCopy::direct, payloadCopy::direct>( "fixedDirect", s, RD_FIXED, true, true, true ) );
     }
     for (shape s : CHANNEL) {
-        cases.push_back( rdCase<rdUp, rdDown, false, false>( "outstandingBurst", s, RD_OUTSTANDING_BURST, false, false, true ) );
-        cases.push_back( rdCase<rdUp, rdDown, false, false>( "outstandingCycle", s, RD_OUTSTANDING_CYCLE, false, false, true ) );
-        cases.push_back( rdCase<rdMaskA, rdMaskB, true, true>( "directBurst", s, RD_DIRECT, true, true, true ) );
+        cases.push_back( rdCase<rdUp, rdDown, payloadCopy::packed, payloadCopy::packed>( "outstandingBurst", s, RD_OUTSTANDING_BURST, false, false, true ) );
+        cases.push_back( rdCase<rdUp, rdDown, payloadCopy::packed, payloadCopy::packed>( "outstandingCycle", s, RD_OUTSTANDING_CYCLE, false, false, true ) );
+        cases.push_back( rdCase<rdMaskA, rdMaskB, payloadCopy::direct, payloadCopy::direct>( "directBurst", s, RD_DIRECT, true, true, true ) );
     }
-    cases.push_back( rdCase<rdUpRxR, rdDownRxAR, false, false>( "userOneSide", shape::connections, RD_BEAT, false, false, false ) );
-    cases.push_back( rdCase<rdUpRxAR, rdDownRxR, false, false>( "userOneSide", shape::producer, RD_BEAT, false, false, false ) );
+    cases.push_back( rdCase<rdUpRxR, rdDownRxAR, payloadCopy::packed, payloadCopy::packed>( "userOneSide", shape::connections, RD_BEAT, false, false, false ) );
+    cases.push_back( rdCase<rdUpRxAR, rdDownRxR, payloadCopy::packed, payloadCopy::packed>( "userOneSide", shape::producer, RD_BEAT, false, false, false ) );
 
     for (shape s : ALL) {
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "burstBurst", s, WR_BURST_BURST, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "cycleCycle", s, WR_CYCLE_CYCLE, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "dataFirstBurst", s, WR_DATA_FIRST_BURST, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "dataFirstOutstanding", s, WR_DATA_FIRST_OUTSTANDING, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "dataFirstFixed", s, WR_DATA_FIRST_FIXED, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "fixed", s, WR_FIXED, false, false, true ) );
-        cases.push_back( wrCase<wrMaskA, wrMaskB, true, true, true>( "fixedDirect", s, WR_FIXED, true, true, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "burstBurst", s, WR_BURST_BURST, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "cycleCycle", s, WR_CYCLE_CYCLE, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "dataFirstBurst", s, WR_DATA_FIRST_BURST, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "dataFirstOutstanding", s, WR_DATA_FIRST_OUTSTANDING, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "dataFirstFixed", s, WR_DATA_FIRST_FIXED, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "fixed", s, WR_FIXED, false, false, true ) );
+        cases.push_back( wrCase<wrMaskA, wrMaskB, payloadCopy::direct, payloadCopy::direct, payloadCopy::direct>( "fixedDirect", s, WR_FIXED, true, true, true ) );
     }
     for (shape s : CHANNEL) {
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "burstCycle", s, WR_BURST_CYCLE, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "cycleBurst", s, WR_CYCLE_BURST, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "beatBeatNmc", s, WR_BEAT_BEAT_NMC, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "beatCycleNmc", s, WR_BEAT_CYCLE_NMC, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "cycleCycleNmc", s, WR_CYCLE_CYCLE_NMC, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "outstanding", s, WR_OUTSTANDING, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "dataFirstCycle", s, WR_DATA_FIRST_CYCLE, false, false, true ) );
-        cases.push_back( wrCase<wrUp, wrDown, false, false, false>( "dataFirstBeat", s, WR_DATA_FIRST_BEAT, false, false, true ) );
-        cases.push_back( wrCase<wrMaskA, wrMaskB, true, true, true>( "dataFirstDirect", s, WR_DATA_FIRST_BURST, true, true, true ) );
-        cases.push_back( wrCase<wrMaskA, wrMaskB, true, true, true>( "directBurst", s, WR_DIRECT, true, true, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "burstCycle", s, WR_BURST_CYCLE, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "cycleBurst", s, WR_CYCLE_BURST, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "beatBeatNmc", s, WR_BEAT_BEAT_NMC, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "beatCycleNmc", s, WR_BEAT_CYCLE_NMC, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "cycleCycleNmc", s, WR_CYCLE_CYCLE_NMC, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "outstanding", s, WR_OUTSTANDING, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "dataFirstCycle", s, WR_DATA_FIRST_CYCLE, false, false, true ) );
+        cases.push_back( wrCase<wrUp, wrDown, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "dataFirstBeat", s, WR_DATA_FIRST_BEAT, false, false, true ) );
+        cases.push_back( wrCase<wrMaskA, wrMaskB, payloadCopy::direct, payloadCopy::direct, payloadCopy::direct>( "dataFirstDirect", s, WR_DATA_FIRST_BURST, true, true, true ) );
+        cases.push_back( wrCase<wrMaskA, wrMaskB, payloadCopy::direct, payloadCopy::direct, payloadCopy::direct>( "directBurst", s, WR_DIRECT, true, true, true ) );
     }
-    cases.push_back( wrCase<wrUpRxB, wrDownRxAW, false, false, false>( "userOneSide", shape::connections, WR_BEAT_BEAT_NMC, false, false, false ) );
-    cases.push_back( wrCase<wrUpRxAW, wrDownRxB, false, false, false>( "userOneSide", shape::producer, WR_BEAT_BEAT_NMC, false, false, false ) );
+    cases.push_back( wrCase<wrUpRxB, wrDownRxAW, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "userOneSide", shape::connections, WR_BEAT_BEAT_NMC, false, false, false ) );
+    cases.push_back( wrCase<wrUpRxAW, wrDownRxB, payloadCopy::packed, payloadCopy::packed, payloadCopy::packed>( "userOneSide", shape::producer, WR_BEAT_BEAT_NMC, false, false, false ) );
     return cases;
 }
 

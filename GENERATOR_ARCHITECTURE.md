@@ -830,8 +830,9 @@ checked once per configuration its container is instantiated at
 on one interface name one type and bind directly, while a container-sourced end
 facing a literal end keeps a same-interface thunker
 (`specs/spec-parameter-inheritance.md`, "Payload types at a junction"). The
-third never rejects. It emits one `directCopy` verdict per required payload,
-which the thunker template takes as a `bool` argument.
+third never rejects. It emits one `payloadCopy` mode per required payload,
+`direct` or `packed`, which the thunker template takes as a `payloadCopy`
+argument.
 
 A testbench External built with `--excludeInst` drops the DUT's end of each
 boundary connection. The pruned connection keeps the excluded instance's Config

@@ -209,11 +209,13 @@ The thunkers (`<protocol>_port_thunker<UpT, DownT>` per
 `builder/base/interfaces/<protocol>/`) bridge between two struct types
 that share the same **active packed-form bit layout** using:
 
-* `copyPayload<DirectData>(To& out, const From& in)` — payload → payload
-  across struct types, in `common/systemc/bitTwiddling.h`. Identical types are
-  assigned; `DirectData = true` (the generator's verdict that both
-  declarations emit identical member storage) is a `std::bit_cast`; otherwise
-  the payload goes through its packed form with
+* `copyPayload<Copy>(To& out, const From& in)` — payload → payload
+  across struct types, in `common/systemc/bitTwiddling.h`. `Copy` is a
+  `payloadCopy` mode the generator picks per payload pair. Identical types are
+  assigned. `payloadCopy::direct` (both declarations emit identical member
+  storage) is a `std::bit_cast`. `payloadCopy::fields` calls the destination's
+  generated `assignFrom()`. `payloadCopy::packed` takes the payload through its
+  packed form with
   `copy_packed_bits(OutPacked& out, const InPacked& in, uint16_t bits)`.
 
 Thunkers exist because "same bits" is not the same thing as "same C++ type."

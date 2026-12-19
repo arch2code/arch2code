@@ -17,20 +17,19 @@
 // are per-field _bitWidth equivalent but distinct C++ types. Up is the parent
 // side and Down the child, whatever the data direction.
 //
-// DirectAddr and DirectData are the generator's verdicts for the addr_t and
-// data_t pairs: true when the pair's two declarations emit identical member
-// storage. Sharing the burst buffer (kDirectData) also needs RU and ID to be
-// the same C++ type on both sides. A false verdict is always correct and
-// merely slower. The verdicts precede the optional parameters, so a
-// hand-written instantiation that supplies any user-signal or id parameter
-// must spell both first.
+// AddrCopy and DataCopy are the generator's choices of copyPayload() mode for
+// the addr_t and data_t pairs. Sharing the burst buffer (kDirectData) needs
+// DataCopy to be payloadCopy::direct and RU and ID to be the same C++ type on
+// both sides. payloadCopy::packed is always correct and the slowest. The modes
+// precede the optional parameters, so a hand-written instantiation that
+// supplies any user-signal or id parameter must spell both first.
 //
 // It owns no channel and no thread. The adapter converts every child call,
 // portBase calls such as setCycleTransaction included, and makes it on the
 // parent's channel, so timing and API mode are those of a direct bind.
 //
-// Where a verdict is false, copyPayload's packed arm masks each field to its
-// declared width. A value with bits outside its range is then cleaned up here
+// Where a mode is not payloadCopy::direct, copyPayload() masks each field to
+// its declared width. A value with bits outside its range is then cleaned up here
 // instead of failing fast as it would on a direct bind. This is an accepted
 // limitation.
 //
@@ -44,14 +43,14 @@
 // end_of_elaboration(). Template argument order must match _thunker_member_type
 // in pysrc/intf_gen_utils.py. block_ is unused.
 template <class UpA, class UpD, class DownA, class DownD,
-          bool DirectAddr = false, bool DirectData = false,
+          payloadCopy AddrCopy = payloadCopy::packed, payloadCopy DataCopy = payloadCopy::packed,
           class UpARU = std::monostate, class UpRU = std::monostate, class UpID = _axiIdT, unsigned UpIDW = 4,
           class DownARU = std::monostate, class DownRU = std::monostate, class DownID = _axiIdT, unsigned DownIDW = 4>
 class axi_read_port_thunker
 {
     static_assert(UpIDW == DownIDW, "a cross-interface bind must carry the same id_t width on both ends");
-    static_assert(!DirectAddr || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
-    static_assert(!DirectData || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
+    static_assert(AddrCopy != payloadCopy::direct || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
+    static_assert(DataCopy != payloadCopy::direct || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
 
     using UpAddr = axiReadAddressSt<UpA, UpARU, UpID, UpIDW>;
     using DownAddr = axiReadAddressSt<DownA, DownARU, DownID, DownIDW>;
@@ -62,7 +61,7 @@ class axi_read_port_thunker
     using DownIn = axi_read_in_if<DownA, DownD, DownARU, DownRU, DownID, DownIDW>;
     using DownOut = axi_read_out_if<DownA, DownD, DownARU, DownRU, DownID, DownIDW>;
 
-    static constexpr bool kDirectData = DirectData && std::is_same_v<UpRU, DownRU> && std::is_same_v<UpID, DownID>;
+    static constexpr bool kDirectData = DataCopy == payloadCopy::direct && std::is_same_v<UpRU, DownRU> && std::is_same_v<UpID, DownID>;
     static_assert(!kDirectData || sizeof(UpResp) == sizeof(DownResp), "a shared burst buffer requires equal envelope size");
     static constexpr unsigned kMaxBurst = 1u << UpAddr::lenWidth;
 
@@ -113,12 +112,12 @@ private:
     static void copyAddr( To& out, const From& in )
     {
         out.arid = static_cast<decltype(out.arid)>( in.arid );
-        copyPayload<DirectAddr>( out.araddr, in.araddr );
+        copyPayload<AddrCopy>( out.araddr, in.araddr );
         out.arlen = in.arlen;
         out.arsize = in.arsize;
         out.arburst = in.arburst;
         if constexpr (hasOptionalPayload<decltype(out.user)> && hasOptionalPayload<decltype(in.user)>) {
-            copyPayload<false>( out.user, in.user );
+            copyPayload<payloadCopy::packed>( out.user, in.user );
         }
     }
 
@@ -126,11 +125,11 @@ private:
     static void copyResp( To& out, const From& in )
     {
         out.rid = static_cast<decltype(out.rid)>( in.rid );
-        copyPayload<DirectData>( out.rdata, in.rdata );
+        copyPayload<DataCopy>( out.rdata, in.rdata );
         out.rresp = in.rresp;
         out.rlast = in.rlast;
         if constexpr (hasOptionalPayload<decltype(out.user)> && hasOptionalPayload<decltype(in.user)>) {
-            copyPayload<false>( out.user, in.user );
+            copyPayload<payloadCopy::packed>( out.user, in.user );
         }
     }
 

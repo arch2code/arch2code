@@ -18,11 +18,10 @@
 // runtime payload bridge via copyPayload() and republishes each observed
 // value onto the other side.
 //
-// DirectData is the generator's verdict for the one payload pair this protocol
-// carries (data_t): true when the two declarations emit identical member
-// storage, which lets copyPayload() transfer the value whole instead of packing
-// and unpacking it field by field. It defaults to false, which is always
-// correct and merely slower, so a hand-written instantiation need not supply it.
+// DataCopy is the generator's choice of copyPayload() mode for the one payload
+// pair this protocol carries (data_t). It defaults to payloadCopy::packed,
+// which is always correct and the slowest, so a hand-written instantiation need
+// not supply it.
 //
 // external_reg carries one data_t over three independently notified legs, and
 // the bridge forwards each with the call that raises the same notification on
@@ -34,7 +33,7 @@
 //   * mirror, owner -> driver: wait_mirror() observes a mirror change and the
 //     value crosses with update_mirror().
 // Each leg runs on its own thread; a single loop would impose an ordering the
-// protocol does not have. DirectData gates every copy site.
+// protocol does not have. DataCopy gates every copy site.
 //
 // The register owner is the only mirror publisher; the driver interface has no
 // call that changes the mirror. The mirror therefore crosses one way, from the
@@ -74,7 +73,7 @@
 // member). The overloaded constructors are disambiguated by the child
 // end's port type (external_reg_in vs external_reg_out), so the container
 // generator emits identical wiring for both directions.
-template <class UpT, class DownT, bool DirectData = false>
+template <class UpT, class DownT, payloadCopy DataCopy = payloadCopy::packed>
 class external_reg_port_thunker
 {
 public:
@@ -177,8 +176,8 @@ private:
             UpT   inVal;
             DownT outVal;
             up->read( inVal );
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             m_down_channel.reg_write_cmd( outVal );
         }
     }
@@ -190,8 +189,8 @@ private:
             DownT inVal;
             UpT   outVal;
             m_down_channel.reg_read( inVal );
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             up->write( outVal );
         }
     }
@@ -203,8 +202,8 @@ private:
             DownT inVal;
             UpT   outVal;
             m_down_channel.read( inVal );
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             up->reg_write_cmd( outVal );
         }
     }
@@ -216,8 +215,8 @@ private:
             UpT   inVal;
             DownT outVal;
             up->reg_read( inVal );
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             m_down_channel.write( outVal );
         }
     }
@@ -229,8 +228,8 @@ private:
             m_down_channel.wait_mirror();
             DownT inVal = m_down_channel.readNonBlocking();
             UpT   outVal;
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             up->update_mirror( outVal );
         }
     }
@@ -242,8 +241,8 @@ private:
             up->wait_mirror();
             UpT   inVal = up->readNonBlocking();
             DownT outVal;
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             m_down_channel.update_mirror( outVal );
         }
     }

@@ -18,11 +18,10 @@
 // runtime payload bridge via copyPayload() and preserves the raw
 // write / read rendezvous at both ends.
 //
-// DirectData is the generator's verdict for the one payload pair this protocol
-// carries (data_t): true when the two declarations emit identical member
-// storage, which lets copyPayload() transfer the value whole instead of packing
-// and unpacking it field by field. It defaults to false, which is always
-// correct and merely slower, so a hand-written instantiation need not supply it.
+// DataCopy is the generator's choice of copyPayload() mode for the one payload
+// pair this protocol carries (data_t). It defaults to payloadCopy::packed,
+// which is always correct and the slowest, so a hand-written instantiation need
+// not supply it.
 //
 // Up always denotes the parent side and Down the owned child channel; this
 // is a topological position, not a data-flow direction (the producer shape
@@ -57,7 +56,7 @@
 // member). The overloaded constructors are disambiguated by the child
 // end's port type (raw_in vs raw_out), so the container generator emits
 // identical wiring for both directions.
-template <class UpT, class DownT, bool DirectData = false>
+template <class UpT, class DownT, payloadCopy DataCopy = payloadCopy::packed>
 class raw_port_thunker
 {
 public:
@@ -137,8 +136,8 @@ private:
             UpT   inVal;
             DownT outVal;
             upIn->read( inVal );
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "raw data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "raw data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             // The concrete raw_channel<T>::write override has no default
             // argument, so the magic value is passed explicitly here.
             //
@@ -164,8 +163,8 @@ private:
             DownT inVal;
             UpT   outVal;
             m_down_channel.read( inVal );
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "raw data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
+            static_assert( DataCopy != payloadCopy::direct || sizeof(UpT) == sizeof(DownT), "raw data_t direct copy requires equal payload size" );
+            copyPayload<DataCopy>( outVal, inVal );
             upOut->write( outVal, (uint64_t)-1 );
         }
     }

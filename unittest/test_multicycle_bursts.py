@@ -304,7 +304,7 @@ SC_MODULE( axisThunkerProbe )
 {
     axChan up;
     axi4_stream_in<wordSt, wordSt, wordSt> down;
-    axi4_stream_port_thunker<wordSt, wordSt, wordSt, wordSt, wordSt, wordSt, true, true, true> th;
+    axi4_stream_port_thunker<wordSt, wordSt, wordSt, wordSt, wordSt, wordSt, payloadCopy::direct, payloadCopy::direct, payloadCopy::direct> th;
     SC_HAS_PROCESS( axisThunkerProbe );
     axisThunkerProbe( sc_module_name n ) : sc_module( n ),
         up( "up", "tb", BACKPRESSURE_ALLOWED, "api_list_size", 4, "" ), down( "down" ),

@@ -316,7 +316,7 @@ SC_MODULE( x2Probe )
     memory_out<wordSt, wordSt> bOut, childA;
     hdlIf aHdl, bHdl;
     memory_dst_bfm<wordSt, wordSt, sc_bv<64>, sc_bv<64>> aBfm, bBfm;
-    std::unique_ptr<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, true, true>> thunker;
+    std::unique_ptr<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, payloadCopy::direct, payloadCopy::direct>> thunker;
     memory_write_order order;
     std::map<std::uint64_t, std::uint64_t> mem;
     std::string scenario, accesses, reads;
@@ -327,7 +327,7 @@ SC_MODULE( x2Probe )
         bOut( "bOut" ), childA( "childA" ), aBfm( "aBfm" ), bBfm( "bBfm" ), scenario( scenario_ )
     {
         if (scenario == "thunk") {
-            thunker = std::make_unique<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, true, true>>( "thunker", aCh, childA, "tb" );
+            thunker = std::make_unique<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, payloadCopy::direct, payloadCopy::direct>>( "thunker", aCh, childA, "tb" );
         } else {
             childA( aCh );
         }

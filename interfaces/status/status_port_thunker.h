@@ -27,11 +27,10 @@ protected:
 // runtime payload bridge via copyPayload() and republishes each observed
 // value onto the other side.
 //
-// DirectData is the generator's verdict for the one payload pair this protocol
-// carries (data_t): true when the two declarations emit identical member
-// storage, which lets copyPayload() transfer the value whole instead of packing
-// and unpacking it field by field. It defaults to false, which is always
-// correct and merely slower, so a hand-written instantiation need not supply it.
+// DataCopy is the generator's choice of copyPayload() mode for the one payload
+// pair this protocol carries (data_t). It defaults to payloadCopy::packed,
+// which is always correct and the slowest, so a hand-written instantiation need
+// not supply it.
 //
 // status is a published-value protocol rather than a handshake: read() blocks
 // on the next notification and cannot tell a value change (write(), which
@@ -74,10 +73,10 @@ protected:
 // member). The overloaded constructors are disambiguated by the child
 // end's port type (status_in vs status_out), so the container generator
 // emits identical wiring for both directions.
-template <class UpT, class DownT, bool DirectData = false>
+template <class UpT, class DownT, payloadCopy DataCopy = payloadCopy::packed>
 class status_port_thunker
 {
-    static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "status data_t direct copy requires equal payload size" );
+    static_assert( DataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "status data_t direct copy requires equal payload size" );
 public:
     // connectionMap shape: parent port reference.
     status_port_thunker( const char* name_,
@@ -155,7 +154,7 @@ private:
             UpT   inVal;
             DownT outVal;
             upIn->read( inVal );
-            copyPayload<DirectData>( outVal, inVal );
+            copyPayload<DataCopy>( outVal, inVal );
             m_down_channel.reg_write_cmd( outVal );
         }
     }
@@ -173,7 +172,7 @@ private:
             DownT inVal;
             UpT   outVal;
             m_down_channel.read( inVal );
-            copyPayload<DirectData>( outVal, inVal );
+            copyPayload<DataCopy>( outVal, inVal );
             upOut->reg_write_cmd( outVal );
         }
     }
@@ -215,7 +214,7 @@ private:
         {
             if (m_seeded) return;
             m_seeded = true;
-            copyPayload<DirectData>( this->m_value, m_owner.upValue() );
+            copyPayload<DataCopy>( this->m_value, m_owner.upValue() );
         }
 
     private:
