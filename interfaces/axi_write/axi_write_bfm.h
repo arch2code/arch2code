@@ -100,7 +100,7 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi_write_channel");
         if_p->setCycleTransaction(PORTTYPE_OUT);
         m_b = dynamic_cast<rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> *>(m_chnl->m_resp_in.get_interface());
@@ -289,7 +289,7 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi_write_channel");
         if_p->setCycleTransaction(PORTTYPE_IN);
         m_aw = dynamic_cast<rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW>> *>(m_chnl->m_addr_in.get_interface());

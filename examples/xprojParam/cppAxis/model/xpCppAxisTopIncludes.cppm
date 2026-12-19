@@ -118,6 +118,12 @@ struct bndEqSt {
         tag(tag_)
     {}
     explicit bndEqSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, 8);
+    }
 
 };
 struct bndOrderSt {
@@ -194,6 +200,12 @@ struct bndOrderSt {
         first(first_)
     {}
     explicit bndOrderSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(first, _s.first, 8);
+        assign_field_bits(second, _s.second, 8);
+    }
 
 };
 struct bndSignSt {
@@ -260,6 +272,11 @@ struct bndSignSt {
         data(data_)
     {}
     explicit bndSignSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 8);
+    }
 
 };
 struct bndNestSt {
@@ -354,6 +371,14 @@ struct bndNestSt {
         word(word_)
     {}
     explicit bndNestSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(word, _s.word, 32);
+        assign_field_bits(flag, _s.flag, 8);
+        assign_field_bits(tail, _s.tail, 8);
+        assign_field_bits(data, _s.data, 8);
+    }
 
 };
 } // namespace xpCppAxis_xpCppAxisTop_ns
@@ -457,6 +482,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

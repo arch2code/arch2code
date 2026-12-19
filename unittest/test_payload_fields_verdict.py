@@ -188,8 +188,50 @@ def test_case(name):
         cleanup([project_path, db_path] + arch_paths)
 
 
+# push_ack with a data_t that binds either a structure or a type, so one end
+# of a pair can be a structure and the other a type.
+TYPE_STRUCT_PROTOCOL = """interface_defs:
+    ts_push_ack:
+        timing: elastic
+        backpressure: { default: true, overridable: false }
+        parameters:
+            data_t: { datatype: typeStruct }
+        signals:
+            push: bool
+            data: data_t
+            ack: bool
+        modports:
+            src: { inputs: ['ack'], outputs: ['push', 'data'] }
+            dst: { inputs: ['push', 'data'], outputs: ['ack'] }
+        sc_channel:
+            type: 'ts_push_ack'
+            multicycle_types: []
+
+"""
+
+
+def test_mixed_kinds():
+    # buildThunkerView reads one kind for both ends of a pair, because make db
+    # rejects a structure paired with a type.
+    results = []
+    for parent, child in (('rootByteSt', 'pix16T'), ('pix16T', 'rootByteSt')):
+        print(f"\nTesting that make db rejects {parent} -> {child} on a typeStruct parameter")
+        structures = '    rootByteSt:\n        hdr: { varType: pixT, desc: "Header byte" }\n'
+        arch = TYPE_STRUCT_PROTOCOL + _arch(structures, parent, child).replace(
+            'interfaceType: push_ack', 'interfaceType: ts_push_ack')
+        db_path, project_path, arch_paths, result = build_database(arch, expect_success=False)
+        try:
+            rejected = 'must be the same kind of declaration on both sides' in result.stdout
+            print(f"  {'PASS' if rejected else 'FAIL'}: {parent} -> {child} "
+                  f"{'is rejected' if rejected else 'failed for another reason:' + result.stdout}")
+            results.append(rejected)
+        finally:
+            cleanup([project_path, db_path] + arch_paths)
+    return results
+
+
 def run_all_tests():
-    results = [test_case(name) for name in CASES]
+    results = [test_case(name) for name in CASES] + test_mixed_kinds()
     print(f"\n  Passed: {sum(results)}/{len(results)}")
     return 0 if all(results) else 1
 

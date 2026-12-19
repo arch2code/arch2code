@@ -129,6 +129,12 @@ struct data8St {
         marker(marker_)
     {}
     explicit data8St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(marker, _s.marker, 1);
+        assign_field_bits(data, _s.data, 8);
+    }
 
 };
 struct data70St {
@@ -210,6 +216,12 @@ struct data70St {
         marker(marker_)
     {}
     explicit data70St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(marker, _s.marker, 1);
+        assign_field_bits(data, _s.data, 70);
+    }
 
 };
 } // namespace ipBridge_ns
@@ -285,6 +297,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

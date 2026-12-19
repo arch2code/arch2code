@@ -121,6 +121,12 @@ struct srcOut0St_v {
         marker(marker_)
     {}
     explicit srcOut0St_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(marker, _s.marker, 1);
+        assign_field_bits(data, _s.data, OUT0_DATA_WIDTH);
+    }
 
 };
 template<typename Config> using srcOut0St = srcOut0St_v<Config::OUT0_DATA_WIDTH>;
@@ -206,6 +212,12 @@ struct srcOut1St_v {
         marker(marker_)
     {}
     explicit srcOut1St_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(marker, _s.marker, 1);
+        assign_field_bits(data, _s.data, OUT1_DATA_WIDTH);
+    }
 
 };
 template<typename Config> using srcOut1St = srcOut1St_v<Config::OUT1_DATA_WIDTH>;
@@ -307,6 +319,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

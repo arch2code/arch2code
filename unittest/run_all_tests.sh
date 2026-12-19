@@ -138,6 +138,12 @@ echo "Test Suite 13c1: Thunker Construction Shapes"
 echo "------------------------------------------------------------------------"
 python3 test_thunker_shapes_runtime.py || FAILED=1
 
+# Test 13c1b: HDL BFMs bound behind a thunker switch it to relay mode
+echo ""
+echo "Test Suite 13c1b: Thunker Relay Behind HDL BFMs"
+echo "------------------------------------------------------------------------"
+python3 test_thunker_bfm_runtime.py || FAILED=1
+
 # Test 13c2: the AHB-Lite BFMs and channel put the right cycles on the pins
 echo ""
 echo "Test Suite 13c2: AHB BFM Pin-Level Protocol"

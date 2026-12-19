@@ -121,6 +121,12 @@ struct leafEqSt_v {
         tag(tag_)
     {}
     explicit leafEqSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, LEAF_PIXEL_WIDTH);
+    }
 
 };
 template<typename Config> using leafEqSt = leafEqSt_v<Config::LEAF_PIXEL_WIDTH>;
@@ -202,6 +208,12 @@ struct leafOrderSt_v {
         first(first_)
     {}
     explicit leafOrderSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(first, _s.first, 8);
+        assign_field_bits(second, _s.second, LEAF_PIXEL_WIDTH);
+    }
 
 };
 template<typename Config> using leafOrderSt = leafOrderSt_v<Config::LEAF_PIXEL_WIDTH>;
@@ -276,6 +288,11 @@ struct leafSignSt_v {
         data(data_)
     {}
     explicit leafSignSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, LEAF_PIXEL_WIDTH);
+    }
 
 };
 template<typename Config> using leafSignSt = leafSignSt_v<Config::LEAF_PIXEL_WIDTH>;
@@ -386,6 +403,14 @@ struct leafNestSt_v {
         word(word_)
     {}
     explicit leafNestSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(word, _s.word, 32);
+        assign_field_bits(flag, _s.flag, 8);
+        assign_field_bits(tail, _s.tail, 8);
+        assign_field_bits(data, _s.data, LEAF_PIXEL_WIDTH);
+    }
 
 };
 template<typename Config> using leafNestSt = leafNestSt_v<Config::LEAF_PIXEL_WIDTH>;
@@ -520,6 +545,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

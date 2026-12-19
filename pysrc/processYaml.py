@@ -3623,6 +3623,7 @@ class projectOpen:
                 parentSignature = payloadSignature(parentPayload)
                 if parentSignature is not None and parentSignature == payloadSignature(childPayload):
                     return 'direct'
+                # make db pairs a type only with a type.
                 if parentPayload['kind'] == 'types':
                     return 'packed'
                 parentKey = parentPayload['structureKey']
@@ -10161,9 +10162,9 @@ class projectCreate:
         # Payload fields are compared positionally on (width, offset) only.
         # Field names - leaf names, flattened nested paths and array element
         # spellings alike - are printed so a reader can find the field in the
-        # YAML, and are never compared: the emitted adapter copies the payload
-        # by bit position, so a name difference cannot change generated
-        # behaviour.
+        # YAML, and are never compared here. A name difference only moves a
+        # pair from the fields copy to the packed copy, which moves the same
+        # bits.
         for stype in sorted(allTypes):
             parentStructKey = parentByType[stype]['structureKey']
             childStructKey = childByType[stype]['structureKey']

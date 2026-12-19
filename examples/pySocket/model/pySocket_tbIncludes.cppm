@@ -134,6 +134,13 @@ struct message_header_st {
         length(length_)
     {}
     explicit message_header_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(length, _s.length, 16);
+        assign_field_bits(ID, _s.ID, 16);
+        assign_field_bits(tag, _s.tag, 16);
+    }
 
 };
 struct p2s_message_st {
@@ -210,6 +217,12 @@ struct p2s_message_st {
         param2(param2_)
     {}
     explicit p2s_message_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(param2, _s.param2, 32);
+        assign_field_bits(param1, _s.param1, 32);
+    }
 
 };
 struct p2s_response_st {
@@ -276,6 +289,11 @@ struct p2s_response_st {
         response(response_)
     {}
     explicit p2s_response_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(response, _s.response, 32);
+    }
 
 };
 struct axis_tid_st {
@@ -342,6 +360,11 @@ struct axis_tid_st {
         id(id_)
     {}
     explicit axis_tid_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(id, _s.id, 8);
+    }
 
 };
 struct axis_tdest_st {
@@ -408,6 +431,11 @@ struct axis_tdest_st {
         id(id_)
     {}
     explicit axis_tdest_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(id, _s.id, 8);
+    }
 
 };
 } // namespace pySocket_tb_ns
@@ -519,6 +547,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

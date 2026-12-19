@@ -126,6 +126,13 @@ struct miSrcLitSt {
         tag(tag_)
     {}
     explicit miSrcLitSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, 12);
+        assign_field_bits(mark, _s.mark, 8);
+    }
 
 };
 template<uint32_t MI_SRC_WIDTH>
@@ -216,6 +223,13 @@ struct miSrcParSt_v {
         tag(tag_)
     {}
     explicit miSrcParSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, MI_SRC_WIDTH);
+        assign_field_bits(mark, _s.mark, 8);
+    }
 
 };
 template<typename Config> using miSrcParSt = miSrcParSt_v<Config::MI_SRC_WIDTH>;
@@ -302,6 +316,13 @@ struct miDstLitSt {
         tag(tag_)
     {}
     explicit miDstLitSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, 12);
+        assign_field_bits(mark, _s.mark, 8);
+    }
 
 };
 template<uint32_t MI_DST_WIDTH>
@@ -398,6 +419,13 @@ struct miDstParSt_v {
         tag(tag_)
     {}
     explicit miDstParSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, MI_DST_WIDTH);
+        assign_field_bits(mark, _s.mark, 8);
+    }
 
 };
 template<typename Config> using miDstParSt = miDstParSt_v<Config::MI_DST_WIDTH>;
@@ -524,6 +552,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

@@ -107,6 +107,11 @@ struct uvmMemAddrSt {
         address(address_)
     {}
     explicit uvmMemAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, UVM_MEM_ADDR_WIDTH);
+    }
 
 };
 struct uvmMemWordSt {
@@ -173,6 +178,11 @@ struct uvmMemWordSt {
         word(word_)
     {}
     explicit uvmMemWordSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(word, _s.word, 32);
+    }
 
 };
 struct uvmMemCmdSt {
@@ -258,6 +268,13 @@ struct uvmMemCmdSt {
         wrAddr(wrAddr_)
     {}
     explicit uvmMemCmdSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(wrAddr, _s.wrAddr, UVM_MEM_ADDR_WIDTH);
+        assign_field_bits(rdAddr, _s.rdAddr, UVM_MEM_ADDR_WIDTH);
+        assign_field_bits(data, _s.data, 32);
+    }
 
 };
 } // namespace uvmMem_ns
@@ -343,6 +360,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

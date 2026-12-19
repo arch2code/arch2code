@@ -108,6 +108,11 @@ struct axiAddrSt {
         addr(addr_)
     {}
     explicit axiAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(addr, _s.addr, AXI_ADDRESS_WIDTH);
+    }
 
 };
 struct axiDataSt {
@@ -174,6 +179,11 @@ struct axiDataSt {
         data(data_)
     {}
     explicit axiDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, AXI_DATA_WIDTH);
+    }
 
 };
 struct axiStrobeSt {
@@ -240,6 +250,11 @@ struct axiStrobeSt {
         strobe(strobe_)
     {}
     explicit axiStrobeSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(strobe, _s.strobe, AXI_STROBE_WIDTH);
+    }
 
 };
 } // namespace axiSocketSlave_tb_ns
@@ -321,6 +336,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

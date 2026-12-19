@@ -248,10 +248,12 @@ name one type and bind without a thunker; unequal values on one interface are
 rejected at `make db`.
 
 Unless the storage is identical, the thunker therefore does not cast one struct
-to the other and does not assign one channel payload type directly. It asks the
-upstream struct to produce its active packed representation, copies exactly the
-downstream active bit count into the downstream packed representation, and asks
-the downstream struct to unpack those bits into its own C++ storage shape.
+to the other and does not assign one channel payload type directly. When the
+field names, nesting and array extents match, it assigns field by field through
+`assignFrom()`. Otherwise it asks the upstream struct to produce its active
+packed representation, copies exactly the downstream active bit count into the
+downstream packed representation, and asks the downstream struct to unpack
+those bits into its own C++ storage shape.
 
 The packed-form compatibility check in `validatePorts` is the gate that makes this safe: it proves
 that, for the bound variant, the source and destination structures describe the
@@ -535,7 +537,7 @@ happens to clip cleanly to the field's declared width.
 | `pack()` field write | `S::pack(_ret)` | `pack_bits` | No — surface overflow | Yes (`memset(&_ret, 0, _byteWidth)` once at top of `pack()`) |
 | `unpack()` field read (array-backed) | `S::unpack(_src)` | `unpack_bits` | Yes — drop adjacent fields | Yes (per-field `memset(&field, 0, sizeof(field))` before each call) |
 | `unpack()` field read (scalar) | `S::unpack(_src)` | inline `(src >> pos) & ((1ULL << bits) - 1)` | Yes — explicit mask | N/A (direct assignment) |
-| Thunker packed→packed bridge | `<proto>_port_thunker::thunk` | `copy_packed_bits` | N/A | No (helper clears `out`) |
+| Thunker packed→packed bridge | `copyPayload<payloadCopy::packed>()` | `copy_packed_bits` | N/A | No (helper clears `out`) |
 
 ## Quick reference — what to never do
 

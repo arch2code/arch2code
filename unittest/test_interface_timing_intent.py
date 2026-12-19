@@ -128,8 +128,8 @@ QUIET_DEF_YAML = """interface_defs:
 """
 
 # A cross-interface bind: the consumer's port is typed by childIf, so a thunker
-# owns the channel to it. parentIf has backpressure off, so both the container
-# channel and the thunker's channel take BACKPRESSURE_NONE.
+# adapts it. parentIf has backpressure off, so both the container channel and
+# the thunker, for the channel it owns in relay mode, take BACKPRESSURE_NONE.
 THUNKER_ARCH_YAML = """types:
   data_t: {width: 8, desc: "Data type"}
 
@@ -351,7 +351,7 @@ def test_effective_backpressure_and_generated_arguments():
 
 
 def test_thunker_takes_connection_value():
-    print("\n[generated] a peer thunker's owned channel takes its connection's value")
+    print("\n[generated] a peer thunker takes its connection's value for its relay-mode channel")
     result, dbPath, tmpdir = build(THUNKER_ARCH_YAML)
     try:
         check(result.returncode == 0, f"the fixture builds a database\n{result.stdout}{result.stderr}")
@@ -361,7 +361,7 @@ def test_thunker_takes_connection_value():
         lines = initLines(proj, blockData(proj, 'top'))
         check(lines == [',chX("consumer_chX", "producer", BACKPRESSURE_NONE)',
                         ',thunker_chX_uConsumer("thunker_chX_uConsumer", chX, uConsumer->inData, name(), BACKPRESSURE_NONE)'],
-              f"top builds chX and the thunker that owns the consumer's channel with BACKPRESSURE_NONE (got {lines})")
+              f"top builds chX and the consumer's thunker with BACKPRESSURE_NONE for its relay-mode channel (got {lines})")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
@@ -382,10 +382,10 @@ def test_container_port_follows_child():
         check(values['chX'] is False,
               f"chX into mapper takes its cross-interface child's value (got {values['chX']})")
 
-        print("\n[generated] a connectionMap thunker's owned channel takes the map's value")
+        print("\n[generated] a connectionMap thunker takes the map's value for its relay-mode channel")
         lines = initLines(proj, blockData(proj, 'mapper'))
         check(lines == [',thunker_uChildLeaf("thunker_uChildLeaf", in, uChildLeaf->in, name(), BACKPRESSURE_NONE)'],
-              f"mapper builds the thunker that owns the child's channel with BACKPRESSURE_NONE (got {lines})")
+              f"mapper builds the child's thunker with BACKPRESSURE_NONE for its relay-mode channel (got {lines})")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 

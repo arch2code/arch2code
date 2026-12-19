@@ -268,7 +268,7 @@ Wherever a connection interface meets a block's own declared port interface, bot
 *   Exact active field-width agreement under the bound variants.
 *   Matching active packed bit positions.
 
-Field names are not compared. Payloads are matched by position, because the generated thunker copies them by bit position, so a name difference cannot change generated behaviour. Names are printed in diagnostics for reference only. Two payloads with the same width profile but different meanings (`{r,g,b}` against `{y,u,v}`) are accepted and adapted, so keeping the channel order right is the author's responsibility.
+Field names are not compared. Payloads are matched by position. The generated thunker copies field by field only when the names, nesting and array extents also match, and by bit position otherwise, so a name difference cannot change the bits that arrive. Names are printed in diagnostics for reference only. Two payloads with the same width profile but different meanings (`{r,g,b}` against `{y,u,v}`) are accepted and adapted, so keeping the channel order right is the author's responsibility.
 
 A different field split at the same total width is not compatible. One side declaring a 32-bit field where the other declares two 16-bit fields has a different field count and is rejected.
 

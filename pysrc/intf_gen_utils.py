@@ -1350,8 +1350,9 @@ def sc_backpressure_arg(intf_def, conn_data):
 
 
 def sc_thunker_backpressure_arg(conn_data, prj):
-    # The thunker's owned channel carries the traffic of the connection or
-    # connectionMap row that flags it.
+    # The value of the connection or connectionMap row that flags the thunker.
+    # It configures the channel a thunker owns in relay mode; the thread-free
+    # adapter ignores it.
     intf_def = prj.data['interface_defs'][prj.data['interfaces'][conn_data['interfaceKey']]['interfaceTypeKey']]
     return sc_backpressure_arg(intf_def, conn_data)
 

@@ -123,6 +123,11 @@ struct data_t1_t {
         data(data_)
     {}
     explicit data_t1_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 256);
+    }
 
 };
 struct tid_t1_t {
@@ -189,6 +194,11 @@ struct tid_t1_t {
         tid(tid_)
     {}
     explicit tid_t1_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tid, _s.tid, 4);
+    }
 
 };
 struct tdest_t1_t {
@@ -255,6 +265,11 @@ struct tdest_t1_t {
         tid(tid_)
     {}
     explicit tdest_t1_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tid, _s.tid, 4);
+    }
 
 };
 struct tuser_t1_t {
@@ -321,6 +336,11 @@ struct tuser_t1_t {
         parity(parity_)
     {}
     explicit tuser_t1_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(parity, _s.parity, 16);
+    }
 
 };
 struct data_t2_t {
@@ -387,6 +407,11 @@ struct data_t2_t {
         data(data_)
     {}
     explicit data_t2_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 64);
+    }
 
 };
 struct tid_t2_t {
@@ -453,6 +478,11 @@ struct tid_t2_t {
         tid(tid_)
     {}
     explicit tid_t2_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tid, _s.tid, 4);
+    }
 
 };
 struct tdest_t2_t {
@@ -519,6 +549,11 @@ struct tdest_t2_t {
         tid(tid_)
     {}
     explicit tdest_t2_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tid, _s.tid, 4);
+    }
 
 };
 struct tuser_t2_t {
@@ -585,6 +620,11 @@ struct tuser_t2_t {
         parity(parity_)
     {}
     explicit tuser_t2_t(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(parity, _s.parity, 4);
+    }
 
 };
 } // namespace axi4sDemo_tb_ns
@@ -732,6 +772,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

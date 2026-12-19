@@ -274,6 +274,15 @@ struct aSt {
         memcpy(&variablea, &variablea_, sizeof(variablea));
     }
     explicit aSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(variablea)> == std::extent_v<decltype(_s.variablea)>, "aSt::assignFrom: variablea has a different array extent on the source");
+        for(unsigned int i=0; i<ASIZE2; i++) {
+            assign_field_bits(variablea[i], _s.variablea[i], ASIZE);
+        }
+        assign_field_bits(variablea2, _s.variablea2, 2);
+    }
 
 };
 struct aASt {
@@ -337,6 +346,11 @@ struct aASt {
         variablea(variablea_)
     {}
     explicit aASt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(variablea, _s.variablea, ASIZE);
+    }
 
 };
 struct aRegSt {
@@ -415,6 +429,11 @@ struct aRegSt {
         a(a_)
     {}
     explicit aRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(a, _s.a, 7);
+    }
 
 };
 struct dRegSt {
@@ -493,6 +512,11 @@ struct dRegSt {
         d(d_)
     {}
     explicit dRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(d, _s.d, 7);
+    }
 
 };
 struct dSt {
@@ -569,6 +593,12 @@ struct dSt {
         variabled(variabled_)
     {}
     explicit dSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(variabled, _s.variabled, 3);
+        assign_field_bits(variabled2, _s.variabled2, 4);
+    }
 
 };
 struct bigSt {
@@ -635,6 +665,11 @@ struct bigSt {
         big(big_)
     {}
     explicit bigSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(big, _s.big, 64);
+    }
 
 };
 struct nestedSt {
@@ -747,6 +782,16 @@ struct nestedSt {
         memcpy(&joe, &joe_, sizeof(joe));
     }
     explicit nestedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(variablea, _s.variablea, ASIZE);
+        bob.assignFrom(_s.bob);
+        static_assert(std::extent_v<decltype(joe)> == std::extent_v<decltype(_s.joe)>, "nestedSt::assignFrom: joe has a different array extent on the source");
+        for(unsigned int i=0; i<2; i++) {
+            joe[i].assignFrom(_s.joe[i]);
+        }
+    }
 
 };
 struct bSizeRegSt {
@@ -825,6 +870,11 @@ struct bSizeRegSt {
         index(index_)
     {}
     explicit bSizeRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(index, _s.index, BSIZE_LOG2);
+    }
 
 };
 struct bSizeSt {
@@ -892,6 +942,11 @@ struct bSizeSt {
         index(index_)
     {}
     explicit bSizeSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(index, _s.index, BSIZE_LOG2);
+    }
 
 };
 struct apbAddrSt {
@@ -959,6 +1014,11 @@ struct apbAddrSt {
         address(address_)
     {}
     explicit apbAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, DWORD);
+    }
 
 };
 struct apbDataSt {
@@ -1027,6 +1087,11 @@ struct apbDataSt {
         data(data_)
     {}
     explicit apbDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, DWORD);
+    }
 
 };
 struct cSt {
@@ -1114,6 +1179,14 @@ struct cSt {
         memcpy(&sevenBitArray, &sevenBitArray_, sizeof(sevenBitArray));
     }
     explicit cSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(sevenBitArray)> == std::extent_v<decltype(_s.sevenBitArray)>, "cSt::assignFrom: sevenBitArray has a different array extent on the source");
+        for(unsigned int i=0; i<5; i++) {
+            assign_field_bits(sevenBitArray[i], _s.sevenBitArray[i], 7);
+        }
+    }
 
 };
 struct test1St {
@@ -1227,6 +1300,18 @@ struct test1St {
         memcpy(&sevenBitArray, &sevenBitArray_, sizeof(sevenBitArray));
     }
     explicit test1St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(sevenBitArray)> == std::extent_v<decltype(_s.sevenBitArray)>, "test1St::assignFrom: sevenBitArray has a different array extent on the source");
+        for(unsigned int i=0; i<5; i++) {
+            assign_field_bits(sevenBitArray[i], _s.sevenBitArray[i], 7);
+        }
+        static_assert(std::extent_v<decltype(sevenBitArray2)> == std::extent_v<decltype(_s.sevenBitArray2)>, "test1St::assignFrom: sevenBitArray2 has a different array extent on the source");
+        for(unsigned int i=0; i<5; i++) {
+            assign_field_bits(sevenBitArray2[i], _s.sevenBitArray2[i], 7);
+        }
+    }
 
 };
 struct test2St {
@@ -1314,6 +1399,14 @@ struct test2St {
         memcpy(&thirtyFiveBitArray, &thirtyFiveBitArray_, sizeof(thirtyFiveBitArray));
     }
     explicit test2St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(thirtyFiveBitArray)> == std::extent_v<decltype(_s.thirtyFiveBitArray)>, "test2St::assignFrom: thirtyFiveBitArray has a different array extent on the source");
+        for(unsigned int i=0; i<5; i++) {
+            thirtyFiveBitArray[i].assignFrom(_s.thirtyFiveBitArray[i]);
+        }
+    }
 
 };
 struct test3St {
@@ -1401,6 +1494,14 @@ struct test3St {
         memcpy(&sevenBitArray, &sevenBitArray_, sizeof(sevenBitArray));
     }
     explicit test3St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(sevenBitArray)> == std::extent_v<decltype(_s.sevenBitArray)>, "test3St::assignFrom: sevenBitArray has a different array extent on the source");
+        for(unsigned int i=0; i<5; i++) {
+            sevenBitArray[i].assignFrom(_s.sevenBitArray[i]);
+        }
+    }
 
 };
 struct test4St {
@@ -1473,6 +1574,11 @@ struct test4St {
         sevenBitArray(sevenBitArray_)
     {}
     explicit test4St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        sevenBitArray.assignFrom(_s.sevenBitArray);
+    }
 
 };
 struct test5St {
@@ -1560,6 +1666,14 @@ struct test5St {
         memcpy(&sevenBitArray, &sevenBitArray_, sizeof(sevenBitArray));
     }
     explicit test5St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(sevenBitArray)> == std::extent_v<decltype(_s.sevenBitArray)>, "test5St::assignFrom: sevenBitArray has a different array extent on the source");
+        for(unsigned int i=0; i<10; i++) {
+            sevenBitArray[i].assignFrom(_s.sevenBitArray[i]);
+        }
+    }
 
 };
 struct test6St {
@@ -1631,6 +1745,11 @@ struct test6St {
         largeStruct(largeStruct_)
     {}
     explicit test6St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        largeStruct.assignFrom(_s.largeStruct);
+    }
 
 };
 struct test7St {
@@ -1718,6 +1837,14 @@ struct test7St {
         memcpy(&largeStruct, &largeStruct_, sizeof(largeStruct));
     }
     explicit test7St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(largeStruct)> == std::extent_v<decltype(_s.largeStruct)>, "test7St::assignFrom: largeStruct has a different array extent on the source");
+        for(unsigned int i=0; i<5; i++) {
+            largeStruct[i].assignFrom(_s.largeStruct[i]);
+        }
+    }
 
 };
 struct test8St {
@@ -1805,6 +1932,14 @@ struct test8St {
         memcpy(&words, &words_, sizeof(words));
     }
     explicit test8St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(words)> == std::extent_v<decltype(_s.words)>, "test8St::assignFrom: words has a different array extent on the source");
+        for(unsigned int i=0; i<3; i++) {
+            assign_field_bits(words[i], _s.words[i], 16);
+        }
+    }
 
 };
 struct test9St {
@@ -1892,6 +2027,14 @@ struct test9St {
         memcpy(&wordArray, &wordArray_, sizeof(wordArray));
     }
     explicit test9St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(wordArray)> == std::extent_v<decltype(_s.wordArray)>, "test9St::assignFrom: wordArray has a different array extent on the source");
+        for(unsigned int i=0; i<4; i++) {
+            wordArray[i].assignFrom(_s.wordArray[i]);
+        }
+    }
 
 };
 struct signedTestSt {
@@ -1973,6 +2116,12 @@ struct signedTestSt {
         signedValue(signedValue_)
     {}
     explicit signedTestSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(signedValue, _s.signedValue, 8);
+        assign_field_bits(unsignedValue, _s.unsignedValue, 2);
+    }
 
 };
 struct mixedSignedSt {
@@ -2067,6 +2216,13 @@ struct mixedSignedSt {
         temp(temp_)
     {}
     explicit mixedSignedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(temp, _s.temp, 16);
+        assign_field_bits(offset, _s.offset, 8);
+        assign_field_bits(flags, _s.flags, 4);
+    }
 
 };
 struct signedArraySt {
@@ -2158,6 +2314,14 @@ struct signedArraySt {
         memcpy(&values, &values_, sizeof(values));
     }
     explicit signedArraySt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(values)> == std::extent_v<decltype(_s.values)>, "signedArraySt::assignFrom: values has a different array extent on the source");
+        for(unsigned int i=0; i<3; i++) {
+            assign_field_bits(values[i], _s.values[i], 4);
+        }
+    }
 
 };
 struct nonByteAlignedSignedSt {
@@ -2261,6 +2425,14 @@ struct nonByteAlignedSignedSt {
         field1(field1_)
     {}
     explicit nonByteAlignedSignedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(field1, _s.field1, 3);
+        assign_field_bits(field2, _s.field2, 5);
+        assign_field_bits(field3, _s.field3, 5);
+        assign_field_bits(field4, _s.field4, 3);
+    }
 
 };
 struct complexMixedSt {
@@ -2377,6 +2549,15 @@ struct complexMixedSt {
         signedA(signedA_)
     {}
     explicit complexMixedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(signedA, _s.signedA, 7);
+        assign_field_bits(unsignedB, _s.unsignedB, 9);
+        assign_field_bits(signedC, _s.signedC, 11);
+        assign_field_bits(unsignedD, _s.unsignedD, 4);
+        assign_field_bits(signedE, _s.signedE, 8);
+    }
 
 };
 struct edgeCaseSignedSt {
@@ -2488,6 +2669,14 @@ struct edgeCaseSignedSt {
         tiny(tiny_)
     {}
     explicit edgeCaseSignedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tiny, _s.tiny, 3);
+        assign_field_bits(smallVal, _s.smallVal, 4);
+        assign_field_bits(mediumVal, _s.mediumVal, 11);
+        assign_field_bits(largeVal, _s.largeVal, 16);
+    }
 
 };
 struct mixedArraySignedSt {
@@ -2605,6 +2794,18 @@ struct mixedArraySignedSt {
         memcpy(&signedVals, &signedVals_, sizeof(signedVals));
     }
     explicit mixedArraySignedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(signedVals)> == std::extent_v<decltype(_s.signedVals)>, "mixedArraySignedSt::assignFrom: signedVals has a different array extent on the source");
+        for(unsigned int i=0; i<4; i++) {
+            assign_field_bits(signedVals[i], _s.signedVals[i], 5);
+        }
+        static_assert(std::extent_v<decltype(unsignedVals)> == std::extent_v<decltype(_s.unsignedVals)>, "mixedArraySignedSt::assignFrom: unsignedVals has a different array extent on the source");
+        for(unsigned int i=0; i<3; i++) {
+            assign_field_bits(unsignedVals[i], _s.unsignedVals[i], 5);
+        }
+    }
 
 };
 struct test37BitRegSt {
@@ -2683,6 +2884,11 @@ struct test37BitRegSt {
         value37(value37_)
     {}
     explicit test37BitRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(value37, _s.value37, 37);
+    }
 
 };
 struct log2TestSt {
@@ -2772,6 +2978,13 @@ struct log2TestSt {
         count(count_)
     {}
     explicit log2TestSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(count, _s.count, clog2(BSIZE+1));
+        assign_field_bits(index, _s.index, clog2(BSIZE));
+        assign_field_bits(signedCount, _s.signedCount, clog2(BSIZE+1)+1);
+    }
 
 };
 struct nestedLog2St {
@@ -2854,6 +3067,12 @@ struct nestedLog2St {
         tag(tag_)
     {}
     explicit nestedLog2St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 3);
+        log2Data.assignFrom(_s.log2Data);
+    }
 
 };
 struct wideLog2St {
@@ -3038,6 +3257,23 @@ struct wideLog2St {
         memcpy(&indexA, &indexA_, sizeof(indexA));
     }
     explicit wideLog2St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(countA, _s.countA, clog2(BSIZE+1));
+        assign_field_bits(countB, _s.countB, clog2(BSIZE+1));
+        static_assert(std::extent_v<decltype(indexA)> == std::extent_v<decltype(_s.indexA)>, "wideLog2St::assignFrom: indexA has a different array extent on the source");
+        for(unsigned int i=0; i<ASIZE2; i++) {
+            assign_field_bits(indexA[i], _s.indexA[i], clog2(BSIZE));
+        }
+        assign_field_bits(indexB, _s.indexB, clog2(BSIZE));
+        assign_field_bits(signedA, _s.signedA, clog2(BSIZE+1)+1);
+        assign_field_bits(signedB, _s.signedB, clog2(BSIZE+1)+1);
+        assign_field_bits(tag, _s.tag, 3);
+        assign_field_bits(flags, _s.flags, 4);
+        assign_field_bits(addr, _s.addr, DWORD);
+        nested.assignFrom(_s.nested);
+    }
 
 };
 } // namespace mixed_ns
@@ -3657,6 +3893,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

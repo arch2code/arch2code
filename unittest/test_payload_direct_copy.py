@@ -22,12 +22,12 @@ Three things are pinned here:
 - The four labelled verdict classes of `examples/xprojParam/cppAxis`. Every one of
   its four junctions is bit-layout compatible and reaches the adapter; they differ
   only in emitted C++ member storage. `make xproj-param` runs real data through
-  all four and checks every field, so this suite pins the verdicts and the flags
+  all four and checks every field, so this suite pins the verdicts and the modes
   emitted onto the member declaration while the example pins the observable
   behaviour.
-- Slot-to-flag correspondence where a protocol carries more than one payload slot.
+- Slot-to-mode correspondence where a protocol carries more than one payload slot.
   Every multi-slot junction in the tree is apb with both slots eligible, so the
-  emitted text cannot distinguish a correct flag order from a swapped one; the
+  emitted text cannot distinguish a correct mode order from a swapped one; the
   correspondence is pinned instead by rendering the real view under each verdict
   assignment, mixed ones included.
 """
@@ -106,7 +106,7 @@ MULTI_SLOT_MEMBER = 'thunker_apbReg_uIp_uIp'
 
 # The declaration the multi-slot member must emit for each (slot 0, slot 1) verdict
 # assignment. Both live verdicts are direct, so only the two mixed rows distinguish a
-# correct flag order from a swapped one.
+# correct mode order from a swapped one.
 EXPECTED_MULTI_SLOT = {
     ('direct', 'direct'):
         'apb_port_thunker<common_shared_types_ns::apbAddrSt, common_shared_types_ns::apbDataSt, ip_ns::ipRegAddrSt, ip_ns::ipRegDataSt, '
@@ -293,11 +293,11 @@ def test_cpp_axis_member_flag_emission():
 
 
 def test_multi_slot_flag_slot_correspondence():
-    """Flag i belongs to payload slot i, on a protocol carrying more than one slot.
+    """Mode i belongs to payload slot i, on a protocol carrying more than one slot.
 
     Two properties, both invisible in the emitted tree. Every multi-slot junction
     that exists is apb with both slots eligible, so a generator that emitted the
-    flags in the wrong order would produce byte-identical output; and apb's four
+    modes in the wrong order would produce byte-identical output; and apb's four
     payload declarations are all the same size, so the adapters' sizeof
     static_assert backstop would not fire on a swap either.
 
@@ -305,9 +305,9 @@ def test_multi_slot_flag_slot_correspondence():
     i+N and the two must be the same protocol slot - and the emission is checked by
     driving the real renderer over the real view four times, once per verdict
     assignment, with only the verdict field overridden. The two mixed assignments
-    are the ones a swapped flag order cannot survive.
+    are the ones a swapped mode order cannot survive.
     """
-    _header("multi-slot thunker flags follow payload slot order")
+    _header("multi-slot thunker modes follow payload slot order")
     ok = True
     db = _build_db(SIMPLE_IP_PROJECT, 'simple_ip')
     try:
@@ -363,7 +363,7 @@ def test_multi_slot_flag_slot_correspondence():
     finally:
         cleanup([db])
     if ok:
-        print("  PASS: slot 0 and slot 1 flags track their own payload pair, "
+        print("  PASS: slot 0 and slot 1 modes track their own payload pair, "
               "including both mixed assignments")
     return ok
 

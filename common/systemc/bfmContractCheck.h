@@ -7,6 +7,7 @@
 #include "interfaceBase.h"
 #include "q_assert.h"
 #include "bfmClockEdge.h"
+#include "thunkRelayAdapter.h"
 #include <algorithm>
 #include <cstddef>
 #include <format>
@@ -658,10 +659,18 @@ inline std::vector<std::string> bfmClocks::droveSince(const sc_time &from) {
     return ports;
 }
 
+// The channel behind a BFM's port. Behind a port thunker the port reaches the
+// thunker's adapter, which this switches to relay mode; the BFM gets the
+// thunker's channel of the BFM's payload type.
+inline sc_interface *bfmChannel(sc_interface *intf) {
+    auto *thunk = dynamic_cast<thunkRelayAdapter *>(intf);
+    return thunk != nullptr ? thunk->relayChannel() : intf;
+}
+
 // Only a channel built with BACKPRESSURE_NONE promises that the consumer never
 // lowers rdy.
 inline bool bfmNoBackpressure(sc_interface *intf, const std::string &bfm) {
-    auto *chnl = dynamic_cast<interfaceBase *>(intf);
+    auto *chnl = dynamic_cast<interfaceBase *>(bfmChannel(intf));
     Q_ASSERT_CTX(chnl != nullptr, bfm, "BFM is bound to an interface that is not an interfaceBase channel");
     return chnl->getTimedDelayRule() == TIMED_DELAY_NO_BACKPRESSURE;
 }
