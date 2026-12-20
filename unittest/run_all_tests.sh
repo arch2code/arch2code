@@ -1551,6 +1551,30 @@ python3 test_vl_ico_gate.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a patched Verilated top stays exact: every edge counted, no glitch captured, one writer, no shared process name, malformed input refused"
+echo "------------------------------------------------------------------------"
+python3 test_vl_ico_gate_findings.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: the event-driven BFM idle gives the polling result: APB redrive and PREADY deltas, rdy_vld before the clock is measured, a clock that starts high"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_edge_findings.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: the HDL wrapper clock members stay distinct for clocks clk and clk_m"
+echo "------------------------------------------------------------------------"
+python3 test_wrapper_clock_member_names.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an A2C_* on/off switch is on only for 1, true or yes"
+echo "------------------------------------------------------------------------"
+python3 test_env_switch_values.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: a builder template, generator or schema edit regenerates a project"
 echo "------------------------------------------------------------------------"
 python3 test_make_builder_stamp.py || FAILED=1

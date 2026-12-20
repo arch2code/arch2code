@@ -1,0 +1,101 @@
+{
+  "session": {
+    "name": "regr_review_findings",
+    "jobs": 8,
+    "lrp": 0
+  },
+  "build": {
+    "command": "true",
+    "timeout": 60
+  },
+  "run": {
+    "command": "python3",
+    "args": "",
+    "timeout": 900,
+    "rules": [
+      "default.json"
+    ],
+    "count": 1,
+    "seed": 0,
+    "labels": [],
+    "review_findings": {
+      "labels+": [
+        "review_findings"
+      ],
+      "test_group": {
+        "R1": {
+          "args": "../../../unittest/test_vl_ico_gate_findings.py --only order",
+          "labels+": [
+            "R1"
+          ]
+        },
+        "R2": {
+          "args": "../../../unittest/test_vl_ico_gate_findings.py --only hist",
+          "labels+": [
+            "R2"
+          ]
+        },
+        "R4": {
+          "args": "../../../unittest/test_clockgen_link_loss.py",
+          "labels+": [
+            "R4"
+          ]
+        },
+        "R5": {
+          "args": "../../../unittest/test_vl_ico_gate_findings.py --only fall",
+          "labels+": [
+            "R5"
+          ]
+        },
+        "R6": {
+          "args": "../../../unittest/test_vl_ico_gate_findings.py --only crafted",
+          "labels+": [
+            "R6"
+          ]
+        },
+        "R7": {
+          "args": "../../../unittest/test_bfm_edge_findings.py --only apb_reset",
+          "labels+": [
+            "R7"
+          ]
+        },
+        "R8": {
+          "args": "../../../unittest/test_bfm_edge_findings.py --only apb_delta",
+          "labels+": [
+            "R8"
+          ]
+        },
+        "R9": {
+          "args": "../../../unittest/test_bfm_edge_findings.py --only rdy_vld",
+          "labels+": [
+            "R9"
+          ]
+        },
+        "R10": {
+          "args": "../../../unittest/test_bfm_edge_findings.py --only edge_start",
+          "labels+": [
+            "R10"
+          ]
+        },
+        "R14": {
+          "args": "../../../unittest/test_wrapper_clock_member_names.py",
+          "labels+": [
+            "R14"
+          ]
+        },
+        "R15": {
+          "args": "../../../unittest/test_vl_ico_gate_findings.py --only two",
+          "labels+": [
+            "R15"
+          ]
+        },
+        "R16": {
+          "args": "../../../unittest/test_env_switch_values.py",
+          "labels+": [
+            "R16"
+          ]
+        }
+      }
+    }
+  }
+}

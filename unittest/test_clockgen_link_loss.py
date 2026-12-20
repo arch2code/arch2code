@@ -20,6 +20,10 @@ socket after `CLOCKGEN_LINK_LOSS_AFTER_QUANTA` quanta; the test then counts
 `dummyVl`'s traced `clk` transitions (`--vlTrace`, a plain VerilatedVcdSc
 dump) after that timestamp. A frozen clock (the pre-fix defect) yields zero;
 a live one yields hundreds within the run's `--scTimeLimit`.
+
+A second run keeps the link for the whole run and must exit 0 without
+E115: the wrapper's clock has one writer, the gated `clock_gen` thread when
+the socket can gate time, so no free-running method hands it over.
 """
 
 import os
@@ -50,6 +54,9 @@ EXPECTED_EXIT_CODE = 1
 # pre-fix defect logs exactly zero. The threshold only needs to sit well
 # clear of zero to catch the defect, with headroom for scheduling jitter.
 MIN_POST_LOSS_TOGGLES = 100
+
+# The run with the link kept completes its AXI sequence within this limit.
+KEPT_LINK_TIME_LIMIT_US = 3
 
 DROP_LINE_RE = re.compile(
     r"dropping sync link after \d+ quanta \(sc_time_ns=(\d+)\)")
@@ -186,6 +193,25 @@ def _run():
         print(f"PASS: dummyVl's clk logged {toggles} edges after the "
               f"sync-link drop at {link_loss_ps}ps, so clock_gen fell back "
               f"to free-running instead of freezing")
+
+        # The same lockstep run with the link kept: one process writes the
+        # wrapper's clock for the whole run. A free-running SC_METHOD handing
+        # the clock to the gated SC_THREAD once the socket gates time is two
+        # writers on one sc_signal, which SystemC stops with E115.
+        keepEnv = {k: v for k, v in runEnv.items() if k != 'CLOCKGEN_LINK_LOSS_AFTER_QUANTA'}
+        kept = subprocess.run(
+            ['./run', 'axiSocket', '--vlInst', 'axiSocketSlave_tb.u_dummyVl',
+             '--scTimeLimit', str(KEPT_LINK_TIME_LIMIT_US)],
+            capture_output=True, text=True, timeout=120,
+            cwd=os.path.join(rundir, 'build'), env=keepEnv)
+        keptOut = kept.stdout + kept.stderr
+        if kept.returncode != 0 or 'E115' in keptOut:
+            print(f"FAIL: the lockstep run with the link kept exited "
+                  f"{kept.returncode}{' with E115 (two writers on the wrapper clock)' if 'E115' in keptOut else ''}; "
+                  f"output:\n{keptOut}")
+            return False
+        print("PASS: the lockstep run with the link kept completes with one "
+              "writer on the wrapper clock (exit 0, no E115)")
         return True
     finally:
         remove_tree(tmp)
