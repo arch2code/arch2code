@@ -3020,13 +3020,14 @@ class projectOpen:
             portData['name'] for ports in ret['ports'].values() for portData in ports.values()
             if intf_gen_utils.get_intf_type(intf_gen_utils.get_intf_data(portData['connection'], self)['interfaceType'],
                                             ret) == 'external_reg']
-        # The tees that move beats one at a time. The Tandem wrapper declares
-        # their ports in end_of_elaboration(), before the run starts, as the
-        # channels assert.
+        # The tees that move beats one at a time: those of an interface with
+        # multicycle types. The Tandem wrapper declares their ports in
+        # end_of_elaboration(), before the run starts, as the channels assert.
         ret['tandemCycleDeclTees'] = [
             portData['name'] for ports in ret['ports'].values() for portData in ports.values()
-            if intf_gen_utils.get_intf_type(intf_gen_utils.get_intf_data(portData['connection'], self)['interfaceType'],
-                                            ret) in ('rdy_vld', 'axi4_stream', 'axi_read', 'axi_write')]
+            if ret['interface_defs'][intf_gen_utils.get_intf_type(
+                intf_gen_utils.get_intf_data(portData['connection'], self)['interfaceType'], ret)
+            ]['sc_channel'].get('multicycle_types')]
 
     def getBDTandemRegisterReads(self, ret):
         # The registers whose firmware reads a Tandem run compares by their
