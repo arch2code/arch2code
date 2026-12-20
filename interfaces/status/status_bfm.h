@@ -3,7 +3,6 @@
 
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
-#include <cstdlib>
 #include "systemc.h"
 #include "bfmClockEdge.h"
 #include "bfmContractCheck.h"

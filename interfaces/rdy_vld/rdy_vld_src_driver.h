@@ -3,7 +3,6 @@
 
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
-#include <cstdlib>
 #include <functional>
 #include "systemc.h"
 #include "rdy_vld_channel.h"
