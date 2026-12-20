@@ -112,6 +112,11 @@ struct asData40St {
         d(d_)
     {}
     explicit asData40St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(d, _s.d, AS_DATA_A_BITS);
+    }
 
 };
 struct asIdSt {
@@ -178,6 +183,11 @@ struct asIdSt {
         id(id_)
     {}
     explicit asIdSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(id, _s.id, AS_ID_BITS);
+    }
 
 };
 struct asDestSt {
@@ -244,6 +254,11 @@ struct asDestSt {
         dest(dest_)
     {}
     explicit asDestSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(dest, _s.dest, AS_ID_BITS);
+    }
 
 };
 struct asUserSt {
@@ -310,6 +325,11 @@ struct asUserSt {
         user(user_)
     {}
     explicit asUserSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(user, _s.user, AS_USER_BITS);
+    }
 
 };
 } // namespace bfmBench_axi4Stream_ns
@@ -403,6 +423,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);
