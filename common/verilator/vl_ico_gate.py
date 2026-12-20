@@ -82,22 +82,29 @@ def patch(mdir, top):
     # input, so it runs in every delta in which one changes, and a non-clock
     # input differs from what eval last saw exactly when it changed in eval's
     # own delta. The change stamps come from the update phase, so the answer
-    # does not depend on which process wrote an input first. A channel that is
-    # exactly an sc_signal<T> (checked once) is asked without a virtual call.
+    # does not depend on which process wrote an input first. Each input's
+    # channel is resolved once, at the first eval: an sc_signal_channel (every
+    # sc_signal and sc_clock) changed in this delta exactly when its change
+    # stamp equals the kernel's, which eval reads once (as
+    # sc_signal_channel::event() compares them); another channel is asked
+    # through its event().
     mem = ['    // a2c ico gate (vl_ico_gate.py): ico runs on eval\'s first run, on a run no clock',
            '    // change woke, and on a clock edge that came with a non-clock input change',
+           '    struct a2cStamp : sc_core::sc_signal_channel {',
+           '        static const sc_dt::uint64 *of(const sc_core::sc_interface *p) {',
+           '            const auto *ch = dynamic_cast<const sc_core::sc_signal_channel *>(p);',
+           '            return ch ? &(ch->*(&a2cStamp::m_change_stamp)) : nullptr;',
+           '        }',
+           '    };',
            '    template <typename T>',
            '    struct a2cInEv {',
            '        const sc_core::sc_signal_in_if<T> *i = nullptr;',
-           '        using S = sc_core::sc_signal_t<T, sc_core::SC_ONE_WRITER>;',
-           '        const S *s = nullptr;',
+           '        const sc_dt::uint64 *stamp = nullptr;',
            '        void bind(const sc_core::sc_signal_in_if<T> *p) {',
            '            i = p;',
-           '            if (typeid(*p) == typeid(sc_core::sc_signal<T, sc_core::SC_ONE_WRITER>)) {',
-           '                s = dynamic_cast<const S *>(p);',
-           '            }',
+           '            stamp = a2cStamp::of(p);',
            '        }',
-           '        bool event() const { return s ? s->S::event() : i->event(); }',
+           '        bool event(sc_dt::uint64 now) const { return stamp ? *stamp == now : i->event(); }',
            '    };',
            '    bool a2cIcoFirst = true;']
     for p in ins:
@@ -109,8 +116,9 @@ def patch(mdir, top):
         mem.append('            a2cEv_%s.bind(%s.operator->());' % (p, p))
     mem.append('            return true;')
     mem.append('        }')
-    mem.append('        if (!(%s)) return true;' % ' || '.join('a2cEv_%s.event()' % p for p in clocks))
-    mem.append('        return %s;' % (' || '.join('a2cEv_%s.event()' % p for p in others) or 'false'))
+    mem.append('        const sc_dt::uint64 now = sc_core::sc_get_curr_simcontext()->change_stamp();')
+    mem.append('        if (!(%s)) return true;' % ' || '.join('a2cEv_%s.event(now)' % p for p in clocks))
+    mem.append('        return %s;' % (' || '.join('a2cEv_%s.event(now)' % p for p in others) or 'false'))
     mem.append('    }')
     k = h.find('    SC_CTOR(%s);' % V)
     if k < 0: raise Done('not patched: no SC_CTOR in header')
