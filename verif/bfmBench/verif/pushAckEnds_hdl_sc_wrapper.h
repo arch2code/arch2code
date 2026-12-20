@@ -199,9 +199,9 @@ private:
     // period and no thread switch, for a run in which gating cannot start
     // (clock_gen_gatable()). The first call, at initialization, only arms it,
     // as clock_gen() first waits.
-    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started) {
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {
         if (started) {
-            toggle_clock(sig);
+            toggle_clock(sig, fall);
         }
         started = true;
         if (socketSyncTimeGated()) {
@@ -217,18 +217,18 @@ private:
         return socketSyncLockstepEnabled() && socketSyncSocketConnected();
     }
     // Writes the clock's next level. A fall runs the falling-edge callbacks of
-    // BFMs on this clock (bfmDirectFall in bfmClockEdge.h).
-    void toggle_clock(sc_signal<bool> &sig) {
+    // BFMs on this clock, fall (bfmDirectFall in bfmClockEdge.h).
+    void toggle_clock(sc_signal<bool> &sig, const bfmDirectFall::rec *fall) {
         const bool rising = !sig.read();
         sig.write(rising);
         if (!rising) {
-            bfmDirectFall::run(bfmDirectFall::find(&sig));
+            bfmDirectFall::run(fall);
         }
     }
-    void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
+    void clock_gen(sc_signal<bool> &sig, const sc_time &half, const bfmDirectFall::rec *fall) {
         while (!socketSyncTimeGated()) {
             wait(half);
-            toggle_clock(sig);
+            toggle_clock(sig, fall);
         }
         const sc_time step = socketSyncClockHalfPeriod();
         Q_ASSERT(half.value() % step.value() == 0,
@@ -246,12 +246,12 @@ private:
             gated += step;
             if (gated >= half) {
                 gated -= half;
-                toggle_clock(sig);
+                toggle_clock(sig, fall);
             }
         }
         while (true) {
             wait(half);
-            toggle_clock(sig);
+            toggle_clock(sig, fall);
         }
     }
 
@@ -278,10 +278,10 @@ private:
         }
     }
 
-    void clock_gen_clk() { clock_gen(clk, clk_half_); }
+    void clock_gen_clk() { clock_gen(clk, clk_half_, clock_gen_clk_fall_); }
     bool clock_gen_clk_started_ = false;
     bfmDirectFall::rec *clock_gen_clk_fall_ = bfmDirectFall::add(&clk);
-    void clock_gen_clk__m() { clock_step(clk, clk_half_, clock_gen_clk_started_); }
+    void clock_gen_clk__m() { clock_step(clk, clk_half_, clock_gen_clk_started_, clock_gen_clk_fall_); }
     void reset_driver_rst_n() { reset_driver(rst_n, clk, 3); }
 
 // GENERATED_CODE_END

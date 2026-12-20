@@ -72,11 +72,16 @@ def check_clock_member_names(data):
 
 def sec_clock_gens(args, prj, data):
     check_clock_member_names(data)
-    return '\n'.join(f"void clock_gen_{row['clock']}() {{ clock_gen({row['clock']}, {row['clock']}_half_); }}\n"
-                     f"bool clock_gen_{row['clock']}_started_ = false;\n"
-                     f"bfmDirectFall::rec *clock_gen_{row['clock']}_fall_ = bfmDirectFall::add(&{row['clock']});\n"
-                     f"void clock_gen_{row['clock']}__m() {{ clock_step({row['clock']}, {row['clock']}_half_, clock_gen_{row['clock']}_started_); }}"
-                     for row in data['wrapperClocks'] if row['direction'] == 'input')
+    out = []
+    for row in data['wrapperClocks']:
+        if row['direction'] != 'input':
+            continue
+        c = row['clock']
+        out.append(f"void clock_gen_{c}() {{ clock_gen({c}, {c}_half_, clock_gen_{c}_fall_); }}")
+        out.append(f"bool clock_gen_{c}_started_ = false;\n"
+                   f"bfmDirectFall::rec *clock_gen_{c}_fall_ = bfmDirectFall::add(&{c});\n"
+                   f"void clock_gen_{c}__m() {{ clock_step({c}, {c}_half_, clock_gen_{c}_started_, clock_gen_{c}_fall_); }}")
+    return '\n'.join(out)
 
 def sec_reset_decl(args, prj, data):
     return '\n'.join(f"sc_signal<bool> {row['reset']};" for row in data['wrapperResets'])
@@ -532,9 +537,9 @@ private:
     // period and no thread switch, for a run in which gating cannot start
     // (clock_gen_gatable()). The first call, at initialization, only arms it,
     // as clock_gen() first waits.
-    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started) {
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {
         if (started) {
-            toggle_clock(sig);
+            toggle_clock(sig, fall);
         }
         started = true;
         if (socketSyncTimeGated()) {
@@ -550,18 +555,18 @@ private:
         return socketSyncLockstepEnabled() && socketSyncSocketConnected();
     }
     // Writes the clock's next level. A fall runs the falling-edge callbacks of
-    // BFMs on this clock (bfmDirectFall in bfmClockEdge.h).
-    void toggle_clock(sc_signal<bool> &sig) {
+    // BFMs on this clock, fall (bfmDirectFall in bfmClockEdge.h).
+    void toggle_clock(sc_signal<bool> &sig, const bfmDirectFall::rec *fall) {
         const bool rising = !sig.read();
         sig.write(rising);
         if (!rising) {
-            bfmDirectFall::run(bfmDirectFall::find(&sig));
+            bfmDirectFall::run(fall);
         }
     }
-    void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
+    void clock_gen(sc_signal<bool> &sig, const sc_time &half, const bfmDirectFall::rec *fall) {
         while (!socketSyncTimeGated()) {
             wait(half);
-            toggle_clock(sig);
+            toggle_clock(sig, fall);
         }
         const sc_time step = socketSyncClockHalfPeriod();
         Q_ASSERT(half.value() % step.value() == 0,
@@ -579,12 +584,12 @@ private:
             gated += step;
             if (gated >= half) {
                 gated -= half;
-                toggle_clock(sig);
+                toggle_clock(sig, fall);
             }
         }
         while (true) {
             wait(half);
-            toggle_clock(sig);
+            toggle_clock(sig, fall);
         }
     }
 
