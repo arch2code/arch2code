@@ -145,10 +145,9 @@ def patch(mdir, top):
         if len(trig) == 1 and uses == 3 and prevuses == 2 and tb:
             c = c.replace('    SC_METHOD(eval);\n', '    SC_METHOD(eval);\n    a2cEval = sc_core::sc_get_current_process_handle();\n', 1)
             c = c.replace('    sensitive << %s;\n' % p, '    sensitive << %s.pos();\n' % p, 1)
-            # The trigger history is reset once per rise: the rise's delta is its stamp,
-            # so a second eval in that delta cannot clock the design again.
-            c = c.replace(gate, '    if (firstIteration && !a2cFallOn && %s.posedge() && a2cRiseDelta != sc_core::sc_delta_count()) {\n'
-                                '        a2cRiseDelta = sc_core::sc_delta_count();\n'
+            # eval, a method, runs at most once per delta, so it resets the trigger
+            # history once per rise.
+            c = c.replace(gate, '    if (firstIteration && !a2cFallOn && %s.posedge()) {\n'
                                 '        vlSymsp->TOP.%s = 0;\n    }\n' % (p, prev) + gate, 1)
             tb = re.search(r'(VL_ATTR_COLD void %s::traceBaseModel\(VerilatedTraceBaseC\* tfp, int levels, int options\) \{\n)' % V, c)
             c = c[:tb.end()] + ('    if (!a2cFallOn) std::fprintf(stderr, "vl_ico_gate: %%s is traced but its eval skips the falling edges of %s; '
@@ -163,7 +162,6 @@ def patch(mdir, top):
                          '    // or A2C_VL_FALL_EVAL=1 keeps both edges\n'
                          '    sc_core::sc_process_handle a2cEval;\n'
                          '    bool a2cFallOn = false;\n'
-                         '    sc_dt::uint64 a2cRiseDelta = ~sc_dt::uint64(0);\n'
                          '    void before_end_of_elaboration() override {\n'
                          '        if (a2cEnvOn("A2C_VL_FALL_EVAL") || contextp()->calcUnusedSigs()) {\n'
                          '            a2cFallOn = true;\n'
