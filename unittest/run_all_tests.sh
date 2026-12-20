@@ -1545,6 +1545,12 @@ python3 test_make_vl_jobs.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: vl_ico_gate.py patches a Verilated top only where it is exact"
+echo "------------------------------------------------------------------------"
+python3 test_vl_ico_gate.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: a builder template, generator or schema edit regenerates a project"
 echo "------------------------------------------------------------------------"
 python3 test_make_builder_stamp.py || FAILED=1

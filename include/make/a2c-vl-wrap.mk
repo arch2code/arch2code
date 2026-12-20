@@ -52,7 +52,31 @@ endif
 # Every argument of a per-top verilate except its own wrapper and -top. The
 # hooks and source lists are part of the verilation, so they are recorded and a
 # change re-verilates each top even when no named file's mtime moves.
-VL_TOP_VERILATE = $(VL_VERILATE) -F $(A2C_ROOT)/common/systemVerilog/a2c.f $(A2C_HDL_ARGS) \
+# Wrapper speed-ups, on while VL_A2C_FAST is 1, true or yes (the default is 1;
+# 0 or any other value turns them off, as the A2C_* run-time switches read by
+# a2cEnvOn()). a2c_vl_pins.h replaces the SystemC
+# pin macros in the model's precompiled header (skips a write of an unchanged
+# output, keeps one temporary per site, reads inputs through a cached pointer).
+# vl_ico_gate.py patches each generated top between verilate and compile, so
+# the input-combinational region runs only after a non-clock input changed.
+# Verilator --build runs its C++ make as $MAKE once the sources are written, so
+# each top's verilate gets MAKE set to VL_TOP_MAKE in its environment (below
+# the rule); the script patches the top, then runs make with the same
+# arguments. The recipe itself is unchanged, so its jobserver and dry-run
+# handling stay as they are. With VL_A2C_FAST=0 none of this applies.
+VL_A2C_FAST ?= 1
+VL_A2C_FAST_ON = $(filter 1 true yes,$(strip $(VL_A2C_FAST)))
+ifneq ($(VL_A2C_FAST_ON),)
+# a2c_vl_pins.h keeps its pin caches in unsynchronised static variables and
+# has not been checked with Verilator --threads N > 1. A project that
+# Verilates with --threads should set VL_A2C_FAST=0.
+# A patched top includes a2cEnv.h by name, so common/systemc goes on the
+# include path of its C++ compile.
+VL_TOP_EXTRA = --compiler-include $(A2C_ROOT)/common/verilator/a2c_vl_pins.h -CFLAGS -I$(A2C_ROOT)/common/systemc
+VL_TOP_FAST_DEPS = $(A2C_ROOT)/common/verilator/vl_ico_gate.py $(A2C_ROOT)/common/verilator/a2c_vl_pins.h $(A2C_ROOT)/common/systemc/a2cEnv.h
+VL_TOP_MAKE = python3 $(A2C_ROOT)/common/verilator/vl_ico_gate.py --make
+endif
+VL_TOP_VERILATE = $(VL_VERILATE)$(if $(VL_TOP_EXTRA), $(VL_TOP_EXTRA)) -F $(A2C_ROOT)/common/systemVerilog/a2c.f $(A2C_HDL_ARGS) \
 	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(addprefix +incdir+,$(A2C_VL_WRAP_DIRS))
 VL_OPTS_STAMP = $(A2C_VL_BUILD_DIR)/verilate_opts
 $(shell mkdir -p $(A2C_VL_BUILD_DIR); [ "$$(cat $(VL_OPTS_STAMP) 2>/dev/null)" = "$(VL_TOP_VERILATE)" ] || printf '%s\n' "$(VL_TOP_VERILATE)" > $(VL_OPTS_STAMP))
@@ -138,12 +162,17 @@ obj_dir/vl_dummy/Vvl_dummy: $(VL_DUMMY_SRC) $(VL_RUNTIME_OPTS_STAMP) $(call vl_d
 # it lives, including a reused child's own vl_wrap dir). The touch marks the
 # archive current when verilator finds nothing to rebuild.
 define vl_top_rule
-obj_dir/$(1)/V$(1)__ALL.a: $(VL_SV_DEPS) $(A2C_HDL_DEPS) $(VL_OPTS_STAMP) $(call vl_dep_prereqs,$(1))
+obj_dir/$(1)/V$(1)__ALL.a: $(VL_SV_DEPS) $(A2C_HDL_DEPS) $(VL_OPTS_STAMP) $(call vl_dep_prereqs,$(1)) $(VL_TOP_FAST_DEPS)
 	mkdir -p obj_dir/$(1)
 	$$(VL_PLUS)$(VL_TOP_VERILATE) -j $(VL_JOBS) --Mdir obj_dir/$(1) $(A2C_VL_SV_$(1)) -top $(1)
 	touch $$@
 endef
 $(foreach t,$(A2C_VL_TOPS),$(eval $(call vl_top_rule,$(t))))
+# Private keeps it out of the prerequisites' variables. Given any other make
+# (not -f V<top>.mk beside a V<top>.cpp), the script runs make unchanged.
+ifneq ($(VL_A2C_FAST_ON),)
+$(foreach t,$(A2C_VL_TOPS),$(eval obj_dir/$(t)/V$(t)__ALL.a: private export MAKE = $(VL_TOP_MAKE)))
+endif
 
 # EXTRA_VL_LIB_OBJS names objects a verilate run already builds, relative to
 # this directory or under $(A2C_VL_BUILD_DIR). The builder does not compile

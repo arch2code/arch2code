@@ -3,9 +3,11 @@
 
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
+#include <cstdlib>
 #include "systemc.h"
 #include "bfmClockEdge.h"
 #include "bfmContractCheck.h"
+#include "a2cEnv.h"
 #include "status_channel.h"
 
 template<typename VL_DATA_T>
@@ -31,12 +33,26 @@ public:
         SC_THREAD(bfm_driver_thread);
     }
 
+    // Each edge publishes the value the pins held before it. A repeat changes
+    // nothing on the channel, so with the pins unchanged since the last edge
+    // the thread waits for a change instead (A2C_BFM_POLL=1 polls). A change
+    // in an edge's own delta is read at that edge.
     void bfm_driver_thread() {
+        static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+        bool edgeNow = false;
         while (true) {
             DATA_T data;
-            wait(clk.posedge_event());
-            data.sc_unpack(hdl_if_p->data);
+            if (!edgeNow) {
+                wait(clk.posedge_event());
+            }
+            edgeNow = false;
+            const VL_DATA_T pins = hdl_if_p->data.read();
+            data.sc_unpack(pins);
             if_p->write(data);
+            if (!poll && hdl_if_p->data.read() == pins) {
+                wait(hdl_if_p->data.value_changed_event());
+                edgeNow = clk.posedge();
+            }
         }
     }
 

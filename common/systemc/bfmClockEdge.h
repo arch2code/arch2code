@@ -137,4 +137,130 @@ private:
 
 };
 
+
+#include "a2cEnv.h"
+#include <functional>
+#include <vector>
+#include <map>
+
+// a2c perf: the BFMs' clock-edge methods (an SC_METHOD sensitive to clk.pos()
+// or clk.neg(), with dont_initialize()) run from one method per clock signal
+// and edge instead of one process each. Each edge calls the registered
+// functions in the reverse order of registration, the order in which the
+// kernel ran the separate methods. on() is called during elaboration; at the
+// end of elaboration, once every port is bound, each function is bound to its
+// clock signal and the hub methods are made with static sensitivity, so an
+// edge in the first update phase (a clock written during construction)
+// reaches them as it reached the BFMs' own methods.
+// A clock generator that writes its clock signal itself registers the signal
+// here and calls run() right after each write that lowers it. The edge hub
+// then runs the BFMs' falling-edge callbacks from that call instead of from a
+// method the edge wakes, one process run less per clock. Those callbacks only
+// take the time of the fall (bfmSameClockAnswer::fell()), which is the same
+// in the generator's delta as in the edge's.
+struct bfmDirectFall {
+    struct rec {
+        std::vector<std::function<void()>> fns;
+    };
+    static rec *add(const sc_core::sc_interface *sig) {
+        rec *&r = regs()[sig];
+        if (r == nullptr) {
+            r = new rec;
+        }
+        return r;
+    }
+    static rec *find(const sc_core::sc_interface *sig) {
+        auto it = regs().find(sig);
+        return it == regs().end() ? nullptr : it->second;
+    }
+    static void run(const rec *r) {
+        if (r != nullptr) {
+            for (auto it = r->fns.rbegin(); it != r->fns.rend(); ++it) {
+                (*it)();
+            }
+        }
+    }
+private:
+    static std::map<const sc_core::sc_interface *, rec *> &regs() {
+        static std::map<const sc_core::sc_interface *, rec *> m;
+        return m;
+    }
+};
+
+class bfmEdgeHub {
+public:
+    static void on(sc_in<bool> &clk, bool rise, std::function<void()> fn) {
+        st &s = state();
+        s.pending.push_back({&clk, rise, std::move(fn)});
+        if (s.binder) {
+            return;
+        }
+        s.binder = true;
+        const sc_core::sc_status now = sc_core::sc_get_status();
+        if (now == sc_core::SC_ELABORATION || now == sc_core::SC_BEFORE_END_OF_ELABORATION) {
+            new binder(sc_core::sc_gen_unique_name("bfmEdgeHub"));
+        } else {
+            // A BFM built after elaboration: its edges are bound when the
+            // simulation next runs.
+            sc_core::sc_spawn([] { bfmEdgeHub::bind(); }, sc_core::sc_gen_unique_name("bfmEdgeHubBind"));
+        }
+    }
+
+private:
+    // Binds the pending functions at the end of elaboration.
+    struct binder : sc_core::sc_module {
+        explicit binder(sc_core::sc_module_name name) : sc_core::sc_module(name) {}
+        void end_of_elaboration() override { bfmEdgeHub::bind(); }
+    };
+    struct entry {
+        sc_in<bool> *clk;
+        bool rise;
+        std::function<void()> fn;
+    };
+    struct hub {
+        std::vector<std::function<void()>> fns;
+    };
+    struct st {
+        std::vector<entry> pending;
+        std::map<std::pair<const sc_core::sc_event *, bool>, hub *> hubs;
+        bool binder = false;
+    };
+    static st &state() {
+        static st s;
+        return s;
+    }
+    static void bind() {
+        st &s = state();
+        for (entry &e : s.pending) {
+            if (!e.rise) {
+                static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+                bfmDirectFall::rec *direct = poll ? nullptr
+                    : bfmDirectFall::find(dynamic_cast<const sc_core::sc_interface *>(e.clk->get_interface()));
+                if (direct != nullptr) {
+                    direct->fns.push_back(std::move(e.fn));
+                    continue;
+                }
+            }
+            const sc_core::sc_event *ev = e.rise ? &(*e.clk)->posedge_event() : &(*e.clk)->negedge_event();
+            hub *&h = s.hubs[{ev, e.rise}];
+            if (h == nullptr) {
+                h = new hub;
+                sc_core::sc_spawn_options opts;
+                opts.spawn_method();
+                opts.set_sensitivity(ev);
+                opts.dont_initialize();
+                hub *hp = h;
+                sc_core::sc_spawn([hp] {
+                    for (auto it = hp->fns.rbegin(); it != hp->fns.rend(); ++it) {
+                        (*it)();
+                    }
+                }, sc_core::sc_gen_unique_name(e.rise ? "bfmEdgeHubRise" : "bfmEdgeHubFall"), &opts);
+            }
+            h->fns.push_back(std::move(e.fn));
+        }
+        s.pending.clear();
+        s.binder = false;
+    }
+};
+
 #endif /* BFMCLOCKEDGE_H */

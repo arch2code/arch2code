@@ -1365,11 +1365,12 @@ def check_one_clock_thread_per_clock(emitted):
     """Each clock has its own generator thread over the one shared gated toggler,
     so every clock stops together under lockstep and each keeps its own period."""
     text = emitted['verif/fastProd_hdl_sc_wrapper.h']
-    threads = re.findall(r'SC_THREAD\((clock_gen_\w+)\);', text)
+    threads = re.findall(r'SC_METHOD\((clock_gen_\w+?)__m\);', text)
+    gated = re.findall(r'if \(clock_gen_gatable\(\)\) \{ SC_THREAD\((clock_gen_\w+)\); \}', text)
     if sorted(threads) != sorted(['clock_gen_clk', 'clock_gen_clkSlow',
-                                  'clock_gen_clkPico']):
+                                  'clock_gen_clkPico']) or sorted(gated) != sorted(threads):
         raise AssertionError(
-            f"fastProd SC wrapper registers clock threads {threads}, expected one "
+            f"fastProd SC wrapper registers clock methods {threads}, expected one "
             f"per clock with a distinct name")
     for thunk in ('void clock_gen_clk() { clock_gen(clk, clk_half_); }',
                   'void clock_gen_clkSlow() { clock_gen(clkSlow, clkSlow_half_); }',
@@ -1434,7 +1435,7 @@ def check_gated_clock_free_runs_after_link_loss(emitted):
             "after each gated wake and leave before counting it as an edge")
     tail = body[count:]
     free = tail.index('while (true) {\n            wait(half);\n'
-                      '            sig.write(!sig.read());')
+                      '            toggle_clock(sig);')
     if 'socketSyncWaitClockEdge' in tail[free:]:
         raise AssertionError(
             "fastProd SC wrapper clock_gen must free-run after gating ends")

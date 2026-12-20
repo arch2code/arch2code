@@ -4,6 +4,7 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include "bfmClockEdge.h"
 #include "axi_read_channel.h"
 #include "rdy_vld_src_driver.h"
 #include "optionalPayload.h"
@@ -83,12 +84,8 @@ public:
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_ar_thread);
         SC_THREAD(bfm_driver_r_thread);
-        SC_METHOD(clock_rise);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -226,12 +223,8 @@ public:
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_ar_thread);
         SC_THREAD(bfm_driver_r_thread);
-        SC_METHOD(clock_rise);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {

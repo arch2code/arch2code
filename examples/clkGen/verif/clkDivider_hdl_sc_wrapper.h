@@ -30,6 +30,9 @@ import clkGen_clkDivider.base;
 #endif
 
 #include "socketSync.h"
+// clock_step() and toggle_clock() run the BFMs' falling-edge callbacks
+// (bfmDirectFall), also in a wrapper with no BFM header.
+#include "bfmClockEdge.h"
 // Time-0 levels of the generated clocks and resets. The 4-state simulators
 // start the clocks low with the resets asserted, so no flop sees a clock edge
 // at time 0 while its reset is X; Verilator keeps a rising clock edge and a
@@ -85,7 +88,7 @@ public:
         
 
         clkRef.write(A2C_HDL_CLOCK_START);
-        SC_THREAD(clock_gen_clkRef);
+        if (clock_gen_gatable()) { SC_THREAD(clock_gen_clkRef); } else { SC_METHOD(clock_gen_clkRef__m); }
         SC_THREAD(reset_driver_rstRef_n);
         SC_METHOD(clkDiv_edge_count); sensitive << clkDiv.value_changed_event(); dont_initialize();
         SC_METHOD(clkDivBy2_edge_count); sensitive << clkDivBy2.value_changed_event(); dont_initialize();
@@ -131,10 +134,40 @@ private:
     // moved onto the step grid, so it is fatal on entry to gated mode. Losing
     // the sync link ends gating for good and wakes the gated wait without an
     // edge, so the clock returns to free-running.
+    // The free-running clock_gen() as a method, one timed trigger per half
+    // period and no thread switch, for a run in which gating cannot start
+    // (clock_gen_gatable()). The first call, at initialization, only arms it,
+    // as clock_gen() first waits.
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started) {
+        if (started) {
+            toggle_clock(sig);
+        }
+        started = true;
+        if (socketSyncTimeGated()) {
+            Q_ASSERT(false, std::string("clock ") + sig.name() + " runs free while lockstep gating has started: "
+                     "the sync socket was not connected when the design was built. Connect it before the "
+                     "testbench builds the design.");
+            return;
+        }
+        next_trigger(half);
+    }
+    // Gating can start only with lockstep on and the sync socket connected.
+    static bool clock_gen_gatable() {
+        return socketSyncLockstepEnabled() && socketSyncSocketConnected();
+    }
+    // Writes the clock's next level. A fall runs the falling-edge callbacks of
+    // BFMs on this clock (bfmDirectFall in bfmClockEdge.h).
+    void toggle_clock(sc_signal<bool> &sig) {
+        const bool rising = !sig.read();
+        sig.write(rising);
+        if (!rising) {
+            bfmDirectFall::run(bfmDirectFall::find(&sig));
+        }
+    }
     void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
         while (!socketSyncTimeGated()) {
             wait(half);
-            sig.write(!sig.read());
+            toggle_clock(sig);
         }
         const sc_time step = socketSyncClockHalfPeriod();
         Q_ASSERT(half.value() % step.value() == 0,
@@ -152,12 +185,12 @@ private:
             gated += step;
             if (gated >= half) {
                 gated -= half;
-                sig.write(!sig.read());
+                toggle_clock(sig);
             }
         }
         while (true) {
             wait(half);
-            sig.write(!sig.read());
+            toggle_clock(sig);
         }
     }
 
@@ -185,6 +218,9 @@ private:
     }
 
     void clock_gen_clkRef() { clock_gen(clkRef, clkRef_half_); }
+    bool clock_gen_clkRef_started_ = false;
+    bfmDirectFall::rec *clock_gen_clkRef_fall_ = bfmDirectFall::add(&clkRef);
+    void clock_gen_clkRef__m() { clock_step(clkRef, clkRef_half_, clock_gen_clkRef_started_); }
     void reset_driver_rstRef_n() { reset_driver(rstRef_n, clkRef, 3); }
     void clkDiv_edge_count() { clkDiv_edges_++; }
     void clkDivBy2_edge_count() { clkDivBy2_edges_++; }

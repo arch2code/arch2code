@@ -3,10 +3,12 @@
 
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
+#include <cstdlib>
 #include <functional>
 #include "systemc.h"
 #include "rdy_vld_channel.h"
 #include "bfmContractCheck.h"
+#include "a2cEnv.h"
 
 // One rdy/vld lane a src BFM receives from the RTL. Ready is high only while
 // the model waits in read(), so the BFM never takes a beat the model has no
@@ -31,18 +33,26 @@ public:
 
     // ready defaults to the channel's get_rdy(). A BFM that passes its own
     // condition has ready driven on every edge, because the condition can
-    // change with no read() starting.
+    // change with no read() starting. readyNeedsReader says the condition is
+    // false while no read() waits on the channel, so the lane may still wait
+    // idle until a read() starts.
     rdyVldSrcDriver(rdy_vld_channel<T> &ch, sc_in<bool> &clk, sc_in<bool> &rst_n, sc_signal<bool> &vld,
                     sc_signal<bool> &rdy, bfmSameClockAnswer &clock, std::function<void(T &)> unpack,
-                    std::function<bool()> ready = nullptr) :
+                    std::function<bool()> ready = nullptr, bool readyNeedsReader = false,
+                    const sc_event *readyFell = nullptr) :
         m_ch(ch), m_clk(clk), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_clock(clock), m_unpack(unpack),
         m_ready(ready ? ready : std::function<bool()>([this] { return m_ch.get_rdy(); })),
-        m_everyEdge(bool(ready)) {
+        m_everyEdge(bool(ready)), m_readyNeedsReader(readyNeedsReader),
+        m_readyFell(ready ? readyFell : &ch.readyFellEvent()) {
         sc_spawn_options opts;
         opts.spawn_method();
         opts.set_sensitivity(&m_driveRdy);
         opts.dont_initialize();
-        sc_spawn([this] { m_rdy = m_rdyValue; }, sc_gen_unique_name("drive_rdy"), &opts);
+        sc_spawn([this] {
+            m_rdy = m_rdyValue;
+            m_rdyWritten = m_rdyValue;
+            m_rdyPending = false;
+        }, sc_gen_unique_name("drive_rdy"), &opts);
     }
 
     // The BFM calls this from a method on the rising edge. An edge out of
@@ -75,20 +85,61 @@ public:
         bool sample = true;
         bool taken = false;
         while (true) {
-            if (sample || m_everyEdge) {
-                wait(sc_get_time_resolution());
-                setRdy(m_ready());
-                if (!m_ready() && taken && m_held && !m_offered && m_rst_n.read()) {
-                    offer(m_heldBeat);
-                    wait(sc_get_time_resolution(), m_ch.readEnteredEvent());
-                    setRdy(m_ready());
+            // Set when an idle wait ends in the delta of a rising edge: the
+            // edge is handled at once, as the polling loop would.
+            bool edgeNow = false;
+            bool doStep = sample || m_everyEdge;
+            if (!taken && canIdleHigh()) {
+                // Ready is high and vld low: a clock of polling changes
+                // nothing until vld or reset changes or ready() falls. In a
+                // rising edge's timestep the lane resumes where the polling
+                // loop would be; elsewhere it waits for the next edge, where
+                // the polling loop reads the wires.
+                wait(m_vld.value_changed_event() | m_rst_n.value_changed_event() | *m_readyFell);
+                if (m_clk.posedge()) {
+                    edgeNow = true;
+                    doStep = false;
+                } else if (!bfmInRise(m_clk, m_clock.rise_)) {
+                    doStep = false;
                 }
-                if (!m_ready() && raiseInClock()) {
-                    setRdy(true);
+            }
+            if (doStep) {
+                bool atStep = true;
+                if (!taken && canIdle()) {
+                    // Idle: nothing on this lane can change until vld rises,
+                    // the model enters read() or reset changes. The lane
+                    // waits for one of them instead of polling each clock,
+                    // then resumes where the polling loop would be.
+                    wait(m_vld.value_changed_event() | m_ch.readEnteredEvent() | m_rst_n.value_changed_event());
+                    if (m_clk.posedge()) {
+                        atStep = false;
+                        edgeNow = true;
+                    } else if (!bfmInRise(m_clk, m_clock.rise_)) {
+                        atStep = false;
+                        // At the offer point the polling loop has already
+                        // read the wires, in the timestep's first delta.
+                        if (inSampleWindow() && raiseInClock(sc_time_stamp() == m_clock.offerPoint())) {
+                            setRdy(true);
+                        }
+                    }
+                }
+                if (atStep) {
+                    wait(sc_get_time_resolution());
+                    setRdy(m_ready());
+                    if (!m_ready() && taken && m_held && !m_offered && m_rst_n.read()) {
+                        offer(m_heldBeat);
+                        wait(sc_get_time_resolution(), m_ch.readEnteredEvent());
+                        setRdy(m_ready());
+                    }
+                    if (!m_ready() && raiseInClock()) {
+                        setRdy(true);
+                    }
                 }
             }
             taken = false;
-            wait(m_clk.posedge_event());
+            if (!edgeNow) {
+                wait(m_clk.posedge_event());
+            }
             const bool live = m_rst_n.read();
             if (m_offered && (!live || !m_vld.read())) {
                 withdraw();
@@ -124,11 +175,44 @@ public:
 
 private:
 
+    // A lane is idle when a clock of polling would change nothing: no beat
+    // offered or held, ready low and staying low, vld low, out of reset.
+    // A2C_BFM_POLL=1 keeps the polling loop, for comparison. Until the clock is
+    // measured the lane polls: an idle wait that ends between edges raises
+    // ready only through raiseInClock(), which needs the measurement.
+    bool canIdle() const {
+        static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+        return !poll && m_clock.measured() && (!m_everyEdge || m_readyNeedsReader) && !m_offered && !m_rdyValue && m_rst_n.read() && !m_vld.read() && !m_ch.get_rdy();
+    }
+
+    // Ready high and staying high until m_readyFell: ready() can fall only
+    // through a transfer the event reports or a beat this lane takes.
+    bool canIdleHigh() const {
+        static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+        return !poll && m_readyFell != nullptr && !m_offered && m_rdyValue && !m_rdyPending && m_rdyWritten &&
+               m_rdy.read() && m_rst_n.read() && !m_vld.read() && m_ready();
+    }
+
+    // True where the polling loop would be inside raiseInClock(): in the high
+    // phase up to the last sample point.
+    bool inSampleWindow() const {
+        if (!m_clk.read() || !m_clock.measured()) {
+            return false;
+        }
+        return sc_time_stamp() <= m_clock.lastSamplePoint();
+    }
+
     // The pin has one writer, the drive_rdy method. In a rising edge's
     // timestep it writes one step later, else in this delta. A later value
     // replaces a pending one.
     void setRdy(bool value) {
         m_rdyValue = value;
+        // Nothing pending and the pin already holds the value: a write would
+        // change nothing, so the method is not woken.
+        if (!m_rdyPending && value == m_rdyWritten) {
+            return;
+        }
+        m_rdyPending = true;
         m_driveRdy.cancel();
         if (bfmInRise(m_clk, m_clock.rise_)) {
             m_driveRdy.notify(sc_get_time_resolution());
@@ -139,8 +223,10 @@ private:
 
     // True once ready() holds by this clock's last sample point. At the offer
     // point a beat the RTL holds is offered, or an offer it dropped is
-    // withdrawn.
-    bool raiseInClock() {
+    // withdrawn. offerChecked: an idle wait resumes here in the offer point's
+    // timestep after the polling loop would have checked the offer, so the
+    // first pass skips it.
+    bool raiseInClock(bool offerChecked = false) {
         if (!m_clock.measured()) {
             return false;
         }
@@ -152,7 +238,7 @@ private:
                 return true;
             }
             const sc_time now = sc_time_stamp();
-            if (now == offerAt) {
+            if (now == offerAt && !offerChecked) {
                 if (m_offered && !m_vld.read()) {
                     withdraw();
                 } else if (!m_offered && m_rst_n.read() && m_vld.read()) {
@@ -161,6 +247,7 @@ private:
                     offer(beat);
                 }
             }
+            offerChecked = false;
             wait((now < offerAt ? offerAt : last + sc_get_time_resolution()) - now, m_ch.readEnteredEvent());
         }
         return false;
@@ -185,11 +272,15 @@ private:
     std::function<void(T &)> m_unpack;
     std::function<bool()> m_ready;
     const bool m_everyEdge;
+    const bool m_readyNeedsReader;
+    const sc_event *m_readyFell;
     bool m_offered = false;
     bool m_held = false;
     T m_heldBeat;
     sc_event m_driveRdy;
     bool m_rdyValue = false;
+    bool m_rdyWritten = false;
+    bool m_rdyPending = false;
 
 };
 

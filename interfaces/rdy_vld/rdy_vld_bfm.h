@@ -4,6 +4,7 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include "bfmClockEdge.h"
 #include <optional>
 #include "rdy_vld_channel.h"
 #include "rdy_vld_src_driver.h"
@@ -35,12 +36,8 @@ public:
         m_paced(name()) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(transfer_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { transfer_monitor(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -138,12 +135,8 @@ public:
         m_paced(name()) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(edge_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {

@@ -40,12 +40,24 @@ def sec_clock_start(args, prj, data, level):
     return '\n'.join(f"{row['clock']}.write({level});"
                      for row in data['wrapperClocks'] if row['direction'] == 'input')
 
-def sec_clock_threads(args, prj, data):
-    return '\n'.join(f"SC_THREAD(clock_gen_{row['clock']});"
+def sec_clock_threads(args, prj, data, lockstep=True):
+    # A clock has one writer process for the whole run. Gated lockstep needs the
+    # sync socket, which a testbench connects before it builds the design, so
+    # the choice is made here: the clock_gen() thread when gating can start,
+    # the free-running method otherwise. The method's name ends in a double
+    # underscore suffix, which a clock name cannot reach.
+    if lockstep:
+        return '\n'.join(f"if (clock_gen_gatable()) {{ SC_THREAD(clock_gen_{row['clock']}); }} "
+                         f"else {{ SC_METHOD(clock_gen_{row['clock']}__m); }}"
+                         for row in data['wrapperClocks'] if row['direction'] == 'input')
+    return '\n'.join(f"SC_METHOD(clock_gen_{row['clock']}__m);"
                      for row in data['wrapperClocks'] if row['direction'] == 'input')
 
 def sec_clock_gens(args, prj, data):
-    return '\n'.join(f"void clock_gen_{row['clock']}() {{ clock_gen({row['clock']}, {row['clock']}_half_); }}"
+    return '\n'.join(f"void clock_gen_{row['clock']}() {{ clock_gen({row['clock']}, {row['clock']}_half_); }}\n"
+                     f"bool clock_gen_{row['clock']}_started_ = false;\n"
+                     f"bfmDirectFall::rec *clock_gen_{row['clock']}_fall_ = bfmDirectFall::add(&{row['clock']});\n"
+                     f"void clock_gen_{row['clock']}__m() {{ clock_step({row['clock']}, {row['clock']}_half_, clock_gen_{row['clock']}_started_); }}"
                      for row in data['wrapperClocks'] if row['direction'] == 'input')
 
 def sec_reset_decl(args, prj, data):
@@ -378,6 +390,9 @@ sec_hdl_sc_wrapper_class_template = """\
 {{ sec_bfm_includes }}
 {% endif %}
 #include "socketSync.h"
+// clock_step() and toggle_clock() run the BFMs' falling-edge callbacks
+// (bfmDirectFall), also in a wrapper with no BFM header.
+#include "bfmClockEdge.h"
 {%- if has_timeouts %}
 #include "a2cTimeout.h"
 {%- endif %}
@@ -495,10 +510,40 @@ private:
     // moved onto the step grid, so it is fatal on entry to gated mode. Losing
     // the sync link ends gating for good and wakes the gated wait without an
     // edge, so the clock returns to free-running.
+    // The free-running clock_gen() as a method, one timed trigger per half
+    // period and no thread switch, for a run in which gating cannot start
+    // (clock_gen_gatable()). The first call, at initialization, only arms it,
+    // as clock_gen() first waits.
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started) {
+        if (started) {
+            toggle_clock(sig);
+        }
+        started = true;
+        if (socketSyncTimeGated()) {
+            Q_ASSERT(false, std::string("clock ") + sig.name() + " runs free while lockstep gating has started: "
+                     "the sync socket was not connected when the design was built. Connect it before the "
+                     "testbench builds the design.");
+            return;
+        }
+        next_trigger(half);
+    }
+    // Gating can start only with lockstep on and the sync socket connected.
+    static bool clock_gen_gatable() {
+        return socketSyncLockstepEnabled() && socketSyncSocketConnected();
+    }
+    // Writes the clock's next level. A fall runs the falling-edge callbacks of
+    // BFMs on this clock (bfmDirectFall in bfmClockEdge.h).
+    void toggle_clock(sc_signal<bool> &sig) {
+        const bool rising = !sig.read();
+        sig.write(rising);
+        if (!rising) {
+            bfmDirectFall::run(bfmDirectFall::find(&sig));
+        }
+    }
     void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
         while (!socketSyncTimeGated()) {
             wait(half);
-            sig.write(!sig.read());
+            toggle_clock(sig);
         }
         const sc_time step = socketSyncClockHalfPeriod();
         Q_ASSERT(half.value() % step.value() == 0,
@@ -516,12 +561,12 @@ private:
             gated += step;
             if (gated >= half) {
                 gated -= half;
-                sig.write(!sig.read());
+                toggle_clock(sig);
             }
         }
         while (true) {
             wait(half);
-            sig.write(!sig.read());
+            toggle_clock(sig);
         }
     }
 

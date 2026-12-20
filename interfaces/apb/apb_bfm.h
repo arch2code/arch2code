@@ -4,11 +4,15 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include "bfmClockEdge.h"
 #include "apb_channel.h"
 #include "socketObserve.h"
 #include "bfmContractCheck.h"
+#include "a2cEnv.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -41,9 +45,7 @@ public:
     apb_src_bfm(sc_module_name modulename) : m_held(name()) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(request_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
     }
 
     virtual void end_of_simulation() {
@@ -68,6 +70,17 @@ public:
             // Only an edge out of reset that samples a setup phase starts a
             // transfer.
             if (!(rst_n && hdl_if_p->psel && (!hdl_if_p->penable || afterAbandon))) {
+                // The edge reads the pins as they were before it, so a change
+                // waits for the next edge; one in the edge's own delta is
+                // read at once. A2C_BFM_POLL=1 keeps the polling loop.
+                static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+                if (!poll) {
+                    wait(hdl_if_p->psel.value_changed_event() | hdl_if_p->penable.value_changed_event() |
+                         rst_n.value_changed_event());
+                    if (clk.posedge()) {
+                        continue;
+                    }
+                }
                 wait(clk.posedge_event());
                 continue;
             }
@@ -112,7 +125,12 @@ public:
     void request_monitor() {
         m_clock.rose();
         if (rst_n) {
-            m_held.monitor(selected(), pins());
+            // pins() builds the request's values; the check reads them only
+            // while the model holds a request taken at an earlier edge, as
+            // bfmHeldRequest::monitor() does.
+            if (m_held.inCall_ && sc_time_stamp() > m_held.takeTime_) {
+                m_held.check(selected(), pins());
+            }
         } else {
             m_held.reset();
         }
@@ -168,12 +186,8 @@ public:
         m_complete([this] { complete(); }) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(edge_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -216,12 +230,17 @@ public:
                 }
             };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, ready, [this, &wait_cycles, &restart] {
+            const bool certain = m_clock.waitTakenIdle(beat, ready, [this, &wait_cycles, &restart] {
                 restart();
                 if (!hdl_if_p->pready && wait_cycles < 255u) {
                     ++wait_cycles;
                 }
-            }, sampled);
+            }, [&wait_cycles, &restart](uint64_t n) {
+                // A reset redrive during the idle wait starts the count again,
+                // as the per-edge callback does.
+                restart();
+                wait_cycles = static_cast<uint32_t>(std::min<uint64_t>(255u, wait_cycles + n));
+            }, hdl_if_p->pready.value_changed_event(), sampled);
             restart();
             m_slverr = hdl_if_p->pslverr;
             if ( !m_isWrite ) {
