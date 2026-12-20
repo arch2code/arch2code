@@ -133,8 +133,9 @@ def patch(mdir, top):
     # VM_TIMING = 1) resumes delayed processes from its own scheduler, which
     # no test of fall skip covers, so it keeps both edges.
     classes = os.path.join(mdir, V + '_classes.mk')
-    untimed = os.path.exists(classes) and re.search(r'^VM_TIMING = 0$', open(classes).read(), re.M)
-    if not untimed:
+    if not os.path.exists(classes):
+        fall = ', no fall skip (no %s to tell a timing model)' % os.path.basename(classes)
+    elif not re.search(r'^VM_TIMING = 0$', open(classes).read(), re.M):
         fall = ', no fall skip (timing model, VM_TIMING = 1)'
     elif len(rising) == 1 and len(copies[rising[0]]) == 1:
         p = rising[0]; var = copies[p][0][1]
