@@ -1372,9 +1372,9 @@ def check_one_clock_thread_per_clock(emitted):
         raise AssertionError(
             f"fastProd SC wrapper registers clock methods {threads}, expected one "
             f"per clock with a distinct name")
-    for thunk in ('void clock_gen_clk() { clock_gen(clk, clk_half_); }',
-                  'void clock_gen_clkSlow() { clock_gen(clkSlow, clkSlow_half_); }',
-                  'void clock_gen_clkPico() { clock_gen(clkPico, clkPico_half_); }'):
+    for thunk in ('void clock_gen_clk() { clock_gen(clk, clk_half_, clock_gen_clk_fall_); }',
+                  'void clock_gen_clkSlow() { clock_gen(clkSlow, clkSlow_half_, clock_gen_clkSlow_fall_); }',
+                  'void clock_gen_clkPico() { clock_gen(clkPico, clkPico_half_, clock_gen_clkPico_fall_); }'):
         _expect(text, thunk, 'each thread toggles its own signal at its own half period',
                 'fastProd SC wrapper')
     if text.count('socketSyncWaitClockEdge()') != 1:
@@ -1392,7 +1392,7 @@ def check_gated_clock_rejects_off_step_half_period(emitted):
     of the first gated edge, so the free-running loop carries no check, and it
     compares integer sc_time ticks so the check is exact."""
     text = emitted['verif/fastProd_hdl_sc_wrapper.h']
-    start = text.index('void clock_gen(sc_signal<bool> &sig, const sc_time &half)')
+    start = text.index('void clock_gen(sc_signal<bool> &sig, const sc_time &half, const bfmDirectFall::rec *fall)')
     body = text[start:text.index('\n    }\n', start)]
     free = body.index('while (!socketSyncTimeGated()) {')
     free_toggle = body.index('wait(half);')
@@ -1423,7 +1423,7 @@ def check_gated_clock_free_runs_after_link_loss(emitted):
     the wake as an edge, and leaves for a free-running loop that never returns
     to gated mode."""
     text = emitted['verif/fastProd_hdl_sc_wrapper.h']
-    start = text.index('void clock_gen(sc_signal<bool> &sig, const sc_time &half)')
+    start = text.index('void clock_gen(sc_signal<bool> &sig, const sc_time &half, const bfmDirectFall::rec *fall)')
     body = text[start:text.index('\n    }\n', start)]
     edge = body.index('socketSyncWaitClockEdge();')
     recheck = body.index('if (!socketSyncTimeGated()) {', edge)
@@ -1435,7 +1435,7 @@ def check_gated_clock_free_runs_after_link_loss(emitted):
             "after each gated wake and leave before counting it as an edge")
     tail = body[count:]
     free = tail.index('while (true) {\n            wait(half);\n'
-                      '            toggle_clock(sig);')
+                      '            toggle_clock(sig, fall);')
     if 'socketSyncWaitClockEdge' in tail[free:]:
         raise AssertionError(
             "fastProd SC wrapper clock_gen must free-run after gating ends")
