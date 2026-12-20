@@ -14,14 +14,21 @@ with its time:
 Each leaf runs as RTL (--vlInst) with the gate on, with A2C_VL_FALL_EVAL=1
 (eval kept on both clock edges), with A2C_BFM_POLL=1, and from a build with
 VL_A2C_FAST=0 (no gate at all). Checks:
-- the gate takes fall skip on vfsPos only;
+- the gate takes fall skip on vfsPos only, and gives its reasons for the
+  others: vfsComb's clk is not a pure clock (absent from clocks=), and
+  vfsNeg's clk has a falling-edge trigger besides the rising one ("trigger 1
+  uses 4 prev 3");
 - for each leaf, the sink's log is the same line for line, times included,
   in all four runs;
 - the level vfsComb drives is 0 at every sample: the BFM samples it before
   each rising edge, after the falling edge has cleared it;
-- with a gate that skips the pure-clock and trigger-count checks, vfsComb
-  and vfsNeg take fall skip and their sinks log something else, so the
-  fixture detects a wrong fall skip; vfsPos logs the same.
+- two mutant gates, each dropping one clause, show the fixture detects each
+  clause missing (vfsPos logs the same lines under both):
+  - without the trigger-count clause, vfsNeg takes fall skip and its sink logs
+    other lines: for fall skip, the count clause alone is the guard;
+  - without the pure-clock clause, clk joins vfsComb's clocks and its sink
+    logs other lines: the ico region is skipped on clock edges although clk
+    feeds combinational logic. This tests the ico gate, not fall skip.
 """
 
 import os
@@ -41,11 +48,9 @@ BUILD_JOBS = '8'
 # Leaf instance -> its sink.
 LEAVES = {'uPos': 'uSnkP', 'uComb': 'uSnkC', 'uNeg': 'uSnkN'}
 TOPS = {'uPos': 'vfsPos_hdl_sv_wrapper', 'uComb': 'vfsComb_hdl_sv_wrapper', 'uNeg': 'vfsNeg_hdl_sv_wrapper'}
-# The two checks the mutant gate drops; each must appear exactly once.
-MUTATIONS = [
-    ("        if any(len(re.findall(r'\\b' + var + r'\\b', ico)) != 1 for _, var in copies[p]): continue\n", ""),
-    ("        if len(trig) == 1 and uses == 3 and prevuses == 2 and tb:\n", "        if tb:\n"),
-]
+# The clause each mutant gate drops; each must appear exactly once.
+COUNT_CLAUSE = ("        if len(trig) == 1 and uses == 3 and prevuses == 2 and tb:\n", "        if tb:\n")
+PURITY_CLAUSE = ("        if any(len(re.findall(r'\\b' + var + r'\\b', ico)) != 1 for _, var in copies[p]): continue\n", "")
 
 
 def make(project, *args, directory=None):
@@ -90,6 +95,24 @@ def run(project, leaf, **env):
     return r.returncode, lines, r.stdout[-3000:] + r.stderr[-3000:]
 
 
+def clock_list(decision):
+    """The clocks= names of a vl_ico_gate decision."""
+    k = decision.find('clocks=')
+    return decision[k + 7:].split(' ', 1)[0].rstrip(',').split(',') if k >= 0 else []
+
+
+def build_mutant(tmp, name, clause):
+    """build() with a copy of vl_ico_gate.py that lacks one clause."""
+    old, new = clause
+    text = open(GATE).read()
+    if text.count(old) != 1:
+        raise RuntimeError(f"vl_ico_gate.py no longer holds {old.strip()!r} once; update {name}")
+    mutant = os.path.join(tmp, f'vl_ico_gate_{name}.py')
+    with open(mutant, 'w') as f:
+        f.write(text.replace(old, new))
+    return build(tmp, name, f'VL_TOP_MAKE={sys.executable} {mutant} --make')
+
+
 def first_difference(a, b):
     for i in range(max(len(a), len(b))):
         x = a[i] if i < len(a) else '<none>'
@@ -119,6 +142,10 @@ def main():
             else:
                 check(decision.startswith('patched') and 'fall skip on' not in decision,
                       f"the gate patches {top} and keeps eval on both edges of clk", decision)
+        check('clk' not in clock_list(gate.get(TOPS['uComb'], '')),
+              "vfsComb: clk is not a pure clock (absent from clocks=)", gate.get(TOPS['uComb']))
+        check('trigger 1 uses 4 prev 3' in gate.get(TOPS['uNeg'], ''),
+              "vfsNeg: fall skip refused on the trigger count (trigger 1 uses 4 prev 3)", gate.get(TOPS['uNeg']))
 
         reference = {}
         for leaf in LEAVES:
@@ -144,25 +171,32 @@ def main():
                   f"{leaf} as RTL, gate off: the sink logs the same lines as with the gate on",
                   f"rc={rc} first difference {first_difference(reference[leaf], lines)}\n{tail}")
 
-        text = open(GATE).read()
-        for old, new in MUTATIONS:
-            if text.count(old) != 1:
-                raise RuntimeError(f"vl_ico_gate.py no longer holds {old.strip()!r} once; update MUTATIONS")
-            text = text.replace(old, new)
-        mutant = os.path.join(tmp, 'vl_ico_gate_mutant.py')
-        with open(mutant, 'w') as f:
-            f.write(text)
-        mut, gate = build(tmp, 'mutant', f'VL_TOP_MAKE={sys.executable} {mutant} --make')
-        for leaf, top in TOPS.items():
-            decision = gate.get(top, '<no decision>')
+        # Without the count clause: fall skip on vfsNeg, whose clk is pure.
+        mut, gate = build_mutant(tmp, 'mutant_count', COUNT_CLAUSE)
+        for leaf in LEAVES:
+            decision = gate.get(TOPS[leaf], '<no decision>')
             rc, lines, tail = run(mut, leaf)
-            if leaf == 'uPos':
-                check(rc == 0 and lines == reference[leaf],
-                      "mutant gate: uPos still logs the same lines", first_difference(reference[leaf], lines))
-            else:
+            if leaf == 'uNeg':
                 check('fall skip on clk' in decision and lines != reference[leaf],
-                      f"mutant gate: {leaf} takes fall skip and its sink logs other lines",
+                      "count-clause mutant: uNeg takes fall skip and its sink logs other lines",
                       f"{decision}\nfirst difference {first_difference(reference[leaf], lines)}")
+            elif leaf == 'uPos':
+                check(rc == 0 and lines == reference[leaf],
+                      "count-clause mutant: uPos still logs the same lines", first_difference(reference[leaf], lines))
+
+        # Without the purity clause: clk becomes a clock of vfsComb and the ico
+        # region is skipped on its edges.
+        mut, gate = build_mutant(tmp, 'mutant_purity', PURITY_CLAUSE)
+        for leaf in LEAVES:
+            decision = gate.get(TOPS[leaf], '<no decision>')
+            rc, lines, tail = run(mut, leaf)
+            if leaf == 'uComb':
+                check('clk' in clock_list(decision) and lines != reference[leaf],
+                      "purity-clause mutant: clk is a clock of uComb and its sink logs other lines",
+                      f"{decision}\nfirst difference {first_difference(reference[leaf], lines)}")
+            elif leaf == 'uPos':
+                check(rc == 0 and lines == reference[leaf],
+                      "purity-clause mutant: uPos still logs the same lines", first_difference(reference[leaf], lines))
     finally:
         remove_tree(tmp)
 
