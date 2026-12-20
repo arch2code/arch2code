@@ -5485,6 +5485,7 @@ class projectCreate:
         self.validateUvmBlocks(tree)
         self.calcRegisterSpec()
         self.validateBlockTimeouts(tree)
+        self.validateHdlWrapperMemberNames(tree)
         self.calcForeignConfigHeaders()
         self.deriveSvWrapperNames()
         self.deriveUvmNames()
@@ -6443,6 +6444,47 @@ class projectCreate:
                     self.logError(f"{where} sets clock: {clock}, which is not a clock of block "
                                   f"'{blockRow['block']}'. Its clocks are: "
                                   f"{', '.join(domain.clocks) or 'none'}.")
+
+    # Members the HDL wrapper class (templates/systemc/module_hdl_wrapper.py)
+    # declares once, whatever its clocks and resets.
+    HDL_WRAPPER_MEMBERS = ('dut_hdl', 'vl_trace', 'end_of_simulation', 'clock_step', 'clock_gen_gatable',
+                           'toggle_clock', 'clock_gen', 'reset_driver')
+
+    def validateHdlWrapperMemberNames(self, tree):
+        """Clock and reset names are free text, and the HDL wrapper of a hasVl
+        block derives members from them (clk gives clock_gen_clk__m, as does a
+        clock clk__m's clock_gen_<clock>; a clock gatable gives the helper
+        clock_gen_gatable). Each derived member must be distinct from every
+        other and from the wrapper's own members. A block with no clock gets
+        its project's default clock and reset, as the wrapper does.
+        tree is the project's clockTree.
+        """
+        for blockKey, blockRow in self.flatData['blocks'].items():
+            if not blockRow['hasVl']:
+                continue
+            domain = tree.blocks[blockKey]
+            if domain.clocks:
+                clocks = [(name, decl.direction) for name, decl in domain.clocks.items()]
+                resets = [(name, decl.direction) for name, decl in domain.resets.items()]
+            else:
+                owner = self.contextOwningProject[blockRow['_context']]
+                clocks = [(row['clock'], 'input') for row in self.data['clocks'][owner].values() if row['default']]
+                resets = [(row['reset'], 'input') for row in self.data['resets'][owner].values() if row['default']]
+            owner = {name: 'the wrapper itself' for name in self.HDL_WRAPPER_MEMBERS}
+            derived = []
+            for c, direction in clocks:
+                derived += [(f"clock '{c}'", name) for name in (
+                    [c, f'{c}_half_', f'clock_gen_{c}', f'clock_gen_{c}_started_', f'clock_gen_{c}_fall_',
+                     f'clock_gen_{c}__m'] if direction == 'input' else [c, f'{c}_edges_', f'{c}_edge_count'])]
+            for r, direction in resets:
+                derived += [(f"reset '{r}'", name) for name in (
+                    [r, f'reset_driver_{r}'] if direction == 'input' else [r, f'{r}_released_', f'{r}_release_track'])]
+            for source, name in derived:
+                first = owner.setdefault(name, source)
+                if first != source:
+                    self.logError(f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, block "
+                                  f"'{blockRow['block']}': {source} gives the HDL wrapper member '{name}', which "
+                                  f"{first} also declares. Rename the {source.split()[0]}.")
 
     def validateUvmBlocks(self, tree):
         """Rejects a hasUvm block whose boundary the UVM testbench cannot drive.

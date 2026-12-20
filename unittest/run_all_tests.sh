@@ -1581,7 +1581,7 @@ python3 test_bfm_edge_findings.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: the HDL wrapper clock members stay distinct for clocks clk and clk_m"
+echo "Test Suite ${idx}: the HDL wrapper clock and reset members stay distinct; projectCreate refuses names that clash"
 echo "------------------------------------------------------------------------"
 python3 test_wrapper_clock_member_names.py || FAILED=1
 idx=$((idx+1))

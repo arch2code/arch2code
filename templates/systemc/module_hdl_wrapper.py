@@ -44,8 +44,8 @@ def sec_clock_threads(args, prj, data, lockstep=True):
     # A clock has one writer process for the whole run. Gated lockstep needs the
     # sync socket, which a testbench connects before it builds the design, so
     # the choice is made here: the clock_gen() thread when gating can start,
-    # the free-running method otherwise. check_clock_member_names() checks that no
-    # two clocks' members share a name.
+    # the free-running method otherwise. projectCreate
+    # (validateHdlWrapperMemberNames) checks that no two members share a name.
     if lockstep:
         return '\n'.join(f"if (clock_gen_gatable()) {{ SC_THREAD(clock_gen_{row['clock']}); }} "
                          f"else {{ SC_METHOD(clock_gen_{row['clock']}__m); }}"
@@ -53,27 +53,9 @@ def sec_clock_threads(args, prj, data, lockstep=True):
     return '\n'.join(f"SC_METHOD(clock_gen_{row['clock']}__m);"
                      for row in data['wrapperClocks'] if row['direction'] == 'input')
 
-def check_clock_member_names(data):
-    """A clock name is free text, so one clock's wrapper members can take
-    another's names (clk and clk__m both give clock_gen_clk__m). Such a pair
-    is refused, naming both clocks."""
-    owner = {}
-    for row in data['wrapperClocks']:
-        clock = row['clock']
-        names = [clock]
-        if row['direction'] == 'input':
-            names += [f'{clock}_half_', f'clock_gen_{clock}', f'clock_gen_{clock}_started_',
-                      f'clock_gen_{clock}_fall_', f'clock_gen_{clock}__m']
-        for name in names:
-            if owner.setdefault(name, clock) != clock:
-                raise ValueError(f"{data['blockName']}: clocks '{owner[name]}' and '{clock}' both give the "
-                                 f"wrapper member '{name}'; rename one of them")
-
-
 def sec_clock_gens(args, prj, data, thread=True):
     # thread: emit the clock_gen_<clock>() thunk of the lockstep clock_gen()
     # thread as well as the free-running method.
-    check_clock_member_names(data)
     out = []
     for row in data['wrapperClocks']:
         if row['direction'] != 'input':

@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""The HDL wrapper's clock members stay distinct for clock names that share a prefix.
+"""The HDL wrapper's clock and reset members stay distinct.
 
 For wrapper clocks clk and clk_m the template emits, per clock, a gated
 clock_gen_<clock> thread and a free-running clock_gen_<clock>__m method, with
-their state members. A suffix that one clock's name can produce from another
-(clock_gen_clk_m from clk plus "_m") declared one member twice. Every emitted
-member name must be distinct, and every process the constructor registers must
-name a member defined exactly once. Clock names that would give two clocks
-one member (clk and clk__m give clock_gen_clk__m; clk and clk_started_ give
-clock_gen_clk_started_) are refused at generation with an error naming both.
+their state members. Every emitted member name must be distinct, and every
+process the constructor registers must name a member defined exactly once.
+
+Clock and reset names are free text, so projectCreate refuses a hasVl block
+whose names would give the wrapper one member twice, naming the clock or
+reset and the member:
+- clocks clk and clk__m both give clock_gen_clk__m;
+- clocks clk and clk_started_ both give clock_gen_clk_started_;
+- a clock gatable gives clock_gen_gatable, the wrapper's own helper;
+- a reset clock_step takes the name of the wrapper's own clock_step();
+- a reset clk_half_ takes the half-period member of clock clk.
+The same block with clocks clk and clk_m builds.
 """
 
 import importlib.util
@@ -24,8 +30,20 @@ spec = importlib.util.spec_from_file_location(
 mhw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mhw)
 
+import test_clock_domains as cd
 
-def main():
+
+def wrapped_block(clocks, resets):
+    """A hasVl leaf no instance uses, with the given clocks: and resets:
+    entries, for the fixture's extraBlocks."""
+    lines = ['    vw:', '        desc: "a Verilated leaf"', '        hasVl: true', '        hasMdl: false',
+             '        hasTb: false', '        hasRtl: false', '        clocks:']
+    lines += [f'            {c}: {{ {"default: true" if i == 0 else ""} }}' for i, c in enumerate(clocks)]
+    lines += ['        resets:'] + [f'            {r}: {{ clock: {clocks[0]} }}' for r in resets]
+    return '\n'.join(lines) + '\n'
+
+
+def render_case():
     data = {'blockName': 'w', 'wrapperClocks': [{'clock': 'clk', 'direction': 'input'},
                                                 {'clock': 'clk_m', 'direction': 'input'}]}
     members = mhw.sec_clock_gens(None, None, data)
@@ -36,18 +54,6 @@ def main():
     procs = re.findall(r'SC_(?:THREAD|METHOD)\((\w+)\)', ctor)
     missing = [p for p in procs if names.count(p) != 1]
     failures = 0
-    for other, member in (('clk__m', 'clock_gen_clk__m'), ('clk_started_', 'clock_gen_clk_started_')):
-        clash = {'blockName': 'w', 'wrapperClocks': [{'clock': 'clk', 'direction': 'input'},
-                                                     {'clock': other, 'direction': 'input'}]}
-        try:
-            mhw.sec_clock_gens(None, None, clash)
-            error = ''
-        except ValueError as e:
-            error = str(e)
-        ok = f"'clk' and '{other}'" in error and f"'{member}'" in error
-        print(f"{'PASS' if ok else 'FAIL'}: clocks clk and {other} are refused, naming both and {member}"
-              + ('' if ok else f' (got: {error!r})'))
-        failures += not ok
     for ok, message in (
         (bool(names) and not dup, f'the {len(names)} clock members are distinct' + (f' (duplicated: {dup})' if dup else '')),
         (len(procs) == 4 and not missing, f'each of the {len(procs)} registered clock processes names one member'
@@ -57,6 +63,23 @@ def main():
     if failures:
         print(members)
         print(ctor)
+    return failures
+
+
+def main():
+    failures = render_case()
+    for clocks, resets, needles in (
+            (['clk', 'clk__m'], ['rst_n'], ("clock 'clk__m'", "clock 'clk'", "'clock_gen_clk__m'")),
+            (['clk', 'clk_started_'], ['rst_n'], ("clock 'clk_started_'", "clock 'clk'", "'clock_gen_clk_started_'")),
+            (['clk', 'gatable'], ['rst_n'], ("clock 'gatable'", "'clock_gen_gatable'", 'the wrapper itself')),
+            (['clk'], ['clock_step'], ("reset 'clock_step'", "'clock_step'", 'the wrapper itself')),
+            (['clk'], ['clk_half_'], ("reset 'clk_half_'", "'clk_half_'", "clock 'clk'"))):
+        failures += not cd._expect_diagnostic(
+            f"clocks {', '.join(clocks)} and resets {', '.join(resets)} are refused by projectCreate",
+            ('vw',) + needles, extraBlocks=wrapped_block(clocks, resets))
+    failures += not cd._expect_builds("clocks clk and clk_m with reset rst_n build",
+                                      extraBlocks=wrapped_block(['clk', 'clk_m'], ['rst_n']))
+    if failures:
         print('SOME TESTS FAILED')
         return 1
     print('ALL TESTS PASSED')
