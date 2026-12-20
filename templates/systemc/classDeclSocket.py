@@ -29,15 +29,6 @@ def _method_name(row):
     return f"{row['port']}Observe" if row['role'] == 'observe' else f"{row['port']}Socket"
 
 
-# Ports whose port_socket() moves beats one at a time declare it in
-# end_of_elaboration(), before the run starts, as the channel asserts.
-CYCLE_DECL_TYPES = ('axi_read', 'axi_write')
-
-
-def cycle_decl_rows(rows):
-    return [row for row in rows if row['role'] != 'observe' and row['interfaceType'] in CYCLE_DECL_TYPES]
-
-
 def render_module_header(args, prj, data):
     rows = _catalog_rows(prj, data)
     include_types = sorted({row['interfaceType'] for row in rows if row['interfaceType']})
@@ -89,7 +80,7 @@ def render_socket(args, prj, data):
     out.append(indent + f'{className}(sc_module_name blockName, const char * variant, blockBaseMode bbMode);\n')
     out.append(indent + f'~{className}() override = default;\n')
     out.append('\nprivate:\n')
-    if cycle_decl_rows(rows):
+    if any(row['cycleDecl'] for row in rows):
         out.append(indent + 'void end_of_elaboration() override;\n')
     for row in rows:
         out.append(indent + f'void {_method_name(row)}(void);\n')
