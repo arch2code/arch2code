@@ -1329,7 +1329,7 @@ python3 test_cycle_transaction_late_decl.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: the interfaces with multicycle types are the four whose tees declare in end_of_elaboration()"
+echo "Test Suite ${idx}: every interface with multicycle types has a channel that refuses a late setCycleTransaction()"
 echo "------------------------------------------------------------------------"
 python3 test_multicycle_interface_types.py || FAILED=1
 idx=$((idx+1))

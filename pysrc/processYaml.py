@@ -1873,6 +1873,8 @@ class projectOpen:
                     'observeSuffix': observe_suffix,
                     'block': block_name,
                     'sourceType': source_type,
+                    # The interfaces whose port_socket_declare() exists; a schema field
+                    # on the interface definition would be the clean source (owner follow-up).
                     'cycleDecl': helper is not None and helper['kind'] != 'observe'
                                  and interface_type in ('axi_read', 'axi_write'),
                 })
@@ -3077,7 +3079,7 @@ class projectOpen:
             portData['name'] for ports in ret['ports'].values() for portData in ports.values()
             if ret['interface_defs'][intf_gen_utils.get_intf_type(
                 intf_gen_utils.get_intf_data(portData['connection'], self)['interfaceType'], ret)
-            ]['sc_channel'].get('multicycle_types')]
+            ]['sc_channel']['multicycle_types']]
 
     def getBDTandemRegisterReads(self, ret):
         # The registers whose firmware reads a Tandem run compares by their

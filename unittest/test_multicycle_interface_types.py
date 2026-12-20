@@ -1,35 +1,57 @@
 #!/usr/bin/env python3
-"""The interfaces whose channels move beats one at a time.
+"""A channel that moves beats one at a time must refuse a late per-beat declaration.
 
-An interface with multicycle types has a channel that takes
-setCycleTransaction(), and the Tandem wrapper declares the ports of its tees
-in end_of_elaboration() (processYaml.py tandemCycleDeclTees). The interface
-definitions name them: rdy_vld, axi4_stream, axi_read and axi_write. A new one
-needs the late-declaration assert in its channel and a row in
-test_cycle_transaction_late_decl.py.
+An interface whose sc_channel lists multicycle_types has a channel that takes
+setCycleTransaction(). That call can create or drop the channel's burst
+buffer, so the channel asserts that the run has not started
+(cycleTransactionDeclOpen(), common/systemc/portBase.h), and the Tandem wrapper
+declares the ports of such an interface's tees in end_of_elaboration()
+(processYaml.py tandemCycleDeclTees). Every interface definition under
+interfaces/ is checked; a new multicycle interface passes only with that assert.
 """
 
 import glob
 import os
+import re
 import sys
 
 import yaml
 
-EXPECTED = {'rdy_vld', 'axi4_stream', 'axi_read', 'axi_write'}
-
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-found = set()
+failures = []
+found = []
+
+
+def check(ok, message):
+    print(f"{'PASS' if ok else 'FAIL'}: {message}")
+    if not ok:
+        failures.append(message)
+
+
 for path in sorted(glob.glob(os.path.join(base_dir, 'interfaces', '*', '*_if.yaml'))):
     with open(path) as f:
-        defs = (yaml.safe_load(f) or {}).get('interface_defs') or {}
+        defs = yaml.safe_load(f)['interface_defs']
     for name, d in defs.items():
-        if ((d or {}).get('sc_channel') or {}).get('multicycle_types'):
-            found.add(name)
+        channel = d['sc_channel']
+        if not channel['multicycle_types']:
+            continue
+        found.append(name)
+        header = os.path.join(os.path.dirname(path), f"{channel['type']}_channel.h")
+        text = open(header).read() if os.path.exists(header) else ''
+        m = re.search(r'virtual void setCycleTransaction\(portType type_\) override\n    \{\n(.*?)\n    \}\n',
+                      text, re.S)
+        body = m.group(1) if m else ''
+        guarded = re.search(r'if \(!cycleTransactionDeclOpen\(\)\) \{\s*Q_ASSERT\(false, cycleTransactionLateMsg\(', body)
+        check(bool(guarded),
+              f"{name}: multicycle_types {channel['multicycle_types']}, so setCycleTransaction() in "
+              f"{os.path.relpath(header, base_dir)} must open with "
+              f"'if (!cycleTransactionDeclOpen()) {{ Q_ASSERT(false, cycleTransactionLateMsg(...)); ...'")
 
-if found == EXPECTED:
-    print(f"PASS: interfaces with multicycle types: {', '.join(sorted(found))}")
-    print("ALL TESTS PASSED")
-    sys.exit(0)
-print(f"FAIL: interfaces with multicycle types are {sorted(found)}, expected {sorted(EXPECTED)}")
-print("SOME TESTS FAILED")
-sys.exit(1)
+check(bool(found) and 'rdy_vld' in found,
+      f"the interface definitions name multicycle interfaces, rdy_vld among them: {', '.join(found) or 'none'}")
+
+if failures:
+    print("SOME TESTS FAILED")
+    sys.exit(1)
+print("ALL TESTS PASSED")
+sys.exit(0)
