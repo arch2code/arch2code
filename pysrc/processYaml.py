@@ -3031,7 +3031,7 @@ class projectOpen:
             portData['name'] for ports in ret['ports'].values() for portData in ports.values()
             if ret['interface_defs'][intf_gen_utils.get_intf_type(
                 intf_gen_utils.get_intf_data(portData['connection'], self)['interfaceType'], ret)
-            ]['sc_channel'].get('multicycle_types')]
+            ]['sc_channel']['multicycle_types']]
 
     def getBDTandemRegisterReads(self, ret):
         # The registers whose firmware reads a Tandem run compares by their
