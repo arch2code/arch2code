@@ -20,7 +20,11 @@ Verilator options, runs the script, and checks:
 - an asynchronous active-low reset (negedge rst_n) with posedge clk: fall skip
   on clk, rst_n keeps its eval on every change;
 - a synchronous reset: fall skip on clk, rst_n is an ordinary input;
-- a second run reports the top as already patched and changes nothing.
+- a second run reports the top as already patched and changes nothing;
+- the single posedge clock verilated into a directory whose path holds
+  "Slow" and "__Trace__": the same result, since only file names sort the
+  generated files;
+- the single posedge clock built with --timing: patched, fall skip refused.
 
 Two of the patched models are then built through the --make path, as the
 wrapper flow builds them, and run from a small sc_main that checks q against d
@@ -186,24 +190,30 @@ def main():
         with open(os.path.join(work, 'main.cpp'), 'w') as f:
             f.write(MAIN)
 
-        for name, (message, fall) in EXPECT.items():
-            mdir = os.path.join(work, f'obj_{name}')
-            v = run(['verilator', *VL_FLAGS, '--Mdir', mdir, f'{name}.sv', '-top', top(name)], work)
+        timing = ['--timing' if f == '--no-timing' else f for f in VL_FLAGS]
+        cases = [(name, name, os.path.join(work, f'obj_{name}'), VL_FLAGS, message, fall)
+                 for name, (message, fall) in EXPECT.items()]
+        cases += [('pos in a Slow__Trace__ path', 'pos', os.path.join(work, 'Slow__Trace__', 'obj_pos'),
+                   VL_FLAGS, EXPECT['pos'][0], True),
+                  ('pos with --timing', 'pos', os.path.join(work, 'obj_pos_timing'), timing,
+                   'patched: clocks=clk, 1 other inputs, no fall skip (built with --timing)', False)]
+        for label, name, mdir, flags, message, fall in cases:
+            v = run(['verilator', *flags, '--Mdir', mdir, f'{name}.sv', '-top', top(name)], work)
             if v.returncode != 0:
-                check(False, f"{name}: verilate", v.stdout + v.stderr)
+                check(False, f"{label}: verilate", v.stdout + v.stderr)
                 continue
             g = run([sys.executable, GATE, mdir, top(name)], work)
             want = f'vl_ico_gate: {top(name)} {message}'
             check(g.returncode == 0 and g.stdout.strip() == want,
-                  f"{name}: the script reports {message!r}", f"got rc={g.returncode} {g.stdout.strip()!r}")
+                  f"{label}: the script reports {message!r}", f"got rc={g.returncode} {g.stdout.strip()!r}")
             h = open(os.path.join(mdir, f'V{top(name)}.h')).read()
             c = open(os.path.join(mdir, f'V{top(name)}.cpp')).read()
             patched = not message.startswith('not patched')
             check(('a2cInputsChanged' in h) == patched,
-                  f"{name}: the header {'carries' if patched else 'lacks'} the ico gate")
+                  f"{label}: the header {'carries' if patched else 'lacks'} the ico gate")
             check(('sensitive << clk.pos();' in c) == fall and ('a2cFallOn' in h) == fall,
-                  f"{name}: eval {'runs on rising edges of clk only' if fall else 'keeps both clock edges'}")
-            if name == 'async':
+                  f"{label}: eval {'runs on rising edges of clk only' if fall else 'keeps both clock edges'}")
+            if label == 'async':
                 check('    sensitive << rst_n;\n' in c.split('a2cEval = sc_core::sc_get_current_process_handle();')[1].split('}')[0],
                       "async: eval stays sensitive to every change of rst_n")
             again = run([sys.executable, GATE, mdir, top(name)], work)
@@ -211,7 +221,7 @@ def main():
                     open(os.path.join(mdir, f'V{top(name)}.cpp')).read() == c)
             repeat = 'already patched' if patched else message
             check(again.stdout.strip() == f'vl_ico_gate: {top(name)} {repeat}' and same,
-                  f"{name}: a second run reports {repeat!r} and changes nothing", again.stdout)
+                  f"{label}: a second run reports {repeat!r} and changes nothing", again.stdout)
 
         for name, defines in (('pos', ''), ('async', ' -DHAS_RST')):
             mdir = os.path.join(work, f'run_{name}')

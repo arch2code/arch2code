@@ -34,15 +34,13 @@ def patch(mdir, top):
     h, c = open(hpath).read(), open(cpath).read()
     if 'a2cIcoFirst' in h:
         raise Done('already patched')
-    ports = re.findall(r'sc_core::sc_in<([^;]*?)>\s*&(\w+);', h)
-    ins = [p for _, p in ports]
-    ptype = {p: t for t, p in ports}
+    ins = re.findall(r'sc_core::sc_in<[^;]*?>\s*&(\w+);', h)
     if not ins: raise Done('not patched: no sc_in ports')
     # Every generated C++ file of the top except __ALL.cpp, which includes the others.
     files = sorted(f for f in glob.glob(os.path.join(mdir, V + '*.cpp')) if not f.endswith('__ALL.cpp'))
     texts = {f: open(f).read() for f in files}
-    slow = ''.join(t for f, t in texts.items() if 'Slow' in f)
-    fast = '\n'.join(t for f, t in texts.items() if not re.search(r'Slow|__Trace__', f))
+    slow = ''.join(t for f, t in texts.items() if 'Slow' in os.path.basename(f))
+    fast = '\n'.join(t for f, t in texts.items() if not re.search(r'Slow|__Trace__', os.path.basename(f)))
     bodies = []
     for f, t in texts.items():
         bodies += [b for _, b in functions(t, os.path.basename(f))]
@@ -78,16 +76,15 @@ def patch(mdir, top):
             '        auto& vlSelfRef = vlSymsp->TOP;\n' + light +
             '        return false;\n    }\n')
     c = c.replace(old, gate + old)
-    # Members: each input's channel, for event(). eval is sensitive to every
-    # input, so it runs in every delta in which one changes, and a non-clock
-    # input differs from what eval last saw exactly when it changed in eval's
-    # own delta. The change stamps come from the update phase, so the answer
-    # does not depend on which process wrote an input first. Each input's
-    # channel is resolved once, at the first eval: an sc_signal_channel (every
-    # sc_signal and sc_clock) changed in this delta exactly when its change
-    # stamp equals the kernel's, which eval reads once (as
-    # sc_signal_channel::event() compares them); another channel is asked
-    # through its event().
+    # Members: each input's change stamp, for the clock-edge test. eval is
+    # sensitive to every input, so it runs in every delta in which one changes,
+    # and a non-clock input differs from what eval last saw exactly when it
+    # changed in eval's own delta. An sc_signal_channel (every sc_signal and
+    # sc_clock) changed in this delta exactly when its change stamp, set in the
+    # update phase, equals the kernel's, so the answer does not depend on which
+    # process wrote an input first. The stamps are resolved at the first eval;
+    # an input bound to any other channel turns the gate off for the model, and
+    # ico then runs on every eval.
     mem = ['    // a2c ico gate (vl_ico_gate.py): ico runs on eval\'s first run, on a run no clock',
            '    // change woke, and on a clock edge that came with a non-clock input change',
            '    struct a2cStamp : sc_core::sc_signal_channel {',
@@ -96,33 +93,30 @@ def patch(mdir, top):
            '            return ch ? &(ch->*(&a2cStamp::m_change_stamp)) : nullptr;',
            '        }',
            '    };',
-           '    template <typename T>',
-           '    struct a2cInEv {',
-           '        const sc_core::sc_signal_in_if<T> *i = nullptr;',
-           '        const sc_dt::uint64 *stamp = nullptr;',
-           '        void bind(const sc_core::sc_signal_in_if<T> *p) {',
-           '            i = p;',
-           '            stamp = a2cStamp::of(p);',
-           '        }',
-           '        bool event(sc_dt::uint64 now) const { return stamp ? *stamp == now : i->event(); }',
-           '    };',
-           '    bool a2cIcoFirst = true;']
+           '    bool a2cIcoFirst = true;',
+           '    bool a2cGated = false;']
     for p in ins:
-        mem.append('    a2cInEv<%s> a2cEv_%s;' % (ptype[p], p))
+        mem.append('    const sc_dt::uint64 *a2cStamp_%s = nullptr;' % p)
     mem.append('    bool a2cInputsChanged() {')
     mem.append('        if (a2cIcoFirst) {')
     mem.append('            a2cIcoFirst = false;')
     for p in ins:
-        mem.append('            a2cEv_%s.bind(%s.operator->());' % (p, p))
+        mem.append('            a2cStamp_%s = a2cStamp::of(%s.operator->());' % (p, p))
+    mem.append('            a2cGated = %s;' % ' && '.join('a2cStamp_%s' % p for p in ins))
+    mem.append('            if (!a2cGated) std::fprintf(stderr, "vl_ico_gate: %s is not gated: an input is bound to a channel '
+               'that is not an sc_signal, so ico runs on every eval\\n", name());')
     mem.append('            return true;')
     mem.append('        }')
+    mem.append('        if (!a2cGated) return true;')
     mem.append('        const sc_dt::uint64 now = sc_core::sc_get_curr_simcontext()->change_stamp();')
-    mem.append('        if (!(%s)) return true;' % ' || '.join('a2cEv_%s.event(now)' % p for p in clocks))
-    mem.append('        return %s;' % (' || '.join('a2cEv_%s.event(now)' % p for p in others) or 'false'))
+    mem.append('        if (!(%s)) return true;' % ' || '.join('*a2cStamp_%s == now' % p for p in clocks))
+    mem.append('        return %s;' % (' || '.join('*a2cStamp_%s == now' % p for p in others) or 'false'))
     mem.append('    }')
     k = h.find('    SC_CTOR(%s);' % V)
     if k < 0: raise Done('not patched: no SC_CTOR in header')
     h = h[:k] + '\n'.join(mem) + '\n' + h[k:]
+    k = h.find('#include ')
+    h = h[:k] + '#include <cstdio>\n' + h[k:]
     # Fall skip: with one pure clock whose only trigger is its rising edge, an eval
     # on its falling edge with no other input changed does nothing but record the
     # clock's level (input copy and trigger history), which no logic reads. eval
@@ -135,7 +129,13 @@ def patch(mdir, top):
     # eval on every change.
     fall = ''
     rising = [p for p in clocks if any(var in pos_vars for _, var in copies[p])]
-    if len(rising) == 1 and len(copies[rising[0]]) == 1:
+    # A model built with --timing resumes delayed processes from its own
+    # scheduler, which no test of fall skip covers, so it keeps both edges.
+    classes = os.path.join(mdir, V + '_classes.mk')
+    untimed = os.path.exists(classes) and re.search(r'^VM_TIMING = 0$', open(classes).read(), re.M)
+    if not untimed:
+        fall = ', no fall skip (built with --timing)'
+    elif len(rising) == 1 and len(copies[rising[0]]) == 1:
         p = rising[0]; var = copies[p][0][1]
         prev = '__Vtrigprevexpr___TOP__%s__0' % var
         trig = re.findall(r'\(IData\)\(vlSelfRef\.%s\)\s*&\s*\(~\s*\(IData\)\(vlSelfRef\.%s\)\)' % (var, prev), fast)
