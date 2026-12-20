@@ -1,4 +1,5 @@
 import pysrc.intf_gen_utils as intf_gen_utils
+from templates.systemc.classDeclSocket import cycle_decl_rows
 
 
 def render(args, prj, data):
@@ -91,6 +92,16 @@ def constructorInitSocket(args, prj, data):
                    f'(register_{className}(), 0);\n')
         out.append('} // namespace\n')
         out.append(f'// === End socket shell factory registration ===\n\n')
+
+    decl_rows = cycle_decl_rows(rows)
+    if decl_rows:
+        if hasOwnParams:
+            out.append(templateDecl + '\n')
+        out.append(f'void {qualClassName}::end_of_elaboration(void) {{\n')
+        for row in decl_rows:
+            out.append(f'    port_socket_declare({_port_ref(row["port"], hasOwnParams)}, '
+                       f'{_name_expr(blockName, row["port"])});\n')
+        out.append('}\n\n')
 
     for row in rows:
         method = _method_name(row)

@@ -454,6 +454,11 @@ public:
     // PORTTYPE_ANY, the default argument, declares both sides.
     virtual void setCycleTransaction(portType type_) override
     {
+        // A late call fails the run and leaves the buffer as it is.
+        if (!cycleTransactionDeclOpen()) {
+            Q_ASSERT(false, cycleTransactionLateMsg(type_));
+            return;
+        }
         if (type_ == PORTTYPE_ANY) {
             setCycleTransaction(PORTTYPE_IN);
             setCycleTransaction(PORTTYPE_OUT);

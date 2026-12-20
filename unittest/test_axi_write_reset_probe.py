@@ -94,6 +94,8 @@ SC_MODULE( srcB )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { in->setCycleTransaction( PORTTYPE_IN ); }
     // BVALID or BID one time-resolution step after the second reset asserts.
     void fallMonitor()
     {
@@ -104,7 +106,6 @@ SC_MODULE( srcB )
     // The completer answers each one-beat burst with a B of its ID.
     void model()
     {
-        in->setCycleTransaction( PORTTYPE_IN );
         while (true) {
             axiWriteAddressSt<wordSt> a;
             in->receiveAddr( a );
@@ -160,11 +161,12 @@ SC_MODULE( srcBTwo )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { in->setCycleTransaction( PORTTYPE_IN ); }
     // Takes both bursts, then answers both inside the second reset. The wait
     // sets up the case: 78 ns is inside the 75-95 ns reset.
     void model()
     {
-        in->setCycleTransaction( PORTTYPE_IN );
         std::vector<axiWriteRespSt<>> resps;
         for (int i = 0; i < 2; i++) {
             axiWriteAddressSt<wordSt> a;
@@ -220,23 +222,22 @@ SC_MODULE( dstB )
         SC_THREAD( addr ); SC_THREAD( data ); SC_THREAD( resp );
         SC_THREAD( hdlThread );
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { out->setCycleTransaction( PORTTYPE_OUT ); }
     void addr()
     {
-        out->setCycleTransaction( PORTTYPE_OUT );
         axiWriteAddressSt<wordSt> a;
         a.awid = 1; a.awaddr.w = 0; a.awlen = 0; a.awsize = 2; a.awburst = AXIBURST_INCR;
         out->sendAddr( a );
     }
     void data()
     {
-        out->setCycleTransaction( PORTTYPE_OUT );
         axiWriteDataSt<wordSt, strbSt> w;
         w.wid = 1; w.wdata.w = 7; w.wstrb.w = 0xf; w.wlast = true;
         out->sendDataCycle( w );
     }
     void resp()
     {
-        out->setCycleTransaction( PORTTYPE_OUT );
         wait( 120, SC_NS );
         axiWriteRespSt<> b;
         out->receiveRespCycle( b );

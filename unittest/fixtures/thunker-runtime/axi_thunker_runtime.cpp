@@ -238,7 +238,6 @@ static void rdReceiveBurst( typename T::out& p, const rdScenario& sc, axiRun& ru
 template <class T>
 static void rdRequester( typename T::out& p, const rdScenario& sc, axiRun& run )
 {
-    if (sc.mode == rdMode::cycle) p->setCycleTransaction( PORTTYPE_OUT );
     const int n = (int)sc.bursts.size();
     if (sc.serial) {
         for (int b = 0; b < n; ++b) {
@@ -298,7 +297,6 @@ static void rdSendBurst( typename T::in& p, const rdScenario& sc, int b )
 template <class T>
 static void rdResponder( typename T::in& p, const rdScenario& sc, axiRun& run )
 {
-    if (sc.mode == rdMode::cycle) p->setCycleTransaction( PORTTYPE_IN );
     const int n = (int)sc.bursts.size();
     if (sc.serial) {
         for (int b = 0; b < n; ++b) {
@@ -312,8 +310,25 @@ static void rdResponder( typename T::in& p, const rdScenario& sc, axiRun& run )
     run.receiverDone = true;
 }
 
+// A harness whose ports move beats one at a time declares them in
+// end_of_elaboration(), before the run starts, as the channels assert.
+struct cycleDeclHarness : sc_core::sc_module
+{
+    using sc_core::sc_module::sc_module;
+    std::vector<std::function<void()>> decls;
+    template <class P>
+    void declareCycle( P& p, bool cycle, portType side )
+    {
+        if (cycle) decls.push_back( [&p, side]() { p->setCycleTransaction( side ); } );
+    }
+    void end_of_elaboration() override
+    {
+        for (auto& d : decls) d();
+    }
+};
+
 template <class Up, class Down, bool DA, bool DD>
-struct rdThunkHarness : sc_core::sc_module
+struct rdThunkHarness : cycleDeclHarness
 {
     using thunker_t = axi_read_port_thunker<typename Up::A, typename Up::D, typename Down::A, typename Down::D, DA, DD,
                                             typename Up::ARU, typename Up::RU, typename Up::ID, 4,
@@ -328,7 +343,7 @@ struct rdThunkHarness : sc_core::sc_module
     std::unique_ptr<thunker_t> thunker;
 
     rdThunkHarness( sc_core::sc_module_name n, shape s, const rdScenario& sc, axiRun& run )
-      : sc_core::sc_module( n ), upChan( makeChan<Up>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) )
+      : cycleDeclHarness( n ), upChan( makeChan<Up>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) )
     {
         if (childConsumes( s )) {
             peerOut = std::make_unique<typename Up::out>( "peerOut" );
@@ -342,7 +357,9 @@ struct rdThunkHarness : sc_core::sc_module
             } else {
                 thunker = std::make_unique<thunker_t>( "thunker", static_cast<typename Up::in_if&>( *upChan ), *childIn, "tb" );
             }
+            declareCycle( *peerOut, sc.mode == rdMode::cycle, PORTTYPE_OUT );
             sc_core::sc_spawn( [this, &sc, &run]() { rdRequester<Up>( *peerOut, sc, run ); } );
+            declareCycle( *childIn, sc.mode == rdMode::cycle, PORTTYPE_IN );
             sc_core::sc_spawn( [this, &sc, &run]() { rdResponder<Down>( *childIn, sc, run ); } );
         } else {
             peerIn = std::make_unique<typename Up::in>( "peerIn" );
@@ -355,25 +372,29 @@ struct rdThunkHarness : sc_core::sc_module
             } else {
                 thunker = std::make_unique<thunker_t>( "thunker", static_cast<typename Up::out_if&>( *upChan ), *childOut, "tb" );
             }
+            declareCycle( *childOut, sc.mode == rdMode::cycle, PORTTYPE_OUT );
             sc_core::sc_spawn( [this, &sc, &run]() { rdRequester<Down>( *childOut, sc, run ); } );
+            declareCycle( *peerIn, sc.mode == rdMode::cycle, PORTTYPE_IN );
             sc_core::sc_spawn( [this, &sc, &run]() { rdResponder<Up>( *peerIn, sc, run ); } );
         }
     }
 };
 
 template <class T>
-struct rdDirectHarness : sc_core::sc_module
+struct rdDirectHarness : cycleDeclHarness
 {
     std::unique_ptr<typename T::chan> chan;
     typename T::out req;
     typename T::in rsp;
 
     rdDirectHarness( sc_core::sc_module_name n, const rdScenario& sc, axiRun& run )
-      : sc_core::sc_module( n ), chan( makeChan<T>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) ), req( "req" ), rsp( "rsp" )
+      : cycleDeclHarness( n ), chan( makeChan<T>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) ), req( "req" ), rsp( "rsp" )
     {
         req( *chan );
         rsp( *chan );
+        declareCycle( req, sc.mode == rdMode::cycle, PORTTYPE_OUT );
         sc_core::sc_spawn( [this, &sc, &run]() { rdRequester<T>( req, sc, run ); } );
+        declareCycle( rsp, sc.mode == rdMode::cycle, PORTTYPE_IN );
         sc_core::sc_spawn( [this, &sc, &run]() { rdResponder<T>( rsp, sc, run ); } );
     }
 };
@@ -491,7 +512,6 @@ static void wrReceiveResp( typename T::out& p, const wrScenario& sc, axiRun& run
 template <class T>
 static void wrSender( typename T::out& p, const wrScenario& sc, axiRun& run )
 {
-    if (sc.send == wrMode::cycle) p->setCycleTransaction( PORTTYPE_OUT );
     const int n = (int)sc.bursts.size();
     if (sc.serial) {
         for (int b = 0; b < n; ++b) {
@@ -566,7 +586,6 @@ static void wrSendResp( typename T::in& p, const wrScenario& sc, int b )
 template <class T>
 static void wrReceiver( typename T::in& p, const wrScenario& sc, axiRun& run )
 {
-    if (sc.recv == wrMode::cycle) p->setCycleTransaction( PORTTYPE_IN );
     const int n = (int)sc.bursts.size();
     if (sc.serial) {
         for (int b = 0; b < n; ++b) {
@@ -593,7 +612,7 @@ static void wrReceiver( typename T::in& p, const wrScenario& sc, axiRun& run )
 }
 
 template <class Up, class Down, bool DA, bool DD, bool DS>
-struct wrThunkHarness : sc_core::sc_module
+struct wrThunkHarness : cycleDeclHarness
 {
     using thunker_t = axi_write_port_thunker<typename Up::A, typename Up::D, typename Up::S,
                                              typename Down::A, typename Down::D, typename Down::S, DA, DD, DS,
@@ -609,7 +628,7 @@ struct wrThunkHarness : sc_core::sc_module
     std::unique_ptr<thunker_t> thunker;
 
     wrThunkHarness( sc_core::sc_module_name n, shape s, const wrScenario& sc, axiRun& run )
-      : sc_core::sc_module( n ), upChan( makeChan<Up>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) )
+      : cycleDeclHarness( n ), upChan( makeChan<Up>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) )
     {
         if (childConsumes( s )) {
             peerOut = std::make_unique<typename Up::out>( "peerOut" );
@@ -622,7 +641,9 @@ struct wrThunkHarness : sc_core::sc_module
             } else {
                 thunker = std::make_unique<thunker_t>( "thunker", static_cast<typename Up::in_if&>( *upChan ), *childIn, "tb" );
             }
+            declareCycle( *peerOut, sc.send == wrMode::cycle, PORTTYPE_OUT );
             sc_core::sc_spawn( [this, &sc, &run]() { wrSender<Up>( *peerOut, sc, run ); } );
+            declareCycle( *childIn, sc.recv == wrMode::cycle, PORTTYPE_IN );
             sc_core::sc_spawn( [this, &sc, &run]() { wrReceiver<Down>( *childIn, sc, run ); } );
         } else {
             peerIn = std::make_unique<typename Up::in>( "peerIn" );
@@ -635,25 +656,29 @@ struct wrThunkHarness : sc_core::sc_module
             } else {
                 thunker = std::make_unique<thunker_t>( "thunker", static_cast<typename Up::out_if&>( *upChan ), *childOut, "tb" );
             }
+            declareCycle( *childOut, sc.send == wrMode::cycle, PORTTYPE_OUT );
             sc_core::sc_spawn( [this, &sc, &run]() { wrSender<Down>( *childOut, sc, run ); } );
+            declareCycle( *peerIn, sc.recv == wrMode::cycle, PORTTYPE_IN );
             sc_core::sc_spawn( [this, &sc, &run]() { wrReceiver<Up>( *peerIn, sc, run ); } );
         }
     }
 };
 
 template <class T>
-struct wrDirectHarness : sc_core::sc_module
+struct wrDirectHarness : cycleDeclHarness
 {
     std::unique_ptr<typename T::chan> chan;
     typename T::out snd;
     typename T::in rcv;
 
     wrDirectHarness( sc_core::sc_module_name n, const wrScenario& sc, axiRun& run )
-      : sc_core::sc_module( n ), chan( makeChan<T>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) ), snd( "snd" ), rcv( "rcv" )
+      : cycleDeclHarness( n ), chan( makeChan<T>( sc.multicycle, sc.fixedSize, sc.bufferBeats ) ), snd( "snd" ), rcv( "rcv" )
     {
         snd( *chan );
         rcv( *chan );
+        declareCycle( snd, sc.send == wrMode::cycle, PORTTYPE_OUT );
         sc_core::sc_spawn( [this, &sc, &run]() { wrSender<T>( snd, sc, run ); } );
+        declareCycle( rcv, sc.recv == wrMode::cycle, PORTTYPE_IN );
         sc_core::sc_spawn( [this, &sc, &run]() { wrReceiver<T>( rcv, sc, run ); } );
     }
 };
