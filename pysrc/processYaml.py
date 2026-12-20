@@ -1827,6 +1827,8 @@ class projectOpen:
                     'observeSuffix': observe_suffix,
                     'block': block_name,
                     'sourceType': source_type,
+                    # The interfaces whose port_socket_declare() exists; a schema field
+                    # on the interface definition would be the clean source (owner follow-up).
                     'cycleDecl': helper is not None and helper['kind'] != 'observe'
                                  and interface_type in ('axi_read', 'axi_write'),
                 })
