@@ -200,8 +200,8 @@ private:
 
     // The clock as a method, one timed trigger per half period, from the
     // HDL wrapper's sec_clock_threads() and sec_clock_gens(). The first call,
-    // at initialization, only arms it, as clock_gen() first waits. This
-    // wrapper has no lockstep mode, so the clock_gen() thread is not used.
+    // at initialization, only arms it. This wrapper has no lockstep mode,
+    // so it has no clock_gen() thread.
     void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {
         if (started) {
             toggle_clock(sig, fall);
@@ -216,12 +216,6 @@ private:
         sig.write(rising);
         if (!rising) {
             bfmDirectFall::run(fall);
-        }
-    }
-    void clock_gen(sc_signal<bool> &sig, const sc_time &half, const bfmDirectFall::rec *fall) {
-        while (true) {
-            wait(half);
-            toggle_clock(sig, fall);
         }
     }
 
@@ -247,7 +241,6 @@ private:
         }
     }
 
-    void clock_gen_clk() { clock_gen(clk, clk_half_, clock_gen_clk_fall_); }
     bool clock_gen_clk_started_ = false;
     bfmDirectFall::rec *clock_gen_clk_fall_ = bfmDirectFall::add(&clk);
     void clock_gen_clk__m() { clock_step(clk, clk_half_, clock_gen_clk_started_, clock_gen_clk_fall_); }

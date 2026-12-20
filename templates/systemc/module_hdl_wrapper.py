@@ -70,14 +70,17 @@ def check_clock_member_names(data):
                                  f"wrapper member '{name}'; rename one of them")
 
 
-def sec_clock_gens(args, prj, data):
+def sec_clock_gens(args, prj, data, thread=True):
+    # thread: emit the clock_gen_<clock>() thunk of the lockstep clock_gen()
+    # thread as well as the free-running method.
     check_clock_member_names(data)
     out = []
     for row in data['wrapperClocks']:
         if row['direction'] != 'input':
             continue
         c = row['clock']
-        out.append(f"void clock_gen_{c}() {{ clock_gen({c}, {c}_half_, clock_gen_{c}_fall_); }}")
+        if thread:
+            out.append(f"void clock_gen_{c}() {{ clock_gen({c}, {c}_half_, clock_gen_{c}_fall_); }}")
         out.append(f"bool clock_gen_{c}_started_ = false;\n"
                    f"bfmDirectFall::rec *clock_gen_{c}_fall_ = bfmDirectFall::add(&{c});\n"
                    f"void clock_gen_{c}__m() {{ clock_step({c}, {c}_half_, clock_gen_{c}_started_, clock_gen_{c}_fall_); }}")
