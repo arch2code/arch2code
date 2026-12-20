@@ -24,7 +24,9 @@ Verilator options, runs the script, and checks:
 - the single posedge clock verilated into a directory whose path holds
   "Slow" and "__Trace__": the same result, since only file names sort the
   generated files;
-- the single posedge clock built with --timing: patched, fall skip refused.
+- with --timing, the single posedge clock still takes fall skip (Verilator
+  builds an untimed model, VM_TIMING = 0, for a design with no delay), and
+  the same design with an initial delay is patched with fall skip refused.
 
 Two of the patched models are then built through the --make path, as the
 wrapper flow builds them, and run from a small sc_main that checks q against d
@@ -71,6 +73,7 @@ DESIGNS = {
     'datareg': wrapper('datareg', 'module inner(input clk, input bit d, output bit q, output bit q2); always_ff @(posedge clk) q <= d; always_ff @(posedge clk) q2 <= clk ^ d; endmodule'),
     'async': wrapper('async', 'module inner(input clk, input rst_n, input bit d, output bit q); always_ff @(posedge clk or negedge rst_n) if (!rst_n) q <= 0; else q <= d; endmodule'),
     'syncrst': wrapper('syncrst', 'module inner(input clk, input rst_n, input bit d, output bit q); always_ff @(posedge clk) if (!rst_n) q <= 0; else q <= d; endmodule'),
+    'tpos': wrapper('tpos', 'module inner(input clk, input bit d, output bit q); always_ff @(posedge clk) q <= d; initial #1 $display("t"); endmodule'),
     'twoclk': wrapper('twoclk', 'module inner(input clk, input clkB, input bit d, output bit q, output bit q2); always_ff @(posedge clk) q <= d; always_ff @(posedge clkB) q2 <= d; endmodule'),
 }
 
@@ -196,8 +199,11 @@ def main():
         cases += [('pos in a Slow__Trace__ path', 'pos', os.path.join(work, 'Slow__Trace__', 'obj_pos'),
                    VL_FLAGS, EXPECT['pos'][0], True),
                   ('pos with --timing', 'pos', os.path.join(work, 'obj_pos_timing'), timing,
-                   'patched: clocks=clk, 1 other inputs, no fall skip (built with --timing)', False)]
+                   EXPECT['pos'][0], True),
+                  ('tpos with --timing', 'tpos', os.path.join(work, 'obj_tpos_timing'), timing,
+                   'patched: clocks=clk, 1 other inputs, no fall skip (timing model, VM_TIMING = 1)', False)]
         for label, name, mdir, flags, message, fall in cases:
+            os.makedirs(os.path.dirname(mdir), exist_ok=True)
             v = run(['verilator', *flags, '--Mdir', mdir, f'{name}.sv', '-top', top(name)], work)
             if v.returncode != 0:
                 check(False, f"{label}: verilate", v.stdout + v.stderr)

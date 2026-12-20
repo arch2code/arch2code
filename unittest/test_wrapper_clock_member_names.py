@@ -38,7 +38,8 @@ def wrapped_block(clocks, resets):
     entries, for the fixture's extraBlocks."""
     lines = ['    vw:', '        desc: "a Verilated leaf"', '        hasVl: true', '        hasMdl: false',
              '        hasTb: false', '        hasRtl: false', '        clocks:']
-    lines += [f'            {c}: {{ {"default: true" if i == 0 else ""} }}' for i, c in enumerate(clocks)]
+    lines += [f'            {c}: {{ {"default: true, " if i == 0 else ""}period: 1, timeUnit: ns }}'
+              for i, c in enumerate(clocks)]
     lines += ['        resets:'] + [f'            {r}: {{ clock: {clocks[0]} }}' for r in resets]
     return '\n'.join(lines) + '\n'
 

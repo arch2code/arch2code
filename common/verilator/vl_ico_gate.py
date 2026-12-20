@@ -129,12 +129,13 @@ def patch(mdir, top):
     # eval on every change.
     fall = ''
     rising = [p for p in clocks if any(var in pos_vars for _, var in copies[p])]
-    # A model built with --timing resumes delayed processes from its own
-    # scheduler, which no test of fall skip covers, so it keeps both edges.
+    # A timing model (--timing on a design with delays or timing controls,
+    # VM_TIMING = 1) resumes delayed processes from its own scheduler, which
+    # no test of fall skip covers, so it keeps both edges.
     classes = os.path.join(mdir, V + '_classes.mk')
     untimed = os.path.exists(classes) and re.search(r'^VM_TIMING = 0$', open(classes).read(), re.M)
     if not untimed:
-        fall = ', no fall skip (built with --timing)'
+        fall = ', no fall skip (timing model, VM_TIMING = 1)'
     elif len(rising) == 1 and len(copies[rising[0]]) == 1:
         p = rising[0]; var = copies[p][0][1]
         prev = '__Vtrigprevexpr___TOP__%s__0' % var
