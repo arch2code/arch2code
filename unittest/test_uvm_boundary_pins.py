@@ -562,8 +562,13 @@ def check_sc_files(work, design):
 
         for clock, reset in domains:
             # Clocks start low, as the HDL wrapper's do on VCS and Xcelium.
-            expected = [f'void clock_gen_{clock}() {{ clock_gen({clock}, {clock}_half_); }}',
+            # The wrapper has no lockstep mode, so each clock is a method and
+            # has no clock_gen_<clock>() thread.
+            expected = [f'void clock_gen_{clock}__m() {{ clock_step({clock}, {clock}_half_, '
+                        f'clock_gen_{clock}_started_, clock_gen_{clock}_fall_); }}',
                         f'SC_METHOD(clock_gen_{clock}__m);', f'{clock}.write(false);']
+            if any(line.startswith(f'void clock_gen_{clock}() ') for line in lines):
+                problems.append(f"{wrapperFile} emits the unused clock_gen_{clock}() thread")
             period = (design.blocks[block].get('clocks') or {}).get(clock, {}).get('period')
             if period is not None:
                 expected.append(f'{clock}_half_(sc_time({period}, SC_NS) / 2),')
