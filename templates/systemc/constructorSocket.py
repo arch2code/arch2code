@@ -1,5 +1,4 @@
 import pysrc.intf_gen_utils as intf_gen_utils
-from templates.systemc.classDeclSocket import cycle_decl_rows
 
 
 def render(args, prj, data):
@@ -93,7 +92,7 @@ def constructorInitSocket(args, prj, data):
         out.append('} // namespace\n')
         out.append(f'// === End socket shell factory registration ===\n\n')
 
-    decl_rows = cycle_decl_rows(rows)
+    decl_rows = [row for row in rows if row['cycleDecl']]
     if decl_rows:
         if hasOwnParams:
             out.append(templateDecl + '\n')

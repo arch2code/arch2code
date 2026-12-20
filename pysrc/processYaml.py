@@ -1796,7 +1796,9 @@ class projectOpen:
         # observeSuffix (`.{port}_obs`) where the helper pushes observe
         # traffic. listenSuffixes lists the drive suffixes, then the observe
         # ones. pysocket_sync is not a YAML port; syncNames carries it when any
-        # helper row has lockstep: true.
+        # helper row has lockstep: true. cycleDecl marks a drive row whose
+        # port_socket() moves beats one at a time (axi_read, axi_write), which
+        # the shell declares in end_of_elaboration(), as the channel asserts.
         if block_data is None:
             block_data = self.getBlockData(qualBlock)
         block_name = block_data['blockName']
@@ -1825,6 +1827,8 @@ class projectOpen:
                     'observeSuffix': observe_suffix,
                     'block': block_name,
                     'sourceType': source_type,
+                    'cycleDecl': helper is not None and helper['kind'] != 'observe'
+                                 and interface_type in ('axi_read', 'axi_write'),
                 })
         listen_suffixes = [row['nameSuffix'] for row in ports if row['role'] == 'drive']
         listen_suffixes.extend(row['observeSuffix'] for row in ports if row['observeSuffix'])
