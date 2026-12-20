@@ -346,8 +346,13 @@ struct bfmSameClockAnswer {
     bool droveSince(const sc_time &from) const {
         return hasDriven_ && drove_ >= from && drove_ < sc_time_stamp();
     }
-    // False until a high phase of at least four steps has been measured.
-    bool measured() const { return high_ >= 4 * sc_get_time_resolution(); }
+    // False until a high phase of at least four steps has been measured. The
+    // resolution is fixed once a time has been made, so four steps are
+    // computed once, at the first call.
+    bool measured() const {
+        static const sc_time fourSteps = 4 * sc_get_time_resolution();
+        return high_ >= fourSteps;
+    }
     sc_time offerPoint() const { return rise_ + sc_get_time_resolution() * double(high_.value() / 2); }
     sc_time lastSamplePoint() const { return rise_ + high_ - sc_get_time_resolution(); }
     // Called at a rising edge, after leaveRise(), so rise_ is this edge's.
