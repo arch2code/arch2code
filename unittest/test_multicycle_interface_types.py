@@ -33,7 +33,7 @@ for path in sorted(glob.glob(os.path.join(base_dir, 'interfaces', '*', '*_if.yam
         defs = yaml.safe_load(f)['interface_defs']
     for name, d in defs.items():
         channel = d['sc_channel']
-        if not channel['multicycle_types']:
+        if not channel.get('multicycle_types'):
             continue
         found.append(name)
         header = os.path.join(os.path.dirname(path), f"{channel['type']}_channel.h")
@@ -41,7 +41,8 @@ for path in sorted(glob.glob(os.path.join(base_dir, 'interfaces', '*', '*_if.yam
         m = re.search(r'virtual void setCycleTransaction\(portType type_\) override\n    \{\n(.*?)\n    \}\n',
                       text, re.S)
         body = m.group(1) if m else ''
-        guarded = re.search(r'if \(!cycleTransactionDeclOpen\(\)\) \{\s*Q_ASSERT\(false, cycleTransactionLateMsg\(', body)
+        # The guard must be the body's first statement (comments may precede it).
+        guarded = re.match(r'(?:\s*//[^\n]*\n)*\s*if \(!cycleTransactionDeclOpen\(\)\) \{\s*Q_ASSERT\(false, cycleTransactionLateMsg\(', body)
         check(bool(guarded),
               f"{name}: multicycle_types {channel['multicycle_types']}, so setCycleTransaction() in "
               f"{os.path.relpath(header, base_dir)} must open with "
