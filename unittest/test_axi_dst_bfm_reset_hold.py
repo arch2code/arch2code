@@ -93,9 +93,10 @@ SC_MODULE( rdDst )
         out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { out->setCycleTransaction( PORTTYPE_OUT ); }
     void model()
     {
-        out->setCycleTransaction( PORTTYPE_OUT );
         axiReadAddressSt<wordSt> a;
         a.arid = 1; a.araddr.w = 0x40; a.arlen = 0; a.arsize = 2; a.arburst = AXIBURST_INCR;
         out->sendAddr( a );
@@ -143,9 +144,10 @@ SC_MODULE( wrDst )
         out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( addr ); SC_THREAD( data ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { out->setCycleTransaction( PORTTYPE_OUT ); }
     void addr()
     {
-        out->setCycleTransaction( PORTTYPE_OUT );
         axiWriteAddressSt<wordSt> a;
         a.awid = 1; a.awaddr.w = 0x40; a.awlen = 0; a.awsize = 2; a.awburst = AXIBURST_INCR;
         out->sendAddr( a );
@@ -155,7 +157,6 @@ SC_MODULE( wrDst )
     }
     void data()
     {
-        out->setCycleTransaction( PORTTYPE_OUT );
         axiWriteDataSt<wordSt, strbSt> d;
         d.wid = 1; d.wdata.w = 7; d.wstrb.w = 0xf; d.wlast = true;
         out->sendDataCycle( d );

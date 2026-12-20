@@ -279,7 +279,7 @@ How each mode behaves:
 - On `api_list_tracker` a transactional writer gives the tag in `write(first, t)`. A cycle-based writer, such as a src BFM or a model on `writeClocked()`, takes the tag the reader queued with `push_context()`, or with none queued, the tag in the tracker field of the burst's first beat. The channel stops the run with `no tracker field in the first beat, and no push_context` when there is neither. The pins carry no tag, so a model reader whose writer is a BFM allocates each tag and queues it, and a model writer whose reader is a BFM frees each tag once the BFM has read it. This is the one case where a model asks whether a BFM faces it (see [Limits and known issues](#limits-and-known-issues)).
 - `mcReader` in `verif/bfmBench/model/mcLanes.h` queues every size on lane RL, and queues tags on lane RK only when a BFM faces it.
 - `getWritePtr()`, `getReadPtr()` and `getReadBufferSize()` assert on an `api_list_tracker` or `header_tracker` channel. Use the tracker's backdoor pointer for the tag.
-- A model that moves beats one at a time uses `writeClocked()` and `readClocked()`, and calls `setCycleTransaction()` on its port. Each BFM declares its own end the same way. A channel keeps its burst buffer while at least one end is transactional. When both ends are cycle-based it has no buffer, and each beat is a transaction of its own.
+- A model that moves beats one at a time uses `writeClocked()` and `readClocked()`, and calls `setCycleTransaction()` on its port. Call it before the run starts, in the module's `end_of_elaboration()` (the axi4_stream_spec.md rule): the call can create or drop the channel's burst buffer, which a thread blocked on the channel may be using, so a call once the run has started stops it with a `Q_ASSERT` that names the channel. Each BFM declares its own end the same way, from its `end_of_elaboration()`. A channel keeps its burst buffer while at least one end is transactional. When both ends are cycle-based it has no buffer, and each beat is a transaction of its own.
 - `rdy_vld_dst_bfm` reads a whole burst from the model with `readClocked()` when it starts the burst, then drives one beat per clock at the rate the RTL's `rdy` allows. The writer's `write()` therefore returns when the BFM starts the burst, before the RTL takes the first beat.
 - `rdy_vld_src_bfm` hands a burst to the model once the burst's last beat has transferred. A model relay that reads from a src BFM sees each burst later than the RTL would: 1 clock later for a 2-beat burst and 3 clocks later for a 4-beat burst. After that the lanes move a beat per clock.
 - On `header_tracker` every beat carries its burst's tag in a tracker field, so the pins carry it too, and neither end queues tags. The channel keeps each burst in the tracker that `trackerType` names, or, with no `trackerType`, in the one the beat structure's tracker field names. `unittest/test_multicycle_header_tracker.py` moves bursts between models on both APIs and through both BFMs.
@@ -331,8 +331,12 @@ The matching reader, from `examples/nested/model/consumer.cppm`. It queues every
 A cycle-based writer on the same kind of channel, from `examples/nested/model/producer.cppm`:
 
 ```cpp
+void producer::end_of_elaboration()
+{
     src_clock_dest_trans_rv_size->setCycleTransaction();
     ...
+}
+...
         for(int cycle=0; cycle<num_cycles; cycle++)
         {
             src_clock_dest_trans_rv_size->writeClocked(test);

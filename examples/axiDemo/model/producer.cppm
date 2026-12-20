@@ -33,6 +33,7 @@ public:
 
     // GENERATED_CODE_END
     // block implementation members
+    void end_of_elaboration() override;
 
     void outAXI0Rd(void);
     void outAXI1Rd(void);
@@ -124,10 +125,17 @@ void producer::outAXI0Rd(void)
     controller.test_complete(test_name);
 }
 
+// The per-beat ports declare it before the run starts, as the channel asserts.
+void producer::end_of_elaboration()
+{
+    axiRd1->setCycleTransaction(PORTTYPE_OUT);
+    axiWr2->setCycleTransaction(PORTTYPE_OUT);
+    axiWr3->setCycleTransaction(PORTTYPE_OUT);
+}
+
 // send and recieve single cycle transactions
 void producer::outAXI1Rd(void)
 {
-    axiRd1->setCycleTransaction(PORTTYPE_OUT);
     std::string test_name = "test_axird1";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);
@@ -328,7 +336,6 @@ void producer::outRespHandlerAXI1Wr(void)
 // send single cycle transaction and recieve multicycle transaction
 void producer::outAXI2Wr(void)
 {
-    axiWr2->setCycleTransaction(PORTTYPE_OUT);
     std::string test_name = "test_axiwr2";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);
@@ -381,7 +388,6 @@ void producer::outRespHandlerAXI2Wr(void)
 // send and recieve single cycle transactions
 void producer::outAXI3Wr(void)
 {
-    axiWr3->setCycleTransaction(PORTTYPE_OUT);
     std::string test_name = "test_axiwr3";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);

@@ -919,7 +919,7 @@ AXI read with an address channel (`axiReadAddressSt`: `arid`, `araddr`, `arlen`,
 - `myPort->push_burst(beats)` - Not needed. When the subordinate sends beats one at a time, a BFM or `sendDataCycle`, the channel queues `arlen + 1` on each R burst's first beat and `push_burst` queues nothing; R bursts of different IDs may then return in any order but must not interleave. Kept for models written before
 - `myPort->getReadPtr()` - After `receiveData`, a pointer to the received burst buffer
 - `myPort->getReceiveBeatCount()` - After `receiveData`, the beat count of the received burst
-- `myPort->receiveDataCycle(resp)` - Receive one beat. Needs `setCycleTransaction(PORTTYPE_OUT)` on this port, or a BFM on the other side of a channel without `multiCycleMode`
+- `myPort->receiveDataCycle(resp)` - Receive one beat. Needs `setCycleTransaction(PORTTYPE_OUT)` on this port, or a BFM on the other side of a channel without `multiCycleMode`. Call `setCycleTransaction()` before the run starts, in the module's `end_of_elaboration()` (axi4_stream_spec.md): it can create or drop the channel's burst buffer, so a call once the run has started stops it with a `Q_ASSERT` that names the channel. The same holds for every `setCycleTransaction()` below
 
 ```cpp
 axiReadAddressSt<axiAddrSt> addr;
@@ -1627,9 +1627,12 @@ Use `readClocked()` / `writeClocked()` for burst transfers with known size.
 **Example - Cycle-by-Cycle Transfer:**
 
 ```cpp
-void producer::outAXI1Rd(void) {
+// Declared before the run starts (see 4.10)
+void producer::end_of_elaboration() {
     axiRd1->setCycleTransaction(PORTTYPE_OUT);
-    
+}
+
+void producer::outAXI1Rd(void) {
     for(int loop = 0; loop < LOOPCOUNT; loop++) {
         axiReadAddressSt<axiAddrSt> addr;
         addr.arlen = 255;  // 256 transfers

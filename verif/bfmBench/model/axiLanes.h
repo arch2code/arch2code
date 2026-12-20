@@ -129,8 +129,8 @@ struct axiRdSender {
     std::shared_ptr<state> st_ = std::make_shared<state>();
     bool returnsOk_ = true;
 
-    // Every model sets its ports' mode at time 0 before any burst is sent, so
-    // call start() before the first send().
+    // The model declares its port per beat in end_of_elaboration(). Call
+    // start() before the first send().
     axiRdSender(logBlock &log, const config &cfg, axi_read_out<A, D, ARU, RU, ID, IDW> &out, bool faults,
                 const std::string &label)
         : log_(log), cfg_(cfg), out_(out), label_(label),
@@ -140,7 +140,6 @@ struct axiRdSender {
 
     void start(unsigned stream)
     {
-        out_->setCycleTransaction(PORTTYPE_OUT);
         clock_ = benchClock::of(out_.get_interface());
         receive(stream);
     }
@@ -263,12 +262,11 @@ bool axiRdSendPair(logBlock &log, const config &cfg, axi_read_out<AB, DB, ARUB, 
     return a.finish() && passB;
 }
 
-// Forwards a lane's R beats for ever, in a thread of its own.
+// Forwards a lane's R beats for ever, in a thread of its own. The model
+// declares both ports per beat in end_of_elaboration().
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 void axiRdForwardR(axi_read_in<A, D, ARU, RU, ID, IDW> &in, axi_read_out<A, D, ARU, RU, ID, IDW> &out)
 {
-    in->setCycleTransaction(PORTTYPE_IN);
-    out->setCycleTransaction(PORTTYPE_OUT);
     sc_spawn([&in, &out]() {
         while (true) {
             axiReadRespSt<D, RU, ID, IDW> r;
@@ -322,7 +320,6 @@ void axiRdRcvLane(logBlock &log, const config &cfg, axi_read_in<A, D, ARU, RU, I
 {
     constexpr unsigned aw = A::_bitWidth;
     constexpr unsigned dw = D::_bitWidth;
-    in->setCycleTransaction(PORTTYPE_IN);
     const bool single = plusargSet("axi_single");
     const bool reorder = plusargSet("reorder");
     struct state {
@@ -409,8 +406,8 @@ bool axiWrSendLane(logBlock &log, const config &cfg, axi_write_out<A, D, S, AWU,
 {
     constexpr unsigned aw = A::_bitWidth;
     constexpr unsigned dw = D::_bitWidth;
-    out->setCycleTransaction(PORTTYPE_OUT);
-    // Every model sets its ports' mode at time 0 before any burst is sent.
+    // The model declared its port per beat in end_of_elaboration(); the first
+    // burst goes a delta after time 0, as every model's does.
     wait(SC_ZERO_TIME);
     const uint64_t sends = cfg.n + (faults && plusargSet("bad_extra") ? 1 : 0);
     const bool single = plusargSet("axi_single");
@@ -518,8 +515,6 @@ template <class A, class D, class S, class AWU, class WU, class BU, class ID, un
 void axiWrRelayLane(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &out,
                     bool pollLane)
 {
-    in->setCycleTransaction(PORTTYPE_IN);
-    out->setCycleTransaction(PORTTYPE_OUT);
     const bool pair = plusargSet("sc_pair");
     auto forwardW = [&in, &out]() {
         axiWriteDataSt<D, S, WU, ID, IDW> w;
@@ -562,7 +557,6 @@ void axiWrRcvLane(logBlock &log, const config &cfg, axi_write_in<A, D, S, AWU, W
 {
     constexpr unsigned aw = A::_bitWidth;
     constexpr unsigned dw = D::_bitWidth;
-    in->setCycleTransaction(PORTTYPE_IN);
     const bool single = plusargSet("axi_single");
     struct state {
         uint64_t aws = 0;
