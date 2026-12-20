@@ -303,8 +303,11 @@ struct bfmHeldRequest {
             check_.fail(sc_time_stamp());
         }
     }
+    // True while the model holds a request taken at an earlier edge, the
+    // edges monitor() checks.
+    bool holding() const { return inCall_ && sc_time_stamp() > takeTime_; }
     void monitor(bool held, const PINS_T &pins) {
-        if (inCall_ && sc_time_stamp() > takeTime_) {
+        if (holding()) {
             check(held, pins);
         }
     }

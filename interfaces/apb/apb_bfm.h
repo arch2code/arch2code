@@ -125,10 +125,9 @@ public:
     void request_monitor() {
         m_clock.rose();
         if (rst_n) {
-            // pins() builds the request's values; the check reads them only
-            // while the model holds a request taken at an earlier edge, as
-            // bfmHeldRequest::monitor() does.
-            if (m_held.inCall_ && sc_time_stamp() > m_held.takeTime_) {
+            // pins() builds the request's values, so they are built only on
+            // the edges bfmHeldRequest::monitor() would check.
+            if (m_held.holding()) {
                 m_held.check(selected(), pins());
             }
         } else {
