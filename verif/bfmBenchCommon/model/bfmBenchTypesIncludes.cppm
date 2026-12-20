@@ -106,6 +106,11 @@ struct pay1St {
         d(d_)
     {}
     explicit pay1St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(d, _s.d, 1);
+    }
 
 };
 struct pay37St {
@@ -172,6 +177,11 @@ struct pay37St {
         d(d_)
     {}
     explicit pay37St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(d, _s.d, 37);
+    }
 
 };
 struct pay64St {
@@ -238,6 +248,11 @@ struct pay64St {
         d(d_)
     {}
     explicit pay64St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(d, _s.d, 64);
+    }
 
 };
 struct pay130St {
@@ -323,6 +338,13 @@ struct pay130St {
         hi(hi_)
     {}
     explicit pay130St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(hi, _s.hi, 2);
+        assign_field_bits(mid, _s.mid, 64);
+        assign_field_bits(lo, _s.lo, 64);
+    }
 
 };
 struct doneSt {
@@ -399,6 +421,12 @@ struct doneSt {
         pass(pass_)
     {}
     explicit doneSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(pass, _s.pass, 1);
+        assign_field_bits(ran, _s.ran, 1);
+    }
 
 };
 } // namespace bfmBenchCommon_bfmBenchTypes_ns
@@ -510,6 +538,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

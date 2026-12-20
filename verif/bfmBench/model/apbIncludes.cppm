@@ -110,6 +110,11 @@ struct apbAddr8St {
         address(address_)
     {}
     explicit apbAddr8St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, 8);
+    }
 
 };
 struct apbAddr12St {
@@ -177,6 +182,11 @@ struct apbAddr12St {
         address(address_)
     {}
     explicit apbAddr12St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, 12);
+    }
 
 };
 struct apbData32St {
@@ -245,6 +255,11 @@ struct apbData32St {
         data(data_)
     {}
     explicit apbData32St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 32);
+    }
 
 };
 struct apbData37St {
@@ -313,6 +328,11 @@ struct apbData37St {
         data(data_)
     {}
     explicit apbData37St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 37);
+    }
 
 };
 } // namespace bfmBench_apb_ns
@@ -406,6 +426,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);
