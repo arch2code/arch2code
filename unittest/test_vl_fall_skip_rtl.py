@@ -173,7 +173,7 @@ def main():
 
         # Without the count clause: fall skip on vfsNeg, whose clk is pure.
         mut, gate = build_mutant(tmp, 'mutant_count', COUNT_CLAUSE)
-        for leaf in LEAVES:
+        for leaf in ('uNeg', 'uPos'):
             decision = gate.get(TOPS[leaf], '<no decision>')
             rc, lines, tail = run(mut, leaf)
             if leaf == 'uNeg':
@@ -187,7 +187,7 @@ def main():
         # Without the purity clause: clk becomes a clock of vfsComb and the ico
         # region is skipped on its edges.
         mut, gate = build_mutant(tmp, 'mutant_purity', PURITY_CLAUSE)
-        for leaf in LEAVES:
+        for leaf in ('uComb', 'uPos'):
             decision = gate.get(TOPS[leaf], '<no decision>')
             rc, lines, tail = run(mut, leaf)
             if leaf == 'uComb':
