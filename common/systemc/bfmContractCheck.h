@@ -545,7 +545,7 @@ public:
             return true;
         }
         while (sc_time_stamp() < end) {
-            sc_core::wait(end - sc_time_stamp(), clk_.posedge_event() | rst_n_.negedge_event());
+            sc_core::wait(end - sc_time_stamp(), edgeOrReset());
             if (reset()) {
                 return true;
             }
@@ -562,7 +562,7 @@ public:
             return true;
         }
         while (true) {
-            sc_core::wait(clk_.posedge_event() | rst_n_.negedge_event());
+            sc_core::wait(edgeOrReset());
             if (reset()) {
                 return true;
             }
@@ -578,6 +578,16 @@ public:
         clock_.rose();
     }
 private:
+    // The rising edge of clk or the falling edge of rst_n, built once, at the
+    // first wait (the ports are bound by then), and waited on as one list.
+    const sc_event_or_list &edgeOrReset() {
+        if (!edgeOrResetBuilt_) {
+            edgeOrReset_ |= clk_.posedge_event();
+            edgeOrReset_ |= rst_n_.negedge_event();
+            edgeOrResetBuilt_ = true;
+        }
+        return edgeOrReset_;
+    }
     bool reset() {
         if (rst_n_.read()) {
             return false;
@@ -602,6 +612,8 @@ private:
     std::function<void()> drive_;
     bool up_ = false;
     unsigned redrives_ = 0;
+    sc_event_or_list edgeOrReset_;
+    bool edgeOrResetBuilt_ = false;
 };
 
 inline bool bfmSameClockAnswer::waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove) {
