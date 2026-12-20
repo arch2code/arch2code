@@ -6,7 +6,9 @@ clock_gen_<clock> thread and a free-running clock_gen_<clock>__m method, with
 their state members. A suffix that one clock's name can produce from another
 (clock_gen_clk_m from clk plus "_m") declared one member twice. Every emitted
 member name must be distinct, and every process the constructor registers must
-name a member defined exactly once.
+name a member defined exactly once. Clock names that would give two clocks
+one member (clk and clk__m give clock_gen_clk__m; clk and clk_started_ give
+clock_gen_clk_started_) are refused at generation with an error naming both.
 """
 
 import importlib.util
@@ -24,7 +26,8 @@ spec.loader.exec_module(mhw)
 
 
 def main():
-    data = {'wrapperClocks': [{'clock': 'clk', 'direction': 'input'}, {'clock': 'clk_m', 'direction': 'input'}]}
+    data = {'blockName': 'w', 'wrapperClocks': [{'clock': 'clk', 'direction': 'input'},
+                                                {'clock': 'clk_m', 'direction': 'input'}]}
     members = mhw.sec_clock_gens(None, None, data)
     ctor = mhw.sec_clock_threads(None, None, data)
     names = [a or b or c for a, b, c in re.findall(
@@ -33,6 +36,18 @@ def main():
     procs = re.findall(r'SC_(?:THREAD|METHOD)\((\w+)\)', ctor)
     missing = [p for p in procs if names.count(p) != 1]
     failures = 0
+    for other, member in (('clk__m', 'clock_gen_clk__m'), ('clk_started_', 'clock_gen_clk_started_')):
+        clash = {'blockName': 'w', 'wrapperClocks': [{'clock': 'clk', 'direction': 'input'},
+                                                     {'clock': other, 'direction': 'input'}]}
+        try:
+            mhw.sec_clock_gens(None, None, clash)
+            error = ''
+        except ValueError as e:
+            error = str(e)
+        ok = f"'clk' and '{other}'" in error and f"'{member}'" in error
+        print(f"{'PASS' if ok else 'FAIL'}: clocks clk and {other} are refused, naming both and {member}"
+              + ('' if ok else f' (got: {error!r})'))
+        failures += not ok
     for ok, message in (
         (bool(names) and not dup, f'the {len(names)} clock members are distinct' + (f' (duplicated: {dup})' if dup else '')),
         (len(procs) == 4 and not missing, f'each of the {len(procs)} registered clock processes names one member'
