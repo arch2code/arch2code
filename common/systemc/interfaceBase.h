@@ -150,6 +150,8 @@ public:
         m_delay->setTimed(nsec, mode);
     }
     timedDelayRule getTimedDelayRule(void) const { return m_timedDelayRule; }
+    // True when a nonzero setTimed applies to this channel.
+    bool timedDelayActive(void) const { return m_timedDelayRule == TIMED_DELAY_APPLIES && m_timedNsec != 0; }
     // For a channel whose reader may not stall once a BFM writes it, decided
     // at elaboration. A delay set before this is dropped, as one set after is.
     void setNoBackpressure(void) { dropTimed(TIMED_DELAY_NO_BACKPRESSURE); }

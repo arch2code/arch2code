@@ -238,8 +238,16 @@ struct bfmReadDataChanged : bfmContractCheck {
 // that model, not a wait of its own. Nor is one from a thread whose read took
 // a beat that a timed delay held until that edge, or one from a thread whose
 // delayed write returned in that timestep, unless the edge came after the
-// return. The report is logged once per port and never fails a run, UVM
-// included: the model still runs, at the rate its own waits allow.
+// return. The count is a heuristic: a call in the edge's delta looks the
+// same whether a wait on the clock or something else brought the thread
+// there. With a gated clock under --delay, a thread whose next call follows
+// its delayed write in that delta, after a delta wait or an untimed channel
+// handshake, is counted though it never waits on the clock; telling the two
+// apart needs the kernel's record of which event woke the thread, which
+// SystemC does not publish. So on a channel with an active delay the report
+// says the model may be clock-paced and claims no rate. The report is logged
+// once per port and never fails a run, UVM included: the model still runs,
+// at the rate its own waits allow.
 struct bfmClockPaced {
     static constexpr int threshold = 32;
     struct wake {
@@ -255,6 +263,8 @@ struct bfmClockPaced {
     }
     logBlock log_;
     std::string port_;
+    // The channel whose timed delay the report reads, set at elaboration.
+    const interfaceBase *timed_ = nullptr;
     sc_time transfer_;
     sc_time prevEdge_;
     sc_time edgeAfter_;
@@ -306,10 +316,18 @@ struct bfmClockPaced {
         run_ = paced ? run_ + 1 : 0;
         if (run_ == threshold) {
             told_ = true;
-            const std::string msg = std::format("port {}: the model came back exactly one clock after each of {} "
-                                                "transfers in a row, so it waits on the clock between port calls and "
-                                                "the port moves one beat per two clocks. A transactional model must "
-                                                "not wait on clock edges: remove the wait from the model", port_, threshold);
+            const std::string msg =
+                timed_ && timed_->timedDelayActive()
+                    ? std::format("port {}: the model came back exactly one clock after each of {} transfers in a "
+                                  "row, with each call in the clock edge's delta, so the model may wait on the clock "
+                                  "between port calls. Under --delay this can also be a model whose next call follows "
+                                  "its delayed write in the same delta, and the delay may set the port's rate. A "
+                                  "transactional model must not wait on clock edges: check the model for one",
+                                  port_, threshold)
+                    : std::format("port {}: the model came back exactly one clock after each of {} transfers in a "
+                                  "row, so it waits on the clock between port calls and the port moves one beat per "
+                                  "two clocks. A transactional model must not wait on clock edges: remove the wait "
+                                  "from the model", port_, threshold);
             log_.logPrint(msg, LOG_IMPORTANT);
         }
         transfer_ = now;
