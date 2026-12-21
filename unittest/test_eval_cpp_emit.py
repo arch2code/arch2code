@@ -247,7 +247,7 @@ def test_config_struct_derived_members_move_to_base():
         # Second-level derived constants chain through the first by bare name, not re-expanded.
         block_data = prj.getBlockData(prj.getQualBlock('ip'))
         baseOut = baseClassDecl.render(
-            SimpleNamespace(mode='module', noExternalComments=False), prj, block_data)
+            SimpleNamespace(section='', mode='module', noExternalComments=False), prj, block_data)
         expectations = [
             ('IP_DATA_WIDTH_X2', 'Config::IP_DATA_WIDTH * 2'),
             ('IP_DATA_WIDTH_X4', 'IP_DATA_WIDTH_X2 * 2'),

@@ -80,12 +80,13 @@ def render_sc(args, prj, data):
             case 'header': return tb_sec_header(args, prj, data)
             case _ : raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are init, header")
     elif(args.template == "tbExternal"):
+        if args.section not in ('init', 'body', 'header'):
+            raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are init, body, header")
         refactor_tbExternal(args, prj, data)
         match args.section:
             case 'init' : return ext_sec_init(args, prj, data)
             case 'body': return ext_sec_body(args, prj, data)
             case 'header': return ext_sec_header(args, prj, data)
-            case _ : raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are init, body, header")
     elif(args.template == "tbConfig"):
         match args.section:
             case 'prerequisites': return tb_config_prerequisites(args, prj, data)

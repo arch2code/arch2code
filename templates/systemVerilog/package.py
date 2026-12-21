@@ -133,6 +133,8 @@ def parameterizedDeclLines(parameterizedDecls, prj, blockParams):
 
 
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     out     = ''
     indent  = ' ' *4
     if data['context'] is None:

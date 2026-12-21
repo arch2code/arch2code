@@ -12,6 +12,8 @@
 # <block>_uvm factory entry that only the registrar registers, and the
 # registrar is built only there.
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     uvm = data['uvm']
     blockName = data['blockName']
     run = uvm['runClass']

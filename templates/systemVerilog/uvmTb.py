@@ -12,6 +12,8 @@ import textwrap
 
 
 def render(args, prj, data):
+    if args.section not in ('header', 'body', 'footer'):
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are header, body or footer")
     # A block without params has one variantless top, which its scaffold
     # names with no --variant.
     variant = args.variant or ''
@@ -25,8 +27,6 @@ def render(args, prj, data):
             out = render_body(prj, data, variant, top)
         case 'footer':
             out = f"\nendmodule : {top['tbModule']}\n"
-        case _:
-            raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are header, body or footer")
     return textwrap.indent(out, ' '*args.sectionindent)
 
 

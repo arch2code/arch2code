@@ -34,6 +34,7 @@ The cells:
 import os
 import sys
 import tempfile
+from types import SimpleNamespace
 
 from _addrctl_helpers import cleanup, find_block, make_project, run_arch2code
 
@@ -381,7 +382,7 @@ def test_vl_registrar_emits_view_factory_project():
             'scWrapperConfigTemplated': False,
         },
     }
-    rendered = vlRegistrar.render(None, Project(), data)
+    rendered = vlRegistrar.render(SimpleNamespace(section=''), Project(), data)
     expected = '"", "child");'
     if expected not in rendered or '"", "assembler");' in rendered:
         print(f"FAIL: registrar key does not match the view's factoryProject:\n{rendered}")

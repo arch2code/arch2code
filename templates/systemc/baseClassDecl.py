@@ -9,6 +9,8 @@ from templates.systemc.config import emitCStyleCanonical
 intf_gen_utils.LEGACY_COMPAT_MODE = True
 
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
 
     out = list()
 

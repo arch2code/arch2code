@@ -12,6 +12,8 @@ from templates.systemVerilog.package import parameterizedDeclLines
 
 
 def render(args, prj, data):
+    if args.section not in ('header', 'items', 'footer'):
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are header, items or footer")
     # A block without params has one variantless top, which its scaffold
     # names with no --variant.
     variant = args.variant or ''
@@ -23,8 +25,6 @@ def render(args, prj, data):
             out = render_items(prj, data, variant)
         case 'footer':
             out = f"\nendpackage : {top['pkgName']}\n"
-        case _:
-            raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are header, items or footer")
     return textwrap.indent(out, ' '*args.sectionindent)
 
 

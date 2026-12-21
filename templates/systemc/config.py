@@ -5,6 +5,8 @@ from pysrc.intf_gen_utils import CONTAINER_CONFIG_PARAM, configType
 # prj object
 # data set dict
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     return(configModule(args, prj, data))
 
 

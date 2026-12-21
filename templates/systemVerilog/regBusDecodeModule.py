@@ -6,6 +6,8 @@ import pysrc.intf_gen_utils as intf_gen_utils
 # prj object
 # data set dict
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     out = []
     indentSize = 4
     indent = ' ' * indentSize

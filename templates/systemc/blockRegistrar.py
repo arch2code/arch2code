@@ -18,6 +18,8 @@ import pysrc.intf_gen_utils as intf_gen_utils
 from pysrc.arch2codeHelper import printError, warningAndErrorReport
 
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     return render_default(args, prj, data)
 
 

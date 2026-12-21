@@ -8,8 +8,9 @@ import pysrc.intf_gen_utils as intf_gen_utils
 intf_gen_utils.LEGACY_COMPAT_MODE = True
 
 def render(args, prj, data):
-    match args.section:
-        case _ : return render_default(args, prj, data)
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
+    return render_default(args, prj, data)
 
 
 def rowBytesArg(row, prj):

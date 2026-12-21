@@ -206,7 +206,7 @@ def _render_config(prj):
     """Render the real per-variant Config emission for the fixture's leaf and
     container blocks, concatenated into one plain translation unit so a
     single compile can apply the child's template to the container's struct."""
-    args = SimpleNamespace(template='config')
+    args = SimpleNamespace(template='config', section='')
     leaf_rendered = config.render(
         args, prj, {'qualBlock': prj.getQualBlock('leaf'), 'parent': 'cont'})
     cont_rendered = config.render(
@@ -299,7 +299,7 @@ def test_systemverilog_forwards_container_symbol(prj):
     data.update(prj.getContextData([ctx], systemVerilogGenerator.dataTypeMappings))
     data['importPackages'] = None
     rendered = moduleInterfacesInstances.render(
-        SimpleNamespace(fileMapKey=None), prj, data)
+        SimpleNamespace(section='', fileMapKey=None), prj, data)
 
     if '#(.LEAF_ALGO(CONT_ALGO))' not in rendered:
         print(f"FAIL: instantiation does not forward the container's symbol"

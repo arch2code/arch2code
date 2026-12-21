@@ -82,6 +82,9 @@ def render(args, prj, data):
 
 
 def render_sc(args, prj, data):
+    if args.section not in ('preamble', 'hdl_sc_wrapper_class', 'channel_decl', 'bfm_decl', 'bfm_ctor_init',
+                            'dut_connect', 'bfm_connect', 'hdl_if_decl'):
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are preamble, hdl_sc_wrapper_class, channel_decl, bfm_decl, bfm_ctor_init, dut_connect, bfm_connect, hdl_if_decl")
     # `data` is per-block when this template renders block-mode files
     # (`<block>_hdl_sc_wrapper.h`) and project/hierarchy-level when it
     # renders `vl_wrap.cpp`. Per-block keys are absent in the latter,
@@ -350,8 +353,6 @@ def render_sc(args, prj, data):
         case 'dut_connect': return sec_dut_connect(args, prj, data)
         case 'bfm_connect': return sec_bfm_connect(args, prj, data)
         case 'hdl_if_decl': return sec_hdl_if_decl(args, prj, data)
-
-        case _ : raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are preamble, hdl_sc_wrapper_class, channel_decl, bfm_decl, bfm_ctor_init, dut_connect, bfm_connect, hdl_if_decl")
 
 sec_preamble_template = """\
 #include "systemc.h"

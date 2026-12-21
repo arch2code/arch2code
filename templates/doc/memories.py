@@ -5,6 +5,8 @@ from pysrc.drawStructure import drawStructure
 # prj object
 # data set dict
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     # Strings used during generation
     out          = ''     # The returned output string
     #indent       = ' ' *4 # The indentation string

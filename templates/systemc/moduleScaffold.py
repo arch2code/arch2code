@@ -23,6 +23,8 @@ def render(args, prj, data):
     # `export module` declaration plus every import. Dispatch moduleExport off the
     # template name; the remaining scaffolds select on --section.
     if args.template == 'moduleExport':
+        if args.section:
+            raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
         return moduleExport(args, prj, data)
     match args.section:
         case 'moduleHeader':

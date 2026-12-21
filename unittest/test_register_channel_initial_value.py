@@ -91,7 +91,7 @@ def test_channels_start_at_register_default():
               f"regOwner builds roReg at 0x17 (got {channelArgs(ownerInit, 'roReg', 'roReg(')})")
 
         leaf = prj.getBlockData(find_block(prj, 'leaf')[0])
-        decl = baseClassDecl.render(types.SimpleNamespace(mode='module', noExternalComments=True), prj, leaf)
+        decl = baseClassDecl.render(types.SimpleNamespace(section='', mode='module', noExternalComments=True), prj, leaf)
         channels = decl[decl.index('class leafChannels'):].splitlines()
         expected = {
             'rwReg': 'rwReg(("rwReg"+name).c_str(), srcName, cfgRegSt::_packedSt(0x42))',

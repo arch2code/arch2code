@@ -24,6 +24,8 @@ def render(args, prj, data):
     Returns:
         Formatted Asciidoctor string
     """
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     # Belt-and-suspenders check: reject register-handler blocks
     if data['blockInfo']['isRegHandler']:
         printError(f"blockSpecification template does not support register-handler blocks. "

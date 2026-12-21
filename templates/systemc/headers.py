@@ -4,6 +4,8 @@ from pysrc.intf_gen_utils import cpp_module_name, cpp_namespace_name, fw_namespa
 # prj object
 # data set dict
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     # using list to simplify all the last loop special cases to allow simple delete of last entry
     # to effectively backup
     out = list()

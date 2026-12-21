@@ -336,7 +336,7 @@ def test_effective_backpressure_and_generated_arguments():
               f"the External without uConsumer builds chD, chE and chT (got {lines})")
 
         print("\n[generated] <block>Channels passes each port's value")
-        decl = baseClassDecl.render(types.SimpleNamespace(mode='module', noExternalComments=True),
+        decl = baseClassDecl.render(types.SimpleNamespace(section='', mode='module', noExternalComments=True),
                                     proj, consumer)
         channels = decl[decl.index('class consumerChannels'):]
         lines = [line.strip().lstrip(',') for line in channels.splitlines() if '+name).c_str()' in line]

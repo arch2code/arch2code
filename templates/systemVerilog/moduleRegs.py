@@ -22,6 +22,8 @@ def getParentStructures(prj, d):
 # prj object
 # data set dict
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     global regs_intf, regs_addr_t, regs_data_t, regs_clk, regs_rst, bus_addr, bus_wdata
 
     # <block>_regs is a register-bus endpoint whose clock/reset ports are

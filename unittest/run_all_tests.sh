@@ -1689,6 +1689,12 @@ python3 test_scaffold_git_subdir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: every Python template rejects a --section it does not handle"
+echo "------------------------------------------------------------------------"
+python3 test_template_unknown_section.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "========================================================================"
 if [ $FAILED -eq 0 ]; then
     echo "✅ ALL TEST SUITES PASSED!"

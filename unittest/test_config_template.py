@@ -27,7 +27,7 @@ def _render_config_module(config, constants, descriptors):
     """Render one Config module for a fixed descriptor set, mirroring the real
     (args, prj, data) call shape: `prj.getConfigModuleData` supplies the
     descriptors, `prj.data['constants']` backs each member's type/value."""
-    args = SimpleNamespace(template='config')
+    args = SimpleNamespace(template='config', section='')
     prj = SimpleNamespace(
         data={'constants': constants},
         getConfigModuleData=lambda qualBlock, parent: {'descriptors': descriptors})

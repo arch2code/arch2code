@@ -9,14 +9,13 @@ from pysrc.systemVerilogGeneratorHelper import importPackages
 
 
 def render(args, prj, data):
-    uvm = data['uvm']
     match args.section:
         case 'header':
-            out = render_header(args, prj, data, uvm)
+            out = render_header(args, prj, data, data['uvm'])
         case 'tests':
-            out = render_tests(uvm)
+            out = render_tests(data['uvm'])
         case 'footer':
-            out = render_footer(uvm)
+            out = render_footer(data['uvm'])
         case _:
             raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are header, tests or footer")
     return textwrap.indent(out, ' '*args.sectionindent)

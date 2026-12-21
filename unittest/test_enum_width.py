@@ -56,7 +56,7 @@ def _render_package(db_path):
     # list and the user-supplied package imports, of which this fixture has none.
     data['context'] = [context]
     data['importPackages'] = None
-    return package.render(SimpleNamespace(fileMapKey=None), prj, data)
+    return package.render(SimpleNamespace(section='', fileMapKey=None), prj, data)
 
 
 def _renders(label, width_line, want):

@@ -9,6 +9,8 @@ from templates.systemc.blockRegistrar import emit_register_call
 
 
 def render(args, prj, data):
+    if args.section:
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}', which takes no section")
     uvm = data['uvm']
     blockName = data['blockName']
     project = prj.config.getConfig('PROJECTNAME')

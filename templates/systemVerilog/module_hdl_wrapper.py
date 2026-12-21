@@ -36,6 +36,8 @@ def pair_registrations(prj, data, parent, variant):
 
 
 def render_sv(args, prj, data):
+    if args.section not in ('', 'body'):
+        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are body or empty")
 
     # ports blaster
     mp_sig = dict()
@@ -54,8 +56,6 @@ def render_sv(args, prj, data):
     # self-contained wrapper body.
     if args.section == 'body':
         return render_body(args, prj, data, mp_sig, blk_name)
-    if args.section != '':
-        raise ValueError(f"Unknown section '{args.section}' for template '{args.template}'. Valid values are body or empty")
     # --parent marks the owner-qualified top for a label this build declares of
     # another project's block; a bare file renders one of the owner's own
     # labels.
