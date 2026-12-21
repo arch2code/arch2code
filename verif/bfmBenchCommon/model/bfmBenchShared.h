@@ -254,6 +254,7 @@ public:
             for (sc_object *o : e.port->get_parent_object()->get_child_objects()) {
                 auto *rst = dynamic_cast<sc_in<bool> *>(o);
                 if (rst != nullptr && rst != e.clk) {
+                    bfmClocks::observe(e.clk);
                     auto c = std::make_shared<benchClock>(e.clk, rst);
                     sc_spawn([c]() { c->track(); });
                     return c;

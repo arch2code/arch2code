@@ -79,19 +79,46 @@ struct bfmClocks {
     struct entry {
         sc_port_base *port;
         const sc_in<bool> *clk;
-        const bfmSameClockAnswer *answer;
+        bfmSameClockAnswer *answer;
+        bool sleepAware;
+        bool observed;
     };
     // A function-local static for the same clang 18.1.8 crash as hdlWokeMap().
     static std::vector<entry> &all() {
         static std::vector<entry> entries;
         return entries;
     }
-    static void add(sc_port_base &port, const sc_in<bool> &clk, const bfmSameClockAnswer *answer = nullptr) {
-        all().push_back({&port, &clk, answer});
+    static bool &hookPending() {
+        static bool pending = false;
+        return pending;
+    }
+    static void add(sc_port_base &port, const sc_in<bool> &clk, bfmSameClockAnswer *answer = nullptr,
+                    bool sleepAware = false) {
+        all().push_back({&port, &clk, answer, sleepAware, false});
+        if (!hookPending()) {
+            hookPending() = true;
+            bfmEdgeHub::onBind([] {
+                hookPending() = false;
+                bfmClocks::bindShared();
+            });
+        }
+    }
+    static void bindShared();
+    // Mark a BFM clock as externally observed (non-BFM consumer waiting on
+    // posedge/negedge/value_changed): disables clock sleep.
+    static void observe(const sc_in<bool> *clk) {
+        if (clk == nullptr) {
+            return;
+        }
+        if (const auto *sig = dynamic_cast<const sc_core::sc_interface *>(clk->get_interface())) {
+            bfmDirectFall::blockExternalObserver(sig);
+        }
     }
     static const sc_in<bool> *of(sc_interface *chnl) {
-        for (const entry &e : all()) {
+        for (entry &e : all()) {
             if (e.port->get_interface() == chnl) {
+                e.observed = true;
+                observe(e.clk);
                 return e.clk;
             }
         }
@@ -321,14 +348,31 @@ struct bfmHeldRequest {
 // given. rose() may be called by both a rising-edge method and a thread woken
 // by that edge, in either order.
 struct bfmSameClockAnswer {
+    bfmDirectFall::rec *shared_ = nullptr;
     sc_time rise_;
     sc_time high_;
     sc_time drove_;
     bool hasDriven_ = false;
+    sc_event_or_list idleReqEv_;
+    const sc_event *idleReqPinEv_ = nullptr;
     // Rising edges seen, once each however many callers report one, so an
     // idle wait can count the edges that passed while it slept.
     uint64_t rises_ = 0;
+    bfmDirectFall::rec *shared() const { return shared_; }
+    const sc_time &rise() const { return shared_ ? shared_->rise : rise_; }
+    const sc_time &high() const { return shared_ ? shared_->high : high_; }
+    uint64_t rises() const { return shared_ ? shared_->rises : rises_; }
+    bool isHigh(const sc_in<bool> &clk) const {
+        return clk.read() || (shared_ && sc_time_stamp() < shared_->virtualHighUntil);
+    }
+    bool inRise(const sc_in<bool> &clk) const {
+        return clk.posedge() || (clk.read() && sc_time_stamp() == rise());
+    }
     void rose() {
+        if (shared_) {
+            shared_->noteRise();
+            return;
+        }
         const sc_time now = sc_time_stamp();
         if (rises_ == 0 || now != rise_) {
             ++rises_;
@@ -339,6 +383,13 @@ struct bfmSameClockAnswer {
     // an sc_clock built with posedge_first false does, falls at time 0 before
     // any rising edge and measures zero; the next falling edge measures it.
     void fell() {
+        if (shared_) {
+            Q_ASSERT_CTX(shared_->high == SC_ZERO_TIME || shared_->measured, bfmClocks::ownerOf(this),
+                         std::format("the clock's high phase of {} is shorter than four time-resolution steps, so the "
+                                     "BFM has no offer point and sample point after the rising edge. Use a longer clock "
+                                     "or a finer time resolution", shared_->high.to_string()));
+            return;
+        }
         high_ = sc_time_stamp() - rise_;
         Q_ASSERT_CTX(high_ == SC_ZERO_TIME || measured(), bfmClocks::ownerOf(this),
                      std::format("the clock's high phase of {} is shorter than four time-resolution steps, so the "
@@ -352,11 +403,16 @@ struct bfmSameClockAnswer {
     // resolution is fixed once a time has been made, so four steps are
     // computed once, at the first call.
     bool measured() const {
+        if (shared_) {
+            return shared_->measured;
+        }
         static const sc_time fourSteps = 4 * sc_get_time_resolution();
         return high_ >= fourSteps;
     }
-    sc_time offerPoint() const { return rise_ + sc_get_time_resolution() * double(high_.value() / 2); }
-    sc_time lastSamplePoint() const { return rise_ + high_ - sc_get_time_resolution(); }
+    sc_time offerPoint() const { return sc_time::from_value(rise().value() + (high().value() >> 1)); }
+    sc_time lastSamplePoint() const {
+        return sc_time::from_value(rise().value() + high().value() - sc_get_time_resolution().value());
+    }
     // Called at a rising edge, after leaveRise(), so rise_ is this edge's.
     // False, with the request not to be taken in this clock, until a high
     // phase has been measured, or when this clock's offer point has passed.
@@ -370,9 +426,13 @@ struct bfmSameClockAnswer {
     // edge, after the clock rose, also goes on them one step later
     // (bfmLeaveRise() in bfmClockEdge.h).
     void waitDrivePoint(const sc_in<bool> &clk) {
-        if (!clk.read()) {
+        if (!isHigh(clk)) {
             wait(clk.posedge_event());
-            wait(sc_get_time_resolution());
+            if (shared_) {
+                shared_->waitLeaveRise();
+            } else {
+                wait(sc_get_time_resolution());
+            }
         } else {
             leaveRise(clk);
         }
@@ -381,7 +441,13 @@ struct bfmSameClockAnswer {
     // edge, so the pin changes one step after it, at the same point as the
     // next drive.
     void leaveRise(const sc_in<bool> &clk) const {
-        bfmLeaveRise(clk, rise_);
+        if (inRise(clk)) {
+            if (shared_) {
+                shared_->waitLeaveRise();
+            } else {
+                sc_core::wait(sc_get_time_resolution());
+            }
+        }
     }
     // Called at any point in a clock. False when the clock is low or this
     // clock's offer point has passed.
@@ -416,6 +482,9 @@ struct bfmSameClockAnswer {
     // point ends the wait early.
     template <typename READY>
     bool waitTakenEdge(bfmDrivenBeat &beat, READY ready, const sc_time &sampled, bfmReadyLowered &lowered);
+    template <typename READY>
+    bool waitTakenEdge(bfmDrivenBeat &beat, READY ready, const sc_time &sampled, bfmReadyLowered &lowered,
+                       const sc_event &change);
     // Called as the BFM changes its pins, for bfmPreconditionBreak(). A BFM
     // drives its next beat one step after the rising edge, so at the edge,
     // where a break asks who drove since the read, the latest drive is still
@@ -449,11 +518,19 @@ struct bfmSameClockAnswer {
         if (poll || req.read() || !rst_n.read()) {
             return 0;
         }
-        wait(req.value_changed_event() | rst_n.value_changed_event());
-        if (bfmInRise(clk, rise_)) {
+        {
+            bfmClockIdle _idle(shared_);
+            const sc_event &reqEv = req.value_changed_event();
+            if (idleReqPinEv_ != &reqEv) {
+                idleReqEv_ = reqEv | rst_n.value_changed_event();
+                idleReqPinEv_ = &reqEv;
+            }
+            wait(idleReqEv_);
+        }
+        if (inRise(clk)) {
             return 2;
         }
-        if (clk.read() && measured() && sc_time_stamp() < offerPoint()) {
+        if (isHigh(clk) && measured() && sc_time_stamp() < offerPoint()) {
             return 0;
         }
         return 1;
@@ -461,13 +538,18 @@ struct bfmSameClockAnswer {
 private:
     bool waitInClock(const sc_in<bool> &clk, const sc_time &at) {
         const sc_time now = sc_time_stamp();
-        if (!clk.read() || now > at) {
+        if (!isHigh(clk) || now > at) {
             return false;
         }
         if (now < at) {
-            wait(at - now);
+            if (shared_ && at == offerPoint()) {
+                shared_->armOffer(at);
+                sc_core::wait(shared_->offerEvent);
+            } else {
+                wait(at - now);
+            }
         }
-        return clk.read();
+        return isHigh(clk);
     }
     // As waitInClock(), with the beat on the pins. Sets redrove, and returns
     // false, when a reset drove the beat again.
@@ -534,7 +616,12 @@ public:
             return true;
         }
         while (sc_time_stamp() < end) {
-            sc_core::wait(end - sc_time_stamp(), rst_n_.negedge_event());
+            if (clock_.shared() && end == clock_.offerPoint()) {
+                clock_.shared()->armOffer(end);
+                sc_core::wait(offerOrReset());
+            } else {
+                sc_core::wait(end - sc_time_stamp(), rst_n_.negedge_event());
+            }
             if (reset()) {
                 return true;
             }
@@ -573,6 +660,25 @@ public:
             }
         }
     }
+    // Waits for the next rising edge or a change on ready (or reset).
+    // Returns true if a reset redrove the beat; otherwise caller checks clk_.posedge().
+    bool waitEdgeOrChange(const sc_event &change) {
+        if (reset()) {
+            return true;
+        }
+        sc_core::wait(edgeResetOrChange(change));
+        if (reset()) {
+            return true;
+        }
+        return false;
+    }
+    const sc_event_or_list &resetOrChange(const sc_event &change) {
+        if (idleChangeEv_ != &change) {
+            resetChange_ = rst_n_.negedge_event() | change;
+            idleChangeEv_ = &change;
+        }
+        return resetChange_;
+    }
     // Waits for the next rising edge with the beat on the pins.
     void heldEdge() {
         while (waitEdge()) {
@@ -589,6 +695,21 @@ private:
             edgeOrResetBuilt_ = true;
         }
         return edgeOrReset_;
+    }
+    const sc_event_or_list &offerOrReset() {
+        if (!offerOrResetBuilt_) {
+            offerOrReset_ |= clock_.shared()->offerEvent;
+            offerOrReset_ |= rst_n_.negedge_event();
+            offerOrResetBuilt_ = true;
+        }
+        return offerOrReset_;
+    }
+    const sc_event_or_list &edgeResetOrChange(const sc_event &change) {
+        if (changeEv_ != &change) {
+            edgeResetChange_ = clk_.posedge_event() | rst_n_.negedge_event() | change;
+            changeEv_ = &change;
+        }
+        return edgeResetChange_;
     }
     bool reset() {
         if (rst_n_.read()) {
@@ -616,17 +737,23 @@ private:
     unsigned redrives_ = 0;
     sc_event_or_list edgeOrReset_;
     bool edgeOrResetBuilt_ = false;
+    sc_event_or_list offerOrReset_;
+    bool offerOrResetBuilt_ = false;
+    sc_event_or_list edgeResetChange_;
+    const sc_event *changeEv_ = nullptr;
+    sc_event_or_list resetChange_;
+    const sc_event *idleChangeEv_ = nullptr;
 };
 
 inline bool bfmSameClockAnswer::waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove) {
-    if (!beat.clk().read() || sc_time_stamp() > at) {
+    if (!isHigh(beat.clk()) || sc_time_stamp() > at) {
         return false;
     }
     if (beat.waitUntil(at)) {
         redrove = true;
         return false;
     }
-    return beat.clk().read();
+    return isHigh(beat.clk());
 }
 
 template <typename READY, typename EDGE>
@@ -673,12 +800,15 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
         // Where waitTaken() would wait for the next rising edge with ready
         // low out of reset, wait for ready or reset to change instead.
         if (!redrove && !poll && !ready() && beat.rst_n().read()) {
-            const uint64_t r0 = rises_;
-            sc_core::wait(change | beat.rst_n().negedge_event());
+            const uint64_t r0 = rises();
+            {
+                bfmClockIdle _idle(shared_);
+                sc_core::wait(beat.resetOrChange(change));
+            }
             const bool atEdge = beat.clk().posedge();
-            uint64_t n = rises_ - r0;
+            uint64_t n = rises() - r0;
             // The edge of this delta is handled below, as waitTaken() would.
-            if (atEdge && n > 0 && rise_ == sc_time_stamp()) {
+            if (atEdge && n > 0 && rise() == sc_time_stamp()) {
                 --n;
             }
             if (n > 0) {
@@ -697,7 +827,7 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
                 if (n > 0) {
                     // waitTaken() saw ready low at the last edge and is in
                     // that edge's clock, looking for its sample points.
-                    drove = rise_;
+                    drove = rise();
                     continue;
                 }
             }
@@ -721,7 +851,7 @@ bool bfmSameClockAnswer::waitTakenEdge(bfmDrivenBeat &beat, READY ready, const s
     const sc_time last = lastSamplePoint();
     bool lowAtLast = false;
     bool edgeSeen = false;
-    if (beat.clk().read() && sampled < last && sc_time_stamp() <= last) {
+    if (isHigh(beat.clk()) && sampled < last && sc_time_stamp() <= last) {
         if (beat.waitUntilOrEdge(last)) {
             return false;
         }
@@ -745,6 +875,105 @@ bool bfmSameClockAnswer::waitTakenEdge(bfmDrivenBeat &beat, READY ready, const s
     return false;
 }
 
+template <typename READY>
+bool bfmSameClockAnswer::waitTakenEdge(bfmDrivenBeat &beat, READY ready, const sc_time &sampled,
+                                       bfmReadyLowered &lowered, const sc_event &change) {
+    static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+    const sc_time last = lastSamplePoint();
+    if (!poll && isHigh(beat.clk()) && sampled < last && sc_time_stamp() <= last) {
+        if (beat.waitEdgeOrChange(change)) {
+            return false;
+        }
+        if (beat.clk().posedge()) {
+            rose();
+            if (ready()) {
+                return true;
+            }
+            if (beat.rst_n().read()) {
+                lowered.fail(this, sampled);
+            }
+            return false;
+        }
+        // Ready pin or reset changed before posedge.
+        if (sc_time_stamp() >= last) {
+            // Ready was still high at the last sample point (delta 0 of last) and
+            // changed only at or after it; wait for the closing edge without late-ready wording.
+            if (beat.waitEdge()) {
+                return false;
+            }
+            rose();
+            if (ready()) {
+                return true;
+            }
+            if (beat.rst_n().read()) {
+                lowered.fail(this, sampled);
+            }
+            return false;
+        }
+        // Changed at or before last sample point; fall back to exact timed check.
+    }
+    return waitTakenEdge(beat, ready, sampled, lowered);
+}
+
+// Zero-allocation helpers for sc_bv<W> (W <= 64) BFM signals and snapshots.
+template <typename T> struct bfmFastBv : std::false_type {};
+template <int W> struct bfmFastBv<sc_dt::sc_bv<W>> : std::bool_constant<(W <= 64)> {};
+
+template <typename ST>
+concept bfmHasIntegralPacked = requires(const ST &cs, ST &ms, typename ST::_packedSt &p) {
+    requires ST::_scPackUsesPackedSt;
+    requires std::is_integral_v<typename ST::_packedSt>;
+    requires sizeof(typename ST::_packedSt) <= sizeof(uint64_t);
+    cs.pack(p);
+    ms.unpack(p);
+};
+
+template <typename ST, typename VL_T>
+inline void bfmPackToSig(sc_signal<VL_T> &sig, VL_T &buf, const ST &val) {
+    if constexpr (bfmFastBv<VL_T>::value && bfmHasIntegralPacked<ST>) {
+        typename ST::_packedSt p{};
+        val.pack(p);
+        if constexpr (ST::_bitWidth < 64) {
+            Q_ASSERT_CTX((static_cast<uint64_t>(p) & (~0ULL << ST::_bitWidth)) == 0,
+                         "bfmPackToSig", "a field holds more bits than its type");
+        }
+        buf = p;
+        sig.write(buf);
+    } else {
+        sig.write(VL_T(val.sc_pack()));
+    }
+}
+
+template <typename ST, typename VL_T>
+inline void bfmUnpackFromSig(const sc_signal<VL_T> &sig, ST &val) {
+    if constexpr (bfmFastBv<VL_T>::value && bfmHasIntegralPacked<ST>) {
+        typename ST::_packedSt p = static_cast<typename ST::_packedSt>(sig.read().to_uint64());
+        val.unpack(p);
+    } else {
+        val.sc_unpack(sig.read());
+    }
+}
+
+template <typename VL_T>
+struct bfmPinSnap {
+    static constexpr bool kFast = bfmFastBv<VL_T>::value;
+    using type = std::conditional_t<kFast, uint64_t, VL_T>;
+    static type read(const sc_signal<VL_T> &sig) {
+        if constexpr (kFast) {
+            return sig.read().to_uint64();
+        } else {
+            return sig.read();
+        }
+    }
+    static type zero() {
+        if constexpr (kFast) {
+            return 0ULL;
+        } else {
+            return VL_T(0);
+        }
+    }
+};
+
 // Lets an ack-style, APB or LMMI dst BFM complete the model's call at the
 // sample point while its own thread keeps the request pins up to the edge
 // that takes them. The completion can wait out the channel's timed delay
@@ -757,7 +986,11 @@ struct bfmCompleter {
     bfmCompleter(std::function<void()> complete) : complete_(std::move(complete)) {
         sc_core::sc_spawn([this]() { this->thread(); });
     }
-    void start() {
+    void start(bool inlineOk = false) {
+        if (inlineOk) {
+            complete_();
+            return;
+        }
         busy_ = true;
         start_.notify();
     }
@@ -776,6 +1009,29 @@ private:
         }
     }
 };
+
+inline void bfmClocks::bindShared() {
+    static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+    for (entry &e : all()) {
+        if (e.clk == nullptr) {
+            continue;
+        }
+        const auto *sig = dynamic_cast<const sc_core::sc_interface *>(e.clk->get_interface());
+        bfmDirectFall::rec *r = bfmDirectFall::find(sig);
+        if (r == nullptr) {
+            continue;
+        }
+        if (e.observed) {
+            r->sleepBlocked = true;
+        } else if (!e.sleepAware) {
+            r->sleepBlocked = true;
+        }
+        if (!poll && r->sharedTiming && !r->gatable && e.answer != nullptr && e.answer->shared_ == nullptr) {
+            e.answer->shared_ = r;
+            r->hasAnswer = true;
+        }
+    }
+}
 
 inline std::string bfmClocks::portOf(const bfmSameClockAnswer *answer) {
     for (const entry &e : all()) {

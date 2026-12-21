@@ -59,11 +59,9 @@ public:
 
     SC_HAS_PROCESS(bfmClockEdge);
 
-    explicit bfmClockEdge(sc_module_name name) : sc_module(name) {
-        SC_METHOD(record);
-        sensitive << clk;
-        dont_initialize();
-    }
+    explicit bfmClockEdge(sc_module_name name) : sc_module(name) {}
+
+    void end_of_elaboration() override;
 
     // Waits out a clock change due in this timestep that has not happened
     // yet, and then the timestep of a rising edge, so a pin written next
@@ -91,31 +89,19 @@ public:
 
     // True in the timestep of a rising edge once the clock has risen. A pin
     // written now must wait one step.
-    bool inRise() const {
-        return bfmInRise(clk, m_rise);
-    }
+    bool inRise() const;
 
     // Before a BFM clears or drops a pin at a rising edge.
     void leaveRise() const {
-        bfmLeaveRise(clk, m_rise);
+        if (inRise()) {
+            sc_core::wait(sc_get_time_resolution());
+        }
     }
 
 private:
 
     // A change due in this timestep that has not happened yet.
-    bool changeDue() const {
-        if (m_seen < 3) {
-            return false;
-        }
-        const sc_time now = sc_time_stamp();
-        // record() runs in the delta after a change, so a change it has not
-        // recorded yet shows as a new clock value.
-        if (m_last[2] == now || clk.read() != m_value) {
-            return false;
-        }
-        // The change before last went the same way as the next one.
-        return m_last[1] + (m_last[2] - m_last[0]) == now;
-    }
+    bool changeDue() const;
 
     void record() {
         m_last[0] = m_last[1];
@@ -134,38 +120,221 @@ private:
     sc_time m_rise;
     bool m_value = false;
     int m_seen = 0;
+    struct bfmDirectFallRec *m_shared = nullptr;
 
 };
 
-
 #include "a2cEnv.h"
+#include "q_assert.h"
 #include <functional>
+#include <string>
+#include <unordered_map>
 #include <vector>
 #include <map>
 
-// a2c perf: the BFMs' clock-edge methods (an SC_METHOD sensitive to clk.pos()
-// or clk.neg(), with dont_initialize()) run from one method per clock signal
-// and edge instead of one process each. Each edge calls the registered
-// functions in the reverse order of registration, the order in which the
-// kernel ran the separate methods. on() is called during elaboration; at the
-// end of elaboration, once every port is bound, each function is bound to its
-// clock signal and the hub methods are made with static sensitivity, so an
-// edge in the first update phase (a clock written during construction)
-// reaches them as it reached the BFMs' own methods.
-// A clock generator that writes its clock signal itself registers the signal
-// here and calls run() right after each write that lowers it. The edge hub
-// then runs the BFMs' falling-edge callbacks from that call instead of from a
-// method the edge wakes, one process run less per clock. Those callbacks only
-// take the time of the fall (bfmSameClockAnswer::fell()), which is the same
-// in the generator's delta as in the edge's.
-struct bfmDirectFall {
-    struct rec {
-        std::vector<std::function<void()>> fns;
+// Shared per-clock timing and clock-sleep record for a wrapper-driven clock.
+// Also holds any legacy falling-edge callbacks (bfmDirectFall::fns).
+struct bfmDirectFallRec {
+    struct dutEntry {
+        const bool *quiescent;
+        const bool *fallOn;
     };
+    std::string clockName;
+    std::vector<std::function<void()>> fns;
+    std::vector<dutEntry> duts;
+    sc_core::sc_event wakeEvent;
+    sc_core::sc_event leaveRiseEvent;
+    sc_core::sc_event offerEvent;
+    sc_core::sc_time firstRise;
+    sc_core::sc_time half;
+    sc_core::sc_time period;
+    sc_core::sc_time rise;
+    sc_core::sc_time high;
+    sc_core::sc_time virtualHighUntil;
+    sc_core::sc_time nextEdgeAt;
+    sc_core::sc_time leaveRiseArmedAt;
+    sc_core::sc_time offerArmedAt;
+    uint64_t rises = 0;
+    uint32_t elabPosBinds = 0;
+    uint32_t knownElabPosBinds = 0;
+    int activeCount = 0;
+    int skipPhase = 0;
+    std::unordered_map<const sc_core::sc_object *, uint32_t> knownProcs;
+    mutable const sc_core::sc_object *lastKnownProc = nullptr;
+    bool sharedTiming = false;
+    bool hasTiming = false;
+    bool measured = false;
+    bool gatable = false;
+    bool sleeping = false;
+    bool resuming = false;
+    bool sleepBlocked = false;
+    bool hasAnswer = false;
+    bool leaveRiseArmed = false;
+    bool offerArmed = false;
+
+    const sc_core::sc_object *addKnownProc(const sc_core::sc_process_handle &h) {
+        if (const sc_core::sc_object *obj = h.get_process_object()) {
+            ++knownProcs[obj];
+            lastKnownProc = obj;
+            return obj;
+        }
+        return nullptr;
+    }
+
+    void removeKnownProc(const sc_core::sc_object *obj) {
+        if (obj == nullptr) return;
+        auto it = knownProcs.find(obj);
+        if (it != knownProcs.end()) {
+            if (--it->second == 0) {
+                knownProcs.erase(it);
+                if (lastKnownProc == obj) {
+                    lastKnownProc = nullptr;
+                }
+            }
+        }
+    }
+
+    bool isKnownProc(const sc_core::sc_process_handle &h) const {
+        const sc_core::sc_object *obj = h.get_process_object();
+        if (obj == nullptr) return false;
+        if (obj == lastKnownProc) return true;
+        if (knownProcs.find(obj) != knownProcs.end()) {
+            lastKnownProc = obj;
+            return true;
+        }
+        return false;
+    }
+
+    void waitLeaveRise() {
+        const sc_core::sc_time now = sc_core::sc_time_stamp();
+        if (!leaveRiseArmed || leaveRiseArmedAt != now) {
+            leaveRiseArmed = true;
+            leaveRiseArmedAt = now;
+            leaveRiseEvent.notify(sc_core::sc_get_time_resolution());
+        }
+        sc_core::wait(leaveRiseEvent);
+    }
+
+    void armOffer(const sc_core::sc_time &at) {
+        if (!offerArmed || offerArmedAt != at) {
+            offerArmed = true;
+            offerArmedAt = at;
+            offerEvent.notify(at - sc_core::sc_time_stamp());
+        }
+    }
+
+    void onRise(const sc_core::sc_time &h) {
+        if (!hasTiming && h > sc_core::SC_ZERO_TIME) {
+            firstRise = sc_core::sc_time_stamp();
+            half = h;
+            period = h + h;
+            hasTiming = true;
+        }
+        noteRise();
+    }
+
+    void noteRise() {
+        const sc_core::sc_time now = sc_core::sc_time_stamp();
+        if (rises == 0 || now != rise) {
+            ++rises;
+            rise = now;
+        }
+        virtualHighUntil = sc_core::SC_ZERO_TIME;
+    }
+
+    void onFall() {
+        static const sc_core::sc_time fourSteps = 4 * sc_core::sc_get_time_resolution();
+        high = (rises > 0) ? (sc_core::sc_time_stamp() - rise) : sc_core::SC_ZERO_TIME;
+        measured = (high >= fourSteps);
+        if (hasAnswer) {
+            Q_ASSERT_CTX(high == sc_core::SC_ZERO_TIME || measured,
+                         clockName.empty() ? "bfmDirectFall" : clockName,
+                         "the clock's high phase of " + high.to_string() + " is shorter than four time-resolution steps, so the "
+                         "BFM has no offer point and sample point after the rising edge. Use a longer clock "
+                         "or a finer time resolution");
+        }
+        for (auto it = fns.rbegin(); it != fns.rend(); ++it) {
+            (*it)();
+        }
+    }
+
+    bool maySleep() const {
+        static const bool noSleep = a2cEnvOn("A2C_NO_CLK_SLEEP") || a2cEnvOn("A2C_BFM_POLL");
+        return !noSleep && sharedTiming && !gatable && !sleepBlocked && hasTiming && measured &&
+               activeCount == 0 && elabPosBinds <= knownElabPosBinds && !duts.empty();
+    }
+
+    bool trySleep() {
+        if (!maySleep()) {
+            return false;
+        }
+        for (const dutEntry &d : duts) {
+            if (!(*d.quiescent) || (*d.fallOn)) {
+                return false;
+            }
+        }
+        sleeping = true;
+        return true;
+    }
+
+    void noteExternalPosedgeWait() {
+        sleepBlocked = true;
+        if (sleeping) {
+            wake();
+        }
+    }
+
+    void noteExternalFallWait() {
+        sleepBlocked = true;
+        if (sleeping) {
+            wake();
+        }
+    }
+
+    void wake() {
+        if (!sleeping) {
+            return;
+        }
+        sleeping = false;
+        resuming = true;
+        const sc_core::sc_time now = sc_core::sc_time_stamp();
+        const sc_dt::uint64 pVal = period.value();
+        const sc_dt::uint64 dt = now.value() - firstRise.value();
+        const sc_dt::uint64 k = dt / pVal;
+        const sc_dt::uint64 pos = dt % pVal;
+        if (pos == 0) {
+            if (rises > 0 && now == rise) {
+                const sc_dt::uint64 tRiseKVal = firstRise.value() + k * pVal;
+                virtualHighUntil = sc_core::sc_time::from_value(tRiseKVal + half.value());
+                nextEdgeAt = sc_core::sc_time::from_value(tRiseKVal + pVal);
+            } else {
+                rise = sc_core::sc_time::from_value(firstRise.value() + (k > 0 ? k - 1 : 0) * pVal);
+                rises = k;
+                virtualHighUntil = sc_core::SC_ZERO_TIME;
+                nextEdgeAt = now;
+            }
+        } else {
+            const sc_dt::uint64 tRiseKVal = firstRise.value() + k * pVal;
+            rise = sc_core::sc_time::from_value(tRiseKVal);
+            rises = k + 1;
+            virtualHighUntil = (pos < half.value())
+                ? sc_core::sc_time::from_value(tRiseKVal + half.value())
+                : sc_core::SC_ZERO_TIME;
+            nextEdgeAt = sc_core::sc_time::from_value(tRiseKVal + pVal);
+        }
+        wakeEvent.notify();
+    }
+};
+
+struct bfmDirectFall {
+    using rec = bfmDirectFallRec;
     static rec *add(const sc_core::sc_interface *sig) {
         rec *&r = regs()[sig];
         if (r == nullptr) {
             r = new rec;
+            if (const auto *obj = dynamic_cast<const sc_core::sc_object *>(sig)) {
+                r->clockName = obj->name();
+            }
         }
         return r;
     }
@@ -173,10 +342,36 @@ struct bfmDirectFall {
         auto it = regs().find(sig);
         return it == regs().end() ? nullptr : it->second;
     }
+    static void run(rec *r) {
+        if (r != nullptr) {
+            r->onFall();
+        }
+    }
     static void run(const rec *r) {
         if (r != nullptr) {
-            for (auto it = r->fns.rbegin(); it != r->fns.rend(); ++it) {
-                (*it)();
+            const_cast<rec *>(r)->onFall();
+        }
+    }
+    static void registerDut(const sc_core::sc_interface *sig, const bool *quiescent, const bool *fallOn) {
+        if (rec *r = find(sig)) {
+            r->duts.push_back({quiescent, fallOn});
+            ++r->knownElabPosBinds;
+        }
+    }
+    static void blockSleep(const sc_core::sc_interface *sig) {
+        if (rec *r = find(sig)) {
+            r->sleepBlocked = true;
+            if (r->sleeping) {
+                r->wake();
+            }
+        }
+    }
+    // External (non-BFM) observers of the clock signal need uninterrupted clock edges (no clock sleep).
+    static void blockExternalObserver(const sc_core::sc_interface *sig) {
+        if (rec *r = find(sig)) {
+            r->sleepBlocked = true;
+            if (r->sleeping) {
+                r->wake();
             }
         }
     }
@@ -187,11 +382,190 @@ private:
     }
 };
 
+// Clock signal used by generated HDL SC wrappers. Inherits sc_signal<bool>
+// (preserving sc_signal_in_if<bool> / sc_signal_channel identity and casts) and
+// notifies the clock's bfmDirectFall record whenever any external caller —
+// including static posedge/negedge observers, cached event waiters, or dynamic
+// sc_find_object() observers — accesses posedge, negedge, or value change.
+class a2c_clock_signal final : public sc_core::sc_signal<bool> {
+public:
+    a2c_clock_signal() = default;
+    explicit a2c_clock_signal(const char *name_) : sc_core::sc_signal<bool>(name_) {}
+    a2c_clock_signal(const char *name_, bool init_) : sc_core::sc_signal<bool>(name_, init_) {}
+
+    const char *kind() const override { return "a2c_clock_signal"; }
+
+    static int &internalPosedgeDepth() {
+        static int depth = 0;
+        return depth;
+    }
+
+    const sc_core::sc_event &posedge_event() const override {
+        if (bfmDirectFall::rec *r = fallRec()) {
+            if (!r->sleepBlocked) {
+                if (r->rises == 0 && !sc_core::sc_is_running()) {
+                    if (internalPosedgeDepth() == 0) {
+                        ++r->elabPosBinds;
+                    }
+                } else if (!r->isKnownProc(sc_core::sc_get_current_process_handle())) {
+                    r->noteExternalPosedgeWait();
+                }
+            }
+        }
+        return sc_core::sc_signal<bool>::posedge_event();
+    }
+    const sc_core::sc_event &negedge_event() const override {
+        if (bfmDirectFall::rec *r = fallRec()) {
+            r->noteExternalFallWait();
+        }
+        return sc_core::sc_signal<bool>::negedge_event();
+    }
+    const sc_core::sc_event &value_changed_event() const override {
+        if (bfmDirectFall::rec *r = fallRec()) {
+            r->noteExternalFallWait();
+        }
+        return sc_core::sc_signal<bool>::value_changed_event();
+    }
+    const sc_core::sc_event &default_event() const override {
+        if (bfmDirectFall::rec *r = fallRec()) {
+            r->noteExternalFallWait();
+        }
+        return sc_core::sc_signal<bool>::default_event();
+    }
+
+private:
+    bfmDirectFall::rec *fallRec() const {
+        if (m_fallRec == nullptr) {
+            m_fallRec = bfmDirectFall::find(static_cast<const sc_core::sc_interface *>(this));
+        }
+        return m_fallRec;
+    }
+    mutable bfmDirectFall::rec *m_fallRec = nullptr;
+};
+
+struct a2cInternalPosedgeGuard {
+    a2cInternalPosedgeGuard() { ++a2c_clock_signal::internalPosedgeDepth(); }
+    ~a2cInternalPosedgeGuard() { --a2c_clock_signal::internalPosedgeDepth(); }
+};
+
+// RAII activity counter for sleep-aware BFM threads and reset drivers.
+struct bfmClockActive {
+    bfmDirectFall::rec *r = nullptr;
+    const sc_core::sc_object *procObj = nullptr;
+    explicit bfmClockActive(const sc_core::sc_in<bool> &clk)
+        : r(bfmDirectFall::find(dynamic_cast<const sc_core::sc_interface *>(clk.get_interface()))) {
+        if (r) {
+            ++r->activeCount;
+            procObj = r->addKnownProc(sc_core::sc_get_current_process_handle());
+        }
+    }
+    explicit bfmClockActive(const sc_core::sc_signal<bool> &sig)
+        : r(bfmDirectFall::find(static_cast<const sc_core::sc_interface *>(&sig))) {
+        if (r) {
+            ++r->activeCount;
+            procObj = r->addKnownProc(sc_core::sc_get_current_process_handle());
+        }
+    }
+    ~bfmClockActive() {
+        if (r) {
+            r->removeKnownProc(procObj);
+            --r->activeCount;
+        }
+    }
+};
+
+// RAII idle guard around an event-driven wait in a sleep-aware BFM thread.
+struct bfmClockIdle {
+    bfmDirectFall::rec *r = nullptr;
+    explicit bfmClockIdle(bfmDirectFall::rec *rec) : r(rec && !rec->sleepBlocked ? rec : nullptr) {
+        if (r) {
+            --r->activeCount;
+        }
+    }
+    explicit bfmClockIdle(const sc_core::sc_in<bool> &clk) {
+        bfmDirectFall::rec *rec = bfmDirectFall::find(dynamic_cast<const sc_core::sc_interface *>(clk.get_interface()));
+        if (rec && !rec->sleepBlocked) {
+            r = rec;
+            --r->activeCount;
+        }
+    }
+    ~bfmClockIdle() {
+        if (r) {
+            ++r->activeCount;
+            if (r->sleeping) {
+                r->wake();
+            }
+        }
+    }
+};
+
+inline void bfmClockEdge::end_of_elaboration() {
+    static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+    bfmDirectFall::rec *rec = poll ? nullptr
+        : bfmDirectFall::find(dynamic_cast<const sc_core::sc_interface *>(clk.get_interface()));
+    if (rec != nullptr && rec->sharedTiming && !rec->gatable) {
+        m_shared = rec;
+        return;
+    }
+    sc_core::sc_spawn_options opts;
+    opts.spawn_method();
+    opts.set_sensitivity(&clk.value_changed_event());
+    opts.dont_initialize();
+    sc_core::sc_spawn([this] { record(); }, sc_core::sc_gen_unique_name("clk_edge_rec"), &opts);
+}
+
+inline bool bfmClockEdge::inRise() const {
+    if (m_shared != nullptr && m_shared->hasTiming) {
+        return clk.posedge() || (clk.read() && sc_core::sc_time_stamp() == m_shared->rise);
+    }
+    return bfmInRise(clk, m_rise);
+}
+
+inline bool bfmClockEdge::changeDue() const {
+    if (m_shared != nullptr) {
+        if (!m_shared->hasTiming) {
+            return false;
+        }
+        const sc_core::sc_time now = sc_core::sc_time_stamp();
+        if (now < m_shared->firstRise) {
+            return false;
+        }
+        const sc_dt::uint64 pos = (now.value() - m_shared->firstRise.value()) % m_shared->period.value();
+        if (pos == 0) {
+            return !clk.read();
+        }
+        if (pos == m_shared->half.value()) {
+            return clk.read();
+        }
+        return false;
+    }
+    if (m_seen < 3) {
+        return false;
+    }
+    const sc_core::sc_time now = sc_core::sc_time_stamp();
+    if (m_last[2] == now || clk.read() != m_value) {
+        return false;
+    }
+    return m_last[1] + (m_last[2] - m_last[0]) == now;
+}
+
 class bfmEdgeHub {
 public:
-    static void on(sc_in<bool> &clk, bool rise, std::function<void()> fn) {
+    static void on(sc_in<bool> &clk, bool rise, std::function<void()> fn, bool clockOnly = false) {
         st &s = state();
-        s.pending.push_back({&clk, rise, std::move(fn)});
+        s.pending.push_back({&clk, rise, clockOnly, std::move(fn)});
+        ensureBinder();
+    }
+    static void onClockOnly(sc_in<bool> &clk, bool rise, std::function<void()> fn) {
+        on(clk, rise, std::move(fn), true);
+    }
+    static void onBind(std::function<void()> fn) {
+        st &s = state();
+        s.bindHooks.push_back(std::move(fn));
+        ensureBinder();
+    }
+    static void ensureBinder() {
+        st &s = state();
         if (s.binder) {
             return;
         }
@@ -200,14 +574,11 @@ public:
         if (now == sc_core::SC_ELABORATION || now == sc_core::SC_BEFORE_END_OF_ELABORATION) {
             new binder(sc_core::sc_gen_unique_name("bfmEdgeHub"));
         } else {
-            // A BFM built after elaboration: its edges are bound when the
-            // simulation next runs.
             sc_core::sc_spawn([] { bfmEdgeHub::bind(); }, sc_core::sc_gen_unique_name("bfmEdgeHubBind"));
         }
     }
 
 private:
-    // Binds the pending functions at the end of elaboration.
     struct binder : sc_core::sc_module {
         explicit binder(sc_core::sc_module_name name) : sc_core::sc_module(name) {}
         void end_of_elaboration() override { bfmEdgeHub::bind(); }
@@ -215,13 +586,16 @@ private:
     struct entry {
         sc_in<bool> *clk;
         bool rise;
+        bool clockOnly;
         std::function<void()> fn;
     };
     struct hub {
+        bfmDirectFall::rec *shared = nullptr;
         std::vector<std::function<void()>> fns;
     };
     struct st {
         std::vector<entry> pending;
+        std::vector<std::function<void()>> bindHooks;
         std::map<std::pair<const sc_core::sc_event *, bool>, hub *> hubs;
         bool binder = false;
     };
@@ -229,33 +603,69 @@ private:
         static st s;
         return s;
     }
+    static hub *ensureHub(const sc_core::sc_event *ev, bool rise, bfmDirectFall::rec *shared) {
+        st &s = state();
+        hub *&h = s.hubs[{ev, rise}];
+        if (h == nullptr) {
+            h = new hub;
+            h->shared = shared;
+            sc_core::sc_spawn_options opts;
+            opts.spawn_method();
+            opts.set_sensitivity(ev);
+            opts.dont_initialize();
+            hub *hp = h;
+            if (rise) {
+                sc_core::sc_spawn([hp] {
+                    if (hp->shared != nullptr) {
+                        hp->shared->noteRise();
+                    }
+                    for (auto it = hp->fns.rbegin(); it != hp->fns.rend(); ++it) {
+                        (*it)();
+                    }
+                }, sc_core::sc_gen_unique_name("bfmEdgeHubRise"), &opts);
+            } else {
+                sc_core::sc_spawn([hp] {
+                    for (auto it = hp->fns.rbegin(); it != hp->fns.rend(); ++it) {
+                        (*it)();
+                    }
+                }, sc_core::sc_gen_unique_name("bfmEdgeHubFall"), &opts);
+            }
+        } else if (shared != nullptr && h->shared == nullptr) {
+            h->shared = shared;
+        }
+        return h;
+    }
     static void bind() {
         st &s = state();
+        static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+        for (auto &hook : s.bindHooks) {
+            hook();
+        }
+        s.bindHooks.clear();
         for (entry &e : s.pending) {
+            const auto *sig = dynamic_cast<const sc_core::sc_interface *>(e.clk->get_interface());
+            bfmDirectFall::rec *direct = poll ? nullptr : bfmDirectFall::find(sig);
+            const bool sharedOk = (direct != nullptr && direct->sharedTiming && !direct->gatable);
             if (!e.rise) {
-                static const bool poll = a2cEnvOn("A2C_BFM_POLL");
-                bfmDirectFall::rec *direct = poll ? nullptr
-                    : bfmDirectFall::find(dynamic_cast<const sc_core::sc_interface *>(e.clk->get_interface()));
+                if (sharedOk && e.clockOnly) {
+                    continue;
+                }
                 if (direct != nullptr) {
                     direct->fns.push_back(std::move(e.fn));
                     continue;
                 }
             }
-            const sc_core::sc_event *ev = e.rise ? &(*e.clk)->posedge_event() : &(*e.clk)->negedge_event();
-            hub *&h = s.hubs[{ev, e.rise}];
-            if (h == nullptr) {
-                h = new hub;
-                sc_core::sc_spawn_options opts;
-                opts.spawn_method();
-                opts.set_sensitivity(ev);
-                opts.dont_initialize();
-                hub *hp = h;
-                sc_core::sc_spawn([hp] {
-                    for (auto it = hp->fns.rbegin(); it != hp->fns.rend(); ++it) {
-                        (*it)();
-                    }
-                }, sc_core::sc_gen_unique_name(e.rise ? "bfmEdgeHubRise" : "bfmEdgeHubFall"), &opts);
+            if (e.rise && sharedOk && e.clockOnly) {
+                continue;
             }
+            const sc_core::sc_event *ev = nullptr;
+            if (e.rise) {
+                a2cInternalPosedgeGuard _ig;
+                ev = &(*e.clk)->posedge_event();
+            } else {
+                ev = &(*e.clk)->negedge_event();
+            }
+            hub *h = ensureHub(ev, e.rise, sharedOk ? direct : nullptr);
             h->fns.push_back(std::move(e.fn));
         }
         s.pending.clear();

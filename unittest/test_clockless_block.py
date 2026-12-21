@@ -262,7 +262,7 @@ def check_sc_wrapper_drives_bfms_from_testbench_clock(texts):
     """The testbench default clock (10 ns) and reset (4 release cycles) are
     generated in the wrapper and bound to every BFM, and not to the RTL."""
     text = texts['scWrapper']
-    expected = ['sc_signal<bool> clkRef;', 'sc_signal<bool> rstRef_n;',
+    expected = ['a2c_clock_signal clkRef;', 'sc_signal<bool> rstRef_n;',
                 'clkRef_half_(sc_time(10, SC_NS) / 2)', 'SC_METHOD(clock_gen_clkRef__m);',
                 'reset_driver(rstRef_n, clkRef, 4);']
     for port in ('in', 'out', 'sIn', 'sOut'):
