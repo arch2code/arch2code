@@ -810,6 +810,14 @@ echo ""
 echo "Test Suite ${idx}: ahb BFMs abandon a transfer a reset cuts and take the next afresh"
 echo "------------------------------------------------------------------------"
 python3 test_ahb_reset_probe.py || FAILED=1
+python3 test_ahb_short_reset.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: BFM reset sweeps, every pin invariant at each reset assertion time (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_reset_sweep.py || FAILED=1
+python3 test_bfm_reset_sweep.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -894,6 +902,7 @@ echo ""
 echo "Test Suite ${idx}: a src BFM whose request a reset abandoned is not named in a precondition break"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_abandoned_drive.py || FAILED=1
+python3 test_bfm_short_reset.py || FAILED=1
 idx=$((idx+1))
 
 echo ""

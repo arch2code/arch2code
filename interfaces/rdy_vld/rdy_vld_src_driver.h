@@ -24,15 +24,18 @@
 // in time for the next rising edge. A send that blocks across an edge, as
 // under --delay, offers the beat that edge left with the RTL as soon as it
 // returns. An offer is withdrawn when the RTL lowers vld with no handshake,
-// at the offer point or the next rising edge, and on a rising edge in reset.
+// at the offer point or the next rising edge, and when reset asserts, also
+// between edges.
 //
 // An RTL source on a lane with backpressure holds vld and the beat from an
 // edge out of reset with ready low to the edge that transfers it. The model
 // may already hold an offer of that beat, so an edge out of reset that shows
 // vld low or another beat is a break that fails the run (withdrawn). On a
 // backpressure: false lane the RTL ignores ready and may drop vld, and
-// ready follows the model's read() through reset, so a beat the RTL offers at
-// the first edge out of reset reaches a waiting model.
+// ready follows the model's read() through reset and up to the first rising
+// edge, so a beat the RTL offers at the first edge out of reset reaches a
+// waiting model. Once a rising edge has passed and reset is released,
+// ready follows the drive deadlines above.
 template <class T>
 class rdyVldSrcDriver {
 
@@ -67,7 +70,7 @@ public:
         resetOpts.spawn_method();
         resetOpts.set_sensitivity(&m_rst_n.negedge_event());
         resetOpts.dont_initialize();
-        sc_spawn([this] { m_held = false; }, sc_gen_unique_name("reset_held"), &resetOpts);
+        sc_spawn([this] { resetAsserted(); }, sc_gen_unique_name("reset_held"), &resetOpts);
     }
 
     // The BFM calls this from a method on the rising edge. An edge out of
@@ -96,27 +99,38 @@ public:
     }
 
     // Returns at the next rising edge out of reset. On a backpressure: false
-    // lane the RTL ignores ready, so ready follows ready() through reset and
-    // is already high at that edge when the model waits in read(). On a lane
-    // with backpressure ready stays as it is.
+    // lane the RTL ignores ready, so while reset is asserted, and before the
+    // first rising edge, ready follows ready() and is already high at that
+    // edge when the model waits in read(). Out of reset after a rising edge,
+    // a read() that starts in the high phase, up to the last sample point or,
+    // in the first high phase, up to its falling edge, raises ready then, as in
+    // any clock; one that starts later leaves it low until that edge. On a lane with backpressure ready stays as it is until
+    // that edge.
     void waitLiveEdge() {
         while (true) {
             if (m_holdRule) {
                 wait(m_clk.posedge_event());
             } else {
-                setRdy(m_ready());
+                if (!m_rst_n.read() || !m_seenEdge) {
+                    setRdy(m_ready());
+                } else if (raiseInClock()) {
+                    setRdy(true);
+                }
                 wait(m_clk.posedge_event() | m_ch.readEnteredEvent());
                 if (!m_clk.posedge()) {
                     continue;
                 }
             }
+            m_seenEdge = true;
             if (m_rst_n.read()) {
                 return;
             }
         }
     }
 
-    // Lowers ready and returns at the first rising edge out of reset.
+    // Lowers ready and returns at the first rising edge out of reset. On a
+    // backpressure: false lane ready may rise again before that edge, as
+    // waitLiveEdge() describes.
     void waitOutReset() {
         setRdy(false);
         waitLiveEdge();
@@ -241,6 +255,15 @@ public:
 
 private:
 
+    // A reset abandons the beat the RTL held and the offer the model may
+    // have seen, so neither peek() nor the hold check sees it afterwards.
+    void resetAsserted() {
+        m_held = false;
+        if (m_offered) {
+            withdraw();
+        }
+    }
+
     // A lane is idle when a clock of polling would change nothing: no beat
     // offered or held, ready low and staying low, vld low, out of reset.
     // A2C_BFM_POLL=1 keeps the polling loop, for comparison. Until the clock is
@@ -291,9 +314,18 @@ private:
     // point a beat the RTL holds is offered, or an offer it dropped is
     // withdrawn. offerChecked: an idle wait resumes here in the offer point's
     // timestep after the polling loop would have checked the offer, so the
-    // first pass skips it.
+    // first pass skips it. In the first high phase, before its falling edge
+    // has measured it, the clock has no sample points, and ready() may hold up
+    // to that edge.
     bool raiseInClock(bool offerChecked = false) {
         if (!m_clock.measured()) {
+            while (m_clk.read() && !pastFirstFall()) {
+                if (m_ready()) {
+                    m_clock.driving();
+                    return true;
+                }
+                waitFirstFall();
+            }
             return false;
         }
         const sc_time offerAt = m_clock.offerPoint();
@@ -317,6 +349,24 @@ private:
             wait((now < offerAt ? offerAt : last + sc_get_time_resolution()) - now, m_ch.readEnteredEvent());
         }
         return false;
+    }
+
+    // On a clock with shared timing the time of the first falling edge is
+    // known from its rising edge and half period, and the wait ends there by
+    // time. A wait on the falling edge itself would mark the clock as watched
+    // by a process outside the BFMs and keep it from sleeping for the rest of
+    // the run. A clock without shared timing never sleeps.
+    bool pastFirstFall() const {
+        const bfmDirectFallRec *r = m_clock.shared();
+        return r != nullptr && r->hasTiming && sc_time_stamp() >= m_clock.rise() + r->half;
+    }
+    void waitFirstFall() {
+        const bfmDirectFallRec *r = m_clock.shared();
+        if (r != nullptr && r->hasTiming) {
+            wait(m_clock.rise() + r->half - sc_time_stamp(), m_ch.readEnteredEvent());
+        } else {
+            wait(m_clk.negedge_event() | m_ch.readEnteredEvent());
+        }
     }
 
     void offer(const T &beat) {
@@ -347,6 +397,7 @@ private:
     const bool *m_rstPtr = nullptr;
     bool m_offered = false;
     bool m_held = false;
+    bool m_seenEdge = false;
     T m_heldBeat;
     sc_event m_driveRdy;
     bool m_rdyValue = false;

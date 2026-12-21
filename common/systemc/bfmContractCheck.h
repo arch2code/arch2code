@@ -308,9 +308,10 @@ struct bfmClockPaced {
 // drops or changes in between is one the model took and the HDL did not
 // complete, so the check is built failsRun. The driver checks each edge it
 // waits on itself; the monitor checks the edges that pass while the driver is
-// blocked in the model's call. A reset
-// abandons the request taken before it: no edge after the reset checks it, and
-// the driver lets the model's call finish but gives the HDL no answer for it.
+// blocked in the model's call. A reset abandons the request taken before it,
+// also a reset that asserts and releases between two edges: no edge after
+// the reset checks it, and the driver lets the model's call finish but gives
+// the HDL no answer for it.
 template <typename PINS_T>
 struct bfmHeldRequest {
     bfmContractCheck check_;
@@ -318,15 +319,27 @@ struct bfmHeldRequest {
     sc_time takeTime_;
     bool inCall_ = false;
     bool abandoned_ = false;
-    bfmHeldRequest(std::string name)
+    bfmHeldRequest(std::string name, sc_in<bool> &rst_n)
         : check_(name, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed",
-                 "clock edges", false, true) {}
+                 "clock edges", false, true) {
+        sc_spawn_options opts;
+        opts.spawn_method();
+        opts.set_sensitivity(&rst_n.neg());
+        opts.dont_initialize();
+        sc_spawn([this] { reset(); }, sc_gen_unique_name("held_reset"), &opts);
+    }
     void take(const PINS_T &pins) {
-        taken_ = pins;
-        takeTime_ = sc_time_stamp();
+        takeLater(pins);
         abandoned_ = false;
     }
-    // Called on each rising edge in reset.
+    // As take(), for a BFM that takes a request in two steps and cleared
+    // abandoned_ at the edge of the first, so a reset since that edge still
+    // abandons the request.
+    void takeLater(const PINS_T &pins) {
+        taken_ = pins;
+        takeTime_ = sc_time_stamp();
+    }
+    // Called on each rising edge in reset, and when reset asserts.
     void reset() { abandoned_ = true; }
     void check(bool held, const PINS_T &pins) {
         if (!abandoned_ && (!held || !(pins == taken_))) {

@@ -410,6 +410,7 @@ int sc_main( int argc, char *argv[] )
 }
 """
 
+RESET_AT = 75  # the probe's resetAt, a falling edge
 RESET_EDGES = (80, 90)
 DST = {
     'dstStall': {'taken': [4 * k for k in range(8)], 'trans': [2] * 8,
@@ -505,7 +506,7 @@ def runScenario(binPath, scenario, check):
         if scenario == 'srcLock':
             unlockAt, recvAt = rec.get('unlockAt', []), rec.get('recvAt', [])
             firstAfter = next((t for t in recvAt if t > RESET_EDGES[-1]), None)
-            check(any(RESET_EDGES[0] <= t <= RESET_EDGES[-1] for t in unlockAt) and firstAfter is not None
+            check(any(RESET_AT <= t <= RESET_EDGES[-1] for t in unlockAt) and firstAfter is not None
                   and min(unlockAt) < firstAfter,
                   f"{scenario}: hmastUnlockEvent() fires in reset, before the first transfer after it reaches "
                   f"the model (unlocks at {unlockAt}, first transfer after reset at {firstAfter})")

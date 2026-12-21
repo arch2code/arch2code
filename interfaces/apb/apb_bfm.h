@@ -41,7 +41,7 @@ public:
 
     SC_HAS_PROCESS (apb_src_bfm);
 
-    apb_src_bfm(sc_module_name modulename) : m_held(name()) {
+    apb_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
         bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
@@ -156,8 +156,14 @@ private:
     // access phase, to the edge that completes the transfer. Every edge the
     // check sees comes after the setup phase, so both must be high there.
     bool selected() const { return hdl_if_p->psel && hdl_if_p->penable; }
+    // Returns at the edge that completes the transfer, or as soon as a reset
+    // asserts before it, which abandons the transfer; the driver then drops
+    // PREADY, PSLVERR and PRDATA at once.
     void waitEdge() {
-        wait(clk.posedge_event());
+        wait(clk.posedge_event() | rst_n.negedge_event());
+        if (!clk.posedge()) {
+            return;
+        }
         m_clock.rose();
         if (rst_n) {
             m_held.check(selected(), pins());

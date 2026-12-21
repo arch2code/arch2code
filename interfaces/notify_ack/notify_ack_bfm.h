@@ -29,7 +29,7 @@ public:
 
     SC_HAS_PROCESS (notify_ack_src_bfm);
 
-    notify_ack_src_bfm(sc_module_name modulename) : m_held(name()) {
+    notify_ack_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
@@ -68,7 +68,9 @@ public:
             }
             m_clock.driving();
             hdl_if_p->ack = true;
-            wait(clk.posedge_event());
+            // A reset before the edge abandons the request and withdraws the
+            // answer at once, at the top of the loop.
+            wait(clk.posedge_event() | rst_n.negedge_event());
             if (rst_n) {
                 m_held.check(hdl_if_p->notify, true);
             }
