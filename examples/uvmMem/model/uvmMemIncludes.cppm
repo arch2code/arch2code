@@ -50,6 +50,7 @@ struct uvmMemAddrSt {
     static constexpr uint16_t _bitWidth = UVM_MEM_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmMemAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -122,6 +123,7 @@ struct uvmMemWordSt {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmMemWordSt & rhs) const {
         bool ret = true;
         ret = ret && (word == rhs.word);
@@ -195,6 +197,7 @@ struct uvmMemCmdSt {
     static constexpr uint16_t _bitWidth = 32 + UVM_MEM_ADDR_WIDTH + UVM_MEM_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmMemCmdSt & rhs) const {
         bool ret = true;
         ret = ret && (wrAddr == rhs.wrAddr);

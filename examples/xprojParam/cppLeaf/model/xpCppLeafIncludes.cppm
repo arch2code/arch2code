@@ -53,6 +53,7 @@ struct leafEqSt_v {
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const leafEqSt_v<LEAF_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -140,6 +141,7 @@ struct leafOrderSt_v {
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const leafOrderSt_v<LEAF_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (first == rhs.first);
@@ -226,6 +228,7 @@ struct leafSignSt_v {
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const leafSignSt_v<LEAF_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -308,6 +311,7 @@ struct leafNestSt_v {
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH + 8 + 8 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const leafNestSt_v<LEAF_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (word == rhs.word);

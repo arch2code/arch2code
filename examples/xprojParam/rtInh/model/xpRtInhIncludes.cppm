@@ -69,6 +69,7 @@ struct cfgSt_v {
     static constexpr uint16_t _bitWidth = RT_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const cfgSt_v<RT_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (value == rhs.value);

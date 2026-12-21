@@ -87,6 +87,7 @@ struct uvmRegsWordSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsWordSt & rhs) const {
         bool ret = true;
         ret = ret && (word == rhs.word);
@@ -158,6 +159,7 @@ struct uvmRegsAddrSt {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -230,6 +232,7 @@ struct uvmRegsDataSt {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -304,6 +307,7 @@ struct uvmRegsScaleSt_v {
     static constexpr uint16_t _bitWidth = UVM_REGS_SCALE_W;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsScaleSt_v<UVM_REGS_SCALE_W> & rhs) const {
         bool ret = true;
         ret = ret && (offset == rhs.offset);
@@ -378,6 +382,7 @@ struct uvmRegsModeSt {
     static constexpr uint16_t _bitWidth = 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsModeSt & rhs) const {
         bool ret = true;
         ret = ret && (invert == rhs.invert);
@@ -446,6 +451,7 @@ struct uvmRegsCountSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsCountSt & rhs) const {
         bool ret = true;
         ret = ret && (count == rhs.count);
@@ -517,6 +523,7 @@ struct uvmRegsScratchSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsScratchSt & rhs) const {
         bool ret = true;
         ret = ret && (value == rhs.value);
@@ -589,6 +596,7 @@ struct uvmRegsTabSt_v {
     static constexpr uint16_t _bitWidth = UVM_REGS_TAB_W;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsTabSt_v<UVM_REGS_TAB_W> & rhs) const {
         bool ret = true;
         ret = ret && (entry == rhs.entry);
@@ -663,6 +671,7 @@ struct uvmRegsIdxSt {
     static constexpr uint16_t _bitWidth = 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsIdxSt & rhs) const {
         bool ret = true;
         ret = ret && (idx == rhs.idx);
@@ -734,6 +743,7 @@ struct uvmRegsIdentSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsIdentSt & rhs) const {
         bool ret = true;
         ret = ret && (ident == rhs.ident);
@@ -805,6 +815,7 @@ struct uvmRegsByteSt {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmRegsByteSt & rhs) const {
         bool ret = true;
         ret = ret && (value == rhs.value);

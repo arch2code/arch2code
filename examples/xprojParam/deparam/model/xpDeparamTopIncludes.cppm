@@ -53,6 +53,7 @@ struct boundarySt {
     static constexpr uint16_t _bitWidth = 8 + 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const boundarySt & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -118,6 +119,12 @@ struct boundarySt {
         tag(tag_)
     {}
     explicit boundarySt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 4);
+        assign_field_bits(data, _s.data, 8);
+    }
 
 };
 } // namespace xpDeparam_xpDeparamTop_ns
@@ -177,6 +184,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

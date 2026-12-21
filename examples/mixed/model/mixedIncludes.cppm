@@ -189,6 +189,7 @@ struct aSt {
     static constexpr uint16_t _bitWidth = 2 + ASIZE*ASIZE2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const aSt & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<ASIZE2; i++) {
@@ -293,6 +294,7 @@ struct aASt {
     static constexpr uint16_t _bitWidth = ASIZE;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const aASt & rhs) const {
         bool ret = true;
         ret = ret && (variablea == rhs.variablea);
@@ -361,6 +363,7 @@ struct aRegSt {
     static constexpr uint16_t _bitWidth = 7;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const aRegSt & rhs) const {
         bool ret = true;
         ret = ret && (a == rhs.a);
@@ -444,6 +447,7 @@ struct dRegSt {
     static constexpr uint16_t _bitWidth = 7;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const dRegSt & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -528,6 +532,7 @@ struct dSt {
     static constexpr uint16_t _bitWidth = 4 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const dSt & rhs) const {
         bool ret = true;
         ret = ret && (variabled == rhs.variabled);
@@ -609,6 +614,7 @@ struct bigSt {
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bigSt & rhs) const {
         bool ret = true;
         ret = ret && (big == rhs.big);
@@ -682,6 +688,7 @@ struct nestedSt {
     static constexpr uint16_t _bitWidth = seeSt::_bitWidth*2 + dSt::_bitWidth + ASIZE;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const nestedSt & rhs) const {
         bool ret = true;
         ret = ret && (variablea == rhs.variablea);
@@ -802,6 +809,7 @@ struct bSizeRegSt {
     static constexpr uint16_t _bitWidth = BSIZE_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bSizeRegSt & rhs) const {
         bool ret = true;
         ret = ret && (index == rhs.index);
@@ -885,6 +893,7 @@ struct bSizeSt {
     static constexpr uint16_t _bitWidth = BSIZE_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bSizeSt & rhs) const {
         bool ret = true;
         ret = ret && (index == rhs.index);
@@ -957,6 +966,7 @@ struct apbAddrSt {
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const apbAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -1029,6 +1039,7 @@ struct apbDataSt {
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const apbDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -1102,6 +1113,7 @@ struct cSt {
     static constexpr uint16_t _bitWidth = 7*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const cSt & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<5; i++) {
@@ -1198,6 +1210,7 @@ struct test1St {
     static constexpr uint16_t _bitWidth = 7*5 + 7*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test1St & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<5; i++) {
@@ -1322,6 +1335,7 @@ struct test2St {
     static constexpr uint16_t _bitWidth = cSt::_bitWidth*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test2St & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<5; i++) {
@@ -1417,6 +1431,7 @@ struct test3St {
     static constexpr uint16_t _bitWidth = aRegSt::_bitWidth*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test3St & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<5; i++) {
@@ -1512,6 +1527,7 @@ struct test4St {
     static constexpr uint16_t _bitWidth = aRegSt::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test4St & rhs) const {
         bool ret = true;
         ret = ret && (sevenBitArray == rhs.sevenBitArray);
@@ -1589,6 +1605,7 @@ struct test5St {
     static constexpr uint16_t _bitWidth = aRegSt::_bitWidth*10;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test5St & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<10; i++) {
@@ -1684,6 +1701,7 @@ struct test6St {
     static constexpr uint16_t _bitWidth = test1St::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test6St & rhs) const {
         bool ret = true;
         ret = ret && (largeStruct == rhs.largeStruct);
@@ -1760,6 +1778,7 @@ struct test7St {
     static constexpr uint16_t _bitWidth = test1St::_bitWidth*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[6];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test7St & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<5; i++) {
@@ -1855,6 +1874,7 @@ struct test8St {
     static constexpr uint16_t _bitWidth = 16*3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test8St & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<3; i++) {
@@ -1950,6 +1970,7 @@ struct test9St {
     static constexpr uint16_t _bitWidth = test8St::_bitWidth*4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test9St & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<4; i++) {
@@ -2046,6 +2067,7 @@ struct signedTestSt {
     static constexpr uint16_t _bitWidth = 2 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const signedTestSt & rhs) const {
         bool ret = true;
         ret = ret && (signedValue == rhs.signedValue);
@@ -2134,6 +2156,7 @@ struct mixedSignedSt {
     static constexpr uint16_t _bitWidth = 4 + 8 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const mixedSignedSt & rhs) const {
         bool ret = true;
         ret = ret && (temp == rhs.temp);
@@ -2233,6 +2256,7 @@ struct signedArraySt {
     static constexpr uint16_t _bitWidth = 4*3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const signedArraySt & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<3; i++) {
@@ -2335,6 +2359,7 @@ struct nonByteAlignedSignedSt {
     static constexpr uint16_t _bitWidth = 3 + 5 + 5 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const nonByteAlignedSignedSt & rhs) const {
         bool ret = true;
         ret = ret && (field1 == rhs.field1);
@@ -2447,6 +2472,7 @@ struct complexMixedSt {
     static constexpr uint16_t _bitWidth = 8 + 4 + 11 + 9 + 7;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const complexMixedSt & rhs) const {
         bool ret = true;
         ret = ret && (signedA == rhs.signedA);
@@ -2571,6 +2597,7 @@ struct edgeCaseSignedSt {
     static constexpr uint16_t _bitWidth = 16 + 11 + 4 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const edgeCaseSignedSt & rhs) const {
         bool ret = true;
         ret = ret && (tiny == rhs.tiny);
@@ -2688,6 +2715,7 @@ struct mixedArraySignedSt {
     static constexpr uint16_t _bitWidth = 5*3 + 5*4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const mixedArraySignedSt & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<4; i++) {
@@ -2816,6 +2844,7 @@ struct test37BitRegSt {
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test37BitRegSt & rhs) const {
         bool ret = true;
         ret = ret && (value37 == rhs.value37);
@@ -2901,6 +2930,7 @@ struct log2TestSt {
     static constexpr uint16_t _bitWidth = clog2(BSIZE+1)+1 + clog2(BSIZE) + clog2(BSIZE+1);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const log2TestSt & rhs) const {
         bool ret = true;
         ret = ret && (count == rhs.count);
@@ -2996,6 +3026,7 @@ struct nestedLog2St {
     static constexpr uint16_t _bitWidth = log2TestSt::_bitWidth + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const nestedLog2St & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -3093,6 +3124,7 @@ struct wideLog2St {
                                           + clog2(BSIZE) + clog2(BSIZE)*ASIZE2 + clog2(BSIZE+1) + clog2(BSIZE+1);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const wideLog2St & rhs) const {
         bool ret = true;
         ret = ret && (countA == rhs.countA);

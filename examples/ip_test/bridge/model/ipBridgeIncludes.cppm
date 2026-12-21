@@ -64,6 +64,7 @@ struct data8St {
     static constexpr uint16_t _bitWidth = 8 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const data8St & rhs) const {
         bool ret = true;
         ret = ret && (marker == rhs.marker);
@@ -146,6 +147,7 @@ struct data70St {
     static constexpr uint16_t _bitWidth = 70 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const data70St & rhs) const {
         bool ret = true;
         ret = ret && (marker == rhs.marker);

@@ -54,7 +54,7 @@ public:
     VrdyVldClk2Relay_hdl_sv_wrapper *dut_hdl;
 #endif
 
-    sc_signal<bool> clk2;
+    a2c_clock_signal clk2;
 
     rdy_vld_dst_bfm<pay1St, bool> inA_bfm_inst;
     rdy_vld_dst_bfm<pay37St, sc_bv<37>> inB_bfm_inst;
@@ -117,6 +117,8 @@ public:
         outB_bfm_inst.rst_n(rst2_n);
 
         clk2.write(A2C_HDL_CLOCK_START);
+        clock_gen_clk2_fall_->gatable = clock_gen_gatable();
+        clock_gen_clk2_fall_->sharedTiming = !clock_gen_clk2_fall_->gatable;
         if (clock_gen_gatable()) { SC_THREAD(clock_gen_clk2); } else { SC_METHOD(clock_gen_clk2__m); }
         SC_THREAD(reset_driver_rst2_n);
 
@@ -128,6 +130,7 @@ public:
 
 #ifdef VERILATOR
     void vl_trace(VerilatedVcdC* tfp, int levels, int options = 0) override {
+        clock_gen_clk2_fall_->sleepBlocked = true;
         dut_hdl->trace(tfp, levels, options);
     }
 #endif
@@ -155,9 +158,31 @@ private:
     // period and no thread switch, for a run in which gating cannot start
     // (clock_gen_gatable()). The first call, at initialization, only arms it,
     // as clock_gen() first waits.
-    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
+        if (fall && fall->resuming) {
+            fall->resuming = false;
+            const sc_time now = sc_time_stamp();
+            if (now < fall->nextEdgeAt) {
+                next_trigger(fall->nextEdgeAt - now);
+                return;
+            }
+        }
         if (started) {
-            toggle_clock(sig, fall);
+            const bool rising = !sig.read();
+            sig.write(rising);
+            if (rising) {
+                if (fall) {
+                    fall->onRise(half);
+                }
+            } else {
+                if (fall) {
+                    fall->onFall();
+                    if (fall->trySleep()) {
+                        next_trigger(fall->wakeEvent);
+                        return;
+                    }
+                }
+            }
         }
         started = true;
         if (socketSyncTimeGated()) {
@@ -219,6 +244,7 @@ private:
     // own default clock is literally named clk declares a same-named member,
     // which a parameter named clk would otherwise shadow (-Wshadow).
     void reset_driver(sc_signal<bool> &rst, sc_signal<bool> &reset_driver_clk, int cycles) {
+        bfmClockActive _rstAct(reset_driver_clk);
         if (socketSyncLockstepActive()) {
             rst.write(socketSyncRstN());
             while (true) {

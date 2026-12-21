@@ -57,6 +57,7 @@ struct axiAddrASt {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiAddrASt & rhs) const {
         bool ret = true;
         ret = ret && (addr == rhs.addr);
@@ -128,6 +129,7 @@ struct axiAddrBSt {
     static constexpr uint16_t _bitWidth = 40;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiAddrBSt & rhs) const {
         bool ret = true;
         ret = ret && (addr == rhs.addr);
@@ -199,6 +201,7 @@ struct axiDataASt {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiDataASt & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -271,6 +274,7 @@ struct axiDataBSt {
     static constexpr uint16_t _bitWidth = 64 + 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiDataBSt & rhs) const {
         bool ret = true;
         ret = ret && (hi == rhs.hi);
@@ -352,6 +356,7 @@ struct axiStrbASt {
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiStrbASt & rhs) const {
         bool ret = true;
         ret = ret && (s == rhs.s);
@@ -423,6 +428,7 @@ struct axiStrbBSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiStrbBSt & rhs) const {
         bool ret = true;
         ret = ret && (s == rhs.s);
@@ -494,6 +500,7 @@ struct axiUser3St {
     static constexpr uint16_t _bitWidth = 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiUser3St & rhs) const {
         bool ret = true;
         ret = ret && (u == rhs.u);
@@ -565,6 +572,7 @@ struct axiUser5St {
     static constexpr uint16_t _bitWidth = 5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiUser5St & rhs) const {
         bool ret = true;
         ret = ret && (u == rhs.u);

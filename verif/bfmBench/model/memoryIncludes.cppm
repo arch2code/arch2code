@@ -51,6 +51,7 @@ struct meAddrSt {
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const meAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (a == rhs.a);

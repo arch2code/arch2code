@@ -140,8 +140,8 @@ public:
 
 private:
     TB_T tb_hdl;
-    sc_signal<bool> clk;
-    sc_signal<bool> clkAux;
+    a2c_clock_signal clk;
+    a2c_clock_signal clkAux;
     sc_signal<bool> rst_n;
     sc_signal<bool> rstAux_n;
     sc_time clk_half_;

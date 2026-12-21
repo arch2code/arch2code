@@ -53,6 +53,7 @@ struct bndEqSt {
     static constexpr uint16_t _bitWidth = 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bndEqSt & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -135,6 +136,7 @@ struct bndOrderSt {
     static constexpr uint16_t _bitWidth = 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bndOrderSt & rhs) const {
         bool ret = true;
         ret = ret && (first == rhs.first);
@@ -216,6 +218,7 @@ struct bndSignSt {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bndSignSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -290,6 +293,7 @@ struct bndNestSt {
     static constexpr uint16_t _bitWidth = 8 + 8 + 8 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bndNestSt & rhs) const {
         bool ret = true;
         ret = ret && (word == rhs.word);

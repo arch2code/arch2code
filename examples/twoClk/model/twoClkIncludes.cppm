@@ -72,6 +72,7 @@ struct twoClkRegAddrSt {
     static constexpr uint16_t _bitWidth = TWO_CLK_REG_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const twoClkRegAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -144,6 +145,7 @@ struct twoClkRegDataSt {
     static constexpr uint16_t _bitWidth = TWO_CLK_REG_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const twoClkRegDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -217,6 +219,7 @@ struct twoClkTblAddrSt {
     static constexpr uint16_t _bitWidth = TWO_CLK_TBL_WORDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const twoClkTblAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -290,6 +293,7 @@ struct twoClkTblSt {
     static constexpr uint16_t _bitWidth = 32 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const twoClkTblSt & rhs) const {
         bool ret = true;
         ret = ret && (hi == rhs.hi);
@@ -371,6 +375,7 @@ struct twoClkLutAddrSt {
     static constexpr uint16_t _bitWidth = TWO_CLK_LUT_WORDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const twoClkLutAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -443,6 +448,7 @@ struct twoClkLutSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const twoClkLutSt & rhs) const {
         bool ret = true;
         ret = ret && (val == rhs.val);
@@ -514,6 +520,7 @@ struct twoClkStatsSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const twoClkStatsSt & rhs) const {
         bool ret = true;
         ret = ret && (val == rhs.val);

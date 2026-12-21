@@ -50,6 +50,7 @@ struct seeSt {
     static constexpr uint16_t _bitWidth = CSIZE_PLUS + CSIZE;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const seeSt & rhs) const {
         bool ret = true;
         ret = ret && (variablec == rhs.variablec);
@@ -131,6 +132,7 @@ struct cHeaderSt {
     static constexpr uint16_t _bitWidth = 13;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const cHeaderSt & rhs) const {
         bool ret = true;
         ret = ret && (hdr == rhs.hdr);

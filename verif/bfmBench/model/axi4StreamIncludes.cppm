@@ -56,6 +56,7 @@ struct asData40St {
     static constexpr uint16_t _bitWidth = AS_DATA_A_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const asData40St & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -127,6 +128,7 @@ struct asIdSt {
     static constexpr uint16_t _bitWidth = AS_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const asIdSt & rhs) const {
         bool ret = true;
         ret = ret && (id == rhs.id);
@@ -198,6 +200,7 @@ struct asDestSt {
     static constexpr uint16_t _bitWidth = AS_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const asDestSt & rhs) const {
         bool ret = true;
         ret = ret && (dest == rhs.dest);
@@ -269,6 +272,7 @@ struct asUserSt {
     static constexpr uint16_t _bitWidth = AS_USER_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const asUserSt & rhs) const {
         bool ret = true;
         ret = ret && (user == rhs.user);

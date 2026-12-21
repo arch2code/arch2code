@@ -47,6 +47,7 @@ struct dupTestSt {
     static constexpr uint16_t _bitWidth = 13;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const dupTestSt & rhs) const {
         bool ret = true;
         ret = ret && (bob == rhs.bob);

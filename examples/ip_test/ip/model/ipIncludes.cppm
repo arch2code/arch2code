@@ -118,6 +118,7 @@ struct ipDataSt_v {
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipDataSt_v<IP_DATA_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (marker == rhs.marker);
@@ -210,6 +211,7 @@ struct ipCfgSt_v {
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH + 2 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipCfgSt_v<IP_DATA_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (enable == rhs.enable);
@@ -313,6 +315,7 @@ struct ipMemSt_v {
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipMemSt_v<IP_DATA_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (data.word[ 0 ] == rhs.data.word[ 0 ]);
@@ -393,6 +396,7 @@ struct ipMemAddrSt_v {
     static constexpr uint16_t _bitWidth = clog2(IP_MEM_DEPTH);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipMemAddrSt_v<IP_MEM_DEPTH> & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -468,6 +472,7 @@ struct ipBurstSt_v {
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH*IP_MEM_DEPTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[64];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipBurstSt_v<IP_DATA_WIDTH, IP_MEM_DEPTH> & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<IP_MEM_DEPTH; i++) {
@@ -562,6 +567,7 @@ struct ipDerivedMemAddrSt_v {
     static constexpr uint16_t _bitWidth = clog2(((IP_MEM_DEPTH * 2) * 2));
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipDerivedMemAddrSt_v<IP_MEM_DEPTH> & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -636,6 +642,7 @@ struct ipFixedSt {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipFixedSt & rhs) const {
         bool ret = true;
         ret = ret && (b == rhs.b);
@@ -707,6 +714,7 @@ struct ipFixedAddrSt {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipFixedAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (a == rhs.a);
@@ -780,6 +788,7 @@ struct ipFixedHeaderSt {
     static constexpr uint16_t _bitWidth = 4 + 3 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipFixedHeaderSt & rhs) const {
         bool ret = true;
         ret = ret && (opcode == rhs.opcode);
@@ -873,6 +882,7 @@ struct ipFixedSignedSt {
     static constexpr uint16_t _bitWidth = 9 + 5 + 4 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipFixedSignedSt & rhs) const {
         bool ret = true;
         ret = ret && (tiny == rhs.tiny);
@@ -982,6 +992,7 @@ struct ipFixedArraySt {
     static constexpr uint16_t _bitWidth = 16*IP_FIXED_PAIR_COUNT + 4*IP_FIXED_NIBBLE_COUNT;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipFixedArraySt & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<IP_FIXED_NIBBLE_COUNT; i++) {
@@ -1107,6 +1118,7 @@ struct ipFixedLog2St {
     static constexpr uint16_t _bitWidth = clog2(IP_FIXED_DEPTH) + clog2(IP_FIXED_DEPTH+1);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipFixedLog2St & rhs) const {
         bool ret = true;
         ret = ret && (count == rhs.count);
@@ -1193,6 +1205,7 @@ struct ipFixedNestedSt {
                                           + ipFixedSignedSt::_bitWidth + ipFixedHeaderSt::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipFixedNestedSt & rhs) const {
         bool ret = true;
         ret = ret && (header == rhs.header);
@@ -1349,6 +1362,7 @@ struct ipParamNestedSt_v {
     static constexpr uint16_t _bitWidth = ipDataSt_v<IP_DATA_WIDTH>::_bitWidth*IP_FIXED_PAIR_COUNT + ipCfgSt_v<IP_DATA_WIDTH>::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[7];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipParamNestedSt_v<IP_DATA_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (cfg == rhs.cfg);
@@ -1464,6 +1478,7 @@ struct ipSignedParamSt_v {
     static constexpr uint16_t _bitWidth = clog2(IP_MEM_DEPTH) + IP_MEM_DEPTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipSignedParamSt_v<IP_MEM_DEPTH> & rhs) const {
         bool ret = true;
         ret = ret && (offset == rhs.offset);
@@ -1556,6 +1571,7 @@ struct ipParamBelowArraySt_v {
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH + 4*IP_FIXED_NIBBLE_COUNT;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipParamBelowArraySt_v<IP_DATA_WIDTH> & rhs) const {
         bool ret = true;
         for(unsigned int i=0; i<IP_FIXED_NIBBLE_COUNT; i++) {
@@ -1666,6 +1682,7 @@ struct ipRegAddrSt {
     static constexpr uint16_t _bitWidth = IP_REG_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipRegAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -1738,6 +1755,7 @@ struct ipRegDataSt {
     static constexpr uint16_t _bitWidth = IP_REG_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipRegDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);

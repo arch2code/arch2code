@@ -53,6 +53,7 @@ struct data_t1_t {
     static constexpr uint16_t _bitWidth = 256;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[4];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const data_t1_t & rhs) const {
         bool ret = true;
         ret = ret && (data.word[ 0 ] == rhs.data.word[ 0 ]);
@@ -140,6 +141,7 @@ struct tid_t1_t {
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tid_t1_t & rhs) const {
         bool ret = true;
         ret = ret && (tid == rhs.tid);
@@ -211,6 +213,7 @@ struct tdest_t1_t {
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tdest_t1_t & rhs) const {
         bool ret = true;
         ret = ret && (tid == rhs.tid);
@@ -282,6 +285,7 @@ struct tuser_t1_t {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tuser_t1_t & rhs) const {
         bool ret = true;
         ret = ret && (parity == rhs.parity);
@@ -353,6 +357,7 @@ struct data_t2_t {
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const data_t2_t & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -424,6 +429,7 @@ struct tid_t2_t {
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tid_t2_t & rhs) const {
         bool ret = true;
         ret = ret && (tid == rhs.tid);
@@ -495,6 +501,7 @@ struct tdest_t2_t {
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tdest_t2_t & rhs) const {
         bool ret = true;
         ret = ret && (tid == rhs.tid);
@@ -566,6 +573,7 @@ struct tuser_t2_t {
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tuser_t2_t & rhs) const {
         bool ret = true;
         ret = ret && (parity == rhs.parity);

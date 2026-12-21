@@ -153,7 +153,7 @@ public:
 
 private:
     TB_T tb_hdl;
-    sc_signal<bool> clk;
+    a2c_clock_signal clk;
     sc_signal<bool> rst_n;
     sc_time clk_half_;
     sc_signal<bool> uvm_done;
