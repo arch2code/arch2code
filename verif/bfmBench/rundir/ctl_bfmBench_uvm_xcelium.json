@@ -241,6 +241,111 @@
                                 "count": 1
                             }
                         ]
+                    },
+                    "nbp_stall_uncaught_A2C_BFM_CONTRACT": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_nbp_stall_test +rvr_uncaught_bfm=1 +sc_pause +systemc_args++sc_pause",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_BFM_CONTRACT\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR @ \\d+: reporter \\[A2C_BFM_CONTRACT\\] \\S+:SystemC stalled a backpressure: false producer at ",
+                                "count": 1
+                            },
+                            {
+                                "regex": "\\[A2C_EXPECTED_ERROR\\] saw the [1-9]\\d* expected A2C_STALL UVM_ERROR\\(s\\)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
+                    },
+                    "nbp_stall_caught_pass": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_nbp_stall_test +sc_pause +systemc_args++sc_pause",
+                        "expect_lines": [
+                            {
+                                "regex": "\\[A2C_BFM_CONTRACT\\] expected, demoted to info: \\S+:SystemC stalled a backpressure: false producer at ",
+                                "count": 1
+                            },
+                            {
+                                "regex": "\\[A2C_EXPECTED_ERROR\\] saw the 1 expected A2C_BFM_CONTRACT UVM_ERROR\\(s\\)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "\\[A2C_EXPECTED_ERROR\\] saw the [1-9]\\d* expected A2C_STALL UVM_ERROR\\(s\\)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+0\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : ",
+                                "count": 0
+                            }
+                        ]
+                    },
+                    "nbp_stall_nofault_A2C_EXPECTED_ERROR": {
+                        "args+": "+UVM_TESTNAME=rdyVldRelay_nbp_stall_test",
+                        "expect_exit": "nonzero",
+                        "expect_lines": [
+                            {
+                                "regex": "^UVM_ERROR (?!:).*\\[A2C_EXPECTED_ERROR\\]",
+                                "count": 1
+                            },
+                            {
+                                "regex": "\\[A2C_EXPECTED_ERROR\\] expected 1 A2C_BFM_CONTRACT UVM_ERROR\\(s\\) containing \"SystemC stalled a backpressure: false producer\", saw 0",
+                                "count": 1
+                            },
+                            {
+                                "regex": "\\[A2C_EXPECTED_ERROR\\] saw the 0 expected A2C_STALL UVM_ERROR\\(s\\)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "SystemC stalled a backpressure: false producer at ",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR (?!:)",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^UVM_FATAL (?!:)",
+                                "count": 0
+                            },
+                            {
+                                "regex": "^UVM_ERROR :\\s+1\\s*$",
+                                "count": 1
+                            },
+                            {
+                                "regex": "^exit code : 1 ",
+                                "count": 1
+                            }
+                        ]
                     }
                 }
             },

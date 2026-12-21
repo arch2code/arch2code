@@ -9,7 +9,7 @@ This plan lists what the `status` BFMs (`status_src_bfm`, `status_dst_bfm`) must
 | S1 | The pins carry the channel's initial value out of reset, 0 in this bench. The dst BFM drives it at time 0, before any write; `unittest/test_status_dst_bfm.py` checks a nonzero initial value. | `status_if.yaml` (`set_initial_value`); `status_bfm.h`, `status_dst_bfm` |
 | S2 | A value the RTL drives reaches a SystemC reader at the next edge, and a value SystemC writes reaches the RTL at the next edge. | `status_bfm.h` |
 | S3 | A SystemC reader wakes once per change. A value written again unchanged wakes no reader. Two writes in one delta wake readers once, with the last value. | `status_channel.h`, `write()` |
-| S4 | The dst BFM puts the last value of a timestep on the pins, and a write in a rising edge's timestep changes the pins one step after the edge. | `status_bfm.h`, `status_dst_bfm`; `bfmClockEdge.h` |
+| S4 | The dst BFM puts the last value of a timestep on the pins at the drive point of a handshake dst BFM: at once while the clock is high, one step after the edge in a rising edge's timestep, and one step after the next rising edge while the clock is low. | `status_bfm.h`, `status_dst_bfm`; `bfmSameClockAnswer` in `bfmContractCheck.h` |
 | S5 | One source may drive several readers. | `status_if.yaml` (`multiDst`) |
 | S6 | status has fixed timing, so its channel ignores `--delay`. | `systemc-interfaces` skill, "Timed delays" |
 
@@ -43,7 +43,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | ST1 | Oracle | S1 | The RTL sender loads a clock late (`+snd_first=2`): each lane's first-value check fires | T4 | `st1_late` |
 | ST2 | Function | S2 | A new value every clock, and holds of 2, 0 to 3, 5 and 16 clocks | T2, T4; the 5-clock hold in T2 only | `g1`, `g4_gap_*`, `g4_hold5` (T2), `g5_long` |
 | ST3 | Function | S3, S4 | The model writes each value inverted and then the value in one delta (`+sc_double`); the RTL receiver sees only the value, on its clock | T2 | `st3_double` |
-| ST5 | Function | S4 | The model writes 7 ns after the edge, in the low phase (`+sc_mid`); the RTL receiver sees the value at the next edge | T2 | `st5_mid` |
+| ST5 | Function | S4 | The model writes 7 ns after the edge, in the low phase (`+sc_mid`). The dst BFM drives the value one step after the next rising edge, where a handshake dst BFM drives an answer made at the same point, so the RTL receiver sees it at the edge after that, at clock `+rcv_first` plus 1 for the first value | T2 | `st5_mid` |
 | ST6 | Function | S3 | A 1000-clock hold before value n/2 (`+long_hold=1000`) wakes no model reader | T1 | `st6_hold` |
 | G6 | n/a | S6 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
 | G15 | Oracle | S1 | The lane A sender drives all ones in reset; the receiver's R8 assertion stops the run | T4 | `r8_reset_vld` |

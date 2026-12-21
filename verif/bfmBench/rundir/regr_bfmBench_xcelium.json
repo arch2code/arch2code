@@ -1544,6 +1544,95 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "r3_change": {
+              "args+": "+bad_change +systemc_args++bad_change --delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ vld\\ or\\ changed\\ the\\ beat\\ between\\ an\\ edge\\ with\\ rdy\\ low\\ and\\ the\\ next\\ edge\\ at\\ \\d+ ns,\\ with\\ another\\ beat",
+                  "count": 3
+                },
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ vld\\ or\\ changed\\ the\\ beat\\ between\\ an\\ edge\\ with\\ rdy\\ low\\ and\\ the\\ next\\ edge,\\ 2\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "rv9_drop": {
+              "args+": "+sc_pause +systemc_args++sc_pause +gap=alt +systemc_args++gap=alt --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer\\ at\\ 205\\ ns",
+                  "count": 1
+                },
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uRdyVld\\.uRcv\\.inN\\ transfer\\ 8\\ is\\ d:0x0000000080,\\ expected\\ d:0x0000000040",
+                  "count": 1
+                },
+                {
+                  "regex": "HDL\\ lowered\\ vld",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "rv11_honour": {
+              "args+": "+sc_pause +systemc_args++sc_pause +honour_rdy +systemc_args++honour_rdy +no_rate +systemc_args++no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer,\\ 3\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -2569,6 +2658,33 @@
                 {
                   "regex": "Premature\\ end\\ of\\ test\\ detected",
                   "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "rv11_honour": {
+              "args+": "+sc_pause +systemc_args++sc_pause +honour_rdy +systemc_args++honour_rdy +no_rate +systemc_args++no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxi4Stream\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxi4Stream\\.uSnd\\.outN_bfm_inst:SystemC\\ stalled\\ a\\ backpressure:\\ false\\ producer,\\ 3\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
                 },
                 {
                   "regex": "^exit code : 1",
@@ -9073,6 +9189,41 @@
               ],
               "expect_exit": "nonzero"
             },
+            "me11_wskip": {
+              "args+": "+sc_mem_wwait +systemc_args++sc_mem_wwait --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:HDL\\ made\\ a\\ memory\\ access\\ while\\ SystemC\\ was\\ still\\ serving\\ the\\ previous\\ one,\\ so\\ the\\ BFM\\ did\\ not\\ take\\ it\\ at\\ 1535\\ ns",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:HDL\\ made\\ a\\ memory\\ access\\ while\\ SystemC\\ was\\ still\\ serving\\ the\\ previous\\ one,\\ so\\ the\\ BFM\\ did\\ not\\ take\\ it,\\ 1\\ accesses\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uMemory\\.uRcv\\.inA\\ access\\ 149\\ is\\ read\\ 14,\\ expected\\ write\\ 12\\ d:0x094b28829c",
+                  "count": 1
+                },
+                {
+                  "regex": "SystemC\\ completed\\ a\\ read\\ after\\ the\\ time\\ step\\ of\\ the\\ edge\\ that\\ sampled\\ it;\\ request\\(\\)\\ must\\ not\\ consume\\ simulated\\ time",
+                  "count": 0
+                },
+                {
+                  "regex": "Premature\\ end\\ of\\ test\\ detected",
+                  "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
             "me10_late": {
               "args+": "+sc_mem_late +systemc_args++sc_mem_late --scTimeLimit 25",
               "labels+": [
@@ -9655,7 +9806,7 @@
           "labels+": [
             "T2"
           ],
-          "args+": "+bench=external_reg +systemc_args++bench=external_reg --vlInst bfmBench.uExternalReg.uRcv +rcv_first=0 +systemc_args++rcv_first=0",
+          "args+": "+bench=external_reg +systemc_args++bench=external_reg --vlInst bfmBench.uExternalReg.uRcv +rcv_first=1 +systemc_args++rcv_first=1",
           "test_group": {
             "g1": {
               "args+": "--scTimeLimit 25",
@@ -10722,6 +10873,12 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "rw5_mid": {
+              "args+": "+gap=alt +systemc_args++gap=alt +sc_mid +systemc_args++sc_mid --scTimeLimit 25",
+              "labels+": [
+                "function"
+              ]
             }
           }
         },
@@ -14155,6 +14312,33 @@
                 {
                   "regex": "^exit code : 1",
                   "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_aw": {
+              "args+": "+bad_drop=aw +systemc_args++bad_drop=aw +sc_aw_stall +systemc_args++sc_aw_stall --scTimeLimit 220",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ AWVALID\\ or\\ changed\\ the\\ AW\\ between\\ an\\ edge\\ with\\ AWREADY\\ low\\ and\\ the\\ next\\ edge\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ AWVALID\\ or\\ changed\\ the\\ AW\\ between\\ an\\ edge\\ with\\ AWREADY\\ low\\ and\\ the\\ next\\ edge,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
                 }
               ],
               "expect_exit": "nonzero"

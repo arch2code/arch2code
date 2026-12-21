@@ -33,13 +33,25 @@ SIMS = {
 M, R, B = "model", "rtl", "both"
 MRB = (M, R, B)
 
+# A model DUT run whose relay stalls a backpressure: false input once
+# (+sc_pause) names the break only in UVM reports: the SystemC src BFM logs
+# it and its end-of-simulation count at LOG_IMPORTANT, which the rows'
+# --verbosity=low leaves out, and queues it for UVM, which reports it as an
+# A2C_BFM_CONTRACT UVM_ERROR. default.json fails a run on any line with that
+# text, so a control pins each one.
+SC_STALL = "SystemC stalled a backpressure: false producer"
+UVM_BREAK = (rf"^UVM_ERROR @ \d+: reporter \[A2C_BFM_CONTRACT\] \S+:{SC_STALL} at ", 1)
+SAW_STALL = (r"\[A2C_EXPECTED_ERROR\] saw the [1-9]\d* expected A2C_STALL UVM_ERROR\(s\)", 1)
 
-def control(name, test, duts, args="", sc=(), seed_repro=False):
+
+def control(name, test, duts, args="", sc=(), seed_repro=False, lines=(), passes=False):
     """A negative control. duts maps each DUT the control runs on to the
     (UVM_ERROR ID, count) pairs it raises, in file order; a seed_repro
     control's duts is a tuple of DUTs. args are SV plusargs and sc SystemC
-    plusargs."""
-    return {"name": name, "test": test, "duts": duts, "args": args, "sc": list(sc), "seed_repro": seed_repro}
+    plusargs. lines are further (regex, count) pairs the log must hold. A
+    control that passes raises no UVM_ERROR and exits 0."""
+    return {"name": name, "test": test, "duts": duts, "args": args, "sc": list(sc), "seed_repro": seed_repro,
+            "lines": list(lines), "passes": passes}
 
 
 # Each block: its +bench, the SystemC plusargs every run passes, the
@@ -85,6 +97,22 @@ BLOCKS = [
                     {d: [("A2C_RT_GAP", 30), ("A2C_RT_REFUSAL", 30), ("A2C_RT", 6)] for d in (R, B)},
                     sc=["relay_stall=alt"]),
             control("rt_unjudged_RVR_RT", "rt", {"model_unjudged": [("RVR_RT", 7)]}),
+            # One fault, two IDs (spec section 10.2): the uncaught BFM break
+            # alone fails the run while the monitor's A2C_STALLs are expected;
+            # with both expected the run passes; with no stall the expected
+            # break is missing.
+            control("nbp_stall_uncaught_A2C_BFM_CONTRACT", "nbp_stall", {M: [("A2C_BFM_CONTRACT", 1)]},
+                    args="+rvr_uncaught_bfm=1", sc=["sc_pause"], lines=[UVM_BREAK, SAW_STALL]),
+            control("nbp_stall_caught_pass", "nbp_stall", {M: []}, sc=["sc_pause"], passes=True,
+                    lines=[
+                        (rf"\[A2C_BFM_CONTRACT\] expected, demoted to info: \S+:{SC_STALL} at ", 1),
+                        (r"\[A2C_EXPECTED_ERROR\] saw the 1 expected A2C_BFM_CONTRACT UVM_ERROR\(s\)", 1),
+                        SAW_STALL]),
+            control("nbp_stall_nofault_A2C_EXPECTED_ERROR", "nbp_stall", {M: [("A2C_EXPECTED_ERROR", 1)]},
+                    lines=[(r"\[A2C_EXPECTED_ERROR\] expected 1 A2C_BFM_CONTRACT UVM_ERROR\(s\) containing "
+                            rf'"{SC_STALL}", saw 0', 1),
+                           (r"\[A2C_EXPECTED_ERROR\] saw the 0 expected A2C_STALL UVM_ERROR\(s\)", 1),
+                           (rf"{SC_STALL} at ", 0)]),
             control("random_newseed_A2C_SEED_REPRO", "random", (R,), seed_repro=True),
         ],
     },
@@ -325,14 +353,14 @@ def line(regex, count):
     return {"regex": regex, "count": count}
 
 
-def expect_lines(errs):
+def expect_lines(errs, extra=(), passes=False):
     total = sum(n for _, n in errs)
     lines = [line(f"^UVM_ERROR (?!:).*\\[{eid}\\]", n) for eid, n in errs]
-    return lines + [
+    return lines + [line(regex, n) for regex, n in extra] + [
         line("^UVM_ERROR (?!:)", total),
         line("^UVM_FATAL (?!:)", 0),
         line(f"^UVM_ERROR :\\s+{total}\\s*$", 1),
-        line("^exit code : 1 ", 1),
+        line("^exit code : ", 0) if passes else line("^exit code : 1 ", 1),
     ]
 
 
@@ -436,9 +464,15 @@ def control_args(sim, blk, c):
 
 def ctl_tests(sim):
     def tests_of(blk, dut):
-        return {c["name"]: {"args+": control_args(sim, blk, c), "expect_exit": "nonzero",
-                            "expect_lines": expect_lines(c["duts"][dut])}
-                for c in blk["controls"] if dut in c["duts"] and not c["seed_repro"]}
+        tests = {}
+        for c in blk["controls"]:
+            if dut in c["duts"] and not c["seed_repro"]:
+                test = {"args+": control_args(sim, blk, c)}
+                if not c["passes"]:
+                    test["expect_exit"] = "nonzero"
+                test["expect_lines"] = expect_lines(c["duts"][dut], c["lines"], c["passes"])
+                tests[c["name"]] = test
+        return tests
     return tests_of
 
 

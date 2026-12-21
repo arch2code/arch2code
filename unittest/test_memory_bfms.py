@@ -25,7 +25,8 @@ BFM must count exactly the presented accesses the model never saw, log the
 first with its time and the total at the end, and fail the run. Each read the
 model completes after the time step of its edge is late: the BFM logs the
 first, at the edge that sampled it with the delay, and the total, and fails
-the run. Under bfmContractCheck::toUvm, as in a UVM run, each check instead
+the run. With writes alone, which are never late, the skipped-access check
+alone fails the run. Under bfmContractCheck::toUvm, as in a UVM run, each check instead
 queues its first break once for the testbench and leaves the exit code unset.
 a2c_bfm_contract_break() hands the breaks out in order and then returns "",
 and failUntaken() fails the run only while one is untaken.
@@ -402,8 +403,8 @@ SC_MODULE( x2Probe )
 };
 
 // Stub HDL in front of memory_src_bfm presenting a read at address k on edge
-// k, and a model memory behind it that answers after delayNs; at 10 ns it
-// answers in the delta of the next edge's posedge event.
+// k, or with writes a write, and a model memory behind it that answers after
+// delayNs; at 10 ns it answers in the delta of the next edge's posedge event.
 SC_MODULE( srcProbe )
 {
     sc_in<bool> clk, rst_n;
@@ -412,13 +413,14 @@ SC_MODULE( srcProbe )
     hdlIf hdl;
     memory_src_bfm<wordSt, wordSt, sc_bv<64>, sc_bv<64>> bfm;
     int delayNs;
+    bool writes;
     std::vector<std::uint64_t> presented;
     std::map<std::uint64_t, sc_time> presentedAt;
     std::set<std::uint64_t> served;
 
     SC_HAS_PROCESS( srcProbe );
-    srcProbe( sc_module_name n, int delayNs_ )
-      : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), delayNs( delayNs_ )
+    srcProbe( sc_module_name n, int delayNs_, bool writes_ )
+      : sc_module( n ), ch( "ch", "tb" ), in( "in" ), bfm( "bfm" ), delayNs( delayNs_ ), writes( writes_ )
     {
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( responder ); SC_THREAD( hdlThread );
@@ -433,6 +435,8 @@ SC_MODULE( srcProbe )
             if (delayNs) { wait( delayNs, SC_NS ); }
             // One delta later is the delta the edge's posedge event fires in.
             if (delayNs == 10) { wait( SC_ZERO_TIME ); }
+            // A write needs no completion; the delay holds off the next one.
+            if (isWrite) { continue; }
             d.w = a.w * 3;
             in->complete( d );
         }
@@ -450,7 +454,7 @@ SC_MODULE( srcProbe )
             if (!rst_n.read()) { continue; }
             edge++;
             hdl.enable = edge <= 30;
-            hdl.wr_en = false;
+            hdl.wr_en = writes;
             hdl.addr = sc_bv<64>( edge );
         }
     }
@@ -514,7 +518,7 @@ int sc_main( int argc, char *argv[] )
     } else {
         bfmContractCheck::toUvm = scenario == "src_uvm" || scenario == "src_untaken";
         int delayNs = scenario == "src_fast" ? 0 : scenario == "src_edge" ? 10 : 15;
-        srcProbe p( "p", delayNs );
+        srcProbe p( "p", delayNs, scenario == "src_wslow" );
         p.clk( clk ); p.rst_n( rst_n );
         sc_start( 1, SC_US );
         std::size_t skipped = 0;
@@ -694,6 +698,20 @@ def test_memory_bfms():
                 check(field(output, 'exit') == '1' and field(output, 'error') == lateAt,
                       f"{scenario}: the run fails with the first late read "
                       f"(exit={field(output, 'exit')}, error={field(output, 'error')})")
+
+        # Only writes, which the model completes 15 ns late: the BFM skips
+        # accesses, and no read is late, so the skipped-access check alone
+        # fails the run.
+        outputs['src_wslow'] = output = runScenario(binPath, 'src_wslow')
+        skipped = field(output, 'skipped')
+        check(skipped not in (None, '0'), f"src_wslow: the model's delay skips accesses (skipped={skipped})")
+        first = f"p.bfm:{SKIPPED} at {field(output, 'first')}"
+        check(bfmLines(output) == [first, f"p.bfm:{SKIPPED}, {skipped} accesses in total"],
+              f"src_wslow: the BFM logs the first skipped access and the total, and no late read "
+              f"(got {bfmLines(output)})")
+        check(field(output, 'exit') == '1' and field(output, 'error') == first,
+              f"src_wslow: the run fails with the first skipped access (exit={field(output, 'exit')}, "
+              f"error={field(output, 'error')})")
 
         if len(FAILURES) > before:
             for scenario, output in outputs.items():

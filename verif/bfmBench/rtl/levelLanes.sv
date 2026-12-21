@@ -150,9 +150,9 @@ endmodule: levelSndLane
 // value k+1 is due (ST2). After value n-1 it keeps checking, and any change is
 // a value after the last. It also checks R8 on the pins. On a MID lane under
 // +sc_mid the model writes each value 7 ns after the edge, in the low phase,
-// and a status dst BFM drives such a write one step after the next rising
-// edge, as a handshake dst BFM drives a low-phase answer, so the first value
-// is due at clock +rcv_first plus 1 plus levelGap(0) (ST5).
+// and a status or raw dst BFM drives such a write one step after the next
+// rising edge, as a handshake dst BFM drives a low-phase answer, so the first
+// value is due at clock +rcv_first plus 1 plus levelGap(0) (ST5, RW5).
 module levelRcvLane
     import bfmBenchTypes_package::*;
 #(

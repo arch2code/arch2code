@@ -227,7 +227,8 @@ T1 = {
         line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at "), 1),
         line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 3 clock edges in total"), 1),
         line(q(f"BENCH_ERROR tb.{RV}.uRcv.inN transfer 8 is d:0x0000000200, expected d:0x0000000040"), 1),
-        # Lane N has no backpressure, so its RTL may drop vld with rdy low.
+        # Lane N has no backpressure, so its RTL changes the beat with rdy
+        # low, which is no withdraw break; rv9_drop drops vld instead.
         line(q("HDL lowered vld"), 0),
         PREMATURE, EXIT1], kind="misuse"),
     "g17_corrupt_model": oracle("+bad_corrupt", [
@@ -238,6 +239,31 @@ T1 = {
     "g17_drop": oracle("+bad_drop", model_drop()),
     "r3_withdraw": oracle("+bad_r3 --delay 10 +delayed", withdrawn(f"{RV}.uSnd.outB_bfm_inst", "vld", "the beat", "rdy"),
                           kind="misuse"),
+    # RV10: vld held and the beat changed while rdy is low. A 25 ns delay
+    # makes the model refuse two edges in a row, so the changed beat is
+    # refused too and never transfers.
+    "r3_change": oracle("+bad_change --delay 25 +delayed", [
+        line(q(f"{RV}.uSnd.outB_bfm_inst:HDL lowered vld or changed the beat between an edge with rdy low and the "
+               f"next edge at ") + r"\d+ ns" + q(", with another beat"), 3),
+        line(q(f"{RV}.uSnd.outB_bfm_inst:HDL lowered vld or changed the beat between an edge with rdy low and the "
+               f"next edge, 2 clock edges in total"), 1),
+        line(q("BENCH_ERROR"), 0), EXIT1], kind="misuse"),
+    # RV10's valid drop: under +gap=alt lane N lowers vld on every other
+    # clock, also while the paused model holds rdy low, which a
+    # backpressure: false lane may do, so no withdraw break is logged.
+    "rv9_drop": oracle("+sc_pause +gap=alt", [
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at 210 ns"), 1),
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 1 clock edges in total"), 1),
+        line(q(f"BENCH_ERROR tb.{RV}.uRcv.inN transfer 8 is d:0x0000000080, expected d:0x0000000040"), 1),
+        line(q("HDL lowered vld"), 0),
+        PREMATURE, EXIT1], kind="misuse"),
+    # RV11: lane N's RTL holds each payload until rdy, so the model's pause
+    # loses nothing, and the stall check alone fails the run.
+    "rv11_honour": oracle("+sc_pause +honour_rdy +no_rate", [
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at "), 3),
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 3 clock edges in total"), 1),
+        line(q("BENCH_ERROR"), 0),
+        EXIT1], kind="misuse"),
 }
 
 T2 = {
@@ -477,6 +503,13 @@ AS_T1 = {
             "tkeep:00000000 tid:id:0x0 tlast:false tdest:dest:0x0"), 1),
         line(q("HDL lowered TVALID"), 0),
         PREMATURE, EXIT1], kind="misuse"),
+    # RV11 for axi4_stream: lane N's RTL holds each beat until TREADY, so the
+    # stall check alone fails the run.
+    "rv11_honour": oracle("+sc_pause +honour_rdy +no_rate", [
+        bfm_line(f"tb.{AS}.uSnd.outN_bfm_inst", "SystemC stalled a backpressure: false producer at ", 3),
+        bfm_line(f"tb.{AS}.uSnd.outN_bfm_inst", "SystemC stalled a backpressure: false producer, 3 clock edges in total", 1),
+        line(q("BENCH_ERROR"), 0),
+        EXIT1], kind="misuse"),
     "g17_corrupt_model": oracle("+bad_corrupt", [
         model_rcv(AS, "uRcv", f"transfer 128 is {AS_B128.replace('8698', '8699')}, expected {AS_B128}", 1),
         line(q(f"BENCH_ERROR {VOTER}.axi4StreamRcvDone reported a failed check"), 3),
@@ -1078,6 +1111,19 @@ ME_T1["me6_wait"] = oracle("+sc_mem_wait", [
     fixed_err(f"tb.{ME}.uRcv.inA", "access 129 is read 5, expected read 7"),
     fixed_err(fixed_lane(ME, "memory", "Snd"), "read 128 of word 7 at clock 130 is 0010000000, expected 0fd40e38c3"),
     voter_failed("memory", "Snd", 1), PREMATURE, EXIT1], kind="misuse")
+# ME11: the model receiver waits four falling edges before the first of
+# three writes in a row from access 128 on, so the src BFM does not take the
+# third write. No read is late.
+ME_T1["me11_wskip"] = oracle("+sc_mem_wwait", [
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
+             "one, so the BFM did not take it at 1540 ns", 1),
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
+             "one, so the BFM did not take it, 1 accesses in total", 1),
+    # The access the BFM did not take is missing from the receiver's
+    # sequence, so its sequence check fires too.
+    line(q(f"BENCH_ERROR tb.{ME}.uRcv.inA access 149 is read 14, expected write 12 d:0x094b28829c"), 1),
+    line(q(ME_LATE), 0),
+    PREMATURE, EXIT1], kind="misuse")
 # ME10: the model receiver completes read 128 one time-resolution step late.
 # The read data still reaches the RTL sender before the falling edge, so its
 # R6 check passes and only the src BFM's late-read check fails the run.
@@ -1283,6 +1329,12 @@ ST_T2["st5_mid"] = row("+sc_mid")
 
 RW_T0, RW_T1, RW_T2, RW_T4 = level_tables(RW, "raw")
 RW_T4["first_late"] = RW_T4.pop("st1_late")
+# RW5: as ST5, a raw write in the low phase goes on the pin one step after
+# the next rising edge, so lane A's receiver expects the first value at clock
+# +rcv_first plus 1. A raw write returns once the BFM takes the word, at that
+# edge, so the sender holds each value two clocks (+gap=alt) to make its next
+# write in time.
+RW_T2["rw5_mid"] = row("+gap=alt +sc_mid")
 RW_SRC = f"tb.{RW}.uSnd.outA_bfm_inst"
 # RW1: a reader that keeps up loses no edge.
 RW_T1["rw1_keeps_up"] = oracle("", [bfm_line(RW_SRC, LOST, 0)], exit_nonzero=False, kind="function")
@@ -2048,9 +2100,9 @@ AW_T5 = {
 # At seed 1 the first beat of lane B's burst 128 writes 64ba7f70222b1f61,
 # and burst 129 reads it back. Plan: interfaces/ahb/ahb_testplan.md.
 # The axi_read and axi_write R3 misuse rows, on each AXI channel the RTL drives
-# into a src driver: AR and W from the
-# RTL manager (T1), R and B from the RTL subordinate (T2). AW has no row: the
-# model write completer reads AW in a thread of its own, so AW never waits.
+# into a src driver: AR and W from the RTL manager (T1), R and B from the RTL
+# subordinate (T2). The model write relay reads AW in a thread of its own,
+# so --delay never makes AW wait; +sc_aw_stall stalls that thread instead.
 for table, fault, path, valid, beat, ready in (
         (AR_T1, "ar", f"tb.{AR}.uSnd.outB_bfm_inst", "ARVALID", "the AR", "ARREADY"),
         (AR_T2, "r", f"tb.{AR}.uRcv.inB_bfm_inst", "RVALID", "the R beat", "RREADY"),
@@ -2058,6 +2110,10 @@ for table, fault, path, valid, beat, ready in (
         (AW_T2, "b", f"tb.{AW}.uRcv.inB_bfm_inst", "BVALID", "the B", "BREADY")):
     table[f"r3_drop_{fault}"] = oracle(f"+bad_drop={fault} --delay 10 +delayed", withdrawn(path, valid, beat, ready),
                                        kind="misuse", limit=axi_time_limit(N_DEFAULT))
+AW_T1["r3_drop_aw"] = oracle("+bad_drop=aw +sc_aw_stall",
+                             withdrawn(f"tb.{AW}.uSnd.outB_bfm_inst", "AWVALID", "the AW", "AWREADY")
+                             + [line(q("BENCH_ERROR"), 0)],
+                             kind="misuse", limit=axi_time_limit(N_DEFAULT))
 
 AH = "bfmBench.uAhb"
 AH_H1 = f"tb.{AH}.uSnd.dut_hdl.ahbSnd_hdl_sv_wrapper.dut"
@@ -2637,12 +2693,12 @@ regr = {
                 "T2": (f"--vlInst {ME}.uRcv", ME_T2),
                 "T4": (f"--vlInst {ME}", ME_T4),
             }),
-            # The RTL owner in T2 takes its first write in clock 0: the model
-            # issues it in reset, and the dst BFM strobes it on the first edge
-            # out of reset.
+            # The RTL owner in T2 takes its first write at clock 1: the model
+            # issues it in reset, and the dst BFM drives it one step after the
+            # first edge out of reset, clock 0.
             "external_reg": bench("external_reg", {
                 "T1": (f"--vlInst {ER}.uSnd", ER_T1),
-                "T2": (f"--vlInst {ER}.uRcv +rcv_first=0", ER_T2),
+                "T2": (f"--vlInst {ER}.uRcv +rcv_first=1", ER_T2),
                 "T4": (f"--vlInst {ER}", ER_T4),
             }),
             # An RTL receiver sees the first value at clock 2, from a model

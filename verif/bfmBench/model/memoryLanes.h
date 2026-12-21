@@ -18,6 +18,10 @@
 //   +sc_mem_late   as +sc_mem_wait, but it waits one time-resolution step,
 //                  so the read data still reaches the pins before the
 //                  falling edge (ME10)
+//   +sc_mem_wwait  the receiver waits four falling edges before it takes
+//                  the first of three writes in a row from access n/2 on, so
+//                  the BFM does not take the third, on a port a src BFM
+//                  serves (ME11)
 // Include after bfmBenchShared.h.
 
 namespace bfmBench {
@@ -86,6 +90,7 @@ void memRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
     const sc_in<bool> *clk = bfmClocks::of(in.get_interface());
     const bool memWait = faults && clk != nullptr && plusargSet("sc_mem_wait");
     const bool memLate = faults && clk != nullptr && plusargSet("sc_mem_late");
+    const bool memWWait = faults && clk != nullptr && plusargSet("sc_mem_wwait");
     bool waited = false;
     std::array<T, bfmBench_memory_ns::ME_DEPTH> words{};
     bool pass = true;
@@ -93,6 +98,18 @@ void memRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
         bool write;
         bfmBench_memory_ns::meAddrSt addr;
         T data;
+        // Under +sc_mem_wwait the receiver stays out of reqReceive() for four
+        // falling edges before the first write from access n/2 on that two
+        // more writes follow. The channel holds one posted write, so the
+        // BFM's request for the write after it waits across the edge of the
+        // third, whose access it does not take, and no read is late.
+        if (memWWait && !waited && k >= cfg.faultAt && k + 2 < cfg.n && memAccess(cfg.seed, stream, k).write &&
+            memAccess(cfg.seed, stream, k + 1).write && memAccess(cfg.seed, stream, k + 2).write) {
+            waited = true;
+            for (int i = 0; i < 4; i++) {
+                wait(clk->negedge_event());
+            }
+        }
         in->reqReceive(write, addr, data);
         const memAccessSt got{write, unsigned(addr.a)};
         if (k >= cfg.n) {

@@ -9,7 +9,9 @@ thread created after the BFM's and from one created before it.
 A write made while the clock is high goes on the pin at once. One made while
 the clock is low goes on it one step after the next rising edge, the drive
 point of a handshake dst BFM, so a status write and a handshake answer made in
-one low phase reach the RTL at the same edge.
+one low phase reach the RTL at the same edge. The crossLowPhase scenario shows
+it with a real rdy_vld dst BFM: a model that writes its status and then sends
+a beat in one low phase puts both in front of the RTL at the same edge.
 
 A status channel holds one value and notifies on each change, so the BFM must be
 waiting on the channel whenever the model writes. A model that writes twice
@@ -54,9 +56,12 @@ SCENARIOS = {
     'writeAtZeroEarly': ([5, 7, 7, 7], 7,
                          "the same write from a thread created before the BFM's, which the kernel runs on the "
                          "other side of the BFM thread's first run, gives the same pin"),
+    'crossLowPhase': ([0, 0, 1, 1, 1, 1], 1,
+                      "status 1 written at 12 ns, in the low phase, goes on the pin one step after the 15 ns edge, "
+                      "with the rdy_vld beat the same model sends next"),
     'lowPhase': ([0, 0, 1, 1, 1], 1,
                  "1 written at 12 ns, in the low phase, goes on the pin one step after the 15 ns edge, "
-                 "as a handshake dst BFM drives an answer made then, so the RTL sees it at 25 ns"),
+                 "so the RTL sees it at 25 ns"),
 }
 
 FAILURES = []
@@ -94,6 +99,14 @@ def test_status_dst_bfm_drives_latest_value():
             check(run.returncode == 0, f"{scenario} exits 0 (got {run.returncode})")
             check(sampled == edges, f"{scenario} edges latch {edges} (got {sampled}): {why}")
             check(final == finalPin, f"{scenario} pin ends at {finalPin} (got {final})")
+            if scenario == 'crossLowPhase':
+                cross = [tuple(int(x.split('=')[1]) if '=' in x else int(x) for x in line.split()[1:])
+                         for line in output.splitlines() if line.startswith('cross ')]
+                statusAt = next((t for t, s, v in cross if s == 1), None)
+                vldAt = next((t for t, s, v in cross if v == 1), None)
+                check(statusAt == 25 and vldAt == 25,
+                      f"{scenario}: the status value and the rdy_vld beat reach the RTL at the same edge, 25 ns "
+                      f"(status at {statusAt} ns, vld at {vldAt} ns)")
             if len(FAILURES) > before:
                 print(output)
     finally:
