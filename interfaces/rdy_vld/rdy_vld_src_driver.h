@@ -21,11 +21,16 @@
 // A beat the RTL holds with ready low is offered at the offer point, halfway
 // through the high phase, where every source has settled its pins, so a
 // model that reads only an active port sees it and its read() raises ready
-// in time for the next rising edge. A send that blocks across an edge, as
-// under --delay, offers the beat that edge left with the RTL as soon as it
-// returns. An offer is withdrawn when the RTL lowers vld with no handshake,
-// at the offer point or the next rising edge, and when reset asserts, also
-// between edges.
+// in time for the next rising edge. A send that blocks across an edge offers
+// the beat that edge left with the RTL as soon as it returns.
+//
+// The driver sets the channel's setDelayBeforeReady(), so under --delay the
+// model's read() holds ready low for the delay and the take's send returns in
+// the timestep of its handshake.
+//
+// An offer is withdrawn when the RTL lowers vld with no handshake, at the
+// offer point or the next rising edge, and when reset asserts, also between
+// edges.
 //
 // An RTL source on a lane with backpressure holds vld and the beat from an
 // edge out of reset with ready low to the edge that transfers it. The model
@@ -57,6 +62,7 @@ public:
         m_readyFell(ready ? readyFell : &ch.readyFellEvent()),
         m_vldPtr(&vld.read()), m_rdyPtr(&rdy.read()), m_rstPtr(&rst_n.read()) {
         m_ch.setBfmWatched();
+        m_ch.setDelayBeforeReady();
         sc_spawn_options opts;
         opts.spawn_method();
         opts.set_sensitivity(&m_driveRdy);
@@ -237,7 +243,7 @@ public:
             // The take's write replaces an offer of this beat.
             m_offered = false;
             m_unpack(data);
-            // A delayed send blocks across clock edges, and the RTL must not
+            // A send that blocks across clock edges must not see the RTL
             // transfer on them, so ready falls one step after this edge. A
             // send that returns in this edge's timestep sets ready again at
             // that point, so the pin does not change.

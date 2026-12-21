@@ -171,9 +171,8 @@ CASES += [Case('chain', 'dst', m, 0, 'allowed', 0) for m in CHAIN_LOOPS]
 # point, so a send lands just before a reset edge.
 CASES += [Case('rv', 'dst', 'samplereset', 0, 'allowed', 0)]
 CASES += [Case('wfirst', 'src', 'always', 0, 'allowed', d) for d in DELAYS]
-# A delayed aw or w src run moves a beat every other edge. Its reset, 55 ns
-# after the lane starts, lands while a delayed model call blocks. resetlate
-# starts the reset an edge later, where vld and ready are high.
+# A delayed src run moves a beat every third edge. resetlate starts the reset
+# on the handshake edge after the one a reset run starts on.
 CASES += [Case(f, 'src', 'resetlate', 0, 'allowed', 15) for f in ('aw', 'w')]
 CASES += [Case(f, 'dst', 'hold', 0, 'none', 0) for f in ('rv', 'axis')]
 CASES += [Case(f, 'src', 'always', 25, 'none', 0) for f in ('rv', 'axis')]
@@ -247,9 +246,10 @@ def failingCheck(case):
     return None
 ARB_FIRST = 'an arbitrating reader gets the first beat at the first edge after vld and its read()'
 ARB_RATE = 'an arbitrating reader moves as fast as a reader that waits in read()'
-# Handshake gap of a reader that waits in read(), per delay: a delayed send
-# holds ready low until it returns.
-WAITING_GAP = {0: PERIOD, 15: 2 * PERIOD}
+# Handshake gap of a reader that waits in read(), per delay. The read()
+# after a handshake holds ready low for the delay, which ends in the low phase
+# of the next clock, so ready rises one step after the edge after that.
+WAITING_GAP = {0: PERIOD, 15: 3 * PERIOD}
 
 
 def anyCase(case):
@@ -277,7 +277,7 @@ def sampleReset(case):
 
 
 # The src families whose delayed reset the fixture moves off the default 45 ns.
-MOVED_RESET = ('rv', 'axis', 'ar', 'aw', 'w')
+MOVED_RESET = ('rv', 'axis', 'ar', 'aw', 'w', 'r', 'b')
 
 
 # A row marks checks that fail today: (families, direction, checks, applies
@@ -658,7 +658,7 @@ def handshakeChecks(case, ev, output):
         # The BFM offers each beat at the offer point after vld rises, so the
         # model's read() raises ready before the next rising edge. A model
         # that first reads later, in the low phase, raises it a clock later.
-        first = max(nextEdge(vld[0][1]), readyEdge(calls[0][1]))
+        first = max(nextEdge(vld[0][1]), readyEdge(calls[0][1] + case.delay * 1000))
         check(case, ARB_FIRST, hsTimes[0] == first,
               f"vld {vld[0][1]}, first handshake {hsTimes[0]}, expected {first}")
         gaps = sorted({b - a for a, b in zip(hsTimes, hsTimes[1:])})
@@ -686,27 +686,16 @@ def handshakeChecks(case, ev, output):
         # The fixture times these resets to a phase, so a timing change that
         # moves the reset off it fails here.
         r0 = min(t for _, t in ev['rst'])
-        if case.rtl == 'resetlate' or case.family in ('rv', 'axis', 'ar'):
-            check(case, 'the reset starts on an edge with vld and ready high',
-                  r0 in {t for _, t in ev.get('rsths', [])},
-                  f"first reset edge {r0}, vld and ready {ev.get('rsths', [])}")
-        else:
-            inFlight = [hv for hv, h in hs for rv, r in rets if hv == rv and h < r0 < r]
-            check(case, 'the reset starts while a delayed model call blocks', bool(inFlight),
-                  f"first reset edge {r0}, hs={hs} model={rets}")
+        check(case, 'the reset starts on an edge with vld and ready high',
+              r0 in {t for _, t in ev.get('rsths', [])},
+              f"first reset edge {r0}, vld and ready {ev.get('rsths', [])}")
     if case.dir == 'src' and case.rtl in ('reset', 'resetlate'):
-        # A src BFM has ready high at a reset edge unless the edge falls between
-        # a handshake and the return of that beat's delayed model call. Ready
-        # is low then, so the reset meets the next beat with vld alone. A
-        # resetlate run must meet vld and ready high. An _ack src BFM samples
-        # the request alone.
+        # A src BFM's reset run meets vld and ready high. An _ack src BFM
+        # samples the request alone.
         if case.family in TWO_PHASE:
             met = ev.get('rstvld', [])
-        elif case.rtl == 'resetlate':
-            met = ev.get('rsths', [])
         else:
-            met = ev.get('rsths', []) + [(v, t) for v, t in ev.get('rstvld', [])
-                                         if any(hv == rv and h < t < r for hv, h in hs for rv, r in rets)]
+            met = ev.get('rsths', [])
         check(case, 'the reset meets a beat on the wire', bool(met), f"reset edges with the beat on the wire: {met}")
     if case.bp == 'none':
         line = STALL if case.dir == 'dst' else SC_STALL

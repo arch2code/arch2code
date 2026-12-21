@@ -1191,10 +1191,15 @@ def test_bfm_model_rates():
 
 LOST_PROBE_SRC = PROBE_HEADER + """
 // The HDL stand-in sends back to back, honours rdy and updates its outputs
-// 1 ns after the edge. A second process stands for a broken driver: it raises
-// rdy on the edge after the first transfer, while the BFM's delayed write of
-// the first beat still blocks, so the HDL transfers a beat the BFM never
-// samples. The BFM samples the next beat on the edge after that.
+// 1 ns after the edge. The src BFM spends the channel's delay in the model's
+// read(), with ready low, before the handshake. A second process stands for
+// a broken driver: from 5 ns after the first transfer it holds rdy high over
+// four edges while the BFM's ready is low. The BFM takes the beats of the
+// first two forced edges and blocks in its write until the model's delayed
+// read() raises ready. The second of those delays ends in the timestep of
+// the third forced edge, and the write returns in a later delta than that
+// edge, so the HDL transfers a beat the BFM never samples. The BFM samples
+// the next beat, on the fourth forced edge.
 //
 // This kernel runs a method before a thread woken in the same delta. The
 // probe holds the BFM's edge method back one delta, so the driver thread
@@ -1262,8 +1267,9 @@ SC_MODULE( lostProbe )
         do { wait( clk.posedge_event() ); } while (!(rst_n && hdl.vld && hdl.rdy));
         wait( 5, SC_NS );
         hdl.rdy = 1;
-        wait( clk.posedge_event() );
+        for (int forced = 0; forced < 3; forced++) { wait( clk.posedge_event() ); }
         lostNs = sc_time_stamp().value() / 1000;
+        wait( clk.posedge_event() );
         wait( 1, SC_NS );
         hdl.rdy = 0;
     }

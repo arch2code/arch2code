@@ -236,14 +236,16 @@ struct bfmReadDataChanged : bfmContractCheck {
 // later and is not counted. Nor is a call from a model thread that a memory
 // BFM woke in that delta, whose channel notifies immediately: the HDL paces
 // that model, not a wait of its own. Nor is one from a thread whose read took
-// a beat that a timed delay held until that edge. The report is logged once
-// per port and never fails a run, UVM included: the model still runs, at the
-// rate its own waits allow.
+// a beat that a timed delay held until that edge, or one from a thread whose
+// delayed write returned in that timestep, unless the edge came after the
+// return. The report is logged once per port and never fails a run, UVM
+// included: the model still runs, at the rate its own waits allow.
 struct bfmClockPaced {
     static constexpr int threshold = 32;
     struct wake {
         sc_time time;
         sc_dt::uint64 delta;
+        bool beforeEdge;
     };
     // A function-local static: an inline data member with a dynamic initializer in this header
     // crashes clang 18.1.8 when it compiles a generated Base module's PCM to an object.
@@ -266,8 +268,20 @@ struct bfmClockPaced {
     // with an immediate notification, or that a rdy_vld channel's read()
     // returned to with a beat whose write's timed delay ended in this
     // timestep.
-    static void hdlWokeModel(void) {
-        hdlWokeMap()[sc_get_current_process_handle().get_process_object()] = {sc_time_stamp(), sc_delta_count()};
+    static void hdlWokeModel(void) { markWoke(false); }
+    // Called in a model thread that a rdy_vld channel's write() returned to in
+    // the timestep where the write's own timed delay ended. With a clock that
+    // changes a delta after the timed wake, that can be before the clock edge
+    // of the timestep. A call the thread makes at or after an edge that came
+    // after this return may follow a wait on that edge, so it is counted.
+    static void delayedWriteReturned(void) { markWoke(true); }
+    // Only a BFM's check reads the map, so a run with no BFM leaves it empty.
+    static void markWoke(bool beforeEdge) {
+        if (bfmClocks::all().empty()) {
+            return;
+        }
+        hdlWokeMap()[sc_get_current_process_handle().get_process_object()] = {sc_time_stamp(), sc_delta_count(),
+                                                                               beforeEdge};
     }
     // The method and the driver wake on the same edge in either order. The
     // driver records a transfer at its own edge, so the method's previous edge
@@ -285,7 +299,9 @@ struct bfmClockPaced {
             return;
         }
         const auto woke = hdlWokeMap().find(caller);
-        const bool hdlWoke = woke != hdlWokeMap().end() && woke->second.time == callTime && callDelta >= woke->second.delta;
+        const bool hdlWoke = woke != hdlWokeMap().end() && woke->second.time == callTime && callDelta >= woke->second.delta
+                             && !(woke->second.beforeEdge && woke->second.delta < edgeAfterDelta_
+                                  && callDelta >= edgeAfterDelta_);
         const bool paced = edgeAfterKnown_ && callTime == edgeAfter_ && callDelta <= edgeAfterDelta_ && !hdlWoke;
         run_ = paced ? run_ + 1 : 0;
         if (run_ == threshold) {

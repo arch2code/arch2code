@@ -75,7 +75,9 @@ public:
     virtual std::shared_ptr<trackerBase> getTracker(void) = 0;
     virtual uint8_t * getWritePtr(void) = 0;
     virtual bool get_rdy() const = 0;
-    // Notified as each read() starts, so a BFM can raise rdy in that timestep.
+    // Notified as each read() sets ready, so a BFM can raise rdy in that
+    // timestep. Under setDelayBeforeReady() that is after the read's timed
+    // delay.
     virtual const sc_event& readEnteredEvent() const = 0;
     // A BFM shows a beat the RTL holds. isActive() becomes true, but read()
     // returns only on the write() that follows.
@@ -234,10 +236,23 @@ public:
         return m_valid;
     }
     bool isMultiCycle() const { return m_multicycle != nullptr; }
+    // A src BFM writes only a beat the RTL hands over at a handshake, so the
+    // timed delay runs in read(), before ready rises, where the RTL sees it as
+    // ready held low, and write() takes no delay. Set at elaboration.
+    void setDelayBeforeReady() { m_delay_before_ready = true; }
+    // A write that completes in the timestep where its own timed delay ended
+    // can bring the writer back in a clock edge's first deltas, as a wait on
+    // the clock would. The clock-paced check does not count the writer's
+    // next calls there, unless an edge came after the write returned. Called
+    // as each write returns, on the fast path too.
+    void noteDelayedWriteReturn() {
+        if (m_value_delayed && sc_time_stamp() == m_value_delay_end) {
+            bfmClockPaced::delayedWriteReturned();
+        }
+    }
     // When the reader last called read() and the writer last called write(),
     // as time, kernel delta count and calling process, so a BFM can tell how
-    // a model came back to its port. A write is stamped before its timed
-    // delay.
+    // a model came back to its port. Each is stamped before its timed delay.
     const sc_time &readEnteredTime() const { return m_read_entered_time; }
     sc_dt::uint64 readEnteredDelta() const { return m_read_entered_delta; }
     const sc_object *readEnteredProcess() const { return m_read_entered_process; }
@@ -323,6 +338,7 @@ protected:
     bool m_tee_handle_copy = false;
     bool m_writer_waiting = false;
     bool m_external_arb = false;
+    bool m_delay_before_ready = false;
     sc_event* m_external_event_ptr = nullptr;
     int64_t m_write_context = -1;
     int64_t m_read_context = -1;
@@ -435,6 +451,9 @@ inline void rdy_vld_channel<T>::read( T& val_ )
         m_read_entered_delta = sc_delta_count();
         m_read_entered_process = sc_get_current_process_handle().get_process_object();
     }
+    if (m_delay_before_ready) {
+        interfaceBase::delay();
+    }
     m_ready = true;
     if (m_bfm_watched) {
         m_read_entered_event.notify();
@@ -521,6 +540,7 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
                 m_channel_sync_event.notify(SC_ZERO_TIME);
                 sc_core::wait(m_channel_sync_event);
                 m_multi_writer = false;
+                noteDelayedWriteReturn();
                 return;
             }
             m_value_written = true;
@@ -529,6 +549,7 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
             m_offered = false;
             sc_core::wait(m_channel_sync_event);
             m_multi_writer = false;
+            noteDelayedWriteReturn();
             return;
         }
         // Observer appeared during delay(): complete via update() path.
@@ -545,6 +566,7 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
         sc_prim_channel::request_update();
         sc_core::wait(m_channel_sync_event);
         m_multi_writer = false;
+        noteDelayedWriteReturn();
         return;
     }
 
@@ -555,9 +577,15 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
         m_write_entered_process = sc_get_current_process_handle().get_process_object();
     }
     m_multi_writer = true;
-    const sc_time preDelayTime = hasActiveDelay() ? sc_time_stamp() : SC_ZERO_TIME;
-    interfaceBase::delay(m_value_written == true);
-    if (hasActiveDelay()) {
+    // Under setDelayBeforeReady() the delay ran in read(), before ready rose.
+    const bool writeDelay = !m_delay_before_ready && hasActiveDelay();
+    const sc_time preDelayTime = writeDelay ? sc_time_stamp() : SC_ZERO_TIME;
+    if (!m_delay_before_ready) {
+        interfaceBase::delay(m_value_written == true);
+    } else if (m_value_written) {
+        wait(SC_ZERO_TIME);
+    }
+    if (writeDelay) {
         m_value_delay_end = sc_time_stamp();
         m_value_delayed = m_value_delay_end > preDelayTime;
     } else {
@@ -578,6 +606,7 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     sc_prim_channel::request_update();
     sc_core::wait(m_channel_sync_event);
     m_multi_writer = false;
+    noteDelayedWriteReturn();
 }
 
 // blocking write with buffer size. This function should be used only for pingpong buffer case with variable size

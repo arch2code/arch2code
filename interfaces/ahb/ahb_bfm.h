@@ -336,8 +336,9 @@ private:
         return true;
     }
 
-    // The channel's timed delay runs here, so the driver keeps hreadyout low
-    // through it.
+    // The channel's timed delay runs here twice, once in sendAddr() and once
+    // in the model's sendResp(), and the driver keeps hreadyout low through
+    // both, as wait states.
     void complete() {
         if_p->sendAddr(m_addr, m_wdata);
         if_p->receiveResp(m_resp);
