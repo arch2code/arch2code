@@ -113,7 +113,7 @@ struct ipDataSt_v {
     ipDataT_v<IP_DATA_WIDTH> data; //Data word
     enableT marker; //Marker bit expected after the data payload
 
-    ipDataSt_v() {}
+    ipDataSt_v() = default;
 
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -206,7 +206,7 @@ struct ipCfgSt_v {
     ipModeT mode; //Operating mode
     enableT enable; //Enable bit
 
-    ipCfgSt_v() {}
+    ipCfgSt_v() = default;
 
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH + 2 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -310,7 +310,7 @@ template<uint32_t IP_DATA_WIDTH>
 struct ipMemSt_v {
     ipDataT_v<IP_DATA_WIDTH> data; //Data word
 
-    ipMemSt_v() {}
+    ipMemSt_v() = default;
 
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -391,7 +391,7 @@ template<uint32_t IP_MEM_DEPTH>
 struct ipMemAddrSt_v {
     ipMemAddrT_v<IP_MEM_DEPTH> address; //Memory address
 
-    ipMemAddrSt_v() {}
+    ipMemAddrSt_v() = default;
 
     static constexpr uint16_t _bitWidth = clog2(IP_MEM_DEPTH);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -467,7 +467,7 @@ template<uint32_t IP_DATA_WIDTH, uint32_t IP_MEM_DEPTH>
 struct ipBurstSt_v {
     ipDataT_v<IP_DATA_WIDTH> samples[IP_MEM_DEPTH]; //Burst of parameterizable samples
 
-    ipBurstSt_v() {}
+    ipBurstSt_v() = default;
 
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH*IP_MEM_DEPTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -562,7 +562,7 @@ template<uint32_t IP_MEM_DEPTH>
 struct ipDerivedMemAddrSt_v {
     ipDerivedMemAddrT_v<IP_MEM_DEPTH> address; //Second-level derived-depth memory address
 
-    ipDerivedMemAddrSt_v() {}
+    ipDerivedMemAddrSt_v() = default;
 
     static constexpr uint16_t _bitWidth = clog2(((IP_MEM_DEPTH * 2) * 2));
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -637,7 +637,7 @@ template<typename Config> using ipDerivedMemAddrSt = ipDerivedMemAddrSt_v<Config
 struct ipFixedSt {
     ipFixedT b; //Fixed byte
 
-    ipFixedSt() {}
+    ipFixedSt() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -709,7 +709,7 @@ struct ipFixedSt {
 struct ipFixedAddrSt {
     ipFixedAddrT a; //Fixed-width address
 
-    ipFixedAddrSt() {}
+    ipFixedAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -783,7 +783,7 @@ struct ipFixedHeaderSt {
     ipFixedStatusT status; //Fixed status
     ipFixedOpcodeT opcode; //Fixed opcode
 
-    ipFixedHeaderSt() {}
+    ipFixedHeaderSt() = default;
 
     static constexpr uint16_t _bitWidth = 4 + 3 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -877,7 +877,7 @@ struct ipFixedSignedSt {
     ipSignedNibbleT offset; //Signed 4-bit field
     ipSigned3T tiny; //Signed 3-bit field
 
-    ipFixedSignedSt() {}
+    ipFixedSignedSt() = default;
 
     static constexpr uint16_t _bitWidth = 9 + 5 + 4 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -987,7 +987,7 @@ struct ipFixedArraySt {
     ipWordT words[IP_FIXED_PAIR_COUNT]; //Fixed word array
     ipNibbleT nibbles[IP_FIXED_NIBBLE_COUNT]; //Fixed nibble array
 
-    ipFixedArraySt() {}
+    ipFixedArraySt() = default;
 
     static constexpr uint16_t _bitWidth = 16*IP_FIXED_PAIR_COUNT + 4*IP_FIXED_NIBBLE_COUNT;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1113,7 +1113,7 @@ struct ipFixedLog2St {
     ipFixedIndexT index; //Fixed widthLog2minus1 index
     ipFixedCountT count; //Fixed widthLog2 count
 
-    ipFixedLog2St() {}
+    ipFixedLog2St() = default;
 
     static constexpr uint16_t _bitWidth = clog2(IP_FIXED_DEPTH) + clog2(IP_FIXED_DEPTH+1);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1199,7 +1199,7 @@ struct ipFixedNestedSt {
     ipFixedSignedSt signedFields; //Nested signed and narrow fields
     ipFixedHeaderSt header; //Nested fixed header
 
-    ipFixedNestedSt() {}
+    ipFixedNestedSt() = default;
 
     static constexpr uint16_t _bitWidth = 37 + ipFixedLog2St::_bitWidth + ipFixedArraySt::_bitWidth*IP_FIXED_PAIR_COUNT
                                           + ipFixedSignedSt::_bitWidth + ipFixedHeaderSt::_bitWidth;
@@ -1357,7 +1357,7 @@ struct ipParamNestedSt_v {
     ipDataSt_v<IP_DATA_WIDTH> payloads[IP_FIXED_PAIR_COUNT]; //Parameterizable nested sub-struct array
     ipCfgSt_v<IP_DATA_WIDTH> cfg; //Single nested parameterizable config sub-struct
 
-    ipParamNestedSt_v() {}
+    ipParamNestedSt_v() = default;
 
     static constexpr uint16_t _bitWidth = ipDataSt_v<IP_DATA_WIDTH>::_bitWidth*IP_FIXED_PAIR_COUNT + ipCfgSt_v<IP_DATA_WIDTH>::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1473,7 +1473,7 @@ struct ipSignedParamSt_v {
     ipMemAddrT_v<IP_MEM_DEPTH> index; //Unsigned parameterizable field below it
     ipSignedParamT_v<IP_MEM_DEPTH> offset; //Signed parameterizable field
 
-    ipSignedParamSt_v() {}
+    ipSignedParamSt_v() = default;
 
     static constexpr uint16_t _bitWidth = clog2(IP_MEM_DEPTH) + IP_MEM_DEPTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1566,7 +1566,7 @@ struct ipParamBelowArraySt_v {
     ipDataT_v<IP_DATA_WIDTH> data; //Parameterizable data word at bit 0
     ipNibbleT nibbles[IP_FIXED_NIBBLE_COUNT]; //Fixed nibble array above the data word
 
-    ipParamBelowArraySt_v() {}
+    ipParamBelowArraySt_v() = default;
 
     static constexpr uint16_t _bitWidth = IP_DATA_WIDTH + 4*IP_FIXED_NIBBLE_COUNT;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1677,7 +1677,7 @@ template<typename Config> using ipParamBelowArraySt = ipParamBelowArraySt_v<Conf
 struct ipRegAddrSt {
     ipRegAddrT address; //
 
-    ipRegAddrSt() {}
+    ipRegAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = IP_REG_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1750,7 +1750,7 @@ struct ipRegAddrSt {
 struct ipRegDataSt {
     ipRegDataT data; //
 
-    ipRegDataSt() {}
+    ipRegDataSt() = default;
 
     static constexpr uint16_t _bitWidth = IP_REG_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

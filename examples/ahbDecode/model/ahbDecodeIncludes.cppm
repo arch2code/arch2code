@@ -70,7 +70,7 @@ export namespace ahbDecode_ns {
 struct ahbRegAddrSt {
     ahbAddrT address; //
 
-    ahbRegAddrSt() {}
+    ahbRegAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -143,7 +143,7 @@ struct ahbRegAddrSt {
 struct ahbRegDataSt {
     ahbDataT data; //
 
-    ahbRegDataSt() {}
+    ahbRegDataSt() = default;
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -217,7 +217,7 @@ struct ahbRegDataSt {
 struct cfgRegSt {
     u32T value; //
 
-    cfgRegSt() {}
+    cfgRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -301,7 +301,7 @@ struct cfgRegSt {
 struct statRegSt {
     u16T value; //
 
-    statRegSt() {}
+    statRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -385,7 +385,7 @@ struct statRegSt {
 struct cmdRegSt {
     u16T value; //
 
-    cmdRegSt() {}
+    cmdRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -469,7 +469,7 @@ struct cmdRegSt {
 struct tblSt {
     u32T data; //
 
-    tblSt() {}
+    tblSt() = default;
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -541,7 +541,7 @@ struct tblSt {
 struct tblAddrSt {
     tblAddrT address; //
 
-    tblAddrSt() {}
+    tblAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

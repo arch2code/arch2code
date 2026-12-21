@@ -48,11 +48,12 @@ export namespace bfmBenchCommon_bfmBenchTypes_ns {
 struct pay1St {
     benchBit1T d; //1-bit payload
 
-    pay1St() {}
+    pay1St() = default;
 
     static constexpr uint16_t _bitWidth = 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay1St & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -116,11 +117,12 @@ struct pay1St {
 struct pay37St {
     benchBit37T d; //37-bit payload
 
-    pay37St() {}
+    pay37St() = default;
 
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay37St & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -187,11 +189,12 @@ struct pay37St {
 struct pay64St {
     benchBit64T d; //64-bit payload, one beat of a multicycle burst
 
-    pay64St() {}
+    pay64St() = default;
 
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay64St & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -260,11 +263,12 @@ struct pay130St {
     benchBit64T mid; //Bits 127:64
     benchBit2T hi; //Bits 129:128
 
-    pay130St() {}
+    pay130St() = default;
 
     static constexpr uint16_t _bitWidth = 64 + 64 + 2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay130St & rhs) const {
         bool ret = true;
         ret = ret && (hi == rhs.hi);
@@ -351,11 +355,12 @@ struct doneSt {
     benchBit1T ran; //1 when +bench= selected the endpoint's bench; 0 when it reported at once without traffic
     benchBit1T pass; //1 when every check of the endpoint passed
 
-    doneSt() {}
+    doneSt() = default;
 
     static constexpr uint16_t _bitWidth = 1 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const doneSt & rhs) const {
         bool ret = true;
         ret = ret && (pass == rhs.pass);

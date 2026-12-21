@@ -48,7 +48,7 @@ struct bndEqSt {
     bndPixelT data; //Pixel payload
     bndTagT tag; //Sample sequence tag
 
-    bndEqSt() {}
+    bndEqSt() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -131,7 +131,7 @@ struct bndOrderSt {
     bndFlagT second; //High packed position
     bndPixelT first; //Low packed position
 
-    bndOrderSt() {}
+    bndOrderSt() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -213,7 +213,7 @@ struct bndOrderSt {
 struct bndSignSt {
     bndPixelT data; //Pixel payload
 
-    bndSignSt() {}
+    bndSignSt() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -288,7 +288,7 @@ struct bndNestSt {
     bndFlagT flag; //Header flag
     bndWordT word; //Header word
 
-    bndNestSt() {}
+    bndNestSt() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 8 + 8 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

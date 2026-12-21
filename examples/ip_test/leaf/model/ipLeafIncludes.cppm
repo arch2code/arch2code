@@ -44,7 +44,7 @@ template<uint32_t LEAF_DATA_WIDTH>
 struct ipLeafMemSt_v {
     ipLeafDataT_v<LEAF_DATA_WIDTH> data; //Leaf memory word
 
-    ipLeafMemSt_v() {}
+    ipLeafMemSt_v() = default;
 
     static constexpr uint16_t _bitWidth = LEAF_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -120,7 +120,7 @@ template<uint32_t LEAF_MEM_DEPTH>
 struct ipLeafMemAddrSt_v {
     ipLeafMemAddrT_v<LEAF_MEM_DEPTH> address; //Leaf memory address
 
-    ipLeafMemAddrSt_v() {}
+    ipLeafMemAddrSt_v() = default;
 
     static constexpr uint16_t _bitWidth = clog2(LEAF_MEM_DEPTH);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

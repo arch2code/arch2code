@@ -56,7 +56,7 @@ struct message_header_st {
     word16_t ID; //Message ID
     word16_t length; //Message payload length
 
-    message_header_st() {}
+    message_header_st() = default;
 
     static constexpr uint16_t _bitWidth = 16 + 16 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -148,7 +148,7 @@ struct p2s_message_st {
     param_t param1; //Parameter 1
     param_t param2; //Parameter 2
 
-    p2s_message_st() {}
+    p2s_message_st() = default;
 
     static constexpr uint16_t _bitWidth = 32 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -230,7 +230,7 @@ struct p2s_message_st {
 struct p2s_response_st {
     param_t response; //response
 
-    p2s_response_st() {}
+    p2s_response_st() = default;
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -302,7 +302,7 @@ struct p2s_response_st {
 struct axis_tid_st {
     axis_id_t id; //Stream TID
 
-    axis_tid_st() {}
+    axis_tid_st() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -374,7 +374,7 @@ struct axis_tid_st {
 struct axis_tdest_st {
     axis_id_t id; //Stream TDEST
 
-    axis_tdest_st() {}
+    axis_tdest_st() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

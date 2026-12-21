@@ -42,7 +42,7 @@ export namespace common_shared_types_ns {
 struct apbAddrSt {
     apbAddrT address; //
 
-    apbAddrSt() {}
+    apbAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -115,7 +115,7 @@ struct apbAddrSt {
 struct apbDataSt {
     apbDataT data; //
 
-    apbDataSt() {}
+    apbDataSt() = default;
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

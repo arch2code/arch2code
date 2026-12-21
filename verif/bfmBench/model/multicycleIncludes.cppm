@@ -63,7 +63,7 @@ export namespace bfmBench_multicycle_ns {
 struct mcIdSt {
     mcBit4T id; //TID
 
-    mcIdSt() {}
+    mcIdSt() = default;
 
     static constexpr uint16_t _bitWidth = MC_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -135,7 +135,7 @@ struct mcIdSt {
 struct mcDestSt {
     mcBit4T dest; //TDEST
 
-    mcDestSt() {}
+    mcDestSt() = default;
 
     static constexpr uint16_t _bitWidth = MC_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

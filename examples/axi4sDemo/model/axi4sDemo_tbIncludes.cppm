@@ -46,7 +46,7 @@ export namespace axi4sDemo_tb_ns {
 struct data_t1_t {
     bv256_t data; //
 
-    data_t1_t() {}
+    data_t1_t() = default;
 
     static constexpr uint16_t _bitWidth = 256;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -134,7 +134,7 @@ struct data_t1_t {
 struct tid_t1_t {
     bv4_t tid; //
 
-    tid_t1_t() {}
+    tid_t1_t() = default;
 
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -206,7 +206,7 @@ struct tid_t1_t {
 struct tdest_t1_t {
     bv4_t tid; //
 
-    tdest_t1_t() {}
+    tdest_t1_t() = default;
 
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -278,7 +278,7 @@ struct tdest_t1_t {
 struct tuser_t1_t {
     bv16_t parity; //
 
-    tuser_t1_t() {}
+    tuser_t1_t() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -350,7 +350,7 @@ struct tuser_t1_t {
 struct data_t2_t {
     bv64_t data; //
 
-    data_t2_t() {}
+    data_t2_t() = default;
 
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -422,7 +422,7 @@ struct data_t2_t {
 struct tid_t2_t {
     bv4_t tid; //
 
-    tid_t2_t() {}
+    tid_t2_t() = default;
 
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -494,7 +494,7 @@ struct tid_t2_t {
 struct tdest_t2_t {
     bv4_t tid; //
 
-    tdest_t2_t() {}
+    tdest_t2_t() = default;
 
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -566,7 +566,7 @@ struct tdest_t2_t {
 struct tuser_t2_t {
     bv4_t parity; //
 
-    tuser_t2_t() {}
+    tuser_t2_t() = default;
 
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

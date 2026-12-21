@@ -48,7 +48,7 @@ struct dpSt_v {
     dpAlgoT algo; //DP_ALGO the leaf instance resolved
     dpTagT tag; //Sample sequence tag
 
-    dpSt_v() {}
+    dpSt_v() = default;
 
     static constexpr uint16_t _bitWidth = 8 + DP_WIDTH + 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

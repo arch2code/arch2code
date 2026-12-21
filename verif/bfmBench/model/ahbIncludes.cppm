@@ -49,7 +49,7 @@ export namespace bfmBench_ahb_ns {
 struct ahbLaneAAddrSt {
     ahbAddr12T address; //
 
-    ahbLaneAAddrSt() {}
+    ahbLaneAAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = 12;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -122,7 +122,7 @@ struct ahbLaneAAddrSt {
 struct ahbLaneBAddrSt {
     ahbAddr16T address; //
 
-    ahbLaneBAddrSt() {}
+    ahbLaneBAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -195,7 +195,7 @@ struct ahbLaneBAddrSt {
 struct ahbLaneADataSt {
     ahbData32T data; //
 
-    ahbLaneADataSt() {}
+    ahbLaneADataSt() = default;
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -269,7 +269,7 @@ struct ahbLaneADataSt {
 struct ahbLaneBDataSt {
     ahbData64T data; //
 
-    ahbLaneBDataSt() {}
+    ahbLaneBDataSt() = default;
 
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

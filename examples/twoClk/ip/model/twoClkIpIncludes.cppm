@@ -42,7 +42,7 @@ export namespace twoClkIp_ns {
 struct twoClkDataSt {
     twoClkDataT data; //payload word
 
-    twoClkDataSt() {}
+    twoClkDataSt() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

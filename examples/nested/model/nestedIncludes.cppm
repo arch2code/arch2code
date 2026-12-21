@@ -96,7 +96,7 @@ export namespace nested_ns {
 struct test_st {
     cmdidT a; //
 
-    test_st() {}
+    test_st() = default;
 
     static constexpr uint16_t _bitWidth = NUM_COMMANDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -168,7 +168,7 @@ struct test_st {
 struct bigSt {
     bigT b; //
 
-    bigSt() {}
+    bigSt() = default;
 
     static constexpr uint16_t _bitWidth = BIG_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -246,7 +246,7 @@ struct bigSt {
 struct testDataSt {
     dataT data; //
 
-    testDataSt() {}
+    testDataSt() = default;
 
     static constexpr uint16_t _bitWidth = 128;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -324,7 +324,7 @@ struct testDataSt {
 struct testDataHdrSt {
     cmdidT cmdid; //Command context
 
-    testDataHdrSt() {}
+    testDataHdrSt() = default;
 
     static constexpr uint16_t _bitWidth = NUM_COMMANDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -396,7 +396,7 @@ struct testDataHdrSt {
 struct lengthHdrSt {
     lengthT length; //
 
-    lengthHdrSt() {}
+    lengthHdrSt() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -468,7 +468,7 @@ struct lengthHdrSt {
 struct cmdidHdrSt {
     cmdidT cmdid; //Command context
 
-    cmdidHdrSt() {}
+    cmdidHdrSt() = default;
 
     static constexpr uint16_t _bitWidth = NUM_COMMANDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

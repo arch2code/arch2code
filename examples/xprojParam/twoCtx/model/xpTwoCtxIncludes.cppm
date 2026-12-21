@@ -45,11 +45,12 @@ export namespace xpTwoCtx_ns {
 struct litSt {
     litT v; //Literal payload
 
-    litSt() {}
+    litSt() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const litSt & rhs) const {
         bool ret = true;
         ret = ret && (v == rhs.v);
@@ -118,11 +119,12 @@ struct tcSt_v {
     tcValT_v<TC_GAIN> val; //Parameterizable payload sized by TC_GAIN
     tcTagT tag; //Sample tag
 
-    tcSt_v() {}
+    tcSt_v() = default;
 
     static constexpr uint16_t _bitWidth = TC_GAIN + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tcSt_v<TC_GAIN> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);

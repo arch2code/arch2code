@@ -52,7 +52,7 @@ export namespace bfmBench_axiTypes_ns {
 struct axiAddrASt {
     axiAddr32T addr; //Byte address
 
-    axiAddrASt() {}
+    axiAddrASt() = default;
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -124,7 +124,7 @@ struct axiAddrASt {
 struct axiAddrBSt {
     axiAddr40T addr; //Byte address
 
-    axiAddrBSt() {}
+    axiAddrBSt() = default;
 
     static constexpr uint16_t _bitWidth = 40;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -196,7 +196,7 @@ struct axiAddrBSt {
 struct axiDataASt {
     axiWord32T d; //Data
 
-    axiDataASt() {}
+    axiDataASt() = default;
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -269,7 +269,7 @@ struct axiDataBSt {
     benchBit64T lo; //Bits 63:0
     benchBit64T hi; //Bits 127:64
 
-    axiDataBSt() {}
+    axiDataBSt() = default;
 
     static constexpr uint16_t _bitWidth = 64 + 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -351,7 +351,7 @@ struct axiDataBSt {
 struct axiStrbASt {
     axiStrb4T s; //Strobes
 
-    axiStrbASt() {}
+    axiStrbASt() = default;
 
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -423,7 +423,7 @@ struct axiStrbASt {
 struct axiStrbBSt {
     axiStrb16T s; //Strobes
 
-    axiStrbBSt() {}
+    axiStrbBSt() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -495,7 +495,7 @@ struct axiStrbBSt {
 struct axiUser3St {
     axiUser3T u; //USER
 
-    axiUser3St() {}
+    axiUser3St() = default;
 
     static constexpr uint16_t _bitWidth = 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -567,7 +567,7 @@ struct axiUser3St {
 struct axiUser5St {
     axiUser5T u; //USER
 
-    axiUser5St() {}
+    axiUser5St() = default;
 
     static constexpr uint16_t _bitWidth = 5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

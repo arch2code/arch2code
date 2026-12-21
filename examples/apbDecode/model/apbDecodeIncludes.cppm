@@ -73,7 +73,7 @@ export namespace apbDecode_ns {
 struct aRegSt {
     thirtySevenBitT a; //
 
-    aRegSt() {}
+    aRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -158,7 +158,7 @@ struct un0BRegSt {
     u16T fb; //[15:0] - bytes 0-1
     u8T fa; //[23:16] - byte 2
 
-    un0BRegSt() {}
+    un0BRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 16 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -257,7 +257,7 @@ struct un0ARegSt {
     u32T fb; //[39:8] - bytes 1-4
     u8T fa; //[47:40] - byte 5
 
-    un0ARegSt() {}
+    un0ARegSt() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 32 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -368,7 +368,7 @@ struct un0ExtRegSt {
     u16T fb; //[23:8] - bytes 1-2
     u8T fa; //[31:24] - byte 3
 
-    un0ExtRegSt() {}
+    un0ExtRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 16 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -477,7 +477,7 @@ struct un0ExtRegSt {
 struct aSizeRegSt {
     aSizeT index; //
 
-    aSizeRegSt() {}
+    aSizeRegSt() = default;
 
     static constexpr uint16_t _bitWidth = ASIZE;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -561,7 +561,7 @@ struct aSizeRegSt {
 struct arrRegSt {
     u16T d; //Register array element payload
 
-    arrRegSt() {}
+    arrRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -650,7 +650,7 @@ struct alignRegSt {
     uint8_t reserved1; //Reserved
     u8T hi; //High byte
 
-    alignRegSt() {}
+    alignRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 3 + 5 + 8 + 4 + 4 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -797,7 +797,7 @@ struct rsvdRegSt {
     uint8_t rsvd; //Reserved
     u8T hi; //Copy of rwAlign mid
 
-    rsvdRegSt() {}
+    rsvdRegSt() = default;
 
     static constexpr uint16_t _bitWidth = 4 + 4 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -906,7 +906,7 @@ struct rsvdRegSt {
 struct apbAddrSt {
     apbAddrT address; //
 
-    apbAddrSt() {}
+    apbAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -979,7 +979,7 @@ struct apbAddrSt {
 struct apbDataSt {
     apbDataT data; //
 
-    apbDataSt() {}
+    apbDataSt() = default;
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1053,7 +1053,7 @@ struct apbDataSt {
 struct aMemAddrSt {
     aAddrBitsT address; //
 
-    aMemAddrSt() {}
+    aMemAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = MEMORYA_WORDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1125,7 +1125,7 @@ struct aMemAddrSt {
 struct aMemSt {
     aDataBitsT data; //
 
-    aMemSt() {}
+    aMemSt() = default;
 
     static constexpr uint16_t _bitWidth = MEMORYA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1197,7 +1197,7 @@ struct aMemSt {
 struct bMemAddrSt {
     bAddrBitsT address; //
 
-    bMemAddrSt() {}
+    bMemAddrSt() = default;
 
     static constexpr uint16_t _bitWidth = MEMORYB_WORDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1269,7 +1269,7 @@ struct bMemAddrSt {
 struct bMemSt {
     u32T data[3]; //
 
-    bMemSt() {}
+    bMemSt() = default;
 
     static constexpr uint16_t _bitWidth = 32*3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

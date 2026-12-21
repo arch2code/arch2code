@@ -48,7 +48,7 @@ struct leafEqSt_v {
     leafPixelT_v<LEAF_PIXEL_WIDTH> data; //Pixel payload
     leafTagT tag; //Sample sequence tag
 
-    leafEqSt_v() {}
+    leafEqSt_v() = default;
 
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -136,7 +136,7 @@ struct leafOrderSt_v {
     leafPixelT_v<LEAF_PIXEL_WIDTH> second; //Parameterizable member at the high packed position
     leafFlagT first; //Literal member at the low packed position
 
-    leafOrderSt_v() {}
+    leafOrderSt_v() = default;
 
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -223,7 +223,7 @@ template<uint32_t LEAF_PIXEL_WIDTH>
 struct leafSignSt_v {
     leafSignedPixelT_v<LEAF_PIXEL_WIDTH> data; //Signed pixel payload
 
-    leafSignSt_v() {}
+    leafSignSt_v() = default;
 
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -306,7 +306,7 @@ struct leafNestSt_v {
     leafFlagT flag; //Header flag
     leafWordT word; //Header word
 
-    leafNestSt_v() {}
+    leafNestSt_v() = default;
 
     static constexpr uint16_t _bitWidth = LEAF_PIXEL_WIDTH + 8 + 8 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

@@ -54,7 +54,7 @@ struct ipStdData8St {
     ipStdData8T data; //8-bit payload; matches ipDataSt::data @variant0
     ipStdMarkerT marker; //Marker bit; matches ipDataSt::marker
 
-    ipStdData8St() {}
+    ipStdData8St() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

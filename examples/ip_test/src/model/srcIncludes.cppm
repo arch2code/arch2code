@@ -48,7 +48,7 @@ struct srcOut0St_v {
     srcOut0DataT_v<OUT0_DATA_WIDTH> data; //src out0 payload
     srcMarkerT marker; //marker bit copied through the thunker
 
-    srcOut0St_v() {}
+    srcOut0St_v() = default;
 
     static constexpr uint16_t _bitWidth = OUT0_DATA_WIDTH + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -136,7 +136,7 @@ struct srcOut1St_v {
     srcOut1DataT_v<OUT1_DATA_WIDTH> data; //src out1 payload
     srcMarkerT marker; //marker bit above bit 64 for the 70-bit variant
 
-    srcOut1St_v() {}
+    srcOut1St_v() = default;
 
     static constexpr uint16_t _bitWidth = OUT1_DATA_WIDTH + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

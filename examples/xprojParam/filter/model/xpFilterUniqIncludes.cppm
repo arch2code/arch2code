@@ -44,7 +44,7 @@ struct flVideoSt_v {
     flPixelT_v<FL_PIXEL_WIDTH> data; //Pixel payload
     flTagT tag; //Sample sequence tag
 
-    flVideoSt_v() {}
+    flVideoSt_v() = default;
 
     static constexpr uint16_t _bitWidth = FL_PIXEL_WIDTH + 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

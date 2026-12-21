@@ -42,7 +42,7 @@ export namespace mixed_mixedNestedInclude_ns {
 struct dupTestSt {
     dupTestT bob; //A test structure
 
-    dupTestSt() {}
+    dupTestSt() = default;
 
     static constexpr uint16_t _bitWidth = 13;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

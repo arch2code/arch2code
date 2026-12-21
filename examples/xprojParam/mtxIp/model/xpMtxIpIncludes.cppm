@@ -48,11 +48,12 @@ struct miSrcLitSt {
     miLitPixelT data; //Literal pixel payload
     miTagT tag; //Sample sequence tag
 
-    miSrcLitSt() {}
+    miSrcLitSt() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 12 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const miSrcLitSt & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -141,11 +142,12 @@ struct miSrcParSt_v {
     miSrcPixelT_v<MI_SRC_WIDTH> data; //Parameterizable pixel payload
     miTagT tag; //Sample sequence tag
 
-    miSrcParSt_v() {}
+    miSrcParSt_v() = default;
 
     static constexpr uint16_t _bitWidth = 8 + MI_SRC_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const miSrcParSt_v<MI_SRC_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -238,11 +240,12 @@ struct miDstLitSt {
     miLitPixelT data; //Literal pixel payload
     miTagT tag; //Sample sequence tag
 
-    miDstLitSt() {}
+    miDstLitSt() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 12 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const miDstLitSt & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -331,11 +334,12 @@ struct miDstParSt_v {
     miDstPixelT_v<MI_DST_WIDTH> data; //Parameterizable pixel payload
     miTagT tag; //Sample sequence tag
 
-    miDstParSt_v() {}
+    miDstParSt_v() = default;
 
     static constexpr uint16_t _bitWidth = 8 + MI_DST_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const miDstParSt_v<MI_DST_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);

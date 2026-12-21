@@ -46,11 +46,12 @@ struct cpSt_v {
     cpPixelT_v<CP_WIDTH> data; //Parameterizable pixel payload
     cpTagT tag; //Sample tag
 
-    cpSt_v() {}
+    cpSt_v() = default;
 
     static constexpr uint16_t _bitWidth = 8 + CP_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
+    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const cpSt_v<CP_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);

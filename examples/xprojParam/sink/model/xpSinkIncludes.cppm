@@ -44,7 +44,7 @@ struct videoSt_v {
     pixel_t_v<PIXEL_WIDTH> data; //Pixel payload
     tag_t tag; //Sample sequence tag
 
-    videoSt_v() {}
+    videoSt_v() = default;
 
     static constexpr uint16_t _bitWidth = PIXEL_WIDTH + 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

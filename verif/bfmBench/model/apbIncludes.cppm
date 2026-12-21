@@ -48,7 +48,7 @@ export namespace bfmBench_apb_ns {
 struct apbAddr8St {
     apbAddr8T address; //
 
-    apbAddr8St() {}
+    apbAddr8St() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -121,7 +121,7 @@ struct apbAddr8St {
 struct apbAddr12St {
     apbAddr12T address; //
 
-    apbAddr12St() {}
+    apbAddr12St() = default;
 
     static constexpr uint16_t _bitWidth = 12;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -194,7 +194,7 @@ struct apbAddr12St {
 struct apbData32St {
     apbData32T data; //
 
-    apbData32St() {}
+    apbData32St() = default;
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -268,7 +268,7 @@ struct apbData32St {
 struct apbData37St {
     benchBit37T data; //
 
-    apbData37St() {}
+    apbData37St() = default;
 
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

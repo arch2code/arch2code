@@ -44,7 +44,7 @@ struct skVideoSt_v {
     skPixelT_v<SK_PIXEL_WIDTH> data; //Pixel payload
     skTagT tag; //Sample sequence tag
 
-    skVideoSt_v() {}
+    skVideoSt_v() = default;
 
     static constexpr uint16_t _bitWidth = SK_PIXEL_WIDTH + 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

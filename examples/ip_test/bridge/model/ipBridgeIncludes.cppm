@@ -59,7 +59,7 @@ struct data8St {
     data8T data; //8-bit payload; matches ipDataSt::data under variant0
     bridgeMarkerT marker; //Marker bit; bit-width matches ipDataSt::marker
 
-    data8St() {}
+    data8St() = default;
 
     static constexpr uint16_t _bitWidth = 8 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -142,7 +142,7 @@ struct data70St {
     data70T data; //70-bit payload; matches ipDataSt::data under variant1
     bridgeMarkerT marker; //Marker bit; bit-width matches ipDataSt::marker
 
-    data70St() {}
+    data70St() = default;
 
     static constexpr uint16_t _bitWidth = 70 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

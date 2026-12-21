@@ -42,7 +42,7 @@ export namespace helloWorld_tb_ns {
 struct test_st {
     byteT a; //
 
-    test_st() {}
+    test_st() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -114,7 +114,7 @@ struct test_st {
 struct test_no_tracker_st {
     byteT a; //
 
-    test_no_tracker_st() {}
+    test_no_tracker_st() = default;
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -186,7 +186,7 @@ struct test_no_tracker_st {
 struct data_st {
     qwordT b; //
 
-    data_st() {}
+    data_st() = default;
 
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
