@@ -45,7 +45,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | ST3 | Function | S3, S4 | The model writes each value inverted and then the value in one delta (`+sc_double`); the RTL receiver sees only the value, on its clock | T2 | `st3_double` |
 | ST5 | Function | S4 | The model writes 7 ns after the edge, in the low phase (`+sc_mid`). The dst BFM drives the value one step after the next rising edge, where a handshake dst BFM drives an answer made at the same point, so the RTL receiver sees it at the edge after that, at clock `+rcv_first` plus 1 for the first value | T2 | `st5_mid` |
 | ST6 | Function | S3 | A 1000-clock hold before value n/2 (`+long_hold=1000`) wakes no model reader | T1 | `st6_hold` |
-| G6 | n/a | S6 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
+| G6 | Oracle | S6 | `--delay 25`, fixed and randFull: each channel logs `setTimed(25ns) ignored: fixed timing` once, and every lane keeps the clocks of the run without the delay on its RATE line | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G15 | Oracle | S1 | The lane A sender drives all ones in reset; the receiver's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | S2 | Lane A: a value skipped, a corrupt value, one idle clock, one idle clock too few (`+bad_early` with `+gap=alt`), an extra value, a withheld done report | extra in T0, T1, T2, T4; skip and corrupt in T1, T4; the rest in T4 | `g17_extra`, `g17_skip`, `g17_corrupt`, `g17_idle`, `g17_early`, `g17_nodone` |
 
@@ -67,7 +67,7 @@ None found.
 - ST1 runs in T2 and T4 as part of every function row, not as a row of its own.
 - ST1 and ST2 claim no timing in T1. The model receiver there wakes on changes, not clocks, so it checks only the values and their order. The RTL receiver checks each value's clock in T2 and T4.
 - ST3 and ST5 apply `+sc_double` and `+sc_mid` to lane A only. They need a BFM, so they do nothing in T0.
-- The bench has no delay rows, since the channel ignores `--delay`.
+- The delay rows check only that the channel ignores `--delay`.
 - Two checks have only a one-off mutation as their control, not a regression row. A command-line control would need a fault hook, in `status_channel.h` for the first and in the RTL sender's assertion for the second. Each mutation was run once and then reverted and checked byte for byte:
   - The model receiver's repeat-wake check (ST6, `model/levelLanes.h`) fires when `status_channel::write()` notifies on every write.
   - The RTL sender's own R8 assertion (`rtl/levelLanes.sv`) fires on `+bad_reset_vld` with its `disable iff` removed.

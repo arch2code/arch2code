@@ -48,7 +48,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | ME7 | Oracle | M1 | The RTL receiver returns read data a clock late (`+bad_latency`): the sender's read check fires | T2 (model sender), T4 | `me7_latency` |
 | ME9 | Misuse | M3 | The RTL receiver flips read data from the falling edge (`+bad_rdata`): the dst BFM's break fires and the run fails | T2 | `me9_rdata` |
 | ME9 | Oracle | M1 | The same fault in T4: the RTL sender's R6 and read checks fire | T4 | `me9_rdata` |
-| G6 | n/a | M4 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
+| G6 | Oracle | M4 | `--delay 25`, fixed and randFull: each channel logs `setTimed(25ns) ignored: fixed timing` once, and every lane keeps the clocks of the run without the delay on its RATE line | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G15 | Oracle | M1 | Lane A sender raises `enable` in reset; the receiver's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | S4 | Oracle | M1 | The RTL sender lowers `enable` from the falling edge (`+bad_r1`): the receiver's R1 and exact-clock checks fire | T4 | `r1_access` |
 | G17 | Oracle | M1 | Lane A: an extra access, a corrupt address, one idle clock, one idle clock too few (`+bad_early` with `+gap=alt`), a withheld done report | extra in T0, T1, T2, T4; corrupt in T1, T4; the rest in T4 | `g17_extra`, `g17_corrupt`, `g17_idle`, `g17_early`, `g17_nodone` |
@@ -73,4 +73,4 @@ None found.
 - ME5 and ME8 need a UVM bench (`setWriteOrder()` and `setModelCredit()` are called only from the UVM SystemC wrapper) and are not built in this phase. `unittest/test_memory_bfms.py` covers both features at the BFM level.
 - The proposal's ME7 is the R9 control in T2. It runs in T2 and T4, and the T2 row's check is the model sender's read check, since the model has no clock.
 - ME4's hold check is in the RTL sender only, so ME4 runs in T1 and T4, not T2.
-- The bench has no delay rows, since the channel ignores `--delay`.
+- The delay rows check only that the channel ignores `--delay`.

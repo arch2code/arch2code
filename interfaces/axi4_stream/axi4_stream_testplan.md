@@ -47,6 +47,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Functio
 | G13 | Function | X4 | Relay input stalls with the same three patterns | T3, T4 | `g13_relay_stall_alt`, `g13_relay_stall_long`, `g13_relay_stall_rand` |
 | G5 | Function | X1 | 10,000 beats per lane, random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 beats alone | T0 to T5 | `g5_long` |
 | G6 | Function | X4 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull`, with `+delayed` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
+| G6L | Oracle | X4 | `--delay 25`, fixed and randFull. T1: the model's read holds `tready` low before the handshake, 4 clocks a beat at fixed. T2: the model's write holds `tvalid` low, 3 clocks a beat at fixed. Lane N, with backpressure off, logs `no backpressure` once and keeps one beat a clock. The RATE lines are pinned at fixed; at randFull a delayed lane takes longer than without the delay | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G7 | Function | X4 | Each model send into a dst BFM returns at a Q6 point, in a clock the RTL peer accepts | T2, T3, T5 | every function row without `+no_rate` |
 | G11 | Function | X4 | Lane A reader polls `isActive()` | T1, T3 | `g11_poll` |
 | G18 | Function | X4 | Lanes B and A sent from one thread, the second send in the timestep the first returns, into a relay or receiver whose TREADY follows its own data | T3, T5 | `g18_pair` |

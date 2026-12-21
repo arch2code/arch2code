@@ -28,6 +28,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Functio
 | NA1, NA2, G3, G4, G13 | Function | N1 | Receiver, sender and relay patterns: every other clock, 16 clocks, random; same-clock receiver patterns in T2; and a same-clock random stall and random gap in T4 | as push_ack | `g3_stall_*`, `g3_stall_same_*`, `g4_gap_*`, `g4_gap_same_rand`, `g13_relay_stall_*` |
 | G5, NA1 | Function | N1 | 10,000 events per lane, random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 events alone | T0 to T5 | `g5_long` |
 | G6 | Function | P6 | `--delay 10`, `--delay 7` and `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
+| G6L | Oracle | P6 | `--delay 25`, fixed and randFull. T1: the model's `ack()` holds `ack` low, 6 clocks a transfer at fixed. T2: the model's request waits idle clocks, 4 clocks a transfer at fixed, and each channel logs `setTimed(25ns) ignored: the RTL completes before this call` once for its `ack()`. The RATE lines are pinned at fixed; at randFull a delayed lane takes longer than without the delay | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G11 | Function | N2 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |
 | G18 | Function | P1, N1 | Lanes B and C notified from one thread into a same-clock relay or receiver | T3, T5 | `g18_pair` |
 | G7 | Oracle | P4 | Lane B receiver acks in the event's first clock under a registered `+ack_mode` (`+bad_same`): the model relay's return check and the receiver's exact-clock check fire | T2 | `g7_early_return` |

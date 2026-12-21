@@ -292,8 +292,8 @@ def r13(port):
         EXIT1], kind="misuse")
 
 
-def g14(bfm):
-    return oracle("+sc_paced +no_rate", [
+def g14(bfm, args=""):
+    return oracle(f"+sc_paced +no_rate{args}", [
         line(q(f"{RV}.{bfm}_bfm_inst:") + ".*" + q("the model came back exactly one clock after each of 32 transfers"), 1)],
         exit_nonzero=False, kind="misuse")
 
@@ -307,6 +307,9 @@ T3 = {
     **delays(),
     "r13_comb": r13("uRelay"),
     "g14_paced": g14("uRelay.outA"),
+    # A model that waits on the clock between writes, whose delayed write
+    # returns before the clock edge of the timestep.
+    "g14_paced_delay": g14("uRelay.outA", " --delay 10 +delayed"),
     "g17_extra": oracle("+bad_extra", [
         line(q(f"BENCH_ERROR {HDL['T3']}.uLaneB in: transfer 256 beyond the 256 expected, at clock 257: 1b68526812"), 1),
         *model_extra("uEnds.uEndRcv", "uRcv")]),
@@ -2586,6 +2589,143 @@ MC_T5 = {
         line(q("BENCH_ERROR"), 0), EXIT1]),
 }
 
+# Delay rows: --delay 25 on a 10 ns clock. A delay the pins can show holds
+# valid or ready low, or adds idle cycles or wait states, before the
+# handshake; the RATE line counts the clocks it costs. A call whose pins have
+# no such form ignores the delay and logs the reason once, and its lane's
+# RATE line equals the run without the delay. Both rows pin every lane's RATE
+# line, the randFull row at seed 1 as every oracle row runs: a delay spent
+# after the handshake instead moves those clocks. The order between ports
+# under --delay is checked in unittest/test_bfm_delay_legal.py.
+NO_BACKPRESSURE = "no backpressure"
+FIXED_TIMING = "fixed timing"
+HDL_COMPLETES = "the RTL completes before this call"
+
+
+def ignored(channel, reason):
+    return line(q(f"{channel}:setTimed(25ns) ignored: {reason}"), 1)
+
+
+def rate(lane, text):
+    """The RATE line of the RTL lane whose path ends in lane."""
+    return line(q("RATE tb.bfmBench.") + r"\S*" + q(f".{lane} {text}") + r"\b", 1)
+
+
+# The randFull texts are the values of seed 1. They follow each channel's
+# delay-object random stream (timedDelay, seeded from the channel name), so a
+# change to which delay object a call draws from changes them while the
+# placement stays. On a mismatch, check the row's fixed twin first: if it
+# still passes, the placement holds and only the stream moved, so re-pin the
+# randFull values; if it fails, the placement changed.
+def delay_rows(fixed, rand, limit=None):
+    clean = [line(q("BENCH_ERROR"), 0)]
+    return {
+        "delay_legal": row("--delay 25 +delayed", limit=limit, kind="oracle", labels=["delay"],
+                           expect_lines=fixed + clean),
+        "delay_legal_rand": row("--delay 25 --delayMode randFull +delayed", limit=limit, kind="oracle",
+                                labels=["delay"], expect_lines=rand + clean),
+    }
+
+
+def xfer(lane, clock, k):
+    """The XFER line of transfer k on the RTL lane whose path ends in lane."""
+    return line(q("XFER tb.bfmBench.") + r"\S*" + q(f".{lane} {clock} {k}") + r"\b", 1)
+
+
+def lanes(names, text):
+    return [rate(n, text) for n in names]
+
+
+def each(names, texts):
+    """One RATE line per lane, each with its own text."""
+    return [rate(n, t) for n, t in zip(names, texts, strict=True)]
+
+
+# rdy_vld and axi4_stream: the model reader holds ready low for the delay
+# (T1, 3 stall clocks a beat), the model writer holds valid low (T2, 2 idle
+# clocks a beat), and lane N, with backpressure off, takes no delay.
+RV_ABC = ("uLaneA", "uLaneB", "uLaneC")
+AS_AB = ("uLaneA.uLane", "uLaneB.uLane")
+for table, chan, abc, n, fixed, rand in (
+        (T1, "rdyVldSnd.rdyVldRelay_sndRelayN", RV_ABC, "uLaneN", 1021, (570, 563, 565)),
+        (AS_T1, "axi4StreamSnd.axi4StreamRelay_sndRelayNtx", AS_AB, "uLaneN.uLane", 1021, (555, 567)),
+        (T2, "rdyVldRelay.rdyVldRcv_relayRcvN", RV_ABC, "uLaneN", 766, (438, 401, 415)),
+        (AS_T2, "axi4StreamRelay.axi4StreamRcv_relayRcvNtx", AS_AB, "uLaneN.uLane", 766, (417, 412))):
+    nobp = [ignored(chan, NO_BACKPRESSURE), rate(n, "transfers 256 first 1 last 256")]
+    table.update(delay_rows(nobp + lanes(abc, f"transfers 256 first 1 last {fixed}"),
+                            nobp + each(abc, [f"transfers 256 first 1 last {r}" for r in rand])))
+
+# Ack families: the model's ack behind the src BFM holds ack low (T1). The
+# model's request into the dst BFM waits idle clocks (T2), and the RTL acks
+# before the BFM calls ack(), so that call ignores the delay. The randFull
+# texts are (first, last) per lane A, B and C.
+ABC = ("uLaneA", "uLaneB", "uLaneC")
+for prefix, t1, t2, r1, r2 in (
+        ("pushAck", PA_T1, PA_T2, ((3, 938), (5, 968), (4, 961)), (665, 662, 660)),
+        ("notifyAck", NA_T1, NA_T2, ((4, 963), (5, 944), (2, 952)), (662, 658, 682)),
+        ("reqAck", RA_T1, RA_T2, ((3, 965), (5, 963), (3, 985)), (672, 686, 664)),
+        ("popAck", PO_T1, PO_T2, ((3, 961), (4, 942), (3, 954)), (684, 667, 662))):
+    acks = [ignored(f"{prefix}Relay.{prefix}Rcv_relayRcv{x}_ack", HDL_COMPLETES) for x in "ABC"]
+    t1.update(delay_rows(lanes(ABC, "transfers 256 first 6 last 1536"),
+                         each(ABC, [f"transfers 256 first {f} last {l}" for f, l in r1])))
+    t2.update(delay_rows(acks + lanes(ABC, "transfers 256 first 2 last 1022"),
+                         acks + each(ABC, [f"transfers 256 first 2 last {l}" for l in r2])))
+
+# apb: the model completer's answer shows as wait states (T1). The model
+# requester's delay shows as idle clocks before psel (T2), and the completion
+# the RTL has made ignores it.
+AB = ("uLaneA", "uLaneB")
+apb_done = [ignored(f"apbRelay.apbRcv_relayRcv{x}_data", HDL_COMPLETES) for x in "AB"]
+AP_T1.update(delay_rows(lanes(AB, "transfers 256 first 7 last 1792"),
+                        each(AB, ("transfers 256 first 7 last 1143", "transfers 256 first 4 last 1127"))))
+AP_T2.update(delay_rows(apb_done + lanes(AB, "transfers 256 first 2 last 1022"),
+                        apb_done + each(AB, ("transfers 256 first 2 last 686", "transfers 256 first 2 last 659"))))
+
+# ahb: the model subordinate's sendResp() shows as wait states (T1). The
+# model manager's sendAddr() shows as idle clocks before the address phase
+# (T2), where the RTL subordinate's lane counts the clock of the last data
+# phase, and behind ahb_dst_bfm the response sub-channel ignores the delay.
+ahb_resp = [ignored(f"ahbRelay.ahbRcv_relayRcv{x}resp", HDL_COMPLETES) for x in "AB"]
+AH_T1.update(delay_rows(lanes(AB, "transfers 1680 first 7 last 10144"),
+                        each(AB, ("transfers 1680 first 6 last 6366", "transfers 1680 first 5 last 6304")),
+                        limit=ahb_time_limit(N_DEFAULT)))
+AH_T2.update(delay_rows(ahb_resp + lanes(AB, "transfers 1680 last 6742"),
+                        ahb_resp + each(AB, ("transfers 1680 last 4640", "transfers 1680 last 4669")),
+                        limit=ahb_time_limit(N_DEFAULT)))
+
+# AXI: the model's receive calls hold ready low and its sends hold valid low,
+# in both roles. In axi_write T2 the RTL completer's lane counts the clock of
+# the last B the model takes. Under randFull its last B keeps the clock that a
+# delay after the handshake gives, so the row also pins two B transfers that
+# the model's ready, held low for the delay, moves one clock later.
+AXI_D25 = 2 * axi_time_limit(N_DEFAULT)
+AR_T1.update(delay_rows(lanes(AB, "beats 6950 first 5 last 20853"),
+                        each(AB, ("beats 6950 first 3 last 11298", "beats 6950 first 3 last 11382")), limit=AXI_D25))
+AR_T2.update(delay_rows(lanes(("uLaneA.ar", "uLaneB.ar"), "transfers 256 first 1 last 26696"),
+                        each(("uLaneA.ar", "uLaneB.ar"),
+                             ("transfers 256 first 1 last 15106", "transfers 256 first 1 last 15217")), limit=AXI_D25))
+AW_T1.update(delay_rows(lanes(("uLaneA.b", "uLaneB.b"), "transfers 256 first 5 last 27801"),
+                        each(("uLaneA.b", "uLaneB.b"),
+                             ("transfers 256 first 4 last 15855", "transfers 256 first 2 last 15640")), limit=AXI_D25))
+AW_T2.update(delay_rows(lanes(("uLaneA.b", "uLaneB.b"), "transfers 256 last 20850"),
+                        each(("uLaneA.b", "uLaneB.b"), ("transfers 256 last 11395", "transfers 256 last 11396"))
+                        + [xfer("uLaneA.b", 36, 3), xfer("uLaneB.b", 1065, 25)],
+                        limit=AXI_D25))
+
+# Fixed timing: every channel ignores the delay, and each lane keeps the
+# clocks of the run without it.
+for table, chans, names, text in (
+        (ME_T1, [f"memorySnd.memoryRcv_sndRcv{x}_req" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ME_T2, [f"memorySnd.memoryRcv_sndRcv{x}_req" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ER_T1, [f"externalRegSnd.externalRegRcv_sndRcv{x}" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ER_T2, [f"externalRegSnd.externalRegRcv_sndRcv{x}" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ST_T1, [f"statusSnd.statusRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 1 last 256"),
+        (ST_T2, [f"statusSnd.statusRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 2 last 257"),
+        (RW_T1, [f"rawSnd.rawRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 1 last 256"),
+        (RW_T2, [f"rawSnd.rawRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 2 last 257")):
+    pinned = [ignored(c, FIXED_TIMING) for c in chans] + lanes(names, text)
+    table.update(delay_rows(pinned, pinned))
+
 SELECTOR = {
     "no_bench": oracle("", [
         line(q("BENCH_ERROR no endpoint ran: +bench= names no bench"), 3), EXIT1]),
@@ -2789,6 +2929,9 @@ VENDOR = {
 # module's level: tb.<path>.dut_hdl.<block>_hdl_sv_wrapper.dut is
 # sc_main.tb.<path>.dut_hdl.dut there.
 HDL_PATH = re.compile(r"tb\\\.((?:\w+\\\.)*?)dut_hdl\\\.\w+_hdl_sv_wrapper\\\.")
+# rate() and xfer() match an RTL lane's %m with a wildcard from tb.bfmBench.
+# on, which also spans the wrapper level, so only the sc_main prefix differs.
+RTL_WILD = re.compile(r"^((?:RATE|XFER)\\ )tb\\\.")
 # The voter takes the done reports of an endpoint and its Ends twin in one
 # delta, in the kernel's process order, and the run's last two lines repeat
 # whichever failed last. Their BENCH_ERROR lines are counted together, except
@@ -2804,6 +2947,7 @@ def vendor_lines(lines):
     out = {}
     for e in lines:
         rx = HDL_PATH.sub(r"sc_main\\.tb\\.\1dut_hdl\\.", e["regex"])
+        rx = RTL_WILD.sub(r"\1sc_main\\.tb\\.", rx)
         rx = AT_TIME.sub(lambda m: f"at\\ {int(m[1]) - (5 if m[2] == 'ns' else 5000)}\\ {m[2]}", rx)
         key = ENDS.sub("", rx) if "BENCH_ERROR" in rx and "uVoter" in rx and q(TRAILER) not in rx else rx
         if key in out:

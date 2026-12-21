@@ -875,6 +875,12 @@ python3 test_bfm_handshake_contract.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: --delay keeps every model/RTL order legal and logs each delay it ignores"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_delay_legal.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: memory BFMs return the right read word and count the accesses they skip"
 echo "------------------------------------------------------------------------"
 python3 test_memory_bfms.py || FAILED=1
@@ -1124,7 +1130,7 @@ idx=$((idx+1))
 echo ""
 echo "Test Suite ${idx}: axi_write src BFM holds awready/wready low while a delayed send blocks"
 echo "------------------------------------------------------------------------"
-python3 test_axi_write_src_bfm_delayed_send.py || FAILED=1
+python3 test_axi_write_src_bfm_delayed_read.py || FAILED=1
 idx=$((idx+1))
 
 echo ""

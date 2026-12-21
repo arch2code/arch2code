@@ -58,6 +58,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | G4 | Function | W1 | Sender gaps before each AW: every other burst, 16 clocks and random | T1, T4, T5 | `g4_gap_*` |
 | G5 | Function | W1 | 10,000 bursts under random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 bursts alone | T0 to T5 | `g5_long` |
 | G6 | Function | W6 | G1 under `--delay 10` and `--delay 7`, 1,000 bursts under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
+| G6L | Oracle | W6 | `--delay 25`, fixed and randFull. The model's receive calls hold ready low and its sends hold valid low, in both roles. The RATE lines are pinned at fixed; at randFull a delayed lane takes longer than without the delay | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G7 | Function | W5 | The model sender's AW call returns at a Q6 return point of the rdy_vld plan | T2, T3, T5 | every function row without `--delay` |
 | G13 | Function | W1 | Relay input stalls: every other clock, 16 clocks and random | T3, T4 | `g13_relay_stall_*` |
 | G13 | Oracle | W1 | One burst per lane meets no clock a 16-clock relay stall refuses; the relays' check folds into the receivers' done reports | T4 | `g13_relay_stall_unseen` |

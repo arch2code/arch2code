@@ -1570,6 +1570,12 @@ module axiWrRcvLane
                 $display("RATE %s.w beats %0d last %0d", label, totalBeats, cyc);
             end
         end
+        if (bXfer) begin
+            $display("XFER %s.b %0d %0d", label, cyc, bK);
+            if (bK + 32'd1 == cfg.n) begin
+                $display("RATE %s.b transfers %0d last %0d", label, cfg.n, cyc);
+            end
+        end
     end
 `else
     assign lowerNow = 1'b0;

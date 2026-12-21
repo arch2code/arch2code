@@ -54,6 +54,7 @@ Function rows run on seeds 1, 2 and 3. Misuse and oracle rows run on seed 1.
 | AH6 | Function | H5 | Locked bursts of shapes 2 and 3, the lock and the inserted IDLE checked by the subordinates' script and by T2's take clocks | T0 to T5 | every function row |
 | AH7 | Function | H6 | The model behind the src BFM waits 0, 1 and 3 clocks in turn before each response (`+sc_slow`); the RTL manager or relay gets each answer intact | T1, T3, T5 | `h6_slow` |
 | AH8 | Function | H8 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
+| AH8L | Oracle | H8 | `--delay 25`, fixed and randFull. T1: the model's `sendResp()` shows as wait states, about 6 clocks a beat at fixed, pinned on the RATE lines. T2: each response sub-channel logs `setTimed(25ns) ignored: the RTL completes before this call` once | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G4 | Function | H4 | Manager gaps: IDLE before a burst and BUSY inside one, every other transfer, 16 clocks and random | T1, T4, T5 | `g4_gap_*` |
 | G11 | Function | H6 | Lane A's model relay (T1) and model subordinate (T3) receive only while `isActive()` is true (`+sc_poll`), and the exact-clock checks still pass | T1, T3 | `g11_poll` |
 | G16 | Oracle | H1 | The T2 subordinate is told to expect its first take a clock later (`+rcv_first=2`): the first-take clock check fires on both lanes | T2 | `g16_first` |

@@ -1633,6 +1633,76 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldSnd\\.rdyVldRelay_sndRelayN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 1021\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 1021\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 1021\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldSnd\\.rdyVldRelay_sndRelayN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 570\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 563\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 565\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -1739,6 +1809,76 @@
                   "count": 1
                 }
               ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldRelay\\.rdyVldRcv_relayRcvN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 766\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 766\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 766\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldRelay\\.rdyVldRcv_relayRcvN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 438\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 401\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 415\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -1836,6 +1976,20 @@
             },
             "g14_paced": {
               "args+": "+sc_paced +systemc_args++sc_paced +no_rate +systemc_args++no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uRelay\\.outA_bfm_inst:.*the\\ model\\ came\\ back\\ exactly\\ one\\ clock\\ after\\ each\\ of\\ 32\\ transfers",
+                  "count": 1
+                }
+              ]
+            },
+            "g14_paced_delay": {
+              "args+": "+sc_paced +systemc_args++sc_paced +no_rate +systemc_args++no_rate --delay 10 +delayed +systemc_args++delayed --scTimeLimit 25",
               "labels+": [
                 "misuse"
               ],
@@ -2796,6 +2950,68 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "axi4StreamSnd\\.axi4StreamRelay_sndRelayNtx:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 1021\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 1021\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "axi4StreamSnd\\.axi4StreamRelay_sndRelayNtx:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 555\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 567\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -2900,6 +3116,68 @@
                 {
                   "regex": "tb\\.bfmBench\\.uAxi4Stream\\.uRcv\\.inN_bfm_inst:HDL\\ stalled\\ a\\ backpressure:\\ false\\ interface,\\ 3\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                }
+              ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "axi4StreamRelay\\.axi4StreamRcv_relayRcvNtx:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 766\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 766\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "axi4StreamRelay\\.axi4StreamRcv_relayRcvNtx:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 417\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 412\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
                 }
               ]
             }
@@ -3733,6 +4011,60 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 938\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 968\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 4\\ last\\ 961\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -3938,6 +4270,84 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "pushAckRelay\\.pushAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "pushAckRelay\\.pushAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "pushAckRelay\\.pushAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "pushAckRelay\\.pushAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "pushAckRelay\\.pushAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "pushAckRelay\\.pushAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 665\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 662\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 660\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -5053,6 +5463,60 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 4\\ last\\ 963\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 944\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 952\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -5258,6 +5722,84 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "notifyAckRelay\\.notifyAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "notifyAckRelay\\.notifyAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "notifyAckRelay\\.notifyAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "notifyAckRelay\\.notifyAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "notifyAckRelay\\.notifyAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "notifyAckRelay\\.notifyAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 662\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 658\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 682\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -6338,6 +6880,60 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 965\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 963\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 3\\ last\\ 985\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -6597,6 +7193,84 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "reqAckRelay\\.reqAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "reqAckRelay\\.reqAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "reqAckRelay\\.reqAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "reqAckRelay\\.reqAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "reqAckRelay\\.reqAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "reqAckRelay\\.reqAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 672\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 686\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 664\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -7819,6 +8493,60 @@
               "labels+": [
                 "function"
               ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 6\\ last\\ 1536\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 961\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 4\\ last\\ 942\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 3\\ last\\ 954\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -8074,6 +8802,84 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "popAckRelay\\.popAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "popAckRelay\\.popAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "popAckRelay\\.popAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "popAckRelay\\.popAckRcv_relayRcvA_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "popAckRelay\\.popAckRcv_relayRcvB_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "popAckRelay\\.popAckRcv_relayRcvC_ack:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 684\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 667\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 662\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -9246,6 +10052,68 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvA_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvB_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvA_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvB_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -9355,6 +10223,68 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvA_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvB_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvA_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "memorySnd\\.memoryRcv_sndRcvB_req:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -9799,6 +10729,68 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -9900,6 +10892,68 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "externalRegSnd\\.externalRegRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -10307,6 +11361,84 @@
               "labels+": [
                 "function"
               ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -10389,6 +11521,84 @@
               "args+": "+sc_mid +systemc_args++sc_mid --scTimeLimit 25",
               "labels+": [
                 "function"
+              ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "statusSnd\\.statusRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
               ]
             }
           }
@@ -10802,6 +12012,84 @@
                   "count": 1
                 }
               ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -10878,6 +12166,84 @@
               "args+": "+gap=alt +systemc_args++gap=alt +sc_mid +systemc_args++sc_mid --scTimeLimit 25",
               "labels+": [
                 "function"
+              ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvA:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvB:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "rawSnd\\.rawRcv_sndRcvC:setTimed\\(25ns\\)\\ ignored:\\ fixed\\ timing",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 257\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
               ]
             }
           }
@@ -11344,6 +12710,52 @@
               "labels+": [
                 "function"
               ]
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 7\\ last\\ 1792\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 7\\ last\\ 1792\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 7\\ last\\ 1143\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 4\\ last\\ 1127\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -11594,6 +13006,68 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "apbRelay\\.apbRcv_relayRcvA_data:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "apbRelay\\.apbRcv_relayRcvB_data:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 1022\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "apbRelay\\.apbRcv_relayRcvA_data:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "apbRelay\\.apbRcv_relayRcvB_data:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 686\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 659\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -12691,6 +14165,52 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ beats\\ 6950\\ first\\ 5\\ last\\ 20853\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ beats\\ 6950\\ first\\ 5\\ last\\ 20853\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ beats\\ 6950\\ first\\ 3\\ last\\ 11298\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ beats\\ 6950\\ first\\ 3\\ last\\ 11382\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -12989,6 +14509,52 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 26696\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 26696\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 15106\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 15217\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -14342,6 +15908,52 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ first\\ 5\\ last\\ 27801\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ first\\ 5\\ last\\ 27801\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ first\\ 4\\ last\\ 15855\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ first\\ 2\\ last\\ 15640\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -14645,6 +16257,60 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ last\\ 20850\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ last\\ 20850\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 440",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ last\\ 11395\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ last\\ 11396\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "XFER\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ 36\\ 3\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "XFER\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ 1065\\ 25\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -16113,6 +17779,52 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 184",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ first\\ 7\\ last\\ 10144\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ first\\ 7\\ last\\ 10144\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 184",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ first\\ 6\\ last\\ 6366\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ first\\ 5\\ last\\ 6304\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },
@@ -16459,6 +18171,68 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "delay_legal": {
+              "args+": "--delay 25 +delayed +systemc_args++delayed --scTimeLimit 184",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "ahbRelay\\.ahbRcv_relayRcvAresp:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "ahbRelay\\.ahbRcv_relayRcvBresp:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ last\\ 6742\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ last\\ 6742\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_legal_rand": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 184",
+              "labels+": [
+                "oracle",
+                "delay"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "ahbRelay\\.ahbRcv_relayRcvAresp:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "ahbRelay\\.ahbRcv_relayRcvBresp:setTimed\\(25ns\\)\\ ignored:\\ the\\ RTL\\ completes\\ before\\ this\\ call",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ last\\ 4640\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ last\\ 4669\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
             }
           }
         },

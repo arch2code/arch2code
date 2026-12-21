@@ -217,7 +217,6 @@ DST_RULE_1 = ('dst write returns never run ahead of handshakes',
               'dst write returns at a sample point before its handshake edge')
 SRC_RULE_1 = 'src handshake only while the model waits in read()'
 SRC_RETURN = 'src read returns at its handshake edge'
-SRC_COUNT = 'src read count matches handshakes'
 ORDER = 'order kept, no beat lost'
 RESET_RETURN = 'no model return on a reset edge'
 ACK_RULE_1 = "src handshake only after the model's ack"
@@ -296,10 +295,10 @@ EXPECTED_FAILURES = [
     XFail(('b',), 'dst', (ORDER,), inReset, 'hs missing, model ok', B_DROP),
 
     XFail(('rv',), 'src', (ORDER,), inReset, 'hs missing, model missing+duplicate', TAKE_IN_RESET),
-    XFail(('rv',), 'src', (RESET_RETURN, SRC_COUNT), inReset, None, TAKE_IN_RESET),
+    XFail(('rv',), 'src', (RESET_RETURN,), inReset, None, TAKE_IN_RESET),
     XFail(('rv',), 'src', (SRC_RETURN,), inReset, 'count', TAKE_IN_RESET),
     XFail(('axis',), 'src', (ORDER,), inReset, 'hs missing, model missing+duplicate', TAKE_IN_RESET),
-    XFail(('axis',), 'src', (RESET_RETURN, SRC_COUNT), inReset, None, TAKE_IN_RESET),
+    XFail(('axis',), 'src', (RESET_RETURN,), inReset, None, TAKE_IN_RESET),
     XFail(('axis',), 'src', (SRC_RETURN,), inReset, 'count', TAKE_IN_RESET),
     XFail(('r',), 'src', (ORDER,), inReset, 'hs missing, model missing+duplicate', R_TAKE_IN_RESET),
     XFail(('r',), 'src', (RESET_RETURN,), inReset, None, R_TAKE_IN_RESET),
@@ -314,7 +313,7 @@ EXPECTED_FAILURES = [
           f"{B_TAKE_IN_RESET}, so the second B finds no write waiting for its ID"),
     XFail(('w',), 'src', (ORDER,), lambda c: inReset(c) or resetLate(c), 'hs missing, model missing+duplicate',
           DUMMY_W),
-    XFail(('w',), 'src', (RESET_RETURN, SRC_COUNT), lambda c: inReset(c) or resetLate(c), None, DUMMY_W),
+    XFail(('w',), 'src', (RESET_RETURN,), lambda c: inReset(c) or resetLate(c), None, DUMMY_W),
     XFail(('w',), 'src', (SRC_RETURN,), lambda c: inReset(c) or resetLate(c), 'count', DUMMY_W),
 ]
 
@@ -647,13 +646,11 @@ def handshakeChecks(case, ev, output):
         check(case, SRC_RULE_1, not unwaited,
               f"handshakes with no read waiting: {unwaited}, reads={[t for _, t in calls]} hs={hsTimes}",
               f"first at beat {unwaited[0]}" if unwaited else '')
-        if case.delay == 0:
-            check(case, SRC_RETURN,
-                  len(rets) == len(hs) and all(r[1] == h[1] for r, h in zip(rets, hs)),
-                  f"returns={[t for _, t in rets]} hs={hsTimes}", 'count' if len(rets) != len(hs) else 'edge')
-        else:
-            check(case, SRC_COUNT, len(rets) == len(hs),
-                  f"{len(rets)} reads returned, {len(hs)} handshakes")
+        # A delayed read spends its delay with ready low, before the
+        # handshake, so it too returns at its handshake edge.
+        check(case, SRC_RETURN,
+              len(rets) == len(hs) and all(r[1] == h[1] for r, h in zip(rets, hs)),
+              f"returns={[t for _, t in rets]} hs={hsTimes}", 'count' if len(rets) != len(hs) else 'edge')
     if case.rtl == 'arb' and hs and vld:
         # The BFM offers each beat at the offer point after vld rises, so the
         # model's read() raises ready before the next rising edge. A model

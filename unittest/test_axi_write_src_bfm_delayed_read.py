@@ -323,9 +323,9 @@ def runCase(binPath, master, mode, delay, scLibdir):
         print(output)
 
 
-def test_axi_write_src_bfm_delayed_send():
+def test_axi_write_src_bfm_delayed_read():
     scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
-    tmpdir = tempfile.mkdtemp(prefix='a2c_axi_write_delayed_send_')
+    tmpdir = tempfile.mkdtemp(prefix='a2c_axi_write_delayed_read_')
     try:
         binPath = buildProbe(tmpdir, PROBE_SRC)
         if not os.path.isfile(binPath):
@@ -338,7 +338,7 @@ def test_axi_write_src_bfm_delayed_send():
 
 
 if __name__ == '__main__':
-    test_axi_write_src_bfm_delayed_send()
+    test_axi_write_src_bfm_delayed_read()
     if FAILURES:
         print(f"\n  SOME TESTS FAILED ({len(FAILURES)})")
         sys.exit(1)

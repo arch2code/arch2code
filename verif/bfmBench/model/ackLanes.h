@@ -263,9 +263,10 @@ struct ackReader {
 // request's data inverted, the payload of the pop's index on pop_ack. A send
 // into a BFM must return at a point the BFM may return it, in a clock the RTL
 // relay acks. Only the first bad return and the first bad answer are
-// reported. Returns true when every send passed. Under --delay the return is
-// not checked: the channel's ack() waits out the delay after the dst BFM
-// completes the push at the sample point.
+// reported. Returns true when every send passed. Under --delay the request
+// waits out the delay before it reaches the pins, and the return is checked
+// as in any delayed run: the dst BFM completes the call at a sample point,
+// since the ack() it makes for the RTL takes no delay.
 template <class T, class OUT>
 bool ackSendLane(logBlock &log, const config &cfg, OUT &out, unsigned stream, bool faults, const std::string &label)
 {
@@ -289,7 +290,7 @@ bool ackSendLane(logBlock &log, const config &cfg, OUT &out, unsigned stream, bo
         const T v = ackPayload<T>(cfg, stream, k);
         const std::optional<T> r = ackSend(out, v);
         first.returned();
-        if (pass && !cfg.delayed) {
+        if (pass) {
             pass = checkReturn(log, cfg, clock.get(), called, label, accepts);
         }
         ackCheckAnswer<OUT>(log, cfg, stream, calls, v, r, label, answersOk);
@@ -353,7 +354,7 @@ void ackRelayLane(logBlock &log, const config &cfg, IN &in, OUT &out, unsigned s
         from = first.atCall();
         const std::optional<T> r = ackSend(out, v);
         first.returned();
-        if (pass && !cfg.delayed) {
+        if (pass) {
             pass = checkReturn(log, cfg, clock.get(), called, label, accepts);
         }
         reader.ack(r.value_or(v));
