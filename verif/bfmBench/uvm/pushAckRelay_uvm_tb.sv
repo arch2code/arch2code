@@ -180,7 +180,11 @@ module pushAckRelay_uvm_tb
     // Each SystemC BFM contract break, such as a model that stalls a
     // backpressure: false producer, becomes an A2C_BFM_CONTRACT UVM_ERROR,
     // which a test can expect with a report catcher (a2c_expected_error).
-    // SystemC fails the run on any break still queued when run_test() returns.
+    // On a lane that also has a monitor, one fault can raise both the
+    // monitor's A2C_STALL or A2C_HOLD and A2C_BFM_CONTRACT.
+    // UVM owns the verdict on every break, also on one that fails a run
+    // outside UVM. SystemC fails the run on any break still queued when
+    // run_test() returns.
     import "DPI-C" function string a2c_bfm_contract_break();
     bit bfm_breaks_open = 1'b1;
     always @(negedge clk) begin

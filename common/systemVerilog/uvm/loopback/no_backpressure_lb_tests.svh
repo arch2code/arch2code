@@ -94,14 +94,18 @@
         endfunction
     endclass : no_backpressure_test
 
-    // Passive backpressure: false monitors watch pins the test drives by
-    // hand. On each interface the source stalls, drops valid, stalls twice
-    // more, changes the payload while stalled and then transfers. Expects
-    // three A2C_STALL and two A2C_HOLD reports per interface, demoted to
-    // info, and the one transferred beat reported.
+    // Passive monitors watch pins the test drives by hand, a backpressure:
+    // false one and one with backpressure on each interface. On each
+    // interface the source stalls, drops valid, stalls twice more, changes
+    // the payload while stalled and then transfers. Expects three A2C_STALL
+    // reports per interface, all from the backpressure: false monitor, and
+    // two A2C_HOLD reports per interface, all from the monitor with
+    // backpressure, demoted to info, and the one transferred beat reported.
     class monitor_checks_test extends lb_base_test;
         rv_agent_t                  rv_obs;
         axis_agent_t                axis_obs;
+        rv_agent_t                  rv_bp_obs;
+        axis_agent_t                axis_bp_obs;
         lb_scoreboard#(rv_item_t)   rv_sb;
         lb_scoreboard#(axis_item_t) axis_sb;
         rv_vif_t                    rv_vif;
@@ -116,6 +120,8 @@
         virtual function void build_phase(uvm_phase phase);
             rv_config_t   rv_cfg;
             axis_config_t axis_cfg;
+            rv_config_t   rv_bp_cfg;
+            axis_config_t axis_bp_cfg;
             super.build_phase(phase);
             if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", rv_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
             if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", axis_vif)) `uvm_fatal("LB_CFG", "no virtual axi4_stream_if 'axis'")
@@ -133,10 +139,26 @@
             axis_cfg.role            = A2C_DST;
             axis_cfg.port_name       = "axis";
             axis_cfg.no_backpressure = 1;
+            rv_bp_cfg = rv_config_t::type_id::create("rv_bp_cfg");
+            rv_bp_cfg.vif         = rv_vif;
+            rv_bp_cfg.clk_vif     = clk_vif;
+            rv_bp_cfg.is_active   = UVM_PASSIVE;
+            rv_bp_cfg.role        = A2C_DST;
+            rv_bp_cfg.port_name   = "rv";
+            axis_bp_cfg = axis_config_t::type_id::create("axis_bp_cfg");
+            axis_bp_cfg.vif       = axis_vif;
+            axis_bp_cfg.clk_vif   = clk_vif;
+            axis_bp_cfg.is_active = UVM_PASSIVE;
+            axis_bp_cfg.role      = A2C_DST;
+            axis_bp_cfg.port_name = "axis";
             uvm_config_db#(rv_config_t)::set(this, "rv_obs", "cfg", rv_cfg);
             uvm_config_db#(axis_config_t)::set(this, "axis_obs", "cfg", axis_cfg);
-            rv_obs   = rv_agent_t::type_id::create("rv_obs", this);
-            axis_obs = axis_agent_t::type_id::create("axis_obs", this);
+            uvm_config_db#(rv_config_t)::set(this, "rv_bp_obs", "cfg", rv_bp_cfg);
+            uvm_config_db#(axis_config_t)::set(this, "axis_bp_obs", "cfg", axis_bp_cfg);
+            rv_obs      = rv_agent_t::type_id::create("rv_obs", this);
+            axis_obs    = axis_agent_t::type_id::create("axis_obs", this);
+            rv_bp_obs   = rv_agent_t::type_id::create("rv_bp_obs", this);
+            axis_bp_obs = axis_agent_t::type_id::create("axis_bp_obs", this);
             rv_sb    = lb_scoreboard#(rv_item_t)::type_id::create("rv_sb", this);
             axis_sb  = lb_scoreboard#(axis_item_t)::type_id::create("axis_sb", this);
         endfunction
@@ -148,6 +170,8 @@
             rv_obs.mon.set_report_severity_id_override(UVM_ERROR, "A2C_HOLD", UVM_INFO);
             axis_obs.mon.set_report_severity_id_override(UVM_ERROR, "A2C_STALL", UVM_INFO);
             axis_obs.mon.set_report_severity_id_override(UVM_ERROR, "A2C_HOLD", UVM_INFO);
+            rv_bp_obs.mon.set_report_severity_id_override(UVM_ERROR, "A2C_HOLD", UVM_INFO);
+            axis_bp_obs.mon.set_report_severity_id_override(UVM_ERROR, "A2C_HOLD", UVM_INFO);
         endfunction
 
         // One clock per call: valid, payload and ready as the next rising

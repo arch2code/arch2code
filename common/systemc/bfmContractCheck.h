@@ -24,9 +24,11 @@
 // warnOnly for the testbench module. It takes each with
 // a2c_bfm_contract_break() and raises it as a UVM_ERROR, so a test can expect
 // one with a report catcher. A violation the testbench never took fails the
-// run at the end (failUntaken()). A check built failsRun fails the run at its
-// first violation in every flow, UVM included, as one after which the model
-// and the HDL disagree on a transfer.
+// run at the end (failUntaken()). A check built failsRun marks a violation
+// after which the model and the HDL disagree on a transfer. Outside UVM it
+// fails the run at its first violation. In a UVM run, UVM owns the verdict:
+// the UVM_ERROR fails the test unless the test expects the break, and an
+// untaken break fails the run through failUntaken().
 struct bfmContractCheck {
     static inline bool toUvm = false;
     // A function-local static for the same clang 18.1.8 crash as hdlWokeMap().
@@ -50,7 +52,7 @@ struct bfmContractCheck {
             if (toUvm && !warnOnly_) {
                 uvmBreaks().push_back(log_.getLogPrefix() + msg);
             }
-            if (failsRun_) {
+            if (failsRun_ && !toUvm) {
                 errorCode::fail(log_.getLogPrefix() + msg);
             }
         }
@@ -184,7 +186,7 @@ inline std::string bfmLateReadyBreak(const bfmSameClockAnswer *self, const sc_ti
 // A dst BFM completes the model's call at a sample point where ready is
 // high, so the HDL must keep ready high to the next rising edge. A ready
 // that falls in between leaves the model with a transfer the HDL never made,
-// so it fails the run in every flow. BFM pins change up to the rising edge,
+// so the check is built failsRun. BFM pins change up to the rising edge,
 // so RTL whose ready, ack or read data follows a pin another BFM drives
 // combinationally can drop it after the BFM read it; the message names the
 // BFM ports that drove a pin from the read to the edge.
@@ -203,8 +205,8 @@ struct bfmReadyLowered : bfmContractCheck {
 // The read data a BFM hands the model, at a dst BFM's sample point or
 // memory_dst_bfm's offer point, must still be on the pins at the next rising
 // edge, where the HDL transfers it. Read data that changes in between gives
-// the model a value the HDL never sent, so it fails the run in every flow, as
-// bfmReadyLowered does. A BFM whose response carries more than read data
+// the model a value the HDL never sent, so the check is built failsRun, as
+// bfmReadyLowered is. A BFM whose response carries more than read data
 // names it in what.
 template <typename PINS_T>
 struct bfmReadDataChanged : bfmContractCheck {
@@ -304,8 +306,9 @@ struct bfmClockPaced {
 // its data from the edge the BFM takes them to the edge the BFM completes the
 // transfer. The model has the transfer from the take on, so a request the HDL
 // drops or changes in between is one the model took and the HDL did not
-// complete, so the first break fails the run in every flow. The driver checks each edge it waits on itself; the monitor checks
-// the edges that pass while the driver is blocked in the model's call. A reset
+// complete, so the check is built failsRun. The driver checks each edge it
+// waits on itself; the monitor checks the edges that pass while the driver is
+// blocked in the model's call. A reset
 // abandons the request taken before it: no edge after the reset checks it, and
 // the driver lets the model's call finish but gives the HDL no answer for it.
 template <typename PINS_T>

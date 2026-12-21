@@ -25,9 +25,10 @@ BFM must count exactly the presented accesses the model never saw, log the
 first with its time and the total at the end, and fail the run. Each read the
 model completes after the time step of its edge is late: the BFM logs the
 first, at the edge that sampled it with the delay, and the total, and fails
-the run. Under bfmContractCheck::toUvm, as in a UVM run, each check also
-queues its first break once for the testbench, which a2c_bfm_contract_break()
-hands out in order and then returns "" for.
+the run. Under bfmContractCheck::toUvm, as in a UVM run, each check instead
+queues its first break once for the testbench and leaves the exit code unset.
+a2c_bfm_contract_break() hands the breaks out in order and then returns "",
+and failUntaken() fails the run only while one is untaken.
 
 In UVM paired mode, memory_dst_bfm takes a credit pin and drives a held pin
 (setModelCredit). The probe's creditor raises the credit by one, 100 ps after
@@ -528,12 +529,14 @@ int sc_main( int argc, char *argv[] )
         if (scenario == "src_uvm") {
             std::string first_break = a2c_bfm_contract_break();
             std::string second_break = a2c_bfm_contract_break();
-            std::printf( "uvm_break=%s\\nuvm_next=%s\\n", first_break.c_str(), second_break.c_str() );
+            std::string third_break = a2c_bfm_contract_break();
+            std::printf( "uvm_break=%s\\nuvm_next=%s\\nuvm_last=%s\\n", first_break.c_str(), second_break.c_str(),
+                         third_break.c_str() );
         }
         bfmContractCheck::failUntaken();
         sc_stop();
     }
-    std::printf( "exit=%d\\n", errorCode::getExitCode() );
+    std::printf( "exit=%d\\nerror=%s\\n", errorCode::getExitCode(), errorCode::getErrorString().c_str() );
     return 0;
 }
 """
@@ -673,10 +676,24 @@ def test_memory_bfms():
                   f"(queued={field(output, 'queued')})")
             if scenario == 'src_uvm':
                 check(field(output, 'uvm_break') == f"p.bfm:{SKIPPED} at {field(output, 'first')}"
-                      and field(output, 'uvm_next') == lateAt,
-                      f"src_uvm: UVM takes each check's first break with its BFM and time "
-                      f"(uvm_break={field(output, 'uvm_break')}, uvm_next={field(output, 'uvm_next')})")
-            check(field(output, 'exit') == '1', f"{scenario}: the run fails (exit={field(output, 'exit')})")
+                      and field(output, 'uvm_next') == lateAt and field(output, 'uvm_last') == '',
+                      f"src_uvm: UVM takes each check's first break with its BFM and time, then nothing "
+                      f"(uvm_break={field(output, 'uvm_break')}, uvm_next={field(output, 'uvm_next')}, "
+                      f"uvm_last={field(output, 'uvm_last')})")
+            if scenario == 'src_uvm':
+                check(field(output, 'exit') == '-1',
+                      f"src_uvm: UVM took every break, so SystemC leaves the exit code unset "
+                      f"(exit={field(output, 'exit')}, error={field(output, 'error')})")
+            elif scenario == 'src_untaken':
+                untaken = f"2 BFM contract break(s) never reached UVM, the first: p.bfm:{SKIPPED} at {field(output, 'first')}"
+                check(field(output, 'exit') == '1' and field(output, 'error') == untaken,
+                      f"src_untaken: the run fails because no break reached UVM "
+                      f"(exit={field(output, 'exit')}, error={field(output, 'error')})")
+            else:
+                # errorCode keeps the last failing message, the first late read's.
+                check(field(output, 'exit') == '1' and field(output, 'error') == lateAt,
+                      f"{scenario}: the run fails with the first late read "
+                      f"(exit={field(output, 'exit')}, error={field(output, 'error')})")
 
         if len(FAILURES) > before:
             for scenario, output in outputs.items():

@@ -27,9 +27,10 @@ for the RTL, with bfmContractCheck::toUvm set as in a UVM run, and expects:
   call at a sample point before the edge the HDL takes the request, with
   the rdata of its ack, one request per clock. A timed delay on the
   completion that outlasts the edge still drops the request there, and an
-  ack that falls after that sample point fails the run with `HDL lowered
-  ready` and keeps the request on the pins until the HDL takes it, or under
-  a reset asserted then logs nothing;
+  ack that falls after that sample point logs and queues `HDL lowered
+  ready`, which under UVM leaves the exit status to UVM, and keeps the
+  request on the pins until the HDL takes it, or under a reset asserted
+  then logs nothing;
 - on every axi_read and axi_write channel, a beat the HDL sends reaches the
   model on the edge the HDL transfers it, and a model send returns at a
   sample point before the edge the HDL takes the beat, whether the model or
@@ -1527,8 +1528,9 @@ def test_bfm_handshake_contract():
               f"(got {logged(output, 'pushDstLowered', LOWERED)})")
         check(all('(p.pushDstLowered.bfm on p.pushDstLowered.ch, ready sampled high at 62500 ps)' in line
                   for line in queued(output, 'pushDstLowered', LOWERED))
-              and 'exit code 1' in output,
-              "pushDstLowered: the break names the port and its sample point, and fails the run")
+              and 'exit code -1' in output,
+              "pushDstLowered: the break names the port and its sample point, and under UVM leaves the exit "
+              "status unset")
         r = rec.get('pushDstReset', {})
         check(r.get('vals') == ['0', '1', '2', '3'] and logged(output, 'pushDstReset', LOWERED) == []
               and queued(output, 'pushDstReset', LOWERED) == [],
