@@ -39,9 +39,12 @@ REG_BUS_WIDTH_BYTES = 4
 UVM_REG_DATA_WIDTH = 64
 
 # DRIVE_SKEW of common/systemVerilog/uvm/a2c_clk_if.sv. A UVM agent drives
-# this long after a rising edge and samples at the falling edge, so the skew
-# must end before the falling edge.
+# this long after a rising edge, and a SystemC BFM reads the agent's pins from
+# the offer point on, halfway through the clock's high phase. On a clock with
+# a 50% duty cycle the offer point is period // 4 ps after the edge, so the
+# shortest period that puts it after the skew is 4 * (skew + 1).
 UVM_DRIVE_SKEW_PS = 100
+UVM_MIN_PERIOD_PS = 4 * (UVM_DRIVE_SKEW_PS + 1)
 PS_PER_TIME_UNIT = {'ps': 1, 'ns': 1000, 'us': 1000000}
 
 # Names a register, memory or field of the generated register model cannot
@@ -5095,7 +5098,8 @@ class projectCreate:
     #custom section require complete custom section handling including the main loop
     customSections = {"connections", "ipParameters"}
     # any section inbetween has a per entry handler
-    ignoreSections = {"include", "flows", "includeName", "blockDir", "svFilePrefix", "scFilePrefix", "fwFilePrefix" } # note all project file field are added later
+    # schemaExtensions is listed because a child project file may carry it when the root does not
+    ignoreSections = {"include", "flows", "includeName", "blockDir", "svFilePrefix", "scFilePrefix", "fwFilePrefix", "schemaExtensions" } # note all project file field are added later
     generatorTemplates = {"cppConfig", "svConfig", "docConfig" }
     dontValidate = {'_topInstance'} # list of keys that should not be validated if validator is present
     stdFields = {"context"}
@@ -5131,6 +5135,7 @@ class projectCreate:
         # Templates are merged shallow - pro/user can override base templates.
         ("templates",): "dict_shallow",
         ("postProcess",): "list_override",
+        ("schemaExtensions",): "list_append",
     }
 
     # Sections whose rows may not author clock:, because each end's domain is
@@ -5245,11 +5250,20 @@ class projectCreate:
         # save the global base path referenced by project file location
         g.yamlBasePath = os.path.dirname(os.path.abspath(projFile))
         os.chdir(os.path.dirname(os.path.abspath(projFile)))
+        # Before the schema load, so schemaExtensions: paths can use dirs: macros.
+        self.projectDirs()
         schemaFile = resolveFilePath(self.proj, self.a2cProj, "dbSchema", self.a2cRoot )
         # read schema file referenced by project
         self.schemaYaml = existsLoad(schemaFile)
-        # initialize schema base on the schema file
-        self.schema = Schema(self.schemaYaml, schemaFile)
+        # The build manifest reads the resolved list.
+        self.schemaExtensionFiles = self.resolveSchemaExtensions()
+        extensions = []
+        for extensionFile in self.schemaExtensionFiles:
+            fragment = existsLoad(extensionFile)
+            if not isinstance(fragment, dict):
+                self.logError(f"Schema extension {extensionFile} must be a mapping of schema sections.")
+            extensions.append((extensionFile, fragment))
+        self.schema = Schema(self.schemaYaml, schemaFile, extensions=extensions)
         self.counterReverseField = self.schema.counter_reverse_field
         # Top-level sections declared _attribs: [projectScope]: authored in the
         # project file and stored in a bucket keyed by the declaring projectName
@@ -5271,7 +5285,6 @@ class projectCreate:
         # table and are natural no-ops for such a project.
         if 'topInstance' in self.proj:
             self.topInstance = self.proj['topInstance']
-        self.projectDirs()
         self.validateLayout()
         self.validateRegBusErrorResponses()
         self.buildLayout()
@@ -6480,12 +6493,13 @@ class projectCreate:
                 failed = True
             for name in [name for name, decl in domain.clocks.items() if decl.direction == 'input']:
                 periodPs = domain.resolvedPeriod[name] * PS_PER_TIME_UNIT[domain.resolvedTimeUnit[name]]
-                if periodPs <= 2 * UVM_DRIVE_SKEW_PS:
+                if periodPs < UVM_MIN_PERIOD_PS:
                     printError(
                         f"{where} but its clock '{name}' has a period of "
                         f"{domain.resolvedPeriod[name]} {domain.resolvedTimeUnit[name]}. A UVM agent "
-                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge and samples at the "
-                        f"falling edge, so the period must exceed {2 * UVM_DRIVE_SKEW_PS} ps. "
+                        f"drives {UVM_DRIVE_SKEW_PS} ps after each rising edge, and the SystemC BFMs "
+                        f"read its pins from halfway through the clock's high phase, so the period "
+                        f"must be at least {UVM_MIN_PERIOD_PS} ps. "
                         f"Lengthen the period of '{name}', or clear hasUvm.")
                     failed = True
             # Each boundary port's interface type key, how the agent check
@@ -7339,6 +7353,23 @@ class projectCreate:
             )
             macros[name] = os.path.abspath(os.path.join(baseDir, raw_path))
         return macros
+
+    def resolveSchemaExtensions(self):
+        # A fragment listed twice would fail as a redefinition naming the same
+        # file twice, so name the layers that list it instead. Paths resolve
+        # like postProcess: script paths.
+        def resolve(entry):
+            return os.path.abspath(basePathRelative(expandDirMacros(entry)))
+        if not isinstance(self._userProjRaw.get('schemaExtensions', []), list):
+            self.logError(f"schemaExtensions: in {self._rootProjFileAbs} must be a list of schema fragment files.")
+        files = [resolve(entry) for entry in self.proj.get('schemaExtensions', [])]
+        for extensionFile in sorted({f for f in files if files.count(f) > 1}):
+            layers = [layer for layer, proj in (('base', self._a2cBaseProj), ('pro', self._a2cProProj),
+                                                ('user', self._userProjRaw))
+                      for entry in proj.get('schemaExtensions', []) if resolve(entry) == extensionFile]
+            self.logError(f"Schema extension {extensionFile} is listed more than once in schemaExtensions: "
+                          f"(by the {', '.join(layers)} project.yaml). List it once.")
+        return files
 
     def projectDirs(self):
         global dirMacros
@@ -11397,6 +11428,27 @@ class projectCreate:
             self._validateBackpressureOverride(
                 f"interface '{itemkey}'", item, item['interfaceType'],
                 self.flatData['interface_defs'][item['interfaceTypeKey']], yamlFile)
+        if item['multiCycleMode'] != '' and 'interfaceTypeKey' in item:
+            # multicycle_types is optional, and an empty list is stored as absent.
+            supported = self.flatData['interface_defs'][item['interfaceTypeKey']]['sc_channel'].get('multicycle_types', [])
+            if not supported:
+                # The channel of a type with no modes takes no mode argument,
+                # so generation drops the setting.
+                self.logWarning(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                                f"sets multiCycleMode: {item['multiCycleMode']}, which has no effect on "
+                                f"interfaceType '{item['interfaceType']}', because it has no multi-cycle modes. "
+                                f"Remove the setting.")
+            elif item['multiCycleMode'] not in supported:
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']}, but interfaceType "
+                              f"'{item['interfaceType']}' does not support it. "
+                              f"Its multicycle_types are: {', '.join(supported)}.")
+            elif item['multiCycleMode'] == 'api_list_tracker' and item['trackerType'] == '':
+                # An api_list_tracker channel finds the tracker that holds
+                # each burst only through trackerType.
+                self.logError(f"In {self.diagnosticLocation(yamlFile, item.get('lc'))}, interface '{itemkey}' "
+                              f"sets multiCycleMode: {item['multiCycleMode']} with no trackerType. This mode "
+                              f"keeps each burst in a tracker's buffers, so it needs trackerType to name the tracker.")
         return item
 
     def _post_validatePortBackpressure(self, itemkey, item, yamlFile):

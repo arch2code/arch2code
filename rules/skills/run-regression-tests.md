@@ -149,12 +149,12 @@ Rules files parse each run's log. `examples/apbDecode/rundir/default.json` is a 
 
 *   A rules file has `name`, `filters` and `modifiers`. All three are required, and `modifiers` may be `{}`. Each filter has `re`, `msg`, `file` and `sev`.
 *   `sev` is `info`, `warning`, `error` or `fatal`. An `error` or `fatal` match fails the run even when the process exits 0. `info` and `warning` matches never fail it.
-*   A nonzero exit, a timeout at `run.timeout`, or a missing command always fails the run, whatever the filters say. A run that hangs ends at its timeout and fails. The launcher then kills the run's whole process group, so a simulator its run script started, such as `vsim` under the Questa run script's log check, stops and frees its licence.
+*   A nonzero exit, a timeout at `run.timeout`, or a missing command always fails the run, whatever the filters say, unless the test sets `expect_exit` (next section). A run that hangs ends at its timeout and fails. The launcher then kills the run's whole process group, so a simulator its run script started, such as `vsim` under the Questa run script's log check, stops and frees its licence.
 *   `modifiers` rewrite failure messages so repeated failures group together.
 *   `"rules": []` is accepted. The run's result then comes from its exit status alone.
 *   A relative `rules` entry resolves against the directory of the regression file, not the directory the launcher runs from. The same holds for files given with `--attr run.rules=<file>` or `--attr run.rules+=<file>`.
 *   The launcher merges the rules files by their `name` field and the filters by their filter name. A file or filter whose name repeats an earlier one replaces that entry but keeps its position, so give a project rules file and its filters names of their own.
-*   The JUnit report keeps one failure per run: the first `error` or `fatal` filter that matched, in rules-file order, then in filter order within the file. A run that failed on its exit status or timeout with no such match gets the entry `Test execution error`, whose text carries the exit status or the timeout. The launcher writes nothing about a timeout into the run's log, which shows what the run printed before it.
+*   The JUnit report keeps one failure per run: the first `error` or `fatal` filter that matched, in rules-file order, then in filter order within the file. With no such match, a failed expectation comes next, then `Test execution error`, whose text carries the exit status or the timeout. The launcher writes nothing about a timeout into the run's log, which shows what the run printed before it.
 
 After a run, inspect:
 
@@ -169,6 +169,23 @@ With `lrp` set to 1 or above, some of those logs are deleted or gzipped; see `se
 `<date-time>` is `%Y-%d-%m-%H%M%S`, year then day then month, so session directories do not sort by date. Find the latest session by modification time, for example `ls -td regr/*/ | head -1`.
 
 A test that fails in elaboration, in under a second, with `Error: (E549) uncaught exception: Resource temporarily unavailable` hit a host process or thread limit while many runs started at once. It is not a design failure. Report it and rerun the failed tests.
+
+## Expected outcomes
+A negative control passes only when the check it provokes fires. Two run attributes say what that looks like. They inherit like `args` and `rules`, and `expect_lines+` appends to the inherited list.
+
+```json
+"lowered_ready": {
+  "args+": "--test test_lowered_ready",
+  "expect_exit": "nonzero",
+  "expect_lines": [{ "regex": "HDL lowered ready", "count": 1 }]
+}
+```
+
+*   `expect_exit` is `0`, the default, or `"nonzero"`. With `"nonzero"`, a non-zero exit passes and exit 0 fails. A timeout or a missing command still fails.
+*   Each `expect_lines` entry needs exactly `regex` and `count`. The regex must match exactly `count` log lines. `count` 0 forbids the line. The default is `[]`.
+*   A rules-file failure on a line that an `expect_lines` regex matches does not fail the run. Any other `error` or `fatal` match still does.
+*   The launcher stops before the build on any other `expect_exit` value or a malformed `expect_lines` entry.
+*   A failed expectation prints under the run's `FAIL` line and goes in the JUnit report as failure type `expect`, for example `expected 1 line(s) matching 'HDL lowered ready', observed 0` or `expected a non-zero exit, observed exit 0`.
 
 ## UVM regressions
 `specs/SIMULATOR_INTEGRATION.md` section 9.7 has the group layout, the `seed_repro` group and its verdicts. `examples/uvmMem/rundir/regr_uvmMem_uvm_xcelium.json` is a working file.

@@ -1,0 +1,86 @@
+# axi_write bench, selected with +bench=axi_write. uSnd -> uRelay -> uRcv
+# carries two lanes, and so does uEnds -> uRelay2 -> uEnds, which puts both
+# BFMs face to face around a model relay when uEnds runs as RTL (T5). Each
+# sender issues a seeded list of bursts over two IDs, with W before, with or
+# after its AW as +w_order says; the completer checks each AW and W beat and
+# answers each burst with a B. The relay is a register slice: a two-entry
+# stage on each channel. Plan: interfaces/axi_write/axi_write_testplan.md.
+
+include:
+    - axiTypes.yaml
+
+interfaces:
+    axiWrAIf:
+        interfaceType: axi_write
+        desc: "Lane A, ID and USER unbound"
+        structures:
+            - { structure: axiAddrASt, structureType: addr_t }
+            - { structure: axiDataASt, structureType: data_t }
+            - { structure: axiStrbASt, structureType: strb_t }
+    axiWrBIf:
+        interfaceType: axi_write
+        desc: "Lane B, 2-bit ID, AWUSER, WUSER and BUSER bound"
+        structures:
+            - { structure: axiAddrBSt, structureType: addr_t }
+            - { structure: axiDataBSt, structureType: data_t }
+            - { structure: axiStrbBSt, structureType: strb_t }
+            - { structure: axiUser5St, structureType: awuser_t }
+            - { structure: axiUser3St, structureType: wuser_t }
+            - { structure: axiUser3St, structureType: buser_t }
+            - { structure: axiIdB2T, structureType: id_t }
+
+blocks:
+    axiWriteSnd:
+        desc: "Issues the seeded bursts on each lane, checks every response, then reports done"
+        hasVl: true
+    axiWriteRelay:
+        desc: "Register slice per lane: a two-entry stage on each channel, so every beat moves one clock later"
+        hasVl: true
+        # The UVM rows' DUT (axi_write_testplan.md, "UVM rows"). A hasUvm block
+        # declares its ports, and the UVM bench gives each one an agent.
+        hasUvm: true
+        ports:
+            inA:   { interface: axiWrAIf, direction: dst }
+            inB:   { interface: axiWrBIf, direction: dst }
+            outA:  { interface: axiWrAIf, direction: src }
+            outB:  { interface: axiWrBIf, direction: src }
+    axiWriteRcv:
+        desc: "Completer per lane: checks each burst, answers it under its ready patterns, then reports done"
+        hasVl: true
+    axiWriteEnds:
+        desc: "A sender and a receiver whose lanes meet through uRelay2 outside it"
+        hasVl: true
+    axiWriteBench:
+        desc: "The axi_write chains"
+        hasVl: true
+
+instances:
+    uSnd:    { container: axiWriteBench, instanceType: axiWriteSnd }
+    uRelay:  { container: axiWriteBench, instanceType: axiWriteRelay }
+    uRcv:    { container: axiWriteBench, instanceType: axiWriteRcv }
+    uEnds:   { container: axiWriteBench, instanceType: axiWriteEnds }
+    uRelay2: { container: axiWriteBench, instanceType: axiWriteRelay }
+    uEndSnd: { container: axiWriteEnds,  instanceType: axiWriteSnd }
+    uEndRcv: { container: axiWriteEnds,  instanceType: axiWriteRcv }
+
+connections:
+    - { interface: axiWrAIf, src: uSnd, srcport: outA, dst: uRelay, dstport: inA, interfaceName: sndRelayA }
+    - { interface: axiWrBIf, src: uSnd, srcport: outB, dst: uRelay, dstport: inB, interfaceName: sndRelayB }
+    - { interface: axiWrAIf, src: uRelay, srcport: outA, dst: uRcv, dstport: inA, interfaceName: relayRcvA }
+    - { interface: axiWrBIf, src: uRelay, srcport: outB, dst: uRcv, dstport: inB, interfaceName: relayRcvB }
+    - { interface: axiWrAIf, src: uEnds, srcport: outA, dst: uRelay2, dstport: inA, interfaceName: endsRelayA }
+    - { interface: axiWrBIf, src: uEnds, srcport: outB, dst: uRelay2, dstport: inB, interfaceName: endsRelayB }
+    - { interface: axiWrAIf, src: uRelay2, srcport: outA, dst: uEnds, dstport: inA, interfaceName: relayEndsA }
+    - { interface: axiWrBIf, src: uRelay2, srcport: outB, dst: uEnds, dstport: inB, interfaceName: relayEndsB }
+
+connectionMaps:
+    - { interface: axiWrAIf, block: axiWriteEnds, direction: src, instance: uEndSnd, port: outA, instancePort: outA }
+    - { interface: axiWrBIf, block: axiWriteEnds, direction: src, instance: uEndSnd, port: outB, instancePort: outB }
+    - { interface: axiWrAIf, block: axiWriteEnds, direction: dst, instance: uEndRcv, port: inA, instancePort: inA }
+    - { interface: axiWrBIf, block: axiWriteEnds, direction: dst, instance: uEndRcv, port: inB, instancePort: inB }
+    - { interface: benchDoneIf, block: axiWriteEnds, direction: src, instance: uEndSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiWriteEnds, direction: src, instance: uEndRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiWriteBench, direction: src, instance: uSnd, port: sndDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiWriteBench, direction: src, instance: uRcv, port: rcvDone, instancePort: done }
+    - { interface: benchDoneIf, block: axiWriteBench, direction: src, instance: uEnds, port: endsSndDone, instancePort: sndDone }
+    - { interface: benchDoneIf, block: axiWriteBench, direction: src, instance: uEnds, port: endsRcvDone, instancePort: rcvDone }

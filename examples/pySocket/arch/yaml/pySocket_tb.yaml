@@ -122,8 +122,6 @@ interfaces:
   test_axi4_stream:
     interfaceType: axi4_stream
     desc: "Python-initiated AXI4-Stream into the DUT"
-    multiCycleMode: api_list_size
-    maxTransferSize: 16
     structures:
       - {structure: p2s_message_st, structureType: tdata_t}
       - {structure: axis_tid_st, structureType: tid_t}
@@ -131,8 +129,6 @@ interfaces:
   dut2Python_axi4_stream:
     interfaceType: axi4_stream
     desc: "DUT-initiated AXI4-Stream into Python"
-    multiCycleMode: api_list_size
-    maxTransferSize: 16
     structures:
       - {structure: p2s_message_st, structureType: tdata_t}
       - {structure: axis_tid_st, structureType: tid_t}

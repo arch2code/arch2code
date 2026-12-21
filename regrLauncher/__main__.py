@@ -59,6 +59,23 @@ def queue_run_commands(level, dictionary, test_commands):
         elif key == 'test_group':
             test_commands += [(level, k, v['command']+' '+v['args'], v['timeout'], v['rules']) for k,v in value.items() if isinstance(v, dict)]
 
+# expect_exit and expect_lines come from the regression file, so a bad value
+# stops the launcher before the build.
+def check_expect_attributes(level, dictionary):
+    for key, value in dictionary.items():
+        if key == 'test_group':
+            for test, attrs in filter(lambda item: isinstance(item[1], dict), value.items()):
+                if attrs['expect_exit'] not in (0, 'nonzero'):
+                    print(cstr(f"Error : {level}{test} expect_exit is {attrs['expect_exit']!r}, must be 0 or \"nonzero\"", RED))
+                    exit(1)
+                for item in attrs['expect_lines']:
+                    if set(item) != {'regex', 'count'} or not isinstance(item['count'], int) or item['count'] < 0:
+                        print(cstr(f"Error : {level}{test} expect_lines entry {item!r} needs exactly \"regex\" and a \"count\" of 0 or more", RED))
+                        exit(1)
+                    re.compile(item['regex'])
+        elif isinstance(value, dict):
+            check_expect_attributes(level + key + '/', value)
+
 def get_username():
     return pwd.getpwuid(os.getuid()).pw_name
 
@@ -193,11 +210,18 @@ def main():
     # Set seed to default if not defined in the session file
     session_db['run'].setdefault('seed', None)
 
+    # A run passes on exit 0 and expects no particular log lines unless a test
+    # sets expect_exit or expect_lines
+    session_db['run'].setdefault('expect_exit', 0)
+    session_db['run'].setdefault('expect_lines', [])
+
     # Override session attribues from the command line
     session_attr_args(args, session_db)
 
     # Propagate session attributes top-down
     session_db = propagate_attributes(session_db)
+
+    check_expect_attributes('/', session_db['run'])
 
     # Relative rules files are named relative to the regression file
     resolve_rules_paths(session_db['run'], os.path.dirname(os.path.abspath(args.file.name)))

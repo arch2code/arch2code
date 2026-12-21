@@ -374,6 +374,12 @@ def create(prj):
             continue
         if not isVlSvTop(row['fileDef'], row['layout']):
             continue
+        # A child project's block this build does not place gets no compiled
+        # RTL, so it has no Verilated top either. Only child-owned rows are
+        # filtered: a root-owned row must still reach svGenFiles below, or the
+        # project's own make gen stops regenerating that wrapper.
+        if row['owner'] != rootProject and row['blockKey'] not in reachableBlockKeys:
+            continue
         topName = vlTopName(row)
         recordVlTop(row['fileDef'], row['stem'], topName)
         # Every top here is verilated; only an owned one is regenerated here.
@@ -464,7 +470,8 @@ def create(prj):
     svDepFiles.update(svPackageFiles)
 
     projectYaml = os.path.join(g.yamlBasePath, os.path.basename(prj.projFile))
-    yamlFiles = sorted({os.path.abspath(f) for f in prj.includeValid} | {projectYaml})
+    yamlFiles = sorted({os.path.abspath(f) for f in prj.includeValid} | {projectYaml}
+                       | set(prj.schemaExtensionFiles))
 
     manifest = {
         'mode':          rootLayout['mode'],

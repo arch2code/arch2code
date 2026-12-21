@@ -741,6 +741,84 @@ python3 test_bfm_backpressure_checks.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: rdy_vld BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_rdy_vld_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi4_stream BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_axi4_stream_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: push_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_push_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: notify_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_notify_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: req_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_req_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: pop_ack BFMs recover from a reset with a transfer outstanding (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_pop_ack_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: apb src BFM answers no transfer a reset abandoned (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_apb_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: ahb BFMs abandon a transfer a reset cuts and take the next afresh"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: apb src BFM drives PREADY in the clock the model answers"
+echo "------------------------------------------------------------------------"
+python3 test_apb_src_bfm_answer_point.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_read BFMs recover from a reset with R in flight"
+echo "------------------------------------------------------------------------"
+python3 test_axi_read_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_write BFMs recover from a reset with B in flight"
+echo "------------------------------------------------------------------------"
+python3 test_axi_write_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: memory BFMs keep every access across a reset (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_memory_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: external_reg src BFM takes no strobe in reset (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_external_reg_reset_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: registeredFifo frees a read slot on the clock after the read, as rdyVldFifo does"
 echo "------------------------------------------------------------------------"
 python3 test_registered_fifo.py || FAILED=1
@@ -783,9 +861,21 @@ python3 test_bfm_pin_timing.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a src BFM whose request a reset abandoned is not named in a precondition break"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_abandoned_drive.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: axi_write src BFM delivers W beats an HDL master sends before AW"
 echo "------------------------------------------------------------------------"
 python3 test_axi_write_src_bfm_w_first.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: axi_read and axi_write dst BFMs drive no valid in reset"
+echo "------------------------------------------------------------------------"
+python3 test_axi_dst_bfm_reset_hold.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1095,6 +1185,12 @@ python3 test_regr_run_dir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a VL_COV run writes its coverage file in its own run directory"
+echo "------------------------------------------------------------------------"
+python3 test_vl_cov_run_dir.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: regrLauncher stops a run's whole process group"
 echo "------------------------------------------------------------------------"
 python3 test_regr_timeout_group.py || FAILED=1
@@ -1104,6 +1200,18 @@ echo ""
 echo "Test Suite ${idx}: uvm.json fails a run on UVM error reports and a missing or non-zero summary"
 echo "------------------------------------------------------------------------"
 python3 test_regr_rules_uvm.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: expect_exit and expect_lines decide a negative control's verdict"
+echo "------------------------------------------------------------------------"
+python3 test_regr_launcher_expect.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a step that times out leaves none of its processes behind"
+echo "------------------------------------------------------------------------"
+python3 test_regr_launcher_timeout.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1122,6 +1230,12 @@ echo ""
 echo "Test Suite ${idx}: typeStruct schema field type"
 echo "------------------------------------------------------------------------"
 python3 test_type_struct_field.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: schemaExtensions schema fragments"
+echo "------------------------------------------------------------------------"
+python3 test_schema_extensions.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1179,6 +1293,36 @@ python3 test_multicycle_ctor_args.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: multiCycleMode must be one the interfaceType lists"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_mode_validation.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: multicycle channels move whole bursts of the size the design gives"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_bursts.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an axi4_stream model written for one beat per call stops on a multicycle channel"
+echo "------------------------------------------------------------------------"
+python3 test_axi4_stream_packet_calls.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a header_tracker channel moves each burst its first beat's tag names"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_header_tracker.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an api_list_tracker burst with no tag and no push_context stops the run"
+echo "------------------------------------------------------------------------"
+python3 test_multicycle_tracker_no_tag.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: A register-bus interface may not carry a parameterizable structure"
 echo "------------------------------------------------------------------------"
 python3 test_addressbus_not_parameterizable.py || FAILED=1
@@ -1224,6 +1368,12 @@ echo ""
 echo "Test Suite ${idx}: USE_QUESTA builds the Questa flow: vlog, sccom, vopt per topology, vsim script"
 echo "------------------------------------------------------------------------"
 python3 test_questa_flow.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: another Questa or Xcelium release reruns every build step that uses it"
+echo "------------------------------------------------------------------------"
+python3 test_sim_release_records.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1338,6 +1488,12 @@ echo ""
 echo "Test Suite ${idx}: Renaming the vlScWrap fileMap entry renames the header, not the class"
 echo "------------------------------------------------------------------------"
 python3 test_vl_sc_wrap_name.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a composing build Verilates only the child-project blocks it places"
+echo "------------------------------------------------------------------------"
+python3 test_vl_tops_reach.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1524,6 +1680,12 @@ echo ""
 echo "Test Suite ${idx}: external_reg reg_write() and firmware writes share one command slot"
 echo "------------------------------------------------------------------------"
 python3 test_external_reg_command_slot.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: scaffolded makefiles find a project nested below the git top level"
+echo "------------------------------------------------------------------------"
+python3 test_scaffold_git_subdir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
