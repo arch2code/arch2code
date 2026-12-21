@@ -699,6 +699,12 @@ python3 test_memory_firmware_access.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: hwMemory rows on reused heap memory"
+echo "------------------------------------------------------------------------"
+python3 test_hw_memory_unused_bits.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: lsc write-only LUT memories on the register clock"
 echo "------------------------------------------------------------------------"
 python3 test_memory_lsc_luts.py || FAILED=1
