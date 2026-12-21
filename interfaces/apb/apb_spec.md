@@ -150,7 +150,7 @@ Completer side, `apb_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `reqReceive(isWrite, addr, data)` | a request is pending | `data` carries the write data |
-| `complete(data, slverr)` | returns at once, except that under `--delay` a read's completion takes the delay | `data` is the read data. Required for a read and for a write from `requestWithResponse()`. Harmless for a posted write |
+| `complete(data, slverr)` | returns at once, except that under `--delay` a read's completion takes the delay between two models. Behind `apb_dst_bfm` the RTL has completed the transfer, so `complete()` takes no delay | `data` is the read data. Required for a read and for a write from `requestWithResponse()`. Harmless for a posted write |
 | `receivedWantsResponse()` | | True when the last request came from `requestWithResponse()` |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | Whether a request is pending, and a shared event for a thread that serves several ports |
 
@@ -186,7 +186,7 @@ sequenceDiagram
     P->>P: closing edge completes the transfer
 ```
 
-Timing class: `elastic`. Backpressure: on by default and not overridable, so the completer can always stall the requester. `--delay` applies to every `apb` channel. Behind `apb_src_bfm` the delay falls on the model's answer, which the pins show as wait states. Behind `apb_dst_bfm` the delay runs in a thread of the BFM's own, so the request still leaves the pins at the completing edge ([SIMULATOR_INTEGRATION section 9.11](../../specs/SIMULATOR_INTEGRATION.md)).
+Timing class: `elastic`. Backpressure: on by default and not overridable, so the completer can always stall the requester. `--delay` applies to every `apb` channel. Behind `apb_src_bfm` the delay runs twice, in the BFM's request and in the model's answer (`reqReceive()` for a write, `complete()` for a read), and the pins show both as wait states. Behind `apb_dst_bfm` the delay falls on the model's request, as idle cycles before `psel`, and the completion ignores it with `setTimed(...) ignored: the RTL completes before this call` ([SIMULATOR_INTEGRATION section 9.11](../../specs/SIMULATOR_INTEGRATION.md)).
 
 The BFMs time each transfer this way:
 
