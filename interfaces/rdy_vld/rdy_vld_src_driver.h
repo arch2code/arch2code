@@ -56,7 +56,7 @@ public:
                     std::function<void(T &)> unpack, std::function<bool()> ready = nullptr,
                     bool readyNeedsReader = false, const sc_event *readyFell = nullptr) :
         m_ch(ch), m_clk(clk), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_clock(clock), m_withdrawn(withdrawn),
-        m_holdRule(ch.getTimedDelayRule() != TIMED_DELAY_NO_BACKPRESSURE), m_unpack(unpack),
+        m_holdRule(!ch.noBackpressure()), m_unpack(unpack),
         m_ready(ready ? ready : std::function<bool()>([this] { return m_ch.get_rdy(); })),
         m_everyEdge(bool(ready)), m_readyNeedsReader(readyNeedsReader),
         m_readyFell(ready ? readyFell : &ch.readyFellEvent()),

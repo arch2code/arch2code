@@ -1126,7 +1126,7 @@ inline sc_interface *bfmChannel(sc_interface *intf) {
 inline bool bfmNoBackpressure(sc_interface *intf, const std::string &bfm) {
     auto *chnl = dynamic_cast<interfaceBase *>(bfmChannel(intf));
     Q_ASSERT_CTX(chnl != nullptr, bfm, "BFM is bound to an interface that is not an interfaceBase channel");
-    return chnl->getTimedDelayRule() == TIMED_DELAY_NO_BACKPRESSURE;
+    return chnl->noBackpressure();
 }
 
 #endif /* BFMCONTRACTCHECK_H */

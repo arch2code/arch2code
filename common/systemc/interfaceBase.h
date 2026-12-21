@@ -26,7 +26,7 @@ public:
     bool autoDeAlloc=false; // if true, remove tag from tracker automatically
     std::shared_ptr<trackerBase> tracker_;  // can hold any tracker
     std::shared_ptr<synchLock<uint64_t>> synchLock_;
-    const char * module_;
+    const std::string module_;
     const std::string blockName_;
     bool locking_ = false;
     bool teeBusy_ = false;
@@ -40,7 +40,8 @@ public:
         module_(module),
         blockName_(block),
         m_delay(std::make_shared<timedDelay> (module)),
-        m_timedDelayRule(rule)
+        m_timedDelayRule(rule),
+        m_noBackpressure(rule == TIMED_DELAY_NO_BACKPRESSURE)
     {
         switch (autoMode)
         {
@@ -149,12 +150,15 @@ public:
         m_delayActive = (nsec != 0) || m_sharedDelay;
         m_delay->setTimed(nsec, mode);
     }
-    timedDelayRule getTimedDelayRule(void) const { return m_timedDelayRule; }
+    // True when the reader may not stall the writer. Set at construction from
+    // BACKPRESSURE_NONE or by setNoBackpressure(), and kept when a later rule
+    // such as setHdlCompletes() replaces the timed-delay rule.
+    bool noBackpressure(void) const { return m_noBackpressure; }
     // True when a nonzero setTimed applies to this channel.
     bool timedDelayActive(void) const { return m_timedDelayRule == TIMED_DELAY_APPLIES && m_timedNsec != 0; }
     // For a channel whose reader may not stall once a BFM writes it, decided
     // at elaboration. A delay set before this is dropped, as one set after is.
-    void setNoBackpressure(void) { dropTimed(TIMED_DELAY_NO_BACKPRESSURE); }
+    void setNoBackpressure(void) { m_noBackpressure = true; dropTimed(TIMED_DELAY_NO_BACKPRESSURE); }
     // As setNoBackpressure(), for TIMED_DELAY_HDL_COMPLETES.
     void setHdlCompletes(void) { dropTimed(TIMED_DELAY_HDL_COMPLETES); }
 
@@ -198,6 +202,7 @@ private:
     }
 
     timedDelayRule m_timedDelayRule;
+    bool m_noBackpressure;
     bool m_setTimedIgnoreLogged = false;
     bool m_delayActive = false;
     bool m_sharedDelay = false;
