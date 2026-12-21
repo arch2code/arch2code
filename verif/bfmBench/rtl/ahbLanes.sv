@@ -127,7 +127,10 @@ endfunction
 // sends n+1 bursts, +bad_corrupt flips HWDATA bit 0 of the first beat,
 // +bad_hsize drives HSIZE one step wider than the bus, +bad_align sets
 // HADDR bit 0, +bad_1k sends the split INCR from there on as one burst across
-// 1 KB, and +bad_busy drives one BUSY before the first SINGLE. Legal control:
+// 1 KB, and +bad_busy drives one BUSY before the first SINGLE. From burst n/2
+// on, once: +bad_hready lowers HREADY for one clock while HREADYOUT is high,
+// at an address phase with no data phase, and the lane holds that address
+// phase for the clock (H6 control). Legal control:
 // +err_cancel drives IDLE in the second cycle of every ERROR and sends the
 // cancelled transfer again after it.
 module ahbSndLane
@@ -170,7 +173,7 @@ module ahbSndLane
     benchCfgT cfg;
     int sndWait;
     bit waitExact;
-    bit badResetVld, badExtra, badCorrupt, badHsize, badAlign, bad1k, badBusy, errCancel;
+    bit badResetVld, badExtra, badCorrupt, badHsize, badAlign, bad1k, badBusy, errCancel, badHready;
     benchCountT nSend;
     string label;
 
@@ -187,13 +190,14 @@ module ahbSndLane
         bad1k       = cfg.selected && FAULTS && $test$plusargs("bad_1k");
         badBusy     = cfg.selected && FAULTS && $test$plusargs("bad_busy");
         errCancel   = cfg.selected && FAULTS && $test$plusargs("err_cancel");
+        badHready   = cfg.selected && FAULTS && $test$plusargs("bad_hready");
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
 `else
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam bit badResetVld = 1'b0, badCorrupt = 1'b0, badHsize = 1'b0, badAlign = 1'b0, bad1k = 1'b0,
-                   badBusy = 1'b0, errCancel = 1'b0;
+                   badBusy = 1'b0, errCancel = 1'b0, badHready = 1'b0;
     localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
 `endif
 
@@ -208,8 +212,9 @@ module ahbSndLane
     `DFF_INST(logic, errFirst)
     `DFF_INST(benchCountT, waits)
     `DFF_INST(logic, busyDone)
+    `DFF_INST(logic, hreadyDone)
 
-    logic apAvail, busyNow, badBusyNow, cancelNow, take, newBurst, faultBeat;
+    logic apAvail, busyNow, badBusyNow, cancelNow, take, newBurst, faultBeat, hreadyLow;
     logic [1:0] trans;
     logic [DW-1:0] wdata;
     benchCountT lenNow, nextGap, dpNum;
@@ -255,11 +260,13 @@ module ahbSndLane
         end
         hwdata    = (dpVld && !dpBurst[0]) ? wdata : '0;
         finished  = !cfg.selected || (started && burst == nSend && !dpVld);
+        hreadyLow = badHready && !hreadyDone && rst_n && apAvail && !dpVld && burst >= cfg.faultAt;
     end
 
-    // HREADY follows HREADYOUT on a point-to-point link.
-    assign hready = hreadyout;
-    assign take = rst_n && hreadyout;
+    // HREADY follows HREADYOUT on a point-to-point link, except in the clock
+    // +bad_hready lowers it.
+    assign hready = hreadyout && !hreadyLow;
+    assign take = rst_n && hready;
 
     always_comb begin
         n_started  = cfg.selected;
@@ -273,6 +280,7 @@ module ahbSndLane
         n_errFirst = errFirst;
         n_waits    = waits;
         n_busyDone = busyDone;
+        n_hreadyDone = hreadyDone || hreadyLow;
         newBurst   = 1'b0;
         nextGap    = '0;
         if (!rst_n) begin

@@ -32,12 +32,15 @@ read(). The BFM offers it a beat at the offer point after vld rises, so the
 RTL takes the first beat at the next rising edge. In rtl=arbreset such a
 model must not see a beat that reset took off the wire, and in rtl=arbdrop a
 beat the RTL dropped with no handshake. rtl=arbdroplate drops it after the
-offer point, so the BFM withdraws it at the rising edge instead.
+offer point, so the BFM withdraws it at the rising edge instead. Either drop
+breaks the hold rule of a port with backpressure, so the src BFM's hold check
+fails the run.
 
 Every run also checks that it ends without a hang or a Q_ASSERT, that no
 pin the BFM drives changes in the timestep of a rising edge, raise or drop,
 that order holds and no beat is lost, and, with no delay, that no model call returns on
-a reset edge. The no-backpressure contract checks still report a stall.
+a reset edge. The no-backpressure contract checks still report a stall, and
+a src BFM's stall report fails the run.
 
 A BFM never reads ready in the timestep where it drove the beat's pins.
 RTL ready may follow the port's own valid and data, and settles some deltas
@@ -224,6 +227,24 @@ ACK_RETURN = "src handshake on the first edge after the model's ack reaches the 
 DONE = 'probe runs to completion'
 EDGE_WRITE = "no BFM pin changes in a rising edge's timestep"
 NO_ASSERT = 'no Q_ASSERT stops the run'
+MEM_LATE = ('SystemC completed a read after the time step of the edge that sampled it; request() must not consume '
+            'simulated time')
+# The src BFMs' hold check, per family, for a beat the RTL drops with ready low.
+WITHDRAWN = {f: f"HDL lowered {v} or changed {b} between an edge with {r} low and the next edge"
+             for f, v, b, r in (('rv', 'vld', 'the beat', 'rdy'), ('axis', 'TVALID', 'the beat', 'TREADY'),
+                                ('ar', 'ARVALID', 'the AR', 'ARREADY'), ('aw', 'AWVALID', 'the AW', 'AWREADY'))}
+
+
+def failingCheck(case):
+    """The contract check that fails the run, or None for a run that passes."""
+    if case.bp == 'none' and case.dir == 'src':
+        return SC_STALL
+    if case.rtl in ('arbdrop', 'arbdroplate'):
+        return WITHDRAWN[case.family]
+    # The memory src model completes a read in the timestep of the next edge.
+    if case.family == 'mem' and case.dir == 'src' and case.rtl in EDGE:
+        return MEM_LATE
+    return None
 ARB_FIRST = 'an arbitrating reader gets the first beat at the first edge after vld and its read()'
 ARB_RATE = 'an arbitrating reader moves as fast as a reader that waits in read()'
 # Handshake gap of a reader that waits in read(), per delay: a delayed send
@@ -985,7 +1006,13 @@ def test_bfm_handover():
             if status is not None:
                 asserted = re.search(r'^probe assert (.*)$', output, re.M)
                 how = re.sub(r'\((?:\S*/)?([^/:]+):\d+\)', r'(\1)', asserted.group(1)) if asserted else f"exit {status}"
-                check(case, NO_ASSERT, status == 0 and not asserted, f"status {status}, {how}", how)
+                expected = failingCheck(case)
+                if expected:
+                    check(case, f"the run fails with '{expected}'",
+                          status != 0 and asserted is not None and asserted.group(1).startswith(f"p.dut.bfm:{expected} at "),
+                          f"status {status}, {how}", how)
+                else:
+                    check(case, NO_ASSERT, status == 0 and not asserted, f"status {status}, {how}", how)
                 edgeWrites = re.findall(r'^pinedge (\w+) (\d+)$', output, re.M)
                 check(case, EDGE_WRITE, not edgeWrites, f"pin changes at {edgeWrites[:8]}")
                 ev = events(output)

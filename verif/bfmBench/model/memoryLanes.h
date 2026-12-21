@@ -15,6 +15,9 @@
 //   +bad_extra     the sender makes n+1 accesses
 //   +sc_mem_wait   the receiver waits a clock before it completes the first
 //                  read from access n/2 on, on a port a src BFM serves (ME6)
+//   +sc_mem_late   as +sc_mem_wait, but it waits one time-resolution step,
+//                  so the read data still reaches the pins before the
+//                  falling edge (ME10)
 // Include after bfmBenchShared.h.
 
 namespace bfmBench {
@@ -82,6 +85,7 @@ void memRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
 {
     const sc_in<bool> *clk = bfmClocks::of(in.get_interface());
     const bool memWait = faults && clk != nullptr && plusargSet("sc_mem_wait");
+    const bool memLate = faults && clk != nullptr && plusargSet("sc_mem_late");
     bool waited = false;
     std::array<T, bfmBench_memory_ns::ME_DEPTH> words{};
     bool pass = true;
@@ -106,9 +110,13 @@ void memRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
         if (write) {
             words[got.addr % bfmBench_memory_ns::ME_DEPTH] = data;
         } else {
-            if (memWait && !waited && k >= cfg.faultAt) {
+            if ((memWait || memLate) && !waited && k >= cfg.faultAt) {
                 waited = true;
-                wait(clk->posedge_event());
+                if (memWait) {
+                    wait(clk->posedge_event());
+                } else {
+                    wait(sc_get_time_resolution());
+                }
             }
             in->complete(words[got.addr % bfmBench_memory_ns::ME_DEPTH]);
         }

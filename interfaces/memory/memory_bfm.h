@@ -38,7 +38,9 @@ public:
 
     memory_src_bfm(sc_module_name modulename) :
         m_skipped(name(), "HDL made a memory access while SystemC was still serving the previous one, so the BFM did not take it",
-                  "accesses") {
+                  "accesses", false, true),
+        m_late(name(), "SystemC completed a read after the time step of the edge that sampled it; request() must "
+                       "not consume simulated time", "reads", false, true) {
         m_edge.clk(clk);
         bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
@@ -54,6 +56,7 @@ public:
 
     virtual void end_of_simulation() {
         m_skipped.report();
+        m_late.report();
     }
 
     // One access per rising edge with enable high, as on memory_sp/memory_dp. Read
@@ -62,9 +65,10 @@ public:
     // evaluates that edge with the old read_data and sees the new value after it,
     // like a flop output. The thread samples the access at the edge, so read
     // data it sets in a rising edge's timestep reaches the pin one step later.
-    // request() must not consume simulated time. An enabled edge that passes while
-    // it waits, such as a tandem memory tee waiting for the model side, is never
-    // served, and m_skipped counts it.
+    // request() must not consume simulated time. A read that returns later, such
+    // as one a tandem memory tee holds for the model side, fails the run through
+    // m_late. An enabled edge that passes while request() waits is never served,
+    // and m_skipped counts it.
     void bfm_driver_thread() {
         do { wait(clk.posedge_event()); } while (!rst_n);
         setReadData(VL_DATA_T(0));
@@ -81,6 +85,9 @@ public:
                 m_requesting = true;
                 if_p->request(is_write, addr, data);
                 m_requesting = false;
+                if (!is_write && sc_time_stamp() != m_sampleTime) {
+                    m_late.fail(m_sampleTime, std::format(", {} late", (sc_time_stamp() - m_sampleTime).to_string()));
+                }
                 if (!is_write) {
                     // Data the model completes in an edge's timestep reaches
                     // the RTL at the next edge.
@@ -135,6 +142,7 @@ private:
     sc_time m_sampleTime;
     sc_time m_lastSkip;
     bfmContractCheck m_skipped;
+    bfmContractCheck m_late;
     sc_event m_driveReadData;
     VL_DATA_T m_readData{};
 

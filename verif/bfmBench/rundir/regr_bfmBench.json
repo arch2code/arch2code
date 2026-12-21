@@ -1353,6 +1353,10 @@
                   "count": 1
                 },
                 {
+                  "regex": "HDL\\ lowered\\ vld",
+                  "count": 0
+                },
+                {
                   "regex": "Premature\\ end\\ of\\ test\\ detected",
                   "count": 3
                 },
@@ -1436,6 +1440,29 @@
                 {
                   "regex": "Premature\\ end\\ of\\ test\\ detected",
                   "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_withdraw": {
+              "args+": "+bad_r3 --delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ vld\\ or\\ changed\\ the\\ beat\\ between\\ an\\ edge\\ with\\ rdy\\ low\\ and\\ the\\ next\\ edge\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "bfmBench\\.uRdyVld\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ vld\\ or\\ changed\\ the\\ beat\\ between\\ an\\ edge\\ with\\ rdy\\ low\\ and\\ the\\ next\\ edge,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
                 },
                 {
                   "regex": "^exit code : 1",
@@ -2462,6 +2489,10 @@
                   "count": 1
                 },
                 {
+                  "regex": "HDL\\ lowered\\ TVALID",
+                  "count": 0
+                },
+                {
                   "regex": "Premature\\ end\\ of\\ test\\ detected",
                   "count": 3
                 },
@@ -2545,6 +2576,29 @@
                 {
                   "regex": "Premature\\ end\\ of\\ test\\ detected",
                   "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_withdraw": {
+              "args+": "+bad_r3 --delay 10 +delayed --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxi4Stream\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ TVALID\\ or\\ changed\\ the\\ beat\\ between\\ an\\ edge\\ with\\ TREADY\\ low\\ and\\ the\\ next\\ edge\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxi4Stream\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ TVALID\\ or\\ changed\\ the\\ beat\\ between\\ an\\ edge\\ with\\ TREADY\\ low\\ and\\ the\\ next\\ edge,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
                 },
                 {
                   "regex": "^exit code : 1",
@@ -3361,13 +3415,18 @@
               "expect_lines": [
                 {
                   "regex": "tb\\.bfmBench\\.uPushAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
-                  "count": 1
+                  "count": 3
                 },
                 {
                   "regex": "tb\\.bfmBench\\.uPushAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "g17_extra": {
               "args+": "+bad_extra --scTimeLimit 25",
@@ -3445,13 +3504,18 @@
               "expect_lines": [
                 {
                   "regex": "tb\\.bfmBench\\.uPushAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
-                  "count": 1
+                  "count": 3
                 },
                 {
                   "regex": "tb\\.bfmBench\\.uPushAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "g17_corrupt_model": {
               "args+": "+bad_corrupt --scTimeLimit 25",
@@ -4729,13 +4793,18 @@
               "expect_lines": [
                 {
                   "regex": "tb\\.bfmBench\\.uNotifyAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
-                  "count": 1
+                  "count": 3
                 },
                 {
                   "regex": "tb\\.bfmBench\\.uNotifyAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "g17_extra": {
               "args+": "+bad_extra --scTimeLimit 25",
@@ -5920,13 +5989,18 @@
               "expect_lines": [
                 {
                   "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
-                  "count": 1
+                  "count": 3
                 },
                 {
                   "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "g17_extra": {
               "args+": "+bad_extra --scTimeLimit 25",
@@ -6004,13 +6078,18 @@
               "expect_lines": [
                 {
                   "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
-                  "count": 1
+                  "count": 3
                 },
                 {
                   "regex": "tb\\.bfmBench\\.uReqAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "g17_corrupt_model": {
               "args+": "+bad_corrupt --scTimeLimit 25",
@@ -7474,13 +7553,18 @@
               "expect_lines": [
                 {
                   "regex": "tb\\.bfmBench\\.uPopAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
-                  "count": 1
+                  "count": 3
                 },
                 {
                   "regex": "tb\\.bfmBench\\.uPopAck\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
             },
             "g17_extra": {
               "args+": "+bad_extra --scTimeLimit 25",
@@ -8877,6 +8961,14 @@
               "count": 1,
               "expect_lines": [
                 {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:SystemC\\ completed\\ a\\ read\\ after\\ the\\ time\\ step\\ of\\ the\\ edge\\ that\\ sampled\\ it;\\ request\\(\\)\\ must\\ not\\ consume\\ simulated\\ time\\ at\\ 1330\\ ns,\\ 10\\ ns\\ late",
+                  "count": 1
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:SystemC\\ completed\\ a\\ read\\ after\\ the\\ time\\ step\\ of\\ the\\ edge\\ that\\ sampled\\ it;\\ request\\(\\)\\ must\\ not\\ consume\\ simulated\\ time,\\ 1\\ reads\\ in\\ total",
+                  "count": 1
+                },
+                {
                   "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:HDL\\ made\\ a\\ memory\\ access\\ while\\ SystemC\\ was\\ still\\ serving\\ the\\ previous\\ one,\\ so\\ the\\ BFM\\ did\\ not\\ take\\ it\\ at\\ 1340\\ ns",
                   "count": 1
                 },
@@ -8899,6 +8991,29 @@
                 {
                   "regex": "Premature\\ end\\ of\\ test\\ detected",
                   "count": 3
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "me10_late": {
+              "args+": "+sc_mem_late --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:SystemC\\ completed\\ a\\ read\\ after\\ the\\ time\\ step\\ of\\ the\\ edge\\ that\\ sampled\\ it;\\ request\\(\\)\\ must\\ not\\ consume\\ simulated\\ time\\ at\\ 1330\\ ns,\\ 1\\ ps\\ late",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uMemory\\.uSnd\\.outA_bfm_inst:SystemC\\ completed\\ a\\ read\\ after\\ the\\ time\\ step\\ of\\ the\\ edge\\ that\\ sampled\\ it;\\ request\\(\\)\\ must\\ not\\ consume\\ simulated\\ time,\\ 1\\ reads\\ in\\ total",
+                  "count": 1
                 },
                 {
                   "regex": "^exit code : 1",
@@ -9489,7 +9604,7 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uRcv\\.dut_hdl\\.externalRegRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ write\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 256:\\ 1eba5761f5",
+                  "regex": "BENCH_ERROR\\ tb\\.bfmBench\\.uExternalReg\\.uRcv\\.dut_hdl\\.externalRegRcv_hdl_sv_wrapper\\.dut\\.uLaneA\\ write\\ 256\\ beyond\\ the\\ 256\\ expected,\\ at\\ clock\\ 257:\\ 1eba5761f5",
                   "count": 1
                 },
                 {
@@ -10957,13 +11072,41 @@
               "expect_lines": [
                 {
                   "regex": "tb\\.bfmBench\\.uApb\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
-                  "count": 1
+                  "count": 3
                 },
                 {
                   "regex": "tb\\.bfmBench\\.uApb\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
                   "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
-              ]
+              ],
+              "expect_exit": "nonzero"
+            },
+            "ap10_penable": {
+              "args+": "+bad_penable +sc_ack_wait +no_rate --scTimeLimit 25",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uApb\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uApb\\.uSnd\\.outB_bfm_inst:HDL\\ dropped\\ or\\ changed\\ a\\ request\\ between\\ the\\ edge\\ the\\ BFM\\ took\\ it\\ and\\ the\\ edge\\ it\\ completed,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             },
             "g11_poll": {
               "args+": "+sc_poll --scTimeLimit 25",
@@ -12294,6 +12437,29 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "r3_drop_ar": {
+              "args+": "+bad_drop=ar --delay 10 +delayed --scTimeLimit 220",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiRead\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ ARVALID\\ or\\ changed\\ the\\ AR\\ between\\ an\\ edge\\ with\\ ARREADY\\ low\\ and\\ the\\ next\\ edge\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiRead\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ ARVALID\\ or\\ changed\\ the\\ AR\\ between\\ an\\ edge\\ with\\ ARREADY\\ low\\ and\\ the\\ next\\ edge,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -12566,6 +12732,29 @@
                 {
                   "regex": "^(?:BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiRead(Ends)?RcvDone\\ reported\\ a\\ failed\\ check);\\ elapsed\\ time:\\ ",
                   "count": 2
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_r": {
+              "args+": "+bad_drop=r --delay 10 +delayed --scTimeLimit 220",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiRead\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ RVALID\\ or\\ changed\\ the\\ R\\ beat\\ between\\ an\\ edge\\ with\\ RREADY\\ low\\ and\\ the\\ next\\ edge\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiRead\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ RVALID\\ or\\ changed\\ the\\ R\\ beat\\ between\\ an\\ edge\\ with\\ RREADY\\ low\\ and\\ the\\ next\\ edge,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
               ],
               "expect_exit": "nonzero"
@@ -13872,6 +14061,29 @@
                 }
               ],
               "expect_exit": "nonzero"
+            },
+            "r3_drop_w": {
+              "args+": "+bad_drop=w --delay 10 +delayed --scTimeLimit 220",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ WVALID\\ or\\ changed\\ the\\ W\\ beat\\ between\\ an\\ edge\\ with\\ WREADY\\ low\\ and\\ the\\ next\\ edge\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uSnd\\.outB_bfm_inst:HDL\\ lowered\\ WVALID\\ or\\ changed\\ the\\ W\\ beat\\ between\\ an\\ edge\\ with\\ WREADY\\ low\\ and\\ the\\ next\\ edge,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             }
           }
         },
@@ -14149,6 +14361,29 @@
                 {
                   "regex": "^(?:BENCH_ERROR\\ tb\\.external\\.uVoter\\.axiWrite(Ends)?RcvDone\\ reported\\ a\\ failed\\ check);\\ elapsed\\ time:\\ ",
                   "count": 2
+                }
+              ],
+              "expect_exit": "nonzero"
+            },
+            "r3_drop_b": {
+              "args+": "+bad_drop=b --delay 10 +delayed --scTimeLimit 220",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ BVALID\\ or\\ changed\\ the\\ B\\ between\\ an\\ edge\\ with\\ BREADY\\ low\\ and\\ the\\ next\\ edge\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAxiWrite\\.uRcv\\.inB_bfm_inst:HDL\\ lowered\\ BVALID\\ or\\ changed\\ the\\ B\\ between\\ an\\ edge\\ with\\ BREADY\\ low\\ and\\ the\\ next\\ edge,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
                 }
               ],
               "expect_exit": "nonzero"
@@ -15480,6 +15715,29 @@
               "labels+": [
                 "function"
               ]
+            },
+            "h6_hready": {
+              "args+": "+bad_hready +gap=alt +no_rate --scTimeLimit 184",
+              "labels+": [
+                "misuse"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "tb\\.bfmBench\\.uAhb\\.uSnd\\.outB_bfm_inst:HDL\\ drove\\ hready\\ unlike\\ hreadyout\\ at\\ a\\ rising\\ edge,\\ so\\ the\\ manager\\ and\\ the\\ BFM\\ disagree\\ on\\ whether\\ the\\ edge\\ ends\\ a\\ cycle\\ at\\ ",
+                  "count": 3
+                },
+                {
+                  "regex": "tb\\.bfmBench\\.uAhb\\.uSnd\\.outB_bfm_inst:HDL\\ drove\\ hready\\ unlike\\ hreadyout\\ at\\ a\\ rising\\ edge,\\ so\\ the\\ manager\\ and\\ the\\ BFM\\ disagree\\ on\\ whether\\ the\\ edge\\ ends\\ a\\ cycle,\\ 1\\ clock\\ edges\\ in\\ total",
+                  "count": 1
+                },
+                {
+                  "regex": "^exit code : 1",
+                  "count": 1
+                }
+              ],
+              "expect_exit": "nonzero"
             },
             "g17_extra": {
               "args+": "+bad_extra --scTimeLimit 184",

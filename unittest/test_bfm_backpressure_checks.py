@@ -25,7 +25,8 @@ the RTL, and expects:
 - a src BFM whose reader is away holds rdy low until the reader is back, so it
   takes no beat the reader has no room for;
 - a src BFM on a no-backpressure channel whose reader stalls lowers rdy, and
-  warns that SystemC stalled the producer. When the HDL ignores rdy it loses
+  fails the run with `SystemC stalled a backpressure: false producer`, which
+  sets the exit status (errorCode). When the HDL ignores rdy it loses
   beats, and the stalled edge count equals the beats sent minus the beats
   delivered. When the HDL honours rdy every beat arrives in order. Neither
   case reports a lost beat, because a transfer needs rdy high;
@@ -375,6 +376,7 @@ int sc_main( int, char *[] )
     logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
     probe p( "p" );
     sc_start();
+    std::printf( "errorCode %d %s\\n", errorCode::getExitCode(), errorCode::getErrorString().c_str() );
     std::printf( "probe done\\n" );
     return 0;
 }
@@ -708,6 +710,118 @@ int sc_main( int, char *[] )
 }
 """
 
+
+# rvFamily and axFamily from the rate probe.
+FAMILIES = RATE_PROBE_SRC[RATE_PROBE_SRC.index('// The two families'):RATE_PROBE_SRC.index('// The HDL offers `count`')]
+
+RELEASE_PROBE_SRC = PROBE_HEADER + FAMILIES + """
+constexpr int BEATS = 8;
+
+// An HDL producer that raises vld with the first beat as reset releases at
+// 25 ns, so the first edge out of reset, at 30 ns, already carries it, and
+// sends the rest back to back. Reset clears vld at once. On a
+// backpressure: false channel it ignores rdy. waiting: the model reader waits
+// in read() from time 0; absent: from 45 ns. pulse: the channel allows
+// backpressure, the reader waits from 100 ns, and a reset pulse from 42 to
+// 45 ns clears the beat the producer held at the 30 and 40 ns edges.
+template <typename F>
+struct releaseSrc : sc_module {
+    sc_in<bool> clk, rst_n;
+    typename F::chan ch;
+    typename F::in in;
+    typename F::hdl hdl;
+    typename F::src bfm;
+    std::string mode;
+    std::vector<std::uint64_t> times, recv;
+    SC_HAS_PROCESS( releaseSrc );
+    releaseSrc( sc_module_name n, const std::string &mode_ )
+      : sc_module( n ), ch( "ch", "tb", mode_ == "pulse" ? BACKPRESSURE_ALLOWED : BACKPRESSURE_NONE ), in( "in" ), bfm( "bfm" ),
+        mode( mode_ )
+    {
+        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( producer );
+    }
+    void model()
+    {
+        if (mode != "waiting") { wait( mode == "absent" ? 45 : 100, SC_NS ); }
+        while (true) { recv.push_back( F::get( in ) ); }
+    }
+    void producer()
+    {
+        int sent = 0;
+        F::setData( hdl, 0 );
+        wait( rst_n.posedge_event() );
+        F::vld( hdl ) = 1;
+        while (true) {
+            wait( clk.posedge_event() | rst_n.negedge_event() );
+            if (!rst_n) { F::vld( hdl ) = 0; continue; }
+            if (F::vld( hdl ) && (mode != "pulse" || F::rdy( hdl ))) {
+                times.push_back( sc_time_stamp().value() / 1000 );
+                sent++;
+            }
+            F::vld( hdl ) = sent < BEATS;
+            F::setData( hdl, sent );
+        }
+    }
+    void print()
+    {
+        std::string t, r;
+        for (auto v : times) { t += std::format( "{},", v ); }
+        for (auto v : recv) { r += std::format( "{},", v ); }
+        std::printf( "rec times=%s recv=%s\\n", t.c_str(), r.c_str() );
+    }
+};
+
+SC_MODULE( releaseProbe )
+{
+    sc_clock clk;
+    sc_signal<bool> rst_n;
+    std::unique_ptr<releaseSrc<rvFamily>> rv;
+    std::unique_ptr<releaseSrc<axFamily>> ax;
+    std::string mode;
+
+    SC_HAS_PROCESS( releaseProbe );
+    releaseProbe( sc_module_name n, const std::string &scenario ) : sc_module( n ), clk( "clk", 10, SC_NS )
+    {
+        mode = scenario.substr( scenario.find( '_' ) + 1 );
+        if (scenario.starts_with( "rv" )) {
+            rv = std::make_unique<releaseSrc<rvFamily>>( "src", mode );
+            rv->clk( clk ); rv->rst_n( rst_n );
+        } else {
+            ax = std::make_unique<releaseSrc<axFamily>>( "src", mode );
+            ax->clk( clk ); ax->rst_n( rst_n );
+        }
+        SC_THREAD( run );
+    }
+
+    void run()
+    {
+        rst_n = 0;
+        wait( 25, SC_NS );
+        rst_n = 1;
+        if (mode == "pulse") {
+            wait( 17, SC_NS );
+            rst_n = 0;
+            wait( 3, SC_NS );
+            rst_n = 1;
+        }
+        wait( 1, SC_US );
+        if (rv) { rv->print(); } else { ax->print(); }
+        sc_stop();
+    }
+};
+
+int sc_main( int argc, char *argv[] )
+{
+    logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
+    releaseProbe p( "p", argc > 1 ? argv[1] : "" );
+    sc_start();
+    std::printf( "errorCode %d %s\\n", errorCode::getExitCode(), errorCode::getErrorString().c_str() );
+    std::printf( "probe done\\n" );
+    return 0;
+}
+"""
+
 FAILURES = []
 STALL = 'HDL stalled a backpressure: false interface'
 LOST = 'HDL transferred a beat the BFM did not sample'
@@ -838,6 +952,11 @@ def test_bfm_backpressure_checks():
                         f'p.rvSrcNoneGap.bfm:{SC_STALL}, {hdl - received} clock edges in total'],
               f"rvSrcNoneGap warns of the SystemC stall at 50 ns and counts {hdl - received} stalled edges, "
               f"one per lost beat, with no lost-beat warning (got {lines})")
+
+        # The stall checks are the probe's only checks that fail the run.
+        code = re.search(r'^errorCode (-?\d+) (.*)$', output, re.M)
+        check(code is not None and code.group(1) == '1' and SC_STALL in code.group(2),
+              f"a SystemC stall sets exit status 1 with its message (got {code.group(0) if code else None})")
 
         # The HDL honours rdy on a no-backpressure channel, so the slow reader
         # stalls it from the 50 ns edge but loses nothing.
@@ -1153,10 +1272,77 @@ def test_bfm_lost_beat_edge():
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+def test_bfm_release_edge():
+    """A src BFM at reset edges: a backpressure: false lane takes a beat at the
+    first edge out of reset, and a reset pulse between edges clears a held beat.
+
+    The HDL producer raises vld with its first beat as reset releases, so the
+    first edge out of reset carries it, and ignores rdy from then on:
+
+    - with a model reader already waiting in read(), rdy is high at that edge,
+      so the BFM takes every beat, in order, from that edge on, logs nothing
+      and leaves the exit status unset;
+    - with the reader absent until after the second edge, the BFM logs
+      `SystemC stalled a backpressure: false producer` at that first edge and
+      the run fails with that message.
+
+    On a channel that allows backpressure, a beat the HDL held at an edge with
+    rdy low and that an asynchronous reset pulse clears before the next edge
+    is no break: the BFM logs nothing, takes every beat once the reader comes
+    and leaves the exit status unset.
+    """
+    scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
+    tmpdir = tempfile.mkdtemp(prefix='a2c_bfm_release_')
+    try:
+        binPath = buildProbe(tmpdir, RELEASE_PROBE_SRC)
+        if not os.path.isfile(binPath):
+            check(False, f"release probe must build and link: {binPath}")
+            return
+        for family in ['rv', 'ax']:
+            for case in ['waiting', 'absent', 'pulse']:
+                scenario = f'{family}_{case}'
+                try:
+                    run = subprocess.run([binPath, scenario], capture_output=True, text=True, timeout=60,
+                                         env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
+                except subprocess.TimeoutExpired:
+                    check(False, f"{scenario}: release probe finishes within 60 s")
+                    continue
+                output = run.stdout + run.stderr
+                before = len(FAILURES)
+                check(run.returncode == 0 and 'probe done' in output,
+                      f"{scenario}: release probe runs to completion (status {run.returncode})")
+                rec = parseRateRecords(output.replace('rec times=', 'rec p.src times=')).get('src', {})
+                lines = bfmLines(output, 'src')
+                code = re.search(r'^errorCode (-?\d+) (.*)$', output, re.M)
+                if case == 'waiting':
+                    check(rec.get('recv') == IN_ORDER and rec.get('times') == [30 + 10 * i for i in range(BEATS)],
+                          f"{scenario}: the BFM takes every beat from the 30 ns edge on, in order ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                    check(code is not None and code.group(1) == '-1',
+                          f"{scenario}: the exit status stays unset (got {code.group(0) if code else None})")
+                elif case == 'pulse':
+                    check(rec.get('recv') == IN_ORDER,
+                          f"{scenario}: the BFM takes every beat once the reader comes, in order ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                    check(code is not None and code.group(1) == '-1',
+                          f"{scenario}: the exit status stays unset (got {code.group(0) if code else None})")
+                else:
+                    check(lines[:1] == [f'p.src.bfm:{SC_STALL} at 30 ns'],
+                          f"{scenario}: the BFM logs the SystemC stall at the 30 ns edge (got {lines})")
+                    check(code is not None and code.group(1) == '1'
+                          and code.group(2) == f'p.src.bfm:{SC_STALL} at 30 ns',
+                          f"{scenario}: the run fails with the stall's message (got {code.group(0) if code else None})")
+                if len(FAILURES) > before:
+                    print(output)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 if __name__ == '__main__':
     test_bfm_backpressure_checks()
     test_bfm_model_rates()
     test_bfm_lost_beat_edge()
+    test_bfm_release_edge()
     if FAILURES:
         print(f"\n  SOME TESTS FAILED ({len(FAILURES)})")
         sys.exit(1)

@@ -58,6 +58,8 @@ public:
 
     ahb_src_bfm(sc_module_name modulename) :
         m_held(name()),
+        m_hready(name(), "HDL drove hready unlike hreadyout at a rising edge, so the manager and the BFM disagree "
+                         "on whether the edge ends a cycle", "clock edges", false, true),
         m_complete([this] { complete(); }) {
         m_edge.clk(clk);
         bfmClocks::add(if_p, clk, &m_clock);
@@ -72,6 +74,7 @@ public:
 
     virtual void end_of_simulation() {
         m_held.check_.report();
+        m_hready.report();
     }
 
     // A read goes to the model at the edge that takes its address. A write
@@ -144,6 +147,11 @@ public:
 
     void request_monitor() {
         m_clock.rose();
+        // The manager returns hreadyout on hready, so they agree at every
+        // edge out of reset.
+        if (rst_n && hdl_if_p->hready.read() != hdl_if_p->hreadyout.read()) {
+            m_hready.fail(sc_time_stamp());
+        }
         if (!rst_n) {
             m_held.reset();
             m_abandonEdge.notify(sc_get_time_resolution());
@@ -337,6 +345,7 @@ private:
     bool m_locked = false; // between the BFM's hmastLock() and hmastUnlock()
     bfmSameClockAnswer m_clock;
     bfmHeldRequest<pinsT> m_held;
+    bfmContractCheck m_hready;
     bfmCompleter m_complete;
     sc_event m_abandonEdge; // one step after each rising edge in reset
 

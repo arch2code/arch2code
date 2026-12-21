@@ -11,6 +11,21 @@
 #include "bfmContractCheck.h"
 #include "optionalPayload.h"
 
+// bfmSameBeat() for a stream beat, which has no sc_pack(): the fields are
+// compared as the pins carry them, so a payload needs no operator==.
+template <typename TDATA, typename TID, typename TDEST, typename TUSER>
+inline bool bfmSameBeat(const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER> &a,
+                        const axi4StreamInfoSt<TDATA, TID, TDEST, TUSER> &b) {
+    if constexpr (hasOptionalPayload<TUSER>) {
+        if (!(a.tuser.sc_pack() == b.tuser.sc_pack())) {
+            return false;
+        }
+    }
+    return a.tdata.sc_pack() == b.tdata.sc_pack() && a.tstrb.sc_pack() == b.tstrb.sc_pack() &&
+           a.tkeep.sc_pack() == b.tkeep.sc_pack() && a.tid.sc_pack() == b.tid.sc_pack() &&
+           a.tlast == b.tlast && a.tdest.sc_pack() == b.tdest.sc_pack();
+}
+
 // The TUSER sideband is optional, so both of its template arguments sit in the
 // argument tail: the payload type TUSER_T and the Verilated bridge type
 // VL_TUSER_T. TUSER is a real interface signal, so the HDL boundary keeps a
@@ -48,8 +63,9 @@ public:
 
     axi4_stream_src_bfm(sc_module_name modulename) :
         m_lostBeats(name(), "HDL transferred a beat the BFM did not sample", "beats"),
-        m_scStalls(name(), "SystemC stalled a backpressure: false producer", "clock edges"),
+        m_scStalls(name(), "SystemC stalled a backpressure: false producer", "clock edges", false, true),
         m_tlast(name(), "HDL drove TLAST off the end of a burst", "beats", false, true),
+        m_withdrawn(name(), "HDL lowered TVALID or changed the beat between an edge with TREADY low and the next edge", "clock edges", false, true),
         m_paced(name()) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
@@ -68,7 +84,7 @@ public:
         m_tx = dynamic_cast<rdy_vld_channel<axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T>> *>(m_chnl->m_tx_in.get_interface());
         Q_ASSERT_CTX(m_tx != nullptr, name(), "axi4_stream channel does not carry its beats on a rdy_vld_channel");
         m_paced.port_ = m_chnl->name();
-        m_driver.emplace(*m_tx, clk, rst_n, hdl_if_p->tvalid, hdl_if_p->tready, m_clock, [this](infoT &tinfo) {
+        m_driver.emplace(*m_tx, clk, rst_n, hdl_if_p->tvalid, hdl_if_p->tready, m_clock, m_withdrawn, [this](infoT &tinfo) {
             tinfo.tdata.sc_unpack(hdl_if_p->tdata);
             tinfo.tstrb.sc_unpack(hdl_if_p->tstrb);
             tinfo.tkeep.sc_unpack(hdl_if_p->tkeep);
@@ -84,6 +100,7 @@ public:
         m_lostBeats.report();
         m_scStalls.report();
         m_tlast.report();
+        m_withdrawn.report();
     }
 
     // On a multicycle channel each burst is one packet. On api_list_size
@@ -93,7 +110,7 @@ public:
     // the burst position gives.
     void bfm_driver_thread() {
         wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_driver->waitLiveEdge();
         m_driver->run([this](infoT &tinfo) {
             m_paced.transfer(sc_time_stamp(), m_tx->readEnteredTime(), m_tx->readEnteredDelta(),
                              m_tx->readEnteredProcess());
@@ -176,6 +193,7 @@ private:
     bfmContractCheck m_lostBeats;
     bfmContractCheck m_scStalls;
     bfmContractCheck m_tlast;
+    bfmContractCheck m_withdrawn;
     bfmClockPaced m_paced;
 
 };

@@ -51,6 +51,20 @@
       "file": null,
       "sev": "error"
     },
+    "bfm_valid_withdrawn": {
+      "description": "BFM contract check: the HDL lowered valid or changed the beat after an edge with ready low",
+      "re": "HDL lowered (?:vld|[A-Z]+VALID) or changed(?P<msg>.*)",
+      "msg": "HDL lowered valid or changed the beat",
+      "file": null,
+      "sev": "error"
+    },
+    "bfm_hready_mismatch": {
+      "description": "BFM contract check: the HDL drove hready unlike hreadyout at a rising edge",
+      "re": "HDL drove hready unlike hreadyout(?P<msg>.*)",
+      "msg": "HDL drove hready unlike hreadyout",
+      "file": null,
+      "sev": "error"
+    },
     "bfm_read_data_changed": {
       "description": "BFM contract check: the HDL changed read data after a dst BFM handed it to the model",
       "re": "HDL changed read data(?P<msg>.*)",
@@ -62,6 +76,13 @@
       "description": "BFM contract check: the HDL made a memory access while SystemC was still serving the previous one",
       "re": "HDL made a memory access while SystemC was still serving the previous one(?P<msg>.*)",
       "msg": "HDL made a memory access while SystemC was still serving the previous one",
+      "file": null,
+      "sev": "error"
+    },
+    "bfm_memory_late_read": {
+      "description": "BFM contract check: SystemC completed a memory read after the time step of its access edge",
+      "re": "SystemC completed a read after the time step of the edge that sampled it(?P<msg>.*)",
+      "msg": "SystemC completed a read after the time step of the edge that sampled it",
       "file": null,
       "sev": "error"
     },

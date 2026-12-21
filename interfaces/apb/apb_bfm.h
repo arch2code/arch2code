@@ -152,9 +152,10 @@ private:
         return {bfmPinSnap<VL_ADDR_T>::read(hdl_if_p->paddr), is_write,
                 is_write ? bfmPinSnap<VL_DATA_T>::read(hdl_if_p->pwdata) : bfmPinSnap<VL_DATA_T>::zero()};
     }
-    // APB holds PSEL from the setup phase to the edge that completes the
-    // transfer.
-    bool selected() const { return hdl_if_p->psel; }
+    // APB holds PSEL from the setup phase, and PSEL and PENABLE from the
+    // access phase, to the edge that completes the transfer. Every edge the
+    // check sees comes after the setup phase, so both must be high there.
+    bool selected() const { return hdl_if_p->psel && hdl_if_p->penable; }
     void waitEdge() {
         wait(clk.posedge_event());
         m_clock.rose();

@@ -148,7 +148,11 @@ endmodule: levelSndLane
 // +rcv_first plus levelGap(0) (ST1), then checks the pins on every clock: value
 // k from its due clock, 1 + levelGap(k) clocks after value k-1, held until
 // value k+1 is due (ST2). After value n-1 it keeps checking, and any change is
-// a value after the last. It also checks R8 on the pins.
+// a value after the last. It also checks R8 on the pins. On a MID lane under
+// +sc_mid the model writes each value 7 ns after the edge, in the low phase,
+// and a status dst BFM drives such a write one step after the next rising
+// edge, as a handshake dst BFM drives a low-phase answer, so the first value
+// is due at clock +rcv_first plus 1 plus levelGap(0) (ST5).
 module levelRcvLane
     import bfmBenchTypes_package::*;
 #(
@@ -156,7 +160,8 @@ module levelRcvLane
     parameter string BENCH = "",
 `endif
     parameter int unsigned STREAM = 0,
-    parameter int unsigned W = 1
+    parameter int unsigned W = 1,
+    parameter bit MID = 1'b0
 ) (
     input logic [W-1:0] data,
     input benchCountT cyc,
@@ -169,6 +174,7 @@ module levelRcvLane
 `ifndef SYNTHESIS
     benchCfgT cfg;
     benchCountT longHold;
+    benchCountT firstAt;
     string label;
 
     initial begin
@@ -177,11 +183,13 @@ module levelRcvLane
         if (cfg.selected) begin
             void'($value$plusargs("long_hold=%d", longHold));
         end
+        firstAt = cfg.rcvFirst + ((MID && cfg.selected && $test$plusargs("sc_mid")) ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
 `else
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam benchCountT longHold = '0;
+    localparam benchCountT firstAt = cfg.rcvFirst;
 `endif
 
     function automatic benchCountT levelGap(input benchCountT k);
@@ -230,7 +238,7 @@ module levelRcvLane
 
     always_comb begin
         lastHeld = live && synced && idx + 32'd1 == cfg.n;
-        errFirst = arrive && cyc != cfg.rcvFirst + levelGap('0);
+        errFirst = arrive && cyc != firstAt + levelGap('0);
         errValue = (arrive || (live && synced && !lastHeld)) && data != expected;
         errAfter = lastHeld && data != expected;
     end
@@ -244,7 +252,7 @@ module levelRcvLane
     always @(posedge clk) begin
         if (errFirst && !bad) begin
             $display("BENCH_ERROR %s first value at clock %0d, expected at clock %0d", label, cyc,
-                     cfg.rcvFirst + levelGap('0));
+                     firstAt + levelGap('0));
         end
         if (errValue && !bad) begin
             $display("BENCH_ERROR %s value %0d at clock %0d is %h, expected %h", label, k, cyc, data, expected);

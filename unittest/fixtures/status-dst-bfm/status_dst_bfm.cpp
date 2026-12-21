@@ -8,6 +8,10 @@
 //   onEdge         writes 1 from a process woken by the 15 ns posedge
 //   initialValue   the channel starts at 5 and the writer never writes
 //   writeAtZero    the channel starts at 5 and the writer writes 7 at 0 ns
+//   writeAtZeroEarly  as writeAtZero, from a thread created before the
+//                  BFM's, so the kernel runs the write on the other side of
+//                  the BFM thread's first run
+//   lowPhase       writes 1 at 12 ns, in the low phase
 // The probe prints the value latched at each edge and the pin at the end.
 
 #include "systemc.h"
@@ -32,6 +36,30 @@ struct pinSt {
     std::uint32_t value = 0;
 };
 
+// Writes 7 at 0 ns when enabled. The harness builds it before the BFM, so
+// its thread is created before the BFM's.
+struct zeroWriter : sc_module
+{
+    status_channel<pinSt> *chan;
+    bool enabled;
+
+    SC_HAS_PROCESS( zeroWriter );
+    zeroWriter( sc_module_name n, status_channel<pinSt> *chan_, bool enabled_ )
+      : sc_module( n ), chan( chan_ ), enabled( enabled_ )
+    {
+        SC_THREAD( write );
+    }
+
+    void write()
+    {
+        if (enabled) {
+            pinSt v;
+            v.value = 7;
+            chan->write( v );
+        }
+    }
+};
+
 struct bfmHarness : sc_module
 {
     sc_signal<bool> clk;
@@ -39,6 +67,7 @@ struct bfmHarness : sc_module
     status_channel<pinSt> chan;
     status_hdl_if<std::uint32_t> hdl;
     status_out<pinSt> writer;
+    zeroWriter early;
     status_dst_bfm<pinSt, std::uint32_t> bfm;
     std::string scenario;
     bool lastClk = false;
@@ -46,8 +75,8 @@ struct bfmHarness : sc_module
     SC_HAS_PROCESS( bfmHarness );
     bfmHarness( sc_module_name n, std::string scenario_ )
       : sc_module( n ), clk( "clk" ), rst_n( "rst_n" ),
-        chan( "chan", "tb", scenario_ == "initialValue" || scenario_ == "writeAtZero" ? 5 : 0 ),
-        writer( "writer" ), bfm( "bfm" ), scenario( scenario_ )
+        chan( "chan", "tb", scenario_ == "initialValue" || scenario_.starts_with( "writeAtZero" ) ? 5 : 0 ),
+        writer( "writer" ), early( "early", &chan, scenario_ == "writeAtZeroEarly" ), bfm( "bfm" ), scenario( scenario_ )
     {
         writer( chan );
         bfm.if_p( chan );
@@ -96,6 +125,10 @@ struct bfmHarness : sc_module
         } else if (scenario == "writeAtZero") {
             v.value = 7;
             writer->write( v );
+        } else if (scenario == "lowPhase") {
+            wait( 12, SC_NS );
+            v.value = 1;
+            writer->write( v );
         }
         wait( 42, SC_NS );
         std::cout << std::format( "final pin=0x{:x}\n", hdl.data.read() );
@@ -107,7 +140,7 @@ int sc_main( int argc, char* argv[] )
 {
     std::string scenario = argc > 1 ? argv[1] : "";
     if (scenario != "twoInOneClock" && scenario != "onEdge" && scenario != "initialValue"
-        && scenario != "writeAtZero") {
+        && scenario != "writeAtZero" && scenario != "writeAtZeroEarly" && scenario != "lowPhase") {
         std::cout << "unknown scenario " << scenario << "\n";
         return 2;
     }

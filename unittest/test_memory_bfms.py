@@ -22,10 +22,12 @@ runs the edge monitor, a method, before the BFM thread, so the monitor counts
 the edge and the thread's same-delta branch finds it counted. The probe does
 not force the other order, in which only that branch would count the edge. The
 BFM must count exactly the presented accesses the model never saw, log the
-first with its time and the total at the end, and leave the exit code unset.
-Under bfmContractCheck::toUvm, as in a UVM run, it also queues the first break
-once for the testbench, which a2c_bfm_contract_break() hands out and then
-returns "" for; failUntaken() sets the exit code only while one is untaken.
+first with its time and the total at the end, and fail the run. Each read the
+model completes after the time step of its edge is late: the BFM logs the
+first, at the edge that sampled it with the delay, and the total, and fails
+the run. Under bfmContractCheck::toUvm, as in a UVM run, each check also
+queues its first break once for the testbench, which a2c_bfm_contract_break()
+hands out in order and then returns "" for.
 
 In UVM paired mode, memory_dst_bfm takes a credit pin and drives a held pin
 (setModelCredit). The probe's creditor raises the credit by one, 100 ps after
@@ -564,6 +566,11 @@ ORDER_CASES = {
     'n2_wr_off': ('ar7@35,bw7@67', '0x0'),
 }
 SKIPPED = 'HDL made a memory access while SystemC was still serving the previous one, so the BFM did not take it'
+LATE = ('SystemC completed a read after the time step of the edge that sampled it; request() must not consume '
+        'simulated time')
+# The first read is sampled at 40 ns, and every presented access is a read.
+FIRST_READ = '40 ns'
+DELAY = {'src_slow': '15 ns', 'src_edge': '10 ns', 'src_uvm': '15 ns', 'src_untaken': '15 ns'}
 
 
 def check(condition, message):
@@ -652,21 +659,24 @@ def test_memory_bfms():
             outputs[scenario] = output = runScenario(binPath, scenario)
             skipped = field(output, 'skipped')
             check(skipped not in (None, '0'), f"{scenario}: the model's delay skips accesses (skipped={skipped})")
-            check(bfmLines(output) == [f"p.bfm:{SKIPPED} at {field(output, 'first')}",
-                                       f"p.bfm:{SKIPPED}, {skipped} accesses in total"],
+            served = int(field(output, 'presented')) - int(skipped)
+            lateAt = f"p.bfm:{LATE} at {FIRST_READ}, {DELAY[scenario]} late"
+            check(bfmLines(output) == [f"p.bfm:{SKIPPED} at {field(output, 'first')}", lateAt,
+                                       f"p.bfm:{SKIPPED}, {skipped} accesses in total",
+                                       f"p.bfm:{LATE}, {served} reads in total"],
                   f"{scenario}: the BFM logs the first skipped access at {field(output, 'first')} and "
-                  f"{skipped} in total (got {bfmLines(output)})")
+                  f"{skipped} in total, and the first late read at {FIRST_READ} and {served} in total "
+                  f"(got {bfmLines(output)})")
             toUvm = scenario in ('src_uvm', 'src_untaken')
-            check(field(output, 'queued') == ('1' if toUvm else '0'),
-                  f"{scenario}: {'one break is' if toUvm else 'no break is'} queued for UVM (queued={field(output, 'queued')})")
+            check(field(output, 'queued') == ('2' if toUvm else '0'),
+                  f"{scenario}: {'two breaks are' if toUvm else 'no break is'} queued for UVM "
+                  f"(queued={field(output, 'queued')})")
             if scenario == 'src_uvm':
                 check(field(output, 'uvm_break') == f"p.bfm:{SKIPPED} at {field(output, 'first')}"
-                      and field(output, 'uvm_next') == '',
-                      f"src_uvm: UVM takes the first break with its BFM and time, then nothing "
+                      and field(output, 'uvm_next') == lateAt,
+                      f"src_uvm: UVM takes each check's first break with its BFM and time "
                       f"(uvm_break={field(output, 'uvm_break')}, uvm_next={field(output, 'uvm_next')})")
-            fails = scenario == 'src_untaken'
-            check((field(output, 'exit') != '-1') == fails,
-                  f"{scenario}: the exit code is {'set' if fails else 'unset'} (exit={field(output, 'exit')})")
+            check(field(output, 'exit') == '1', f"{scenario}: the run fails (exit={field(output, 'exit')})")
 
         if len(FAILURES) > before:
             for scenario, output in outputs.items():

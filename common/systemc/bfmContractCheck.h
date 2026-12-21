@@ -304,7 +304,7 @@ struct bfmClockPaced {
 // its data from the edge the BFM takes them to the edge the BFM completes the
 // transfer. The model has the transfer from the take on, so a request the HDL
 // drops or changes in between is one the model took and the HDL did not
-// complete. The driver checks each edge it waits on itself; the monitor checks
+// complete, so the first break fails the run in every flow. The driver checks each edge it waits on itself; the monitor checks
 // the edges that pass while the driver is blocked in the model's call. A reset
 // abandons the request taken before it: no edge after the reset checks it, and
 // the driver lets the model's call finish but gives the HDL no answer for it.
@@ -317,7 +317,7 @@ struct bfmHeldRequest {
     bool abandoned_ = false;
     bfmHeldRequest(std::string name)
         : check_(name, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed",
-                 "clock edges") {}
+                 "clock edges", false, true) {}
     void take(const PINS_T &pins) {
         taken_ = pins;
         takeTime_ = sc_time_stamp();
@@ -949,6 +949,19 @@ inline void bfmUnpackFromSig(const sc_signal<VL_T> &sig, ST &val) {
         val.unpack(p);
     } else {
         val.sc_unpack(sig.read());
+    }
+}
+
+// True when two beats carry the same bits. A payload with sc_pack() is
+// compared as the pins carry it, so it needs no operator==; a beat type
+// without one uses its operator==, or an overload of this function that
+// argument-dependent lookup finds next to the protocol's BFM.
+template <typename ST>
+inline bool bfmSameBeat(const ST &a, const ST &b) {
+    if constexpr (requires { a.sc_pack(); }) {
+        return a.sc_pack() == b.sc_pack();
+    } else {
+        return a == b;
     }
 }
 

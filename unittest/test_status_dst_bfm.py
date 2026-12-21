@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
 """status_dst_bfm leaves the HDL pin at the model's latest status value.
 
-The pin carries the channel's initial value from time 0, before any write.
+The pin carries the channel's initial value from time 0, before any write. A
+write at time 0 follows the drive-point rule below whether the model's thread
+runs before or after the BFM's first run; the probe runs the write from a
+thread created after the BFM's and from one created before it.
+
+A write made while the clock is high goes on the pin at once. One made while
+the clock is low goes on it one step after the next rising edge, the drive
+point of a handshake dst BFM, so a status write and a handshake answer made in
+one low phase reach the RTL at the same edge.
 
 A status channel holds one value and notifies on each change, so the BFM must be
 waiting on the channel whenever the model writes. A model that writes twice
@@ -40,8 +48,15 @@ SCENARIOS = {
     'initialValue': ([5, 5, 5, 5], 5,
                      "a channel that starts at 5, such as a register channel with "
                      "defaultValue 5, drives 5 from time 0 with no write"),
-    'writeAtZero': ([7, 7, 7, 7], 7,
-                    "7 written at 0 ns replaces the initial 5 before the 5 ns edge"),
+    'writeAtZero': ([5, 7, 7, 7], 7,
+                    "7 written at 0 ns, while the clock is low, goes on the pin one step after the 5 ns "
+                    "edge, as a handshake dst BFM drives a call made then, so that edge latches the initial 5"),
+    'writeAtZeroEarly': ([5, 7, 7, 7], 7,
+                         "the same write from a thread created before the BFM's, which the kernel runs on the "
+                         "other side of the BFM thread's first run, gives the same pin"),
+    'lowPhase': ([0, 0, 1, 1, 1], 1,
+                 "1 written at 12 ns, in the low phase, goes on the pin one step after the 15 ns edge, "
+                 "as a handshake dst BFM drives an answer made then, so the RTL sees it at 25 ns"),
 }
 
 FAILURES = []

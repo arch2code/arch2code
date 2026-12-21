@@ -197,6 +197,15 @@ def t4_mismatch(got):
             EXIT1]
 
 
+def withdrawn(path, valid, beat, ready):
+    """RV10, AS7 and the axi_read and axi_write R3 misuse rows: an RTL source
+    lowers valid, or changes the beat, in the clock after an edge where ready
+    was low. --delay makes the model refuse beats, and the src BFM's hold
+    check fails the run."""
+    what = f"HDL lowered {valid} or changed {beat} between an edge with {ready} low and the next edge"
+    return [line(q(f"{path}:{what} at "), 3), line(q(f"{path}:{what}, 1 clock edges in total"), 1), EXIT1]
+
+
 def done_line(port, passed, ran, count):
     return line(q(f"DONE {VOTER}.{port} pass {passed} ran {ran}"), count)
 
@@ -218,6 +227,8 @@ T1 = {
         line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at "), 1),
         line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 3 clock edges in total"), 1),
         line(q(f"BENCH_ERROR tb.{RV}.uRcv.inN transfer 8 is d:0x0000000200, expected d:0x0000000040"), 1),
+        # Lane N has no backpressure, so its RTL may drop vld with rdy low.
+        line(q("HDL lowered vld"), 0),
         PREMATURE, EXIT1], kind="misuse"),
     "g17_corrupt_model": oracle("+bad_corrupt", [
         line(q(f"BENCH_ERROR tb.{RV}.uRcv.inB transfer 128 is d:0x0889338699, expected d:0x0889338698"), 1),
@@ -225,6 +236,8 @@ T1 = {
         EXIT1]),
     "g17_extra": oracle("+bad_extra", model_extra("uEnds.uEndRcv", "uRcv")),
     "g17_drop": oracle("+bad_drop", model_drop()),
+    "r3_withdraw": oracle("+bad_r3 --delay 10 +delayed", withdrawn(f"{RV}.uSnd.outB_bfm_inst", "vld", "the beat", "rdy"),
+                          kind="misuse"),
 }
 
 T2 = {
@@ -381,11 +394,14 @@ def lowered_once(path, total):
 def dropped(path, fault):
     """PA6 and its notify_ack twin: the RTL sender drops (+bad_drop) or
     changes (+bad_change) lane B's request n/2 in the clock after the src BFM
-    took it. The check only logs, so the run passes."""
+    took it. The check fails the run, and nothing else does."""
     return oracle(f"+{fault} +sc_ack_wait +no_rate", [
-        bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed at ", 1),
+        # The break is the run's only failure, so its message is also the exit
+        # message, and the line is printed three times.
+        bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed at ", 3),
         bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed, "
-                 "1 clock edges in total", 1)], exit_nonzero=False, kind="misuse")
+                 "1 clock edges in total", 1),
+        EXIT1], kind="misuse")
 
 
 # axi4_stream. Beat k of lane B at seed 1 printed by the model; the RTL lanes
@@ -459,6 +475,7 @@ AS_T1 = {
             f"BENCH_ERROR tb.{AS}.uRcv.inN transfer 8 is tdata:d:0x0000000000000200 tstrb:00000000 tkeep:00000000 "
             "tid:id:0x0 tlast:false tdest:dest:0x0, expected tdata:d:0x0000000000000040 tstrb:00000000 "
             "tkeep:00000000 tid:id:0x0 tlast:false tdest:dest:0x0"), 1),
+        line(q("HDL lowered TVALID"), 0),
         PREMATURE, EXIT1], kind="misuse"),
     "g17_corrupt_model": oracle("+bad_corrupt", [
         model_rcv(AS, "uRcv", f"transfer 128 is {AS_B128.replace('8698', '8699')}, expected {AS_B128}", 1),
@@ -466,6 +483,8 @@ AS_T1 = {
         EXIT1]),
     "g17_extra": oracle("+bad_extra", as_extra("uEnds.uEndRcv", "uRcv")),
     "g17_drop": oracle("+bad_drop", as_drop()),
+    "r3_withdraw": oracle("+bad_r3 --delay 10 +delayed",
+                          withdrawn(f"tb.{AS}.uSnd.outB_bfm_inst", "TVALID", "the beat", "TREADY"), kind="misuse"),
 }
 
 AS_T2 = {
@@ -1045,9 +1064,13 @@ ME_T1["g17_corrupt"] = oracle("+bad_corrupt", [
     fixed_err(f"tb.{ME}.uRcv.inA", "access 128 is read 6, expected read 7"),
     fixed_err(fixed_lane(ME, "memory", "Snd"), "read 128 of word 7 at clock 130 is 08a5003be5, expected 0fd40e38c3"),
     voter_failed("memory", "Snd", 3), voter_failed("memory", "Rcv", 1), EXIT1])
+ME_LATE = ("SystemC completed a read after the time step of the edge that sampled it; request() must not consume "
+           "simulated time")
 # ME6: the model receiver takes a clock over read 128, and the src BFM
-# reports the access the RTL made meanwhile.
+# reports the late read and the access the RTL made meanwhile.
 ME_T1["me6_wait"] = oracle("+sc_mem_wait", [
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE} at 1330 ns, 10 ns late", 1),
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE}, 1 reads in total", 1),
     bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
              "one, so the BFM did not take it at 1340 ns", 1),
     bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
@@ -1055,6 +1078,13 @@ ME_T1["me6_wait"] = oracle("+sc_mem_wait", [
     fixed_err(f"tb.{ME}.uRcv.inA", "access 129 is read 5, expected read 7"),
     fixed_err(fixed_lane(ME, "memory", "Snd"), "read 128 of word 7 at clock 130 is 0010000000, expected 0fd40e38c3"),
     voter_failed("memory", "Snd", 1), PREMATURE, EXIT1], kind="misuse")
+# ME10: the model receiver completes read 128 one time-resolution step late.
+# The read data still reaches the RTL sender before the falling edge, so its
+# R6 check passes and only the src BFM's late-read check fails the run.
+ME_T1["me10_late"] = oracle("+sc_mem_late", [
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE} at 1330 ns, 1 ps late", 3),
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE}, 1 reads in total", 1),
+    EXIT1], kind="misuse")
 ME_T2.update({
     "g17_extra": oracle("+bad_extra", [
         fixed_err(fixed_lane(ME, "memory", "Rcv"), "access 256 beyond the 256 expected, at clock 257"),
@@ -1130,7 +1160,10 @@ ER_T1.update({
 })
 ER_T2.update({
     "g17_extra": oracle("+bad_extra", [
-        fixed_err(fixed_lane(ER, "externalReg", "Rcv"), "write 256 beyond the 256 expected, at clock 256: 1eba5761f5"),
+        # The dst BFM drives a write made in reset one step after the first
+        # rising edge out of it, as a handshake dst BFM does, so the writes
+        # reach the RTL on the clocks the RTL sender of T4 gives them.
+        fixed_err(fixed_lane(ER, "externalReg", "Rcv"), "write 256 beyond the 256 expected, at clock 257: 1eba5761f5"),
         PREMATURE, EXIT1]),
     # ER6 control: the RTL owner shows no marker, so the model sender waits
     # for it until the time limit and then says what it waited for.
@@ -1241,7 +1274,10 @@ ST_T0, ST_T1, ST_T2, ST_T4 = level_tables(ST, "status")
 # ST6: a 1000-clock hold before value 128 wakes no model reader.
 ST_T1["st6_hold"] = row("+long_hold=1000", limit=time_limit(N_DEFAULT) + 10)
 # ST3 and ST5: two writes in one delta, and a write in the low phase, reach
-# the RTL receiver on the clock it expects.
+# the RTL receiver on the clock it expects. ST5's low-phase write goes on the
+# pin one step after the next rising edge, where a handshake dst BFM drives a
+# low-phase answer, so lane A's receiver expects the first value at clock
+# +rcv_first plus 1.
 ST_T2["st3_double"] = row("+sc_double")
 ST_T2["st5_mid"] = row("+sc_mid")
 
@@ -1341,6 +1377,8 @@ AP_T1 = {
             line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
             EXIT1]),
     "ap10_drop": dropped(f"tb.{AP}.uSnd.outB_bfm_inst", "bad_drop"),
+    # AP10: the same with PENABLE alone lowered and PSEL held high.
+    "ap10_penable": dropped(f"tb.{AP}.uSnd.outB_bfm_inst", "bad_penable"),
     "g11_poll": row("+sc_poll"),
 }
 AP_T2 = {
@@ -2009,6 +2047,18 @@ AW_T5 = {
 # relays add a wait state to each transfer, so T4's RTL managers expect one.
 # At seed 1 the first beat of lane B's burst 128 writes 64ba7f70222b1f61,
 # and burst 129 reads it back. Plan: interfaces/ahb/ahb_testplan.md.
+# The axi_read and axi_write R3 misuse rows, on each AXI channel the RTL drives
+# into a src driver: AR and W from the
+# RTL manager (T1), R and B from the RTL subordinate (T2). AW has no row: the
+# model write completer reads AW in a thread of its own, so AW never waits.
+for table, fault, path, valid, beat, ready in (
+        (AR_T1, "ar", f"tb.{AR}.uSnd.outB_bfm_inst", "ARVALID", "the AR", "ARREADY"),
+        (AR_T2, "r", f"tb.{AR}.uRcv.inB_bfm_inst", "RVALID", "the R beat", "RREADY"),
+        (AW_T1, "w", f"tb.{AW}.uSnd.outB_bfm_inst", "WVALID", "the W beat", "WREADY"),
+        (AW_T2, "b", f"tb.{AW}.uRcv.inB_bfm_inst", "BVALID", "the B", "BREADY")):
+    table[f"r3_drop_{fault}"] = oracle(f"+bad_drop={fault} --delay 10 +delayed", withdrawn(path, valid, beat, ready),
+                                       kind="misuse", limit=axi_time_limit(N_DEFAULT))
+
 AH = "bfmBench.uAhb"
 AH_H1 = f"tb.{AH}.uSnd.dut_hdl.ahbSnd_hdl_sv_wrapper.dut"
 AH_H2 = f"tb.{AH}.uRcv.dut_hdl.ahbRcv_hdl_sv_wrapper.dut"
@@ -2082,6 +2132,7 @@ AH_T0 = {
             line(q(f"BENCH_ERROR {VOTER}.ahbSndDone reported a failed check"), 3),
             EXIT1]),
 }
+AH_HREADY = "HDL drove hready unlike hreadyout at a rising edge, so the manager and the BFM disagree on whether the edge ends a cycle"
 AH_T1 = {
     "g1": ahb_row(),
     **ahb_patterns("gap", "g4_gap"),
@@ -2093,6 +2144,12 @@ AH_T1 = {
     "h3_cancel": ahb_row("+err_cancel"),
     # G11: the model relay waits for isActive() on lane A.
     "g11_poll": ahb_row("+sc_poll"),
+    # H6: the RTL manager lowers HREADY for a clock while HREADYOUT is high,
+    # and holds its address phase there, so only the src BFM's check fires.
+    "h6_hready": ahb_oracle("+bad_hready +gap=alt +no_rate", [
+            bfm_line(f"tb.{AH}.uSnd.outB_bfm_inst", f"{AH_HREADY} at ", 3),
+            bfm_line(f"tb.{AH}.uSnd.outB_bfm_inst", f"{AH_HREADY}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse"),
     "g17_extra": ahb_oracle("+bad_extra", [
             *ahb_beyond(f"tb.{AH}.uRcv.inB", last=3),
             *ahb_beyond(f"tb.{AH}.uEnds.uEndRcv.inB"),

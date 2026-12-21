@@ -80,7 +80,9 @@ public:
 
     SC_HAS_PROCESS (axi_read_src_bfm);
 
-    axi_read_src_bfm(sc_module_name modulename) : m_lowered(name()) {
+    axi_read_src_bfm(sc_module_name modulename) :
+        m_lowered(name()),
+        m_arWithdrawn(name(), "HDL lowered ARVALID or changed the AR between an edge with ARREADY low and the next edge", "clock edges", false, true) {
         bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_ar_thread);
         SC_THREAD(bfm_driver_r_thread);
@@ -98,7 +100,7 @@ public:
         m_r->setBfmWatched();
         m_ar = dynamic_cast<rdy_vld_channel<arT> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_ar != nullptr, name(), "axi_read channel does not carry AR on a rdy_vld_channel");
-        m_arDriver.emplace(*m_ar, clk, rst_n, hdl_if_p->arvalid, hdl_if_p->arready, m_clock, [this](arT &ar_data) {
+        m_arDriver.emplace(*m_ar, clk, rst_n, hdl_if_p->arvalid, hdl_if_p->arready, m_clock, m_arWithdrawn, [this](arT &ar_data) {
             ar_data.arid = (ID) hdl_if_p->arid.read().to_uint();
             bfmUnpackFromSig(hdl_if_p->araddr, ar_data.araddr);
             ar_data.arlen = (uint8_t) hdl_if_p->arlen.read().to_uint();
@@ -110,12 +112,13 @@ public:
 
     virtual void end_of_simulation() {
         m_lowered.report();
+        m_arWithdrawn.report();
     }
 
     void bfm_driver_ar_thread() {
         bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_arDriver->waitLiveEdge();
         m_arDriver->run([this](arT &ar_data) { if_p->sendAddr(ar_data); }, [this] { m_arDriver->waitOutReset(); });
     }
 
@@ -213,6 +216,7 @@ private:
     sc_event m_rOffer;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
+    bfmContractCheck m_arWithdrawn;
 
 };
 
@@ -231,7 +235,9 @@ public:
 
     SC_HAS_PROCESS (axi_read_dst_bfm);
 
-    axi_read_dst_bfm(sc_module_name modulename) : m_lowered(name()) {
+    axi_read_dst_bfm(sc_module_name modulename) :
+        m_lowered(name()),
+        m_rWithdrawn(name(), "HDL lowered RVALID or changed the R beat between an edge with RREADY low and the next edge", "clock edges", false, true) {
         bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_ar_thread);
         SC_THREAD(bfm_driver_r_thread);
@@ -249,7 +255,7 @@ public:
         m_ar->setBfmWatched();
         m_r = dynamic_cast<rdy_vld_channel<rT> *>(m_chnl->m_data_in.get_interface());
         Q_ASSERT_CTX(m_r != nullptr, name(), "axi_read channel does not carry R on a rdy_vld_channel");
-        m_rDriver.emplace(*m_r, clk, rst_n, hdl_if_p->rvalid, hdl_if_p->rready, m_clock, [this](rT &r_data) {
+        m_rDriver.emplace(*m_r, clk, rst_n, hdl_if_p->rvalid, hdl_if_p->rready, m_clock, m_rWithdrawn, [this](rT &r_data) {
             r_data.rid = (ID) hdl_if_p->rid.read().to_uint();
             bfmUnpackFromSig(hdl_if_p->rdata, r_data.rdata);
             r_data.rresp = (_axiResponseT) hdl_if_p->rresp.read().to_uint();
@@ -260,6 +266,7 @@ public:
 
     virtual void end_of_simulation() {
         m_lowered.report();
+        m_rWithdrawn.report();
     }
 
     // A reset takes the AR off the pins until the first edge out of it
@@ -318,7 +325,7 @@ public:
     void bfm_driver_r_thread() {
         bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_rDriver->waitLiveEdge();
         m_rDriver->run([this](rT &r_data) { if_p->sendDataCycle(r_data); }, nullptr);
     }
 
@@ -342,6 +349,7 @@ private:
     sc_event m_arOffer;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
+    bfmContractCheck m_rWithdrawn;
 
 };
 
