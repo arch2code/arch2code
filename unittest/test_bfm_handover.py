@@ -342,7 +342,7 @@ for fam, dstLines, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'src', (ORDER,), resetDelayed, srcOrder, f"{srcLine} {ACK_SRC_ABANDONED}"),
         XFail((fam,), 'src', (ACK_RULE_1,), resetDelayed, 'count', f"{srcLine} {ACK_SRC_ABANDONED}"),
-        XFail((fam,), 'dst', DST_RULE_1, lambda c: inReset(c) and c.delay == 0, None, f"{dstLines} {RESET_DST}"),
+        XFail((fam,), 'dst', DST_RULE_1, inReset, None, f"{dstLines} {RESET_DST}"),
         XFail((fam,), 'src', (ORDER,), lambda c: inReset(c) and c.delay == 0, srcOrder, f"{srcLine} {ACK_SRC_RESET}"),
         XFail((fam,), 'src', (ACK_RULE_1, ACK_RETURN), lambda c: inReset(c) and c.delay == 0, 'count',
               f"{srcLine} {ACK_SRC_RESET}"),

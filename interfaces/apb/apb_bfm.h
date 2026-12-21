@@ -211,6 +211,7 @@ public:
         m_chnl = dynamic_cast<apb_channel<ADDR_T, DATA_T> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an apb_channel");
         if_p->setExternalEvent(&m_offer);
+        m_chnl->setHdlCompleter();
     }
 
     virtual void end_of_simulation() {
@@ -348,8 +349,8 @@ private:
                 hdl_if_p->pslverr.read()};
     }
 
-    // The channel's timed delay runs in reqReceive() and complete(), on the
-    // completer's thread, so the slave never sees a select without an access.
+    // Runs on the completer's thread, after the RTL has completed the
+    // transfer, so the channel takes no timed delay here (setHdlCompleter()).
     void complete() {
         ADDR_T takenAddr;
         DATA_T takenData;

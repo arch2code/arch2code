@@ -75,7 +75,8 @@ template <class R, class A>
 class req_ack_channel
 : public req_ack_in_if<R, A>,
   public req_ack_out_if<R, A>,
-  public sc_prim_channel
+  public sc_prim_channel,
+  public hdlAckerChannel
 {
 public:
     // constructor const char * module, std::string block
@@ -129,6 +130,9 @@ public:
         m_channel_req_event_ptr = event;
         m_external_arb = true;
     }
+    // A dst BFM calls ack() once the RTL has acked, so --delay does not apply
+    // to it. Set at elaboration.
+    void setHdlAcker() override { ack_interfaceBase.setHdlCompletes(); }
 
     // portBase overrides
     void setMultiDriver(std::string name, std::function<std::string(const uint64_t &value)> prt = nullptr) override

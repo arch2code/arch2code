@@ -70,13 +70,15 @@ class pop_ack_channel
 : public pop_ack_in_if<A>,
   public pop_ack_out_if<A>,
   public sc_prim_channel,
-  public interfaceBase
+  public interfaceBase,
+  public hdlAckerChannel
 {
 public:
     // constructor const char * module, std::string block
     explicit pop_ack_channel( const char* name_, std::string block_, INTERFACE_AUTO_MODE autoMode=INTERFACE_AUTO_OFF)
       : sc_prim_channel( name_ ),
         interfaceBase(name_, block_, autoMode, TIMED_DELAY_APPLIES),
+        ack_interfaceBase((std::string(name_) + "_ack").c_str(), block_, INTERFACE_AUTO_OFF, TIMED_DELAY_APPLIES),
         m_channel_pop_event( (std::string(name_) + "m_channel_pop_event").c_str() ),
         m_channel_pop_event_ptr( &m_channel_pop_event ),
         m_channel_ack_event( (std::string(name_) + "m_channel_ack_event").c_str() ),
@@ -131,11 +133,15 @@ public:
     virtual void setTeeBusy(bool busy) override { teeBusy_ = busy; }
     virtual void setTandem(void) override { interfaceBase::setTandem(); }
     // virtual void setLogging(loglevel_e loglevel) override { interfaceBase::setLogging(loglevel); }
-    virtual void setLogging(verbosity_e verbosity) override { interfaceBase::setLogging(verbosity); }
-    virtual void setTimed(int nsec, timedDelayMode mode) override { interfaceBase::setTimed(nsec, mode); }
+    virtual void setLogging(verbosity_e verbosity) override { interfaceBase::setLogging(verbosity); ack_interfaceBase.setLogging(verbosity); }
+    virtual void setTimed(int nsec, timedDelayMode mode) override { interfaceBase::setTimed(nsec, mode); ack_interfaceBase.setTimed(nsec, mode); }
+    // A dst BFM calls ack() once the RTL has acked, so --delay does not apply
+    // to it. Set at elaboration.
+    void setHdlAcker() override { ack_interfaceBase.setHdlCompletes(); }
     virtual sc_prim_channel* getChannel(void) override { return this; }
 
 protected:
+    interfaceBase ack_interfaceBase; // the timed delay of ack()
     A   m_ack_data;
 
     sc_event m_channel_pop_event;
@@ -206,7 +212,7 @@ inline void pop_ack_channel<A>::popReceive( )
 template <class A>
 inline void pop_ack_channel<A>::ack(const A& ack_ )
 {
-    interfaceBase::delay(false);
+    ack_interfaceBase.delay(false);
     m_active = false;
     m_ack_data = ack_;
     m_done = true;

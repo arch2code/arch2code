@@ -12,8 +12,11 @@ enum INTERFACE_AUTO_MODE { INTERFACE_AUTO_OFF, INTERFACE_AUTO_ALLOC, INTERFACE_A
 // Whether the consumer of a channel whose protocol lets a design turn the
 // handshake off may stall the producer. BACKPRESSURE_NONE makes setTimed a no-op.
 enum channelBackpressure { BACKPRESSURE_ALLOWED, BACKPRESSURE_NONE };
-// Every channel states at construction whether setTimed applies to it.
-enum timedDelayRule { TIMED_DELAY_APPLIES, TIMED_DELAY_FIXED_TIMING, TIMED_DELAY_NO_BACKPRESSURE };
+// Every channel states at construction whether setTimed applies to it. A BFM
+// sets TIMED_DELAY_HDL_COMPLETES at elaboration on a side whose calls it makes
+// only after the RTL has completed the transfer, where a delay would show the
+// model the transfer later than the RTL made it.
+enum timedDelayRule { TIMED_DELAY_APPLIES, TIMED_DELAY_FIXED_TIMING, TIMED_DELAY_NO_BACKPRESSURE, TIMED_DELAY_HDL_COMPLETES };
 
 struct interfaceBase
 {
@@ -149,14 +152,9 @@ public:
     timedDelayRule getTimedDelayRule(void) const { return m_timedDelayRule; }
     // For a channel whose reader may not stall once a BFM writes it, decided
     // at elaboration. A delay set before this is dropped, as one set after is.
-    void setNoBackpressure(void)
-    {
-        m_timedDelayRule = TIMED_DELAY_NO_BACKPRESSURE;
-        logTimedIgnored(m_timedNsec);
-        m_timedNsec = 0;
-        m_delayActive = m_sharedDelay;
-        m_delay->setTimed(0, TIMED_DELAY_FIXED_INIT);
-    }
+    void setNoBackpressure(void) { dropTimed(TIMED_DELAY_NO_BACKPRESSURE); }
+    // As setNoBackpressure(), for TIMED_DELAY_HDL_COMPLETES.
+    void setHdlCompletes(void) { dropTimed(TIMED_DELAY_HDL_COMPLETES); }
 
     inline void delay(bool waitOnZero=false)
     {
@@ -177,12 +175,22 @@ public:
     }
 
 private:
+    void dropTimed(timedDelayRule rule)
+    {
+        m_timedDelayRule = rule;
+        logTimedIgnored(m_timedNsec);
+        m_timedNsec = 0;
+        m_delayActive = m_sharedDelay;
+        m_delay->setTimed(0, TIMED_DELAY_FIXED_INIT);
+    }
     // Both ends of a channel call setTimed, so only the first drop logs.
     void logTimedIgnored(int nsec)
     {
         if (nsec != 0 && !m_setTimedIgnoreLogged) {
             m_setTimedIgnoreLogged = true;
-            const char * reason = m_timedDelayRule == TIMED_DELAY_FIXED_TIMING ? "fixed timing" : "no backpressure";
+            const char * reason = m_timedDelayRule == TIMED_DELAY_FIXED_TIMING ? "fixed timing"
+                                : m_timedDelayRule == TIMED_DELAY_NO_BACKPRESSURE ? "no backpressure"
+                                : "the RTL completes before this call";
             log_.logPrint(std::format("setTimed({}ns) ignored: {}", nsec, reason), LOG_IMPORTANT);
         }
     }
@@ -192,6 +200,17 @@ private:
     bool m_delayActive = false;
     bool m_sharedDelay = false;
     int m_timedNsec = 0;
+};
+
+// A channel whose completion an HDL BFM drives: push_ack, pop_ack, notify_ack
+// and req_ack. A port thunker's adapter is no channel and may convert the
+// payload type, but it forwards getChannel() to the parent channel, so the
+// BFM finds this base there whatever the payload types on the two sides.
+class hdlAckerChannel {
+public:
+    virtual void setHdlAcker() = 0;
+protected:
+    ~hdlAckerChannel() = default;
 };
 
 
