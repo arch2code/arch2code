@@ -388,7 +388,8 @@ CPP_MODULE_OBJ_FLAGS := $(filter-out -I% -isystem/% -fmacro-prefix-map=%,$(CXX_F
 # output path that downstream consumers of build/run depend on.
 # The Xcelium and Questa flavors also name the release (XCELIUM_TOOLS,
 # QUESTA_HOME): the objects compile against its SystemC headers.
-BUILD_FLAVOR := $(if $(USE_VCS),vcs-,)$(if $(USE_XCELIUM),xrun-$(XCELIUM_TOOLS)-,)$(if $(USE_QUESTA),questa-$(QUESTA_HOME)-$(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),ptrarray-copy-),)$(if $(VL_DUT),vl$(if $(VL_COV),-cov,),model)
+MODEL_CXX_OPT ?= -O2
+BUILD_FLAVOR := $(if $(USE_VCS),vcs-,)$(if $(USE_XCELIUM),xrun-$(XCELIUM_TOOLS)-,)$(if $(USE_QUESTA),questa-$(QUESTA_HOME)-$(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),ptrarray-copy-),)$(if $(VL_DUT),vl$(if $(VL_COV),-cov,),model)-$(MODEL_CXX_OPT)
 FLAVOR_STAMP := $(BUILD_DIR)/.build_flavor
 $(shell mkdir -p $(BUILD_DIR); [ "$$(cat $(FLAVOR_STAMP) 2>/dev/null)" = "$(BUILD_FLAVOR)" ] || printf '%s\n' "$(BUILD_FLAVOR)" > $(FLAVOR_STAMP))
 
@@ -399,19 +400,20 @@ $(shell mkdir -p $(BUILD_DIR); [ "$$(cat $(FLAVOR_STAMP) 2>/dev/null)" = "$(BUIL
 # main receipe to build the binary
 
 # Optimization per object. The user's model code, meaning the block modules and
-# every .cpp outside the manifest and the builder source dirs, builds at -O0 to
-# stay debuggable. The generated context code builds at -O3 and everything else
-# at -O2. The level precedes CXX_FLAGS, so an -O in EXTRA_CXX_FLAGS wins.
+# every .cpp outside the manifest and the builder source dirs, defaults to -O2
+# (override with MODEL_CXX_OPT=-O0 for source-level debugging). The generated
+# context code builds at -O3 and everything else at -O2. The level precedes
+# CXX_FLAGS, so an -O in EXTRA_CXX_FLAGS wins.
 CXX_OPT = -O2
 MODEL_CPP_SRC := $(filter-out $(A2C_SC_GEN_SRC_FILES) $(O3_CPP_SRC) \
 	$(foreach dir,$(A2C_SRC_DIRS),$(dir)/%),$(CPP_SRC))
 CPP_BLOCK_MODULE_OBJ := $(foreach src,$(filter $(A2C_CPP_BLOCK_MODULE_FILES),$(CPP_MODULE_SRC)),$(call cpp_module_obj,$(src)))
 MODEL_OBJ := $(MODEL_CPP_SRC:%.cpp=$(BUILD_DIR)/%.o) $(CPP_BLOCK_MODULE_OBJ)
-$(MODEL_OBJ): private CXX_OPT := -O0
+$(MODEL_OBJ): private CXX_OPT := $(MODEL_CXX_OPT)
 
 # All .o files go to build dir. Every TU emits its own weak copy of the inline
 # and template code it uses (pack, unpack, the BFMs) and the linker keeps the
-# first, so the -O0 model objects link last.
+# first, so the model objects link last (protecting weak copies when MODEL_CXX_OPT=-O0).
 OBJ = $(filter-out $(MODEL_OBJ),$(CPP_SRC:%.cpp=$(BUILD_DIR)/%.o) $(CPP_MODULE_OBJ)) $(MODEL_OBJ)
 # Gcc/Clang will create these .d files containing dependencies.
 DEP = $(OBJ:%.o=%.d)
@@ -480,7 +482,7 @@ $(foreach src,$(filter-out $(A2C_CPP_CONTEXT_MODULE_FILES),$(CPP_MODULE_SRC)),$(
 
 .SECONDARY: $(CPP_MODULE_PCM)
 
-$(BUILD_DIR)/%.module.o : $(BUILD_DIR)/%.pcm
+$(BUILD_DIR)/%.module.o : $(BUILD_DIR)/%.pcm $(FLAVOR_STAMP)
 	mkdir -p $(@D)
 	$(CXX) $(CXX_OPT) $(CPP_MODULE_OBJ_FLAGS) -c $< -o $@
 

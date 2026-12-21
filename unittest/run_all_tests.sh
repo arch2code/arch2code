@@ -1761,6 +1761,18 @@ python3 test_scaffold_git_subdir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: vl_ico_gate V1-V4 fast-eval, quiescence, atomicity, and a2c_vl_pins bounds"
+echo "------------------------------------------------------------------------"
+python3 test_vl_ico_gate_fast.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: SystemC runtime performance invariants (clock sleep, pack, delay, rdy_vld)"
+echo "------------------------------------------------------------------------"
+python3 test_perf_invariants.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "========================================================================"
 if [ $FAILED -eq 0 ]; then
     echo "✅ ALL TEST SUITES PASSED!"

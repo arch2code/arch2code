@@ -455,6 +455,8 @@ def oneStruct(args, prj, data, struct, value):
         if isParam and not packedStIsArray(value):
             retType = 'uint64_t _packedSt'
         out.append(f"{indent}typedef {retType};")
+        if args.mode != 'fw' and not prj.structureHasDatapath(value['structureKey']):
+            out.append(f"{indent}static constexpr bool _scPackUsesPackedSt = true;")
 
     # handle all optional components based on config table
     featureMapping = codeMapping[args.mode].copy()

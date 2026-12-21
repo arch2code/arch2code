@@ -116,8 +116,6 @@ public:
 class logging {
 public:
     static logging &GetInstance() {
-        static std::mutex m_mutex;
-        std::lock_guard<std::mutex> lock(m_mutex);
         static logging instance;
         return instance;
     }

@@ -34,10 +34,10 @@ public:
         m_lostBeats(name(), "HDL transferred a beat the BFM did not sample", "beats"),
         m_scStalls(name(), "SystemC stalled a backpressure: false producer", "clock edges"),
         m_paced(name()) {
-        bfmClocks::add(if_p, clk, &m_clock);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { transfer_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -46,8 +46,11 @@ public:
         m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not a rdy_vld_channel");
         m_paced.port_ = m_chnl->name();
+        m_vldPtr = &hdl_if_p->vld.read();
+        m_rdyPtr = &hdl_if_p->rdy.read();
+        m_rstPtr = &rst_n.read();
         m_driver.emplace(*m_chnl, clk, rst_n, hdl_if_p->vld, hdl_if_p->rdy, m_clock,
-                         [this](DATA_T &data) { data.sc_unpack(hdl_if_p->data); });
+                         [this](DATA_T &data) { bfmUnpackFromSig(hdl_if_p->data, data); });
     }
 
     virtual void end_of_simulation() {
@@ -57,6 +60,7 @@ public:
     }
 
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_driver->run([this](DATA_T &data) {
@@ -76,17 +80,20 @@ public:
     // beats sampled up to the previous edge before counting this edge.
     void transfer_monitor() {
         m_clock.rose();
+        const sc_time &now = m_clock.rise();
         m_driver->sampleEdge();
-        checkLostBeats(m_sampledBeats - (m_lastSampleTime == sc_time_stamp() ? 1 : 0));
-        m_lastEdge = sc_time_stamp();
-        m_paced.edge(m_lastEdge);
-        if (!rst_n || !hdl_if_p->vld) {
+        if (m_hdlBeats != m_sampledBeats + m_lostBeats.count_) {
+            checkLostBeats(m_sampledBeats - (m_lastSampleTime == now ? 1 : 0));
+        }
+        m_lastEdge = now;
+        m_paced.edge(now);
+        if (!(*m_vldPtr) || !(*m_rstPtr)) {
             return;
         }
-        if (hdl_if_p->rdy) {
+        if (*m_rdyPtr) {
             m_hdlBeats++;
         } else if (m_noBackpressure) {
-            m_scStalls.fail(sc_time_stamp());
+            m_scStalls.fail(now);
         }
     }
 
@@ -105,6 +112,9 @@ private:
     bfmSameClockAnswer m_clock;
     rdy_vld_channel<DATA_T> *m_chnl = nullptr;
     std::optional<rdyVldSrcDriver<DATA_T>> m_driver;
+    const bool *m_vldPtr = nullptr;
+    const bool *m_rdyPtr = nullptr;
+    const bool *m_rstPtr = nullptr;
     bool m_noBackpressure = false;
     uint64_t m_hdlBeats = 0;
     uint64_t m_sampledBeats = 0;
@@ -133,10 +143,10 @@ public:
         m_stalls(name(), "HDL stalled a backpressure: false interface", "clock edges"),
         m_lowered(name()),
         m_paced(name()) {
-        bfmClocks::add(if_p, clk, &m_clock);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -146,6 +156,7 @@ public:
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not a rdy_vld_channel");
         m_paced.port_ = m_chnl->name();
         if_p->setExternalEvent(&m_offer);
+        m_chnl->setBfmWatched();
     }
 
     virtual void end_of_simulation() {
@@ -163,13 +174,16 @@ public:
     // the pins until the first edge out of it (bfmDrivenBeat). A multicycle
     // channel's burst is read when its first beat goes on the pins.
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         DATA_T data;
-        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
+        const VL_DATA_T zeroData(0);
+        VL_DATA_T packData(0);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this, &zeroData] {
             hdl_if_p->vld = 0;
-            hdl_if_p->data = VL_DATA_T(0);
-        }, [this, &data] {
+            hdl_if_p->data = zeroData;
+        }, [this, &data, &packData] {
             hdl_if_p->vld = 1;
-            hdl_if_p->data = data.sc_pack();
+            bfmPackToSig(hdl_if_p->data, packData, data);
         });
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -179,7 +193,10 @@ public:
             // where the next one goes on them.
             beat.lower();
             if (m_chnl->isMultiCycle()) {
-                if_p->readClocked(data);
+                {
+                    bfmClockIdle _idle(m_clock.shared());
+                    if_p->readClocked(data);
+                }
                 beat.raise();
                 do {
                     beat.heldEdge();
@@ -188,6 +205,7 @@ public:
                 continue;
             }
             while (!m_chnl->offered(data)) {
+                bfmClockIdle _idle(m_clock.shared());
                 wait(m_offer);
             }
             beat.raise();
@@ -196,9 +214,12 @@ public:
             const sc_object *writer = m_chnl->writeEnteredProcess();
             auto rdy = [this] { return hdl_if_p->rdy.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, rdy, [this] { stallCheck(); }, sampled);
+            const bool certain = m_noBackpressure
+                ? m_clock.waitTaken(beat, rdy, [this] { stallCheck(); }, sampled)
+                : m_clock.waitTakenIdle(beat, rdy, [this] { stallCheck(); }, [](uint64_t) {},
+                                        hdl_if_p->rdy.value_changed_event(), sampled);
             if_p->read(data);
-            if (certain && !m_clock.waitTakenEdge(beat, rdy, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, rdy, sampled, m_lowered, hdl_if_p->rdy.value_changed_event())) {
                 do {
                     beat.heldEdge();
                 } while (!hdl_if_p->rdy);
@@ -209,7 +230,7 @@ public:
 
     void edge_monitor() {
         m_clock.rose();
-        m_paced.edge(sc_time_stamp());
+        m_paced.edge(m_clock.rise());
     }
 
     void clock_fall() {

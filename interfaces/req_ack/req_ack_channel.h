@@ -212,9 +212,8 @@ inline void req_ack_channel<R, A>::reqReceive( R& req_ )
     req_ = m_req_data;
     m_value_written = false;
     m_waiting = false;
-    uint64_t tag = req_.getStructValue();
     if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        req_interfaceBase.interfaceLog(req_.prt(req_interfaceBase.isDebugLog), tag);
+        req_interfaceBase.interfaceLog(req_.prt(req_interfaceBase.isDebugLog), req_.getStructValue());
     }
 }
 
@@ -262,9 +261,8 @@ inline void req_ack_channel<R, A>::req( const R& req_, A& ack_, uint64_t userMag
     }
     sc_core::wait(m_channel_ack_event);
     ack_ = m_ack_data;
-    uint64_t tag = ack_.getStructValue();
     if (ack_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), tag);
+        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), ack_.getStructValue());
     }
     m_multi_writer = false;
     if (req_interfaceBase.isLocking())
@@ -315,9 +313,8 @@ inline void req_ack_channel<R, A>::waitAck( A& ack_  )
         sc_core::wait(m_channel_ack_event);
     }
     ack_ = m_ack_data;
-    uint64_t tag = ack_.getStructValue();
     if (ack_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), tag);
+        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), ack_.getStructValue());
     }
     m_multi_writer = false;
     if (req_interfaceBase.isLocking())

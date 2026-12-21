@@ -143,6 +143,7 @@ public:
             return;
         }
         m_timedNsec = nsec;
+        m_delayActive = (nsec != 0) || m_sharedDelay;
         m_delay->setTimed(nsec, mode);
     }
     timedDelayRule getTimedDelayRule(void) const { return m_timedDelayRule; }
@@ -152,16 +153,27 @@ public:
     {
         m_timedDelayRule = TIMED_DELAY_NO_BACKPRESSURE;
         logTimedIgnored(m_timedNsec);
+        m_timedNsec = 0;
+        m_delayActive = m_sharedDelay;
         m_delay->setTimed(0, TIMED_DELAY_FIXED_INIT);
     }
 
-    void delay(bool waitOnZero=false)
+    inline void delay(bool waitOnZero=false)
     {
+        if (!m_delayActive) {
+            if (waitOnZero) {
+                sc_core::wait(sc_core::SC_ZERO_TIME);
+            }
+            return;
+        }
         m_delay->delay(waitOnZero);
     }
+    inline bool hasActiveDelay() const { return m_delayActive; }
     void setTimedDelayPtr(std::shared_ptr<timedDelayBase> pDelay)
     {
         m_delay = pDelay;
+        m_sharedDelay = true;
+        m_delayActive = true;
     }
 
 private:
@@ -177,6 +189,8 @@ private:
 
     timedDelayRule m_timedDelayRule;
     bool m_setTimedIgnoreLogged = false;
+    bool m_delayActive = false;
+    bool m_sharedDelay = false;
     int m_timedNsec = 0;
 };
 

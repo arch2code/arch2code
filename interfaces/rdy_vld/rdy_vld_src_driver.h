@@ -42,7 +42,9 @@ public:
         m_ch(ch), m_clk(clk), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_clock(clock), m_unpack(unpack),
         m_ready(ready ? ready : std::function<bool()>([this] { return m_ch.get_rdy(); })),
         m_everyEdge(bool(ready)), m_readyNeedsReader(readyNeedsReader),
-        m_readyFell(ready ? readyFell : &ch.readyFellEvent()) {
+        m_readyFell(ready ? readyFell : &ch.readyFellEvent()),
+        m_vldPtr(&vld.read()), m_rdyPtr(&rdy.read()), m_rstPtr(&rst_n.read()) {
+        m_ch.setBfmWatched();
         sc_spawn_options opts;
         opts.spawn_method();
         opts.set_sensitivity(&m_driveRdy);
@@ -58,7 +60,7 @@ public:
     // reset with vld high and ready low leaves the beat with the RTL. It only
     // reads the wires, so a second call in the same delta changes nothing.
     void sampleEdge() {
-        m_held = m_rst_n.read() && m_vld.read() && !m_rdy.read();
+        m_held = (*m_vldPtr) && !(*m_rdyPtr) && (*m_rstPtr);
         if (m_held) {
             m_unpack(m_heldBeat);
         }
@@ -83,6 +85,14 @@ public:
         T data;
         bool sample = true;
         bool taken = false;
+        sc_event_or_list idleHighEv;
+        if (m_readyFell != nullptr) {
+            idleHighEv |= m_vld.value_changed_event();
+            idleHighEv |= m_rst_n.value_changed_event();
+            idleHighEv |= *m_readyFell;
+        }
+        const sc_event_or_list idleEv =
+            m_vld.value_changed_event() | m_ch.readEnteredEvent() | m_rst_n.value_changed_event();
         while (true) {
             // Set when an idle wait ends in the delta of a rising edge: the
             // edge is handled at once, as the polling loop would.
@@ -94,11 +104,14 @@ public:
                 // rising edge's timestep the lane resumes where the polling
                 // loop would be; elsewhere it waits for the next edge, where
                 // the polling loop reads the wires.
-                wait(m_vld.value_changed_event() | m_rst_n.value_changed_event() | *m_readyFell);
+                {
+                    bfmClockIdle _idle(m_clock.shared());
+                    wait(idleHighEv);
+                }
                 if (m_clk.posedge()) {
                     edgeNow = true;
                     doStep = false;
-                } else if (!bfmInRise(m_clk, m_clock.rise_)) {
+                } else if (!m_clock.inRise(m_clk)) {
                     doStep = false;
                 }
             }
@@ -109,11 +122,14 @@ public:
                     // the model enters read() or reset changes. The lane
                     // waits for one of them instead of polling each clock,
                     // then resumes where the polling loop would be.
-                    wait(m_vld.value_changed_event() | m_ch.readEnteredEvent() | m_rst_n.value_changed_event());
+                    {
+                        bfmClockIdle _idle(m_clock.shared());
+                        wait(idleEv);
+                    }
                     if (m_clk.posedge()) {
                         atStep = false;
                         edgeNow = true;
-                    } else if (!bfmInRise(m_clk, m_clock.rise_)) {
+                    } else if (!m_clock.inRise(m_clk)) {
                         atStep = false;
                         // At the offer point the polling loop has already
                         // read the wires, in the timestep's first delta.
@@ -123,7 +139,11 @@ public:
                     }
                 }
                 if (atStep) {
-                    wait(sc_get_time_resolution());
+                    if (m_clock.shared()) {
+                        m_clock.shared()->waitLeaveRise();
+                    } else {
+                        wait(sc_get_time_resolution());
+                    }
                     setRdy(m_ready());
                     if (!m_ready() && taken && m_held && !m_offered && m_rst_n.read()) {
                         offer(m_heldBeat);
@@ -195,7 +215,7 @@ private:
     // True where the polling loop would be inside raiseInClock(): in the high
     // phase up to the last sample point.
     bool inSampleWindow() const {
-        if (!m_clk.read() || !m_clock.measured()) {
+        if (!m_clock.isHigh(m_clk) || !m_clock.measured()) {
             return false;
         }
         return sc_time_stamp() <= m_clock.lastSamplePoint();
@@ -213,7 +233,7 @@ private:
         }
         m_rdyPending = true;
         m_driveRdy.cancel();
-        if (bfmInRise(m_clk, m_clock.rise_)) {
+        if (m_clock.inRise(m_clk)) {
             m_driveRdy.notify(sc_get_time_resolution());
         } else {
             m_driveRdy.notify();
@@ -231,7 +251,7 @@ private:
         }
         const sc_time offerAt = m_clock.offerPoint();
         const sc_time last = m_clock.lastSamplePoint();
-        while (m_clk.read() && sc_time_stamp() <= last) {
+        while (m_clock.isHigh(m_clk) && sc_time_stamp() <= last) {
             if (m_ready()) {
                 m_clock.driving();
                 return true;
@@ -273,6 +293,9 @@ private:
     const bool m_everyEdge;
     const bool m_readyNeedsReader;
     const sc_event *m_readyFell;
+    const bool *m_vldPtr = nullptr;
+    const bool *m_rdyPtr = nullptr;
+    const bool *m_rstPtr = nullptr;
     bool m_offered = false;
     bool m_held = false;
     T m_heldBeat;

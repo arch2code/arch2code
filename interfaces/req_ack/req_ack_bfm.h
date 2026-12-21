@@ -30,10 +30,10 @@ public:
     SC_HAS_PROCESS (req_ack_src_bfm);
 
     req_ack_src_bfm(sc_module_name modulename) : m_held(name()) {
-        bfmClocks::add(if_p, clk, &m_clock);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {
@@ -44,6 +44,7 @@ public:
     // model that answers in zero time completes it on the next edge, as a
     // destination whose ack follows req combinationally does.
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         do { wait(clk.posedge_event()); } while (!rst_n);
         DATA_T data;
         RDATA_T rdata;
@@ -86,6 +87,9 @@ public:
 
     void request_monitor() {
         m_clock.rose();
+        if (!m_held.inCall_) {
+            return;
+        }
         if (rst_n) {
             m_held.monitor(hdl_if_p->req, hdl_if_p->data.read());
         } else {
@@ -121,10 +125,10 @@ public:
         m_lowered(name()),
         m_rdataChanged(name()),
         m_complete([this] { if_p->ack(m_rdata); }) {
-        bfmClocks::add(if_p, clk, &m_clock);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
-        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {
@@ -138,6 +142,7 @@ public:
     // own. A reset lowers req until the first edge out of it (bfmDrivenBeat).
     // data keeps its value while req is low.
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         DATA_T data;
@@ -147,15 +152,19 @@ public:
         });
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
-            if_p->reqReceive(data);
+            {
+                bfmClockIdle _idle(m_clock.shared());
+                if_p->reqReceive(data);
+            }
             beat.raise();
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
+            const bool certain = m_clock.waitTakenIdle(beat, ready, [] {}, [](uint64_t) {},
+                                                       hdl_if_p->ack.value_changed_event(), sampled);
             m_rdata.sc_unpack(hdl_if_p->rdata);
             m_rdataChanged.sample(hdl_if_p->rdata.read());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
+                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered, hdl_if_p->ack.value_changed_event())) {
                     if (rst_n.read()) {
                         m_rdataChanged.check(&m_clock, hdl_if_p->rdata.read());
                     }

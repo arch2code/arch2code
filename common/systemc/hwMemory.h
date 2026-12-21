@@ -1,9 +1,13 @@
 #ifndef HWMEMORY_H
 #define HWMEMORY_H
+#include <algorithm>
+#include <bit>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <memory>
 #include <format>
+#include <type_traits>
 #include "addressBase.h"
 #include "timedDelay.h"
 #include "synchLock.h"
@@ -86,9 +90,65 @@ public:
             return;
         }
         uint32_t n = address%_size();
-        m_val_sc = m_mem[index].sc_pack();
-        m_val_sc.range(8*n+31, 8*n) = val;
-        m_mem[index].sc_unpack(m_val_sc);
+        if constexpr (requires(const MEM_DATA &cs, MEM_DATA &ms, typename MEM_DATA::_packedSt &p) {
+            requires MEM_DATA::_scPackUsesPackedSt;
+            cs.pack(p);
+            ms.unpack(p);
+        }) {
+            using packed_t = typename MEM_DATA::_packedSt;
+            packed_t p{};
+            m_mem[index].pack(p);
+            if constexpr (std::is_integral_v<packed_t>) {
+                uint64_t raw = static_cast<uint64_t>(p);
+                if constexpr (MEM_DATA::_bitWidth < 64) {
+                    Q_ASSERT_CTX((raw & (~0ULL << MEM_DATA::_bitWidth)) == 0,
+                                 "hwMemory", "a field holds more bits than its type");
+                }
+                const unsigned shift = static_cast<unsigned>(8 * n);
+                if (shift < 64) {
+                    const uint64_t mask = 0xFFFFFFFFULL << shift;
+                    raw = (raw & ~mask) | (static_cast<uint64_t>(val) << shift);
+                    if constexpr (MEM_DATA::_bitWidth < 64) {
+                        raw &= (1ULL << MEM_DATA::_bitWidth) - 1ULL;
+                    }
+                    m_mem[index].unpack(static_cast<packed_t>(raw));
+                }
+            } else {
+                constexpr unsigned rem = MEM_DATA::_bitWidth & 63;
+                if constexpr (rem != 0) {
+                    Q_ASSERT_CTX((p[(MEM_DATA::_bitWidth - 1) >> 6] & (~0ULL << rem)) == 0,
+                                 "hwMemory", "a field holds more bits than its type");
+                }
+                if (n < sizeof(p)) {
+                    if constexpr (std::endian::native == std::endian::little) {
+                        const size_t cnt = std::min<size_t>(4, sizeof(p) - n);
+                        std::memcpy(reinterpret_cast<uint8_t *>(p) + n, &val, cnt);
+                    } else {
+                        const size_t wIdx = static_cast<size_t>(n >> 3);
+                        const unsigned bitOff = static_cast<unsigned>((n & 7) << 3);
+                        const uint64_t loMask = 0xFFFFFFFFULL << bitOff;
+                        p[wIdx] = (p[wIdx] & ~loMask) | (static_cast<uint64_t>(val) << bitOff);
+                        if (bitOff > 32 && wIdx + 1 < sizeof(p) / sizeof(uint64_t)) {
+                            const unsigned hiBits = bitOff - 32;
+                            const uint64_t hiMask = (1ULL << hiBits) - 1ULL;
+                            p[wIdx + 1] = (p[wIdx + 1] & ~hiMask) | (static_cast<uint64_t>(val) >> (64 - bitOff));
+                        }
+                    }
+                    if constexpr (rem != 0) {
+                        p[(MEM_DATA::_bitWidth - 1) >> 6] &= (1ULL << rem) - 1ULL;
+                    }
+                    m_mem[index].unpack(p);
+                }
+            }
+        } else {
+            sc_bv<MEM_DATA::_bitWidth> packed = m_mem[index].sc_pack();
+            int low = static_cast<int>(8 * n);
+            if (low < MEM_DATA::_bitWidth) {
+                int high = std::min(low + 31, MEM_DATA::_bitWidth - 1);
+                packed.range(high, low) = val;
+                m_mem[index].sc_unpack(packed);
+            }
+        }
     }
     uint32_t cpu_read(uint64_t address) override {
         uint32_t index = address/_size();
@@ -98,8 +158,57 @@ public:
             return 0;
         }
         uint32_t n = address%_size();
-        m_val_sc = m_mem[index].sc_pack();
-        return (uint32_t) m_val_sc.range(8*n+31, 8*n).to_uint64();
+        if constexpr (requires(const MEM_DATA &cs, typename MEM_DATA::_packedSt &p) {
+            requires MEM_DATA::_scPackUsesPackedSt;
+            cs.pack(p);
+        }) {
+            using packed_t = typename MEM_DATA::_packedSt;
+            packed_t p{};
+            m_mem[index].pack(p);
+            if constexpr (std::is_integral_v<packed_t>) {
+                const uint64_t raw = static_cast<uint64_t>(p);
+                if constexpr (MEM_DATA::_bitWidth < 64) {
+                    Q_ASSERT_CTX((raw & (~0ULL << MEM_DATA::_bitWidth)) == 0,
+                                 "hwMemory", "a field holds more bits than its type");
+                }
+                const unsigned shift = static_cast<unsigned>(8 * n);
+                return shift < 64 ? static_cast<uint32_t>(raw >> shift) : 0u;
+            } else {
+                constexpr unsigned rem = MEM_DATA::_bitWidth & 63;
+                if constexpr (rem != 0) {
+                    Q_ASSERT_CTX((p[(MEM_DATA::_bitWidth - 1) >> 6] & (~0ULL << rem)) == 0,
+                                 "hwMemory", "a field holds more bits than its type");
+                }
+                if constexpr (std::endian::native == std::endian::little) {
+                    uint32_t val = 0;
+                    if (n < sizeof(p)) {
+                        const size_t cnt = std::min<size_t>(4, sizeof(p) - n);
+                        std::memcpy(&val, reinterpret_cast<const uint8_t *>(p) + n, cnt);
+                    }
+                    return val;
+                } else {
+                    const size_t wIdx = static_cast<size_t>(n >> 3);
+                    const unsigned bitOff = static_cast<unsigned>((n & 7) << 3);
+                    if (wIdx >= sizeof(p) / sizeof(uint64_t)) {
+                        return 0u;
+                    }
+                    uint64_t lo = p[wIdx] >> bitOff;
+                    if (bitOff > 32 && wIdx + 1 < sizeof(p) / sizeof(uint64_t)) {
+                        lo |= p[wIdx + 1] << (64 - bitOff);
+                    }
+                    return static_cast<uint32_t>(lo);
+                }
+            }
+        } else {
+            sc_bv<MEM_DATA::_bitWidth> packed = m_mem[index].sc_pack();
+            uint32_t val = 0;
+            int low = static_cast<int>(8 * n);
+            if (low < MEM_DATA::_bitWidth) {
+                int high = std::min(low + 31, MEM_DATA::_bitWidth - 1);
+                val = packed.range(high, low).to_uint();
+            }
+            return val;
+        }
     }
     constexpr int _size(void) {
         return ROW_BYTES;
@@ -234,7 +343,6 @@ public:
 private:
     std::vector<MEM_DATA> m_mem;
     uint64_t rows;
-    sc_bv<ROW_BYTES * 8> m_val_sc;
     std::string m_name = "";
     std::string m_memName = "";
     timedDelay m_delay;

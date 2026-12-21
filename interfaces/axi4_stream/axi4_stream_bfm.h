@@ -213,6 +213,7 @@ public:
         m_tx = dynamic_cast<rdy_vld_channel<axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T>> *>(m_chnl->m_tx_in.get_interface());
         Q_ASSERT_CTX(m_tx != nullptr, name(), "axi4_stream channel does not carry its beats on a rdy_vld_channel");
         if_p->setExternalEvent(&m_offer);
+        m_tx->setBfmWatched();
         m_paced.port_ = m_chnl->name();
     }
 

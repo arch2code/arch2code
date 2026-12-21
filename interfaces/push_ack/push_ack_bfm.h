@@ -29,10 +29,10 @@ public:
     SC_HAS_PROCESS (push_ack_src_bfm);
 
     push_ack_src_bfm(sc_module_name modulename) : m_held(name()) {
-        bfmClocks::add(if_p, clk, &m_clock);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {
@@ -43,6 +43,7 @@ public:
     // model that answers in zero time completes it on the next edge, as a
     // destination whose ack follows push combinationally does.
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         // rst_n is asserted a delta after construction, so sample it at clock
         // edges rather than at time zero.
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -60,7 +61,7 @@ public:
                 wait(clk.posedge_event());
                 continue;
             }
-            data.sc_unpack(hdl_if_p->data);
+            bfmUnpackFromSig(hdl_if_p->data, data);
             m_held.take(hdl_if_p->data.read());
             m_held.inCall_ = true;
             if_p->push(data);
@@ -84,6 +85,9 @@ public:
 
     void request_monitor() {
         m_clock.rose();
+        if (!m_held.inCall_) {
+            return;
+        }
         if (rst_n) {
             m_held.monitor(hdl_if_p->push, hdl_if_p->data.read());
         } else {
@@ -118,10 +122,10 @@ public:
     push_ack_dst_bfm(sc_module_name modulename) :
         m_lowered(name()),
         m_complete([this] { if_p->ack(); }) {
-        bfmClocks::add(if_p, clk, &m_clock);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
-        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {
@@ -136,25 +140,30 @@ public:
     // the HDL takes it. A reset takes the push off the pins until the first
     // edge out of it (bfmDrivenBeat).
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         DATA_T data;
         bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->push = false;
-            hdl_if_p->data = (VL_DATA_T) (0);
+            hdl_if_p->data = m_zeroData;
         }, [this, &data] {
             hdl_if_p->push = true;
-            hdl_if_p->data = data.sc_pack();
+            bfmPackToSig(hdl_if_p->data, m_packData, data);
         });
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
             beat.lower();
-            if_p->pushReceive(data);
+            {
+                bfmClockIdle _idle(m_clock.shared());
+                if_p->pushReceive(data);
+            }
             beat.raise();
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
+            const bool certain = m_clock.waitTakenIdle(beat, ready, [] {}, [](uint64_t) {},
+                                                       hdl_if_p->ack.value_changed_event(), sampled);
             m_complete.start();
-            if (certain && !m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, ready, sampled, m_lowered, hdl_if_p->ack.value_changed_event())) {
                 do {
                     beat.heldEdge();
                 } while (!ready());
@@ -177,6 +186,8 @@ private:
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
     bfmCompleter m_complete;
+    VL_DATA_T m_zeroData = VL_DATA_T(0);
+    VL_DATA_T m_packData = VL_DATA_T(0);
 
 };
 

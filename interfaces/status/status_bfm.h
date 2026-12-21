@@ -28,7 +28,7 @@ public:
     SC_HAS_PROCESS (status_src_bfm);
 
     status_src_bfm(sc_module_name modulename) {
-        bfmClocks::add(if_p, clk);
+        bfmClocks::add(if_p, clk, nullptr, true);
         SC_THREAD(bfm_driver_thread);
     }
 
@@ -37,6 +37,7 @@ public:
     // to change instead (A2C_BFM_POLL=1 polls). A change in an edge's own
     // delta is read at that edge.
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         static const bool poll = a2cEnvOn("A2C_BFM_POLL");
         bool edgeNow = false;
         while (true) {
@@ -49,7 +50,10 @@ public:
             data.sc_unpack(pins);
             if_p->write(data);
             if (!poll) {
-                wait(hdl_if_p->data.value_changed_event());
+                {
+                    bfmClockIdle _idle(clk);
+                    wait(hdl_if_p->data.value_changed_event());
+                }
                 edgeNow = clk.posedge();
             }
         }
@@ -73,20 +77,24 @@ public:
 
     status_dst_bfm(sc_module_name modulename) {
         m_edge.clk(clk);
-        bfmClocks::add(if_p, clk);
+        bfmClocks::add(if_p, clk, nullptr, true);
         SC_THREAD(bfm_driver_thread);
     }
 
     // No wait after the drive: the thread must be waiting on the channel when
     // the model writes, or a second change in one clock never reaches the pin.
     void bfm_driver_thread() {
+        bfmClockActive _clkAct(clk);
         // The channel's initial value, such as a register's defaultValue,
         // reaches the pin at time 0, before any write.
         DATA_T data;
         if_p->readNonBlocking(data);
         hdl_if_p->data = data.sc_pack();
         while (true) {
-            if_p->read(data);
+            {
+                bfmClockIdle _idle(clk);
+                if_p->read(data);
+            }
             // A change in an edge's timestep reaches the RTL at the next edge.
             // Take the value after the wait, in case it changed again.
             m_edge.settle();
