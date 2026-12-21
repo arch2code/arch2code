@@ -1695,6 +1695,12 @@ python3 test_scaffold_git_subdir.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: selftest steps run as top-level makes and read the header path from -H"
+echo "------------------------------------------------------------------------"
+python3 test_self_test.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "========================================================================"
 if [ $FAILED -eq 0 ]; then
     echo "✅ ALL TEST SUITES PASSED!"
