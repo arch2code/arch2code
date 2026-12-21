@@ -282,10 +282,29 @@ def _parse_single_trigger_calls(fn_body, trig_var, V=None):
         return None
     return calls
 
-def _verify_single_clock_trigger_domain(r0, V, clk_var, prev_var):
-    """Prove _eval_act, _eval_inact, _eval_obs, _eval_react, _eval_postponed define ONLY ONE
-    sequential trigger bit: bit 0 of __VactTriggered driven solely by posedge of clk_var, with
-    zero additional active-region statements or triggers."""
+def _find_eval_fn_in_root(r0, texts, fn_name):
+    ef = _extract_fn(r0, fn_name)
+    if ef:
+        return ef
+    if texts:
+        _, ef = _find_fn_in_texts(texts, fn_name)
+        if ef:
+            return ef
+    return None
+
+def _is_empty_void_eval_fn(body, V):
+    # Strip only exact Verilator boilerplate lines and require an empty executable body.
+    tail = re.sub(r'VL_DEBUG_IF\(VL_DBG_MSGF\("[^"]*"\);\);', '', body)
+    tail = re.sub(r'\(void\)\s*vlSelf\s*;', '', tail)
+    tail = re.sub(r'\b' + re.escape(V) + r'__Syms\*\s+const\s+__restrict\s+vlSymsp\s+VL_ATTR_UNUSED\s*=\s*vlSelf->vlSymsp\s*;', '', tail)
+    tail = re.sub(r'auto&\s+vlSelfRef\s*=\s*std::ref\(\*vlSelf\)\.get\(\)\s*;', '', tail)
+    tail = re.sub(r'\(void\)\s*vlSymsp\s*;', '', tail)
+    return not tail.strip()
+
+def _verify_single_clock_trigger_domain(r0, V, clk_var, prev_var, cpp=None, texts=None):
+    """Prove _eval_sample, _eval_act, _eval_inact, _eval_obs, _eval_react, _eval_postponed define
+    ONLY ONE sequential trigger bit: bit 0 of __VactTriggered driven solely by posedge of clk_var,
+    with zero sampled-value updates, active-region statements, or additional triggers."""
     eact = _extract_fn(r0, V + '___024root___eval_act')
     if not eact:
         return False
@@ -307,21 +326,22 @@ def _verify_single_clock_trigger_domain(r0, V, clk_var, prev_var):
     if not re.fullmatch(expected, norm):
         return False
     for opt_fn in ('_eval_inact', '_eval_obs', '_eval_react'):
-        ef = _extract_fn(r0, V + '___024root__' + opt_fn)
+        fn_name = V + '___024root__' + opt_fn
+        ef = _find_eval_fn_in_root(r0, texts, fn_name)
         if ef:
             body = _norm_ws(_strip_debug_and_comments(_extract_body_after_marker(ef[3])))
             if not re.fullmatch(r'return \(?0U?\)?;', body):
                 return False
-    epost = _extract_fn(r0, V + '___024root___eval_postponed')
-    if epost:
-        body = _norm_ws(_strip_debug_and_comments(_extract_body_after_marker(epost[3])))
-        # Strip only exact Verilator boilerplate lines and require an empty executable body.
-        tail = re.sub(r'VL_DEBUG_IF\(VL_DBG_MSGF\("[^"]*"\);\);', '', body)
-        tail = re.sub(r'\(void\)\s*vlSelf\s*;', '', tail)
-        tail = re.sub(r'\b' + re.escape(V) + r'__Syms\*\s+const\s+__restrict\s+vlSymsp\s+VL_ATTR_UNUSED\s*=\s*vlSelf->vlSymsp\s*;', '', tail)
-        tail = re.sub(r'auto&\s+vlSelfRef\s*=\s*std::ref\(\*vlSelf\)\.get\(\)\s*;', '', tail)
-        tail = re.sub(r'\(void\)\s*vlSymsp\s*;', '', tail)
-        if tail.strip():
+        elif cpp and fn_name in cpp:
+            return False
+    for void_fn in ('_eval_sample', '_eval_postponed'):
+        fn_name = V + '___024root__' + void_fn
+        ef = _find_eval_fn_in_root(r0, texts, fn_name)
+        if ef:
+            body = _norm_ws(_strip_debug_and_comments(_extract_body_after_marker(ef[3])))
+            if not _is_empty_void_eval_fn(body, V):
+                return False
+        elif cpp and fn_name in cpp:
             return False
     return True
 
@@ -2340,8 +2360,8 @@ def patch(mdir, top):
                 fast_msg = ', no fast-eval (VM_COVERAGE != 0)'
             elif len(clocks) != 1 or r0_path not in texts:
                 fast_msg = ', no fast-eval (multiple clocks or missing root__0)'
-            elif not _verify_single_clock_trigger_domain(texts[r0_path], V, var, prev):
-                fast_msg = ', no fast-eval (extra trigger/async-reset/active region)'
+            elif not _verify_single_clock_trigger_domain(texts[r0_path], V, var, prev, cpp=c, texts=texts):
+                fast_msg = ', no fast-eval (extra trigger/async-reset/active/sample region)'
             else:
                 h, c, texts, rh_patch, fmsg = _patch_fast_eval(
                     mdir, V, h, c, r0_path, files, texts, p, others

@@ -348,16 +348,18 @@ struct bfmHeldRequest {
 // given. rose() may be called by both a rising-edge method and a thread woken
 // by that edge, in either order.
 struct bfmSameClockAnswer {
-    bfmDirectFall::rec *shared_ = nullptr;
+private:
     sc_time rise_;
     sc_time high_;
+    // Rising edges seen, once each however many callers report one, so an
+    // idle wait can count the edges that passed while it slept.
+    uint64_t rises_ = 0;
+public:
+    bfmDirectFall::rec *shared_ = nullptr;
     sc_time drove_;
     bool hasDriven_ = false;
     sc_event_or_list idleReqEv_;
     const sc_event *idleReqPinEv_ = nullptr;
-    // Rising edges seen, once each however many callers report one, so an
-    // idle wait can count the edges that passed while it slept.
-    uint64_t rises_ = 0;
     bfmDirectFall::rec *shared() const { return shared_; }
     const sc_time &rise() const { return shared_ ? shared_->rise : rise_; }
     const sc_time &high() const { return shared_ ? shared_->high : high_; }

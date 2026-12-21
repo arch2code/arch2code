@@ -426,7 +426,7 @@ def oneStruct(args, prj, data, struct, value):
         if args.mode == 'fw':
             out.append(f"\n{indent}{declStructName}() {{ memset(this, 0, sizeof({ declStructName })); }}\n")
         else:
-            out.append(f"\n{indent}{declStructName}() {{}}\n")
+            out.append(f"\n{indent}{declStructName}() = default;\n")
         # consts
         bitWidthExpr = structBitWidthExpression_cpp(value, prj, isParam)
         prefix = f"{indent}static constexpr uint16_t _bitWidth = "

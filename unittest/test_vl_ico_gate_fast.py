@@ -428,12 +428,21 @@ def test_quiesce_purity_rejections():
         '    VL_WRITEF_NX("postponed\\n", 0);\n'
         '}\n'
     )
+    eval_sample_bad = (
+        'void Vfoo___024root___eval_sample(Vfoo___024root* vlSelf) {\n'
+        '    Vfoo__Syms* const __restrict vlSymsp VL_ATTR_UNUSED = vlSelf->vlSymsp;\n'
+        '    auto& vlSelfRef = std::ref(*vlSelf).get();\n'
+        '    vlSelfRef.__Vsampled_TOP__rst_n = vlSelfRef.rst_n;\n'
+        '}\n'
+    )
     check(gate._verify_single_clock_trigger_domain(eval_act_ok + eval_post_ok, 'Vfoo', 'clk', '__Vtrigprevexpr___TOP__clk__0'),
           'trigger-domain proof positive: clean single-clock _eval_act + empty _eval_postponed accepted')
     check(not gate._verify_single_clock_trigger_domain(eval_act_extra + eval_post_ok, 'Vfoo', 'clk', '__Vtrigprevexpr___TOP__clk__0'),
           'trigger-domain proof negative: extra statement in _eval_act rejected')
     check(not gate._verify_single_clock_trigger_domain(eval_act_ok + eval_post_bad, 'Vfoo', 'clk', '__Vtrigprevexpr___TOP__clk__0'),
           'H6 negative: standalone VL_WRITEF_NX in _eval_postponed rejected')
+    check(not gate._verify_single_clock_trigger_domain(eval_act_ok + eval_post_ok + eval_sample_bad, 'Vfoo', 'clk', '__Vtrigprevexpr___TOP__clk__0'),
+          'SVA negative: non-empty _eval_sample rejected')
 
 
 def test_verilated_rejections_atomicity_and_runtime():
@@ -455,7 +464,7 @@ def test_verilated_rejections_atomicity_and_runtime():
         v = run(['verilator', *VL_FLAGS, '--Mdir', mdir_a, 'async.sv', '-top', 'async_hdl_sv_wrapper'], work)
         check(v.returncode == 0, 'verilate async reset design', v.stderr)
         g = run([sys.executable, GATE_PY, mdir_a, 'async_hdl_sv_wrapper'], work, env={'A2C_VL_ICO_VERBOSE': '1'})
-        check(g.returncode == 0 and 'no fast-eval (extra trigger/async-reset/active region)' in g.stdout,
+        check(g.returncode == 0 and 'no fast-eval (extra trigger/async-reset/active/sample region)' in g.stdout,
               'C2 negative: async reset top rejects V3/V4 fast-eval while keeping fall skip', g.stdout)
 
         # 2. Synchronous design with non-trivial combinational cone (forces Verilator to emit out-of-line
@@ -1029,6 +1038,61 @@ int sc_main(int argc, char **argv) {
             gate.os.replace = orig_replace
         check('rollback failed' in rb_runtime_err,
               'M17 rollback error surfacing: failed rollback raises RuntimeError loudly', rb_runtime_err)
+
+        # 9. SVA _eval_sample regression: a single-clock top with assert property / $past
+        #    generates a non-empty ___eval_sample(); V3 fast-eval MUST decline so sampled
+        #    preponed values are never stale and the SVA assertion still fires.
+        sva_sv = (
+            'module sva_sample_hdl_sv_wrapper(\n'
+            '    input clk, input rst_n, input bit bad_rst, output bit [7:0] data\n'
+            ');\n'
+            '    bit [7:0] q;\n'
+            '    always_ff @(posedge clk) q <= rst_n ? (q + 8\'d1) : 8\'d0;\n'
+            '    assign data = (!rst_n && bad_rst) ? 8\'hff : q;\n'
+            '    assert property (@(posedge clk) (!rst_n && $past(!rst_n)) |-> data == 8\'d0)\n'
+            '        else $display("SVA_R8_FIRED");\n'
+            'endmodule\n'
+        )
+        sva_main = r'''
+#include <systemc.h>
+#include "Vsva_sample_hdl_sv_wrapper.h"
+SC_MODULE(tb) {
+    sc_signal<bool> clk{"clk", true}, rst_n{"rst_n", false}, bad_rst{"bad_rst", true};
+    sc_signal<sc_bv<8>> data{"data"};
+    Vsva_sample_hdl_sv_wrapper *dut;
+    void tick() { while (true) { wait(5, SC_NS); clk.write(!clk.read()); } }
+    void stim() {
+        for (int i = 0; i < 4; ++i) wait(clk.posedge_event());
+        rst_n.write(true);
+        wait(clk.posedge_event());
+        sc_stop();
+    }
+    SC_CTOR(tb) {
+        dut = new Vsva_sample_hdl_sv_wrapper("dut");
+        dut->clk(clk); dut->rst_n(rst_n); dut->bad_rst(bad_rst); dut->data(data);
+        SC_THREAD(tick); SC_THREAD(stim);
+    }
+};
+int sc_main(int, char **) { tb t("t"); sc_start(); return 0; }
+'''
+        open(os.path.join(work, 'sva_sample.sv'), 'w').write(sva_sv)
+        open(os.path.join(work, 'sva_main.cpp'), 'w').write(sva_main)
+        mdir_sva = os.path.join(work, 'run_sva_sample')
+        b_sva = run(
+            ['verilator', *VL_FLAGS, '--assert', '--output-split', '0', '--output-split-cfuncs', '0',
+             '--compiler-include', PINS_H, '--build', '--exe', '-j', JOBS,
+             '-CFLAGS', VL_CFLAGS, '--Mdir', mdir_sva, 'sva_sample.sv', 'sva_main.cpp',
+             '-top', 'sva_sample_hdl_sv_wrapper'],
+            work,
+            env={'MAKE': f'{sys.executable} {GATE_PY} --make', 'A2C_VL_ICO_VERBOSE': '1', 'CCACHE_DISABLE': '1'},
+        )
+        check(b_sva.returncode == 0 and 'no fast-eval' in b_sva.stdout,
+              'V3 rejects non-empty _eval_sample (SVA assert property / $past)', b_sva.stdout[-1500:] + b_sva.stderr[-1500:])
+        if b_sva.returncode == 0:
+            r_sva = subprocess.run([os.path.join(mdir_sva, 'Vsva_sample_hdl_sv_wrapper')],
+                                   cwd=mdir_sva, capture_output=True, text=True, timeout=60)
+            check(r_sva.returncode == 0 and 'SVA_R8_FIRED' in r_sva.stdout,
+                  'SVA assert property with $past still fires when patched by vl_ico_gate', r_sva.stdout + r_sva.stderr)
 
 
 def test_a2c_vl_pins_bounds_and_custom_channel():
