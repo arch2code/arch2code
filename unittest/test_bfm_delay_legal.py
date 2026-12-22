@@ -9,8 +9,8 @@ dropped and setTimed logs the reason once.
 The probe runs each scenario on a 10 ns clock as model/model (mm) and as
 RTL/model (rm), under setTimed(22) in fixed and in randFull mode. After each
 transfer the far end, model or RTL, raises a status to k+1, and the model
-sees the status through a status channel (in rm through status_src_bfm, one
-clock after the RTL drives it). Model/model never shows status k+1 before
+sees the status through a status channel (in rm through status_src_bfm, at
+its sample point in the clock that starts at the edge where the RTL drives it). Model/model never shows status k+1 before
 transfer k, so RTL/model must not either.
 - The RTL drives the transfer into the model: rv (rdy_vld), axis
   (axi4_stream), r (axi_read R, after the model's AR) and b (axi_write B,
@@ -133,7 +133,8 @@ struct scenario : sc_module
 };
 
 // The far end is RTL behind a BFM. It raises the status at the edge of each
-// transfer, and status_src_bfm shows it to the model one clock later.
+// transfer, and status_src_bfm shows it to the model at its sample point in
+// the clock that starts there, half the high phase less one step after it.
 struct rmBase : scenario
 {
     status_hdl_if<bv> shdl;

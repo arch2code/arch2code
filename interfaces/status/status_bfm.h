@@ -27,36 +27,71 @@ public:
     SC_HAS_PROCESS (status_src_bfm);
 
     status_src_bfm(sc_module_name modulename) {
-        bfmClocks::add(if_p, clk, nullptr, true);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
+        bfmEdgeHub::onClockOnly(clk, true, [this] { m_clock.rose(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { m_clock.fell(); });
     }
 
-    // Each edge publishes the value the pins held before it. A repeat changes
-    // nothing on the channel, so after each edge the thread waits for the pins
-    // to change instead (A2C_BFM_POLL=1 polls). A change in an edge's own
-    // delta is read at that edge.
+    // The value the pins take at a rising edge reaches the model within that
+    // clock, at the sample point: one time-resolution step before the offer
+    // point once the clock's high phase is measured, one step after the edge
+    // until then. A src BFM first offers a beat no earlier than the offer
+    // point, so a model that peeks at or reads a beat the HDL first offers at
+    // an edge sees the status the HDL set at that edge. A status that depends
+    // combinationally on pins the BFMs drive one step after the edge is seen
+    // in the same clock only when the high phase is at least six steps; one
+    // that depends on a UVM driver's drive 100 ps after the edge only when half
+    // the high phase less one step exceeds 100 ps. Otherwise it reaches the
+    // model at the next clock's sample point, as does a change after the
+    // sample point or while the clock is low. A repeat changes nothing on the
+    // channel, so after each sample the thread waits for the pins to change
+    // (A2C_BFM_POLL=1 samples every clock).
     void bfm_driver_thread() {
         bfmClockActive _clkAct(clk);
         static const bool poll = a2cEnvOn("A2C_BFM_POLL");
-        bool edgeNow = false;
+        wait(clk.posedge_event());
+        m_clock.rose();
         while (true) {
+            waitSamplePoint();
             DATA_T data;
-            if (!edgeNow) {
-                wait(clk.posedge_event());
-            }
-            edgeNow = false;
-            const VL_DATA_T pins = hdl_if_p->data.read();
-            data.sc_unpack(pins);
+            data.sc_unpack(hdl_if_p->data.read());
             if_p->write(data);
-            if (!poll) {
-                {
-                    bfmClockIdle _idle(clk);
-                    wait(hdl_if_p->data.value_changed_event());
-                }
-                edgeNow = clk.posedge();
+            if (poll) {
+                wait(clk.posedge_event());
+                m_clock.rose();
+            } else {
+                bfmClockIdle _idle(clk);
+                wait(hdl_if_p->data.value_changed_event());
             }
         }
     }
+
+private:
+    // Returns at this clock's sample point if it is still ahead, otherwise at
+    // the next clock's. A high phase shorter than the one measured can end
+    // before the sample point; the wait then goes on to the next clock's.
+    void waitSamplePoint() {
+        const sc_time step = sc_get_time_resolution();
+        while (true) {
+            if (m_clock.isHigh(clk)) {
+                const sc_time now = sc_time_stamp();
+                const sc_time at = m_clock.measured() ? m_clock.offerPoint() - step : m_clock.rise() + step;
+                if (now <= at) {
+                    if (now < at) {
+                        wait(at - now);
+                    }
+                    if (m_clock.isHigh(clk)) {
+                        return;
+                    }
+                }
+            }
+            wait(clk.posedge_event());
+            m_clock.rose();
+        }
+    }
+
+    bfmSameClockAnswer m_clock;
 
 };
 

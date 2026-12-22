@@ -20,15 +20,26 @@ VL_A2C_FAST=0 (no gate at all). Checks:
   uses 4 prev 3");
 - for each leaf, the sink's log is the same line for line, times included,
   in all four runs;
-- the level vfsComb drives is 0 at every sample: the BFM samples it before
-  each rising edge, after the falling edge has cleared it;
+- the level vfsComb drives, clk & d[1], takes exactly the values of d[1],
+  bit 1 of each sample vfsSrc sends in turn, each at the status BFM's sample
+  point, half the high phase less one step after a rising edge. The BFM
+  samples in the high phase, where the level equals d[1], so the level shows
+  that sample point and the RTL's d. It does not show that eval ran at the
+  falling edge: with that eval skipped the level would stay high through the
+  low phase, where no sample falls. Fall eval on vfsComb is shown by the gate
+  decision (no fall skip, clk not a pure clock) and by the beats, whose a (the
+  counter on the latch-gated clock) and b (sel = clk ? d : ~d) depend on the
+  low phase: the sink logs the same lines with the gate on, with
+  A2C_VL_FALL_EVAL=1 and with no gate;
 - two mutant gates, each dropping one clause, show the fixture detects each
   clause missing (vfsPos logs the same lines under both):
   - without the trigger-count clause, vfsNeg takes fall skip and its sink logs
     other lines: for fall skip, the count clause alone is the guard;
   - without the pure-clock clause, clk joins vfsComb's clocks and its sink
-    logs other lines: the ico region is skipped on clock edges although clk
-    feeds combinational logic. This tests the ico gate, not fall skip.
+    logs other beats: the ico region is skipped on clock edges although clk
+    feeds combinational logic. This tests the ico gate, not fall skip, and
+    shows that the beats, not the level, carry the clock's combinational
+    paths.
 """
 
 import os
@@ -48,6 +59,14 @@ BUILD_JOBS = '8'
 # Leaf instance -> its sink.
 LEAVES = {'uPos': 'uSnkP', 'uComb': 'uSnkC', 'uNeg': 'uSnkN'}
 TOPS = {'uPos': 'vfsPos_hdl_sv_wrapper', 'uComb': 'vfsComb_hdl_sv_wrapper', 'uNeg': 'vfsNeg_hdl_sv_wrapper'}
+# vfsSrc's samples; vfsComb's d takes each in turn and its level is clk & d[1].
+SAMPLES = [(k * 37 + 5) & 0xff for k in range(64)]
+# The fixture clock: 10 ns, high for half of it, on a 1 ps resolution. The
+# status BFM samples half the high phase less one step after a rising edge;
+# the sink's read() of a beat returns at the rising edge that takes it.
+PERIOD_PS = 10000
+HIGH_PS = 5000
+STEP_PS = 1
 # The clause each mutant gate drops; each must appear exactly once.
 COUNT_CLAUSE = ("        if len(trig) == 1 and uses == 3 and prevuses == 2 and tb:\n", "        if tb:\n")
 PURITY_CLAUSE = ("        if any(len(re.findall(r'\\b' + var + r'\\b', ico)) != 1 for _, var in copies[p]): continue\n", "")
@@ -113,6 +132,40 @@ def build_mutant(tmp, name, clause):
     return build(tmp, name, f'VL_TOP_MAKE={sys.executable} {mutant} --make')
 
 
+def picoseconds(text):
+    """An sc_time string such as '2502499 ps' or '0 s', in ps."""
+    value, unit = text.split()
+    return round(float(value) * {'s': 1e12, 'ms': 1e9, 'us': 1e6, 'ns': 1e3, 'ps': 1}[unit])
+
+
+def level_problems(lines):
+    """What is wrong with vfsComb's level lines. The sink logs the channel's
+    initial 0, the BFM's first sample (0, in reset; a first write always wakes
+    a reader) and then each change of d[1], bit 1 of each sample in turn. The
+    run ends at the edge where the sink takes its last beat, which can come
+    before the sample point that would show the last change, so that change
+    may be missing. Each value after the first must be seen at the status
+    BFM's sample point; the rising edges are the times of the beats."""
+    levels = [(int(l.split(' lvl ')[1].split()[0]), picoseconds(l.split(' at ')[1])) for l in lines if ' lvl ' in l]
+    beats = [picoseconds(l.split(' at ')[1].split(' cnt ')[0]) for l in lines if ' beat ' in l]
+    expected = [0, 0]
+    for sample in SAMPLES:
+        if (sample >> 1) & 1 != expected[-1]:
+            expected.append((sample >> 1) & 1)
+    problems = []
+    values = [v for v, _ in levels]
+    if values != expected[:len(values)] or len(values) < len(expected) - 1:
+        problems.append(f"values {values}, expected {expected} (the last may be missing)")
+    if beats:
+        rise = beats[0] % PERIOD_PS
+        late = [t for _, t in levels[1:] if (t - rise) % PERIOD_PS != HIGH_PS // 2 - STEP_PS]
+        if late:
+            problems.append(f"values not seen at the sample point (rise + {HIGH_PS // 2 - STEP_PS} ps): {late[:5]}")
+    else:
+        problems.append("no beats to find the rising edges from")
+    return problems
+
+
 def first_difference(a, b):
     for i in range(max(len(a), len(b))):
         x = a[i] if i < len(a) else '<none>'
@@ -159,9 +212,9 @@ def main():
                 check(rc == 0 and other == lines,
                       f"{leaf} as RTL, {label}: the sink logs the same lines as with the gate on",
                       f"rc={rc} first difference {first_difference(lines, other)}\n{tail}")
-        levels = [l for l in reference['uComb'] if ' lvl ' in l]
-        check(levels and all(' lvl 0 ' in l for l in levels),
-              "uComb: the level clk & d[1] is 0 at every sample before a rising edge", '\n'.join(levels))
+        problems = level_problems(reference['uComb'])
+        check(not problems, "uComb: the level clk & d[1] takes the values of d[1], each at the status BFM's "
+              "sample point", '\n'.join(problems))
 
         off, gate = build(tmp, 'off', 'VL_A2C_FAST=0')
         check(not gate, "VL_A2C_FAST=0 builds every top without the gate", str(gate))
@@ -194,6 +247,10 @@ def main():
                 check('clk' in clock_list(decision) and lines != reference[leaf],
                       "purity-clause mutant: clk is a clock of uComb and its sink logs other lines",
                       f"{decision}\nfirst difference {first_difference(reference[leaf], lines)}")
+                # The level is sampled in the high phase, so the beats carry
+                # what the clock's low phase does.
+                check([l for l in lines if ' beat ' in l] != [l for l in reference[leaf] if ' beat ' in l],
+                      "purity-clause mutant: uComb's beats differ, so the beats show the clock's combinational paths")
             elif leaf == 'uPos':
                 check(rc == 0 and lines == reference[leaf],
                       "purity-clause mutant: uPos still logs the same lines", first_difference(reference[leaf], lines))
