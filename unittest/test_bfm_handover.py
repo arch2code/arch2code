@@ -337,6 +337,9 @@ ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the requ
 # serves the RTL's repeat of it.
 ACK_SRC_ABANDONED = (f"{ACK_SRC_RESET_DELAYED}. The reset abandons that request, so the BFM gives the RTL no ack "
                      "for it and the model also serves the RTL's repeat")
+# The dst row holds at every delay: since the completion takes no delay once
+# the RTL has acked, a call completes at the sample point before a reset with or
+# without a delay, as on the rdy_vld and AXI dst rows above.
 for fam, dstLines, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'src', (ORDER,), resetDelayed, srcOrder, f"{srcLine} {ACK_SRC_ABANDONED}"),
