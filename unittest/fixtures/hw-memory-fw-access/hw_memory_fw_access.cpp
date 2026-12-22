@@ -14,6 +14,8 @@ struct rowSt {
     uint32_t v = 0;
     sc_bv<32> sc_pack(void) const { sc_bv<32> b = v; return b; }
     void sc_unpack(sc_bv<32> b) { v = b.to_uint(); }
+    void pack(_packedSt &p) const { p = v; }
+    void unpack(const _packedSt &p) { v = p; }
     std::string prt(bool all = false) const { return std::to_string(v); }
 };
 

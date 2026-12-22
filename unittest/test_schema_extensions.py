@@ -219,8 +219,12 @@ def test_extension_tables_round_trip():
             def declaration_order_kept():
                 blocks = prj.schema.get_section('blocks')
                 fields = list(prj.schema.get_section('fwNotes').fields)
+                # A builder's own config (such as A2C Pro's) may add extension tables of its
+                # own, so check the relative order of this project's tables, not fixed positions.
+                names = prj.schema.get_table_names()
                 return list(blocks.sub_nodes)[-1] == 'fwQueues' \
-                    and prj.schema.get_table_names()[-2:] == ['customSection', 'fwNotes'] \
+                    and names[-1] == 'fwNotes' \
+                    and names.index('customSection') < names.index('fwNotes') \
                     and fields.index('owner') > fields.index('text')
 
             for label, fn in [("top-level section rows through projectOpen", top_section_rows),
