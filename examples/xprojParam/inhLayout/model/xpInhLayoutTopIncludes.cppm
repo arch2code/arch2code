@@ -51,7 +51,6 @@ struct ilSt_v {
     static constexpr uint16_t _bitWidth = 8 + IL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ilSt_v<IL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);

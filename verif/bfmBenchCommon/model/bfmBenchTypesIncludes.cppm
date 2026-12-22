@@ -53,7 +53,6 @@ struct pay1St {
     static constexpr uint16_t _bitWidth = 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay1St & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -122,7 +121,6 @@ struct pay37St {
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay37St & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -194,7 +192,6 @@ struct pay64St {
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay64St & rhs) const {
         bool ret = true;
         ret = ret && (d == rhs.d);
@@ -268,7 +265,6 @@ struct pay130St {
     static constexpr uint16_t _bitWidth = 64 + 64 + 2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const pay130St & rhs) const {
         bool ret = true;
         ret = ret && (hi == rhs.hi);
@@ -360,7 +356,6 @@ struct doneSt {
     static constexpr uint16_t _bitWidth = 1 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const doneSt & rhs) const {
         bool ret = true;
         ret = ret && (pass == rhs.pass);

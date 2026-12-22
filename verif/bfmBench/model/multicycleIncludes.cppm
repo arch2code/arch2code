@@ -68,7 +68,6 @@ struct mcIdSt {
     static constexpr uint16_t _bitWidth = MC_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const mcIdSt & rhs) const {
         bool ret = true;
         ret = ret && (id == rhs.id);
@@ -140,7 +139,6 @@ struct mcDestSt {
     static constexpr uint16_t _bitWidth = MC_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const mcDestSt & rhs) const {
         bool ret = true;
         ret = ret && (dest == rhs.dest);

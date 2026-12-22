@@ -47,7 +47,6 @@ struct tag_st {
     static constexpr uint16_t _bitWidth = NUM_TAGS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const tag_st & rhs) const {
         bool ret = true;
         ret = ret && (tagId == rhs.tagId);

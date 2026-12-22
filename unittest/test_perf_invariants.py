@@ -6,7 +6,7 @@
 - H11: wrapper clock_step() keeps real 50%-duty falling edges at every picosecond;
 - L18: bfmClockActive removes terminated processes from bfmDirectFallRec::knownProcs;
 - M1: bfmDirectFallRec::onFall() enforces the 4-resolution-step minimum high-phase assert;
-- H7/H8: _scPackUsesPackedSt exclusion for non-packed/datapath structs, and upper-bit
+- H7/H8: _hasDatapath structs stay off the _packedSt fast path, and upper-bit
   overflow Q_ASSERT_CTX in hwRegister::cpu_write and bfmPackToSig;
 - M9: timedDelay handles coarse time resolution where sc_time(1, SC_NS) == SC_ZERO_TIME;
 - H9/M16: rdy_vld_channel direct fast path excludes external-arb/peek, preserves post-sync
@@ -44,11 +44,10 @@ static void expect(bool ok, const char *what) {
     if (!ok) ++failures;
 }
 
-// Packed struct with _scPackUsesPackedSt = true and _bitWidth = 12
+// Packed struct with _bitWidth = 12
 struct Packed12St {
     uint16_t v = 0;
     static constexpr uint16_t _bitWidth = 12;
-    static constexpr bool _scPackUsesPackedSt = true;
     static const char* getValueType(void) { return ""; }
     typedef uint16_t _packedSt;
     inline void pack(_packedSt &dst) const { dst = v; }
@@ -59,12 +58,13 @@ struct Packed12St {
     inline int64_t getStructValue() const { return v; }
 };
 
-// Datapath-style struct WITHOUT _scPackUsesPackedSt (must route via sc_pack/sc_unpack!)
+// Datapath struct (must route via sc_pack/sc_unpack!)
 struct CustomPackSt {
     uint32_t v = 0;
     mutable int scPackCalls = 0;
     mutable int scUnpackCalls = 0;
     static constexpr uint16_t _bitWidth = 32;
+    static constexpr bool _hasDatapath = true;
     typedef uint32_t _packedSt;
     inline void pack(_packedSt &dst) const { dst = 0xdeadbeefu; } // poison: must NOT be used!
     inline void unpack(const _packedSt &) { v = 0xdeadbeefu; }    // poison: must NOT be used!
@@ -130,21 +130,21 @@ static int runMain() {
     bfmClocks::add(mShared.p, mShared.clk, &mShared.ans, /*sleepAware=*/true);
     bfmClocks::add(mLegacy.p, mLegacy.clk, &mLegacy.ans, /*sleepAware=*/true);
 
-    // --- H7: _scPackUsesPackedSt exclusion ---
+    // --- H7: _hasDatapath exclusion ---
     hwRegister<CustomPackSt, 4> customReg;
     CustomPackSt cs; cs.v = 0x12345678u;
     customReg.write(cs);
     expect(customReg.cpu_read(0) == 0x12345678u,
-           "H7: hwRegister routes struct without _scPackUsesPackedSt through sc_pack");
+           "H7: hwRegister routes a _hasDatapath struct through sc_pack");
     customReg.cpu_write(0, 0x87654321u);
     expect(customReg.read().v == 0x87654321u,
-           "H7: hwRegister routes cpu_write through sc_unpack when _scPackUsesPackedSt absent");
+           "H7: hwRegister routes cpu_write of a _hasDatapath struct through sc_unpack");
 
     sc_signal<sc_bv<32>> sig32("sig32");
     sc_bv<32> buf32;
     bfmPackToSig(sig32, buf32, cs);
     expect(cs.scPackCalls >= 1,
-           "H7: bfmPackToSig routes struct without _scPackUsesPackedSt through sc_pack");
+           "H7: bfmPackToSig routes a _hasDatapath struct through sc_pack");
 
     // --- H9: rdy_vld_channel direct fast path, post-sync val_, external arb, peek, late observer ---
     rdy_vld_channel<Packed12St> rvExt("rvExt", "tb", BACKPRESSURE_ALLOWED);

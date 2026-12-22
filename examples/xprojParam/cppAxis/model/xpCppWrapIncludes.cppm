@@ -53,7 +53,6 @@ struct wrapEqSt_v {
     static constexpr uint16_t _bitWidth = WRAP_PIXEL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const wrapEqSt_v<WRAP_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);
@@ -141,7 +140,6 @@ struct wrapOrderSt_v {
     static constexpr uint16_t _bitWidth = 8 + WRAP_PIXEL_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const wrapOrderSt_v<WRAP_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (first == rhs.first);
@@ -228,7 +226,6 @@ struct wrapSignSt_v {
     static constexpr uint16_t _bitWidth = WRAP_PIXEL_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const wrapSignSt_v<WRAP_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -304,7 +301,6 @@ struct wrapNestHdrSt {
     static constexpr uint16_t _bitWidth = 8 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const wrapNestHdrSt & rhs) const {
         bool ret = true;
         ret = ret && (word == rhs.word);
@@ -389,7 +385,6 @@ struct wrapNestSt_v {
     static constexpr uint16_t _bitWidth = WRAP_PIXEL_WIDTH + 8 + wrapNestHdrSt::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const wrapNestSt_v<WRAP_PIXEL_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (hdr == rhs.hdr);

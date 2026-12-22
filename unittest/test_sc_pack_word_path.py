@@ -375,6 +375,11 @@ structures:
     dp64St:
         tag:  { varType: u8T, desc: "high" }
         data: { varType: u64T, generator: datapath, desc: "64-bit datapath payload" }
+    dp64OuterSt:
+        hdr:   { varType: u8T, desc: "high" }
+        inner: { subStruct: dp64St, desc: "nested datapath struct" }
+    plainSt:
+        a: { varType: u8T, desc: "no datapath field" }
 
 blocks:
     top:
@@ -401,10 +406,33 @@ def test_datapath_field_of_64_bits_renders():
     print("  dp64St renders in the module, model and fw flavours")
 
 
+def test_datapath_marker():
+    """hwRegister, hwMemory and the BFM pin helpers take the _packedSt fast path
+    unless a struct declares _hasDatapath. The module and model flavours
+    declare it on a struct with a datapath field, directly or nested, and on
+    no other struct. The fw flavour never declares it."""
+    db_path, project_path, arch_paths = build_database(DATAPATH64_YAML)
+    marker = 'static constexpr bool _hasDatapath = true;'
+    try:
+        prj = projectOpen(db_path)
+        data = _contextData(prj)
+        for mode in ('module', 'model', 'fw'):
+            args = types.SimpleNamespace(mode=mode, section='header', template='structures', namespace='')
+            for key, value in data['structures'].items():
+                text = '\n'.join(structures.oneStruct(args, prj, data, key, value))
+                expected = mode != 'fw' and value['structure'] != 'plainSt'
+                assert (marker in text) == expected, \
+                    f"{mode}: {value['structure']} should {'' if expected else 'not '}declare _hasDatapath:\n{text}"
+    finally:
+        cleanup([project_path, db_path] + arch_paths)
+    print("  dp64St and dp64OuterSt declare _hasDatapath in the module and model flavours; plainSt and fw do not")
+
+
 def run_all_tests():
     tests = [
         test_sc_pack_matches_field_layout_and_pack,
         test_datapath_field_of_64_bits_renders,
+        test_datapath_marker,
     ]
     print("=" * 70)
     print("SC_PACK WORD PATH TESTS")

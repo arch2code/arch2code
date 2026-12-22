@@ -52,7 +52,6 @@ struct axiAddrSt {
     static constexpr uint16_t _bitWidth = AXI_ADDRESS_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (addr == rhs.addr);
@@ -124,7 +123,6 @@ struct axiDataSt {
     static constexpr uint16_t _bitWidth = AXI_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -196,7 +194,6 @@ struct axiStrobeSt {
     static constexpr uint16_t _bitWidth = AXI_STROBE_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axiStrobeSt & rhs) const {
         bool ret = true;
         ret = ret && (strobe == rhs.strobe);

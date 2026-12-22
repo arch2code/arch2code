@@ -49,7 +49,6 @@ struct ipLeafMemSt_v {
     static constexpr uint16_t _bitWidth = LEAF_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipLeafMemSt_v<LEAF_DATA_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -125,7 +124,6 @@ struct ipLeafMemAddrSt_v {
     static constexpr uint16_t _bitWidth = clog2(LEAF_MEM_DEPTH);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const ipLeafMemAddrSt_v<LEAF_MEM_DEPTH> & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);

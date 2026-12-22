@@ -53,7 +53,6 @@ struct apbAddr8St {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const apbAddr8St & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -126,7 +125,6 @@ struct apbAddr12St {
     static constexpr uint16_t _bitWidth = 12;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const apbAddr12St & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -199,7 +197,6 @@ struct apbData32St {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const apbData32St & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -273,7 +270,6 @@ struct apbData37St {
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const apbData37St & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);

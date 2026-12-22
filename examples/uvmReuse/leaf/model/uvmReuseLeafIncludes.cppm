@@ -50,7 +50,6 @@ struct uvmReuseBeatSt {
     static constexpr uint16_t _bitWidth = 1 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmReuseBeatSt & rhs) const {
         bool ret = true;
         ret = ret && (word == rhs.word);
@@ -132,7 +131,6 @@ struct uvmReuseAddrSt {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmReuseAddrSt & rhs) const {
         bool ret = true;
         ret = ret && (address == rhs.address);
@@ -205,7 +203,6 @@ struct uvmReuseDataSt {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmReuseDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data == rhs.data);
@@ -280,7 +277,6 @@ struct uvmReuseOffSt_v {
     static constexpr uint16_t _bitWidth = UVM_REUSE_OFF_W;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const uvmReuseOffSt_v<UVM_REUSE_OFF_W> & rhs) const {
         bool ret = true;
         ret = ret && (offset == rhs.offset);

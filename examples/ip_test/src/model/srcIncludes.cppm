@@ -53,7 +53,6 @@ struct srcOut0St_v {
     static constexpr uint16_t _bitWidth = OUT0_DATA_WIDTH + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const srcOut0St_v<OUT0_DATA_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (marker == rhs.marker);
@@ -141,7 +140,6 @@ struct srcOut1St_v {
     static constexpr uint16_t _bitWidth = OUT1_DATA_WIDTH + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[3];
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const srcOut1St_v<OUT1_DATA_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (marker == rhs.marker);

@@ -101,7 +101,6 @@ struct test_st {
     static constexpr uint16_t _bitWidth = NUM_COMMANDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test_st & rhs) const {
         bool ret = true;
         ret = ret && (a == rhs.a);
@@ -173,7 +172,6 @@ struct bigSt {
     static constexpr uint16_t _bitWidth = BIG_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const bigSt & rhs) const {
         bool ret = true;
         ret = ret && (b.word[ 0 ] == rhs.b.word[ 0 ]);
@@ -251,7 +249,6 @@ struct testDataSt {
     static constexpr uint16_t _bitWidth = 128;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt[2];
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const testDataSt & rhs) const {
         bool ret = true;
         ret = ret && (data.word[ 0 ] == rhs.data.word[ 0 ]);
@@ -329,7 +326,6 @@ struct testDataHdrSt {
     static constexpr uint16_t _bitWidth = NUM_COMMANDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const testDataHdrSt & rhs) const {
         bool ret = true;
         ret = ret && (cmdid == rhs.cmdid);
@@ -401,7 +397,6 @@ struct lengthHdrSt {
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const lengthHdrSt & rhs) const {
         bool ret = true;
         ret = ret && (length == rhs.length);
@@ -473,7 +468,6 @@ struct cmdidHdrSt {
     static constexpr uint16_t _bitWidth = NUM_COMMANDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint16_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const cmdidHdrSt & rhs) const {
         bool ret = true;
         ret = ret && (cmdid == rhs.cmdid);

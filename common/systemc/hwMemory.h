@@ -103,11 +103,7 @@ public:
             return;
         }
         uint32_t n = address%_size();
-        if constexpr (requires(const MEM_DATA &cs, MEM_DATA &ms, typename MEM_DATA::_packedSt &p) {
-            requires MEM_DATA::_scPackUsesPackedSt;
-            cs.pack(p);
-            ms.unpack(p);
-        }) {
+        if constexpr (packsThroughPackedSt<MEM_DATA>) {
             using packed_t = typename MEM_DATA::_packedSt;
             packed_t p{};
             m_mem[index].pack(p);
@@ -171,10 +167,7 @@ public:
             return 0;
         }
         uint32_t n = address%_size();
-        if constexpr (requires(const MEM_DATA &cs, typename MEM_DATA::_packedSt &p) {
-            requires MEM_DATA::_scPackUsesPackedSt;
-            cs.pack(p);
-        }) {
+        if constexpr (packsThroughPackedSt<MEM_DATA>) {
             using packed_t = typename MEM_DATA::_packedSt;
             packed_t p{};
             m_mem[index].pack(p);

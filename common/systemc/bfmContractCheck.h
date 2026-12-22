@@ -9,6 +9,7 @@
 #include "bfmClockEdge.h"
 #include "thunkRelayAdapter.h"
 #include "a2cEnv.h"
+#include "bitTwiddling.h"
 #include <algorithm>
 #include <cstddef>
 #include <format>
@@ -922,13 +923,8 @@ template <typename T> struct bfmFastBv : std::false_type {};
 template <int W> struct bfmFastBv<sc_dt::sc_bv<W>> : std::bool_constant<(W <= 64)> {};
 
 template <typename ST>
-concept bfmHasIntegralPacked = requires(const ST &cs, ST &ms, typename ST::_packedSt &p) {
-    requires ST::_scPackUsesPackedSt;
-    requires std::is_integral_v<typename ST::_packedSt>;
-    requires sizeof(typename ST::_packedSt) <= sizeof(uint64_t);
-    cs.pack(p);
-    ms.unpack(p);
-};
+concept bfmHasIntegralPacked = packsThroughPackedSt<ST> &&
+    std::is_integral_v<typename ST::_packedSt> && sizeof(typename ST::_packedSt) <= sizeof(uint64_t);
 
 template <typename ST, typename VL_T>
 inline void bfmPackToSig(sc_signal<VL_T> &sig, VL_T &buf, const ST &val) {

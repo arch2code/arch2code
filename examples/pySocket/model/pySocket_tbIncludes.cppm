@@ -61,7 +61,6 @@ struct message_header_st {
     static constexpr uint16_t _bitWidth = 16 + 16 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const message_header_st & rhs) const {
         bool ret = true;
         ret = ret && (length == rhs.length);
@@ -153,7 +152,6 @@ struct p2s_message_st {
     static constexpr uint16_t _bitWidth = 32 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const p2s_message_st & rhs) const {
         bool ret = true;
         ret = ret && (param2 == rhs.param2);
@@ -235,7 +233,6 @@ struct p2s_response_st {
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint32_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const p2s_response_st & rhs) const {
         bool ret = true;
         ret = ret && (response == rhs.response);
@@ -307,7 +304,6 @@ struct axis_tid_st {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axis_tid_st & rhs) const {
         bool ret = true;
         ret = ret && (id == rhs.id);
@@ -379,7 +375,6 @@ struct axis_tdest_st {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const axis_tdest_st & rhs) const {
         bool ret = true;
         ret = ret && (id == rhs.id);

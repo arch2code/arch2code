@@ -47,7 +47,6 @@ struct test_st {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test_st & rhs) const {
         bool ret = true;
         ret = ret && (a == rhs.a);
@@ -119,7 +118,6 @@ struct test_no_tracker_st {
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint8_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const test_no_tracker_st & rhs) const {
         bool ret = true;
         ret = ret && (a == rhs.a);
@@ -191,7 +189,6 @@ struct data_st {
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const data_st & rhs) const {
         bool ret = true;
         ret = ret && (b == rhs.b);

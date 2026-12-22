@@ -53,7 +53,6 @@ struct mtChSt_v {
     static constexpr uint16_t _bitWidth = 8 + MTX_CH_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
     typedef uint64_t _packedSt;
-    static constexpr bool _scPackUsesPackedSt = true;
     inline bool operator == (const mtChSt_v<MTX_CH_WIDTH> & rhs) const {
         bool ret = true;
         ret = ret && (tag == rhs.tag);

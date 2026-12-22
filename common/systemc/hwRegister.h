@@ -10,6 +10,7 @@
 
 #include "asyncEvent.h"
 #include "addressBase.h"
+#include "bitTwiddling.h"
 
 // A:64 D:32 CPU Register access bus
 // N : size of CPU D-Bus aligned data entry, in bytes
@@ -37,10 +38,7 @@ public:
     uint32_t cpu_read(uint64_t address) override
     {
         Q_ASSERT_CTX(address < N, "", "Address out of range");
-        if constexpr (requires(const REG_DATA &cs, typename REG_DATA::_packedSt &p) {
-            requires REG_DATA::_scPackUsesPackedSt;
-            cs.pack(p);
-        }) {
+        if constexpr (packsThroughPackedSt<REG_DATA>) {
             using packed_t = typename REG_DATA::_packedSt;
             packed_t p{};
             m_val.pack(p);
@@ -98,11 +96,7 @@ public:
             // acknowledged and leaves the hardware-owned value unchanged.
             return;
         }
-        if constexpr (requires(const REG_DATA &cs, REG_DATA &ms, typename REG_DATA::_packedSt &p) {
-            requires REG_DATA::_scPackUsesPackedSt;
-            cs.pack(p);
-            ms.unpack(p);
-        }) {
+        if constexpr (packsThroughPackedSt<REG_DATA>) {
             using packed_t = typename REG_DATA::_packedSt;
             packed_t p{};
             m_val.pack(p);
