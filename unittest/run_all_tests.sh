@@ -1413,6 +1413,12 @@ python3 test_xcelium_boost_libs.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: the xrun snapshot names its HDL tops, so a unit nothing instantiates is not elaborated"
+echo "------------------------------------------------------------------------"
+python3 test_xrun_top_list.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: USE_QUESTA builds the Questa flow: vlog, sccom, vopt per topology, vsim script"
 echo "------------------------------------------------------------------------"
 python3 test_questa_flow.py || FAILED=1

@@ -383,12 +383,14 @@ Run every command from the project's `rundir/`.
 4. Before each link the recipe deletes VCS's cached per-binary topologies, every `csrc/sysc/<dir>` that holds a `sysc_skeleton.v`. Then `vcs $(VCS_OPTS) $(VCS_ELAB_OPTS) -syscelab <each DUT_ELAB_ARGS word> $(EXTRA_VCS_OPTS) <libs> <objects> sc_main -o build/run_<topology>`, with `MAKEFLAGS` and `MFLAGS` cleared so VCS's internal make inherits no jobserver. Log `vcs.log`.
 5. A failed link deletes `csrc`, `AN.DB` and both analysis stamps, so the next build redoes the analysis.
 
+`vcs` names `sc_main` as its top, so it elaborates `sc_main` and the HDL units the `-sc_model` shells instantiate. An analysed unit that nothing instantiates is not elaborated.
+
 ### 5.3 What the Xcelium flow runs
 
 1. Clang compiles the C++ with the Cadence defines and `-fPIC` into `build_xrun/<project>.build/`.
-2. One `xrun $(XRUN_OPTS) -gcc_vers $(XRUN_GCC_VERS) -elaborate -clean -xmlibdirname xcelium_<topology>.d $(EXTRA_XRUN_OPTS) -makelib a2c_dut -F a2c.f <HDL hooks> $(EXTRA_XRUN_LIB_OPTS) -F rtl.f <RTL modules> <wrapper tops> -endlib <objects> -Wld,<each link token> +systemc_args+<each DUT_ELAB_ARGS word>` in `XRUN_RUNDIR`, log `xrun_xcelium_<topology>.log`. It compiles the HDL, links the objects into a shared library, and elaborates the snapshot. It stops after elaboration, so the build never simulates and checks out no simulation licence. Each test's `xrun -R` run (step 3) takes the licence.
+2. One `xrun $(XRUN_OPTS) -gcc_vers $(XRUN_GCC_VERS) -elaborate -clean -xmlibdirname xcelium_<topology>.d $(EXTRA_XRUN_OPTS) -makelib a2c_dut -F a2c.f <HDL hooks> $(EXTRA_XRUN_LIB_OPTS) -F rtl.f <RTL modules> <wrapper tops> -endlib -top a2c_dut.<wrapper top>... <objects> -Wld,<each link token> +systemc_args+<each DUT_ELAB_ARGS word>` in `XRUN_RUNDIR`, log `xrun_xcelium_<topology>.log`. It compiles the HDL, links the objects into a shared library, and elaborates the snapshot. It stops after elaboration, so the build never simulates and checks out no simulation licence. Each test's `xrun -R` run (step 3) takes the licence.
 3. The build writes `build_xrun/run_<topology>`, a shell script that exports the captured `LM_LICENSE_FILE`, turns each argument into `+systemc_args+<arg>`, and runs `cd <XRUN_RUNDIR> && exec xrun -R -xmlibdirname xcelium_<topology>.d $(XRUN_R_OPTS) $(EXTRA_XRUN_R_OPTS)`.
-4. No `-top` is passed. xmelab takes `sc_main` and elaborates every uninstantiated HDL unit as an idle top-level, the unused wrapper tops included.
+4. The tops are named. `-sc_main` makes `sc_main` a top, and `-top a2c_dut.<top>` names each wrapper top in the build manifest (`A2C_VL_TOPS`), the same set the command compiles. The wrapper tops the topology does not instantiate are elaborated as idle top-levels. Any other unit the HDL lists hold, such as a project file on `EXTRA_HDL_FILES` that nothing instantiates, is compiled but not elaborated. Without the top list, xmelab would elaborate every such unit as a top, and a module with interface ports there has nothing to bind them to. `-top sc_main` is not passed, because `sc_main` would then be a top twice (`*F,CUSCTOP`). A model-only build (`VL_DUT=`) compiles no HDL and passes no `-top`.
 
 ### 5.4 What the Questa flow runs
 
@@ -542,8 +544,7 @@ A builder layer adds its own arguments through `A2C_LAYER_CXX_FLAGS`, `A2C_LAYER
 | VCS link `make[2]: *** read jobs pipe: Bad file descriptor` | VCS's internal make inheriting the jobserver (seen with GNU Make 4.2.1) | the builder clears `MAKEFLAGS` for `vcs`. The `jobserver unavailable: using -j1` warning that follows is expected |
 | VCS runs `Queuing for License` until timeout | more parallel runs than runtime licences | lower `session.jobs` |
 | Two VCS builds in one rundir fail or remove each other's `csrc` | they share `AN.DB`, `csrc` and `vcs.log` | one VCS build or regression per rundir at a time |
-| Xcelium `*E,NODEFP` | an `EXTRA_HDL_*` unit with a parameter without default, elaborated as an idle top | give every parameter a default, or leave unused units off the list |
-| Xcelium `*F,CUSCTOP` | `-top` given | do not pass `-top` |
+| Xcelium `*F,CUSCTOP` | `-top sc_main` given, for example on `EXTRA_XRUN_OPTS`; `-sc_main` already makes `sc_main` a top | do not name `sc_main` with `-top` |
 | Xcelium `*E,SVNT2S` | a 2-state net type such as `wire int unsigned` in RTL | declare a variable and drive it with `assign` |
 | Xcelium `xmsim *F,SCOBNF: SystemC object ... not found` | run arguments build a hierarchy the snapshot lacks, for example a model/model tandem test on `run_model` | add the configuration to `DUT_TOPOLOGIES` |
 | Xcelium `SCK1026`, `sc_main` did not call `sc_start` | `sc_main` returned before its first `sc_start` during elaboration, for example with `Invalid testBench selected` because `DUT_TESTBENCH` names no testbench | set `DUT_TESTBENCH` |
@@ -584,7 +585,7 @@ Harmless warnings: Xcelium `*W,SCK910` on `sc_start(0)`, `SPDUSD` and `LIBNOU` f
 
 ### 8.1 Without a simulator
 
-The unit tests `test_xcelium_boost_libs.py`, `test_questa_flow.py`, `test_make_user_hooks.py`, `test_vl_boundary_pin_widths.py`, `test_vl_boundary_widths_build.py` (which needs Verilator and Clang) and `test_transit_surface_classification.py` cover the Boost link rules, the Questa flow's commands, the hook placement and stamps in the `vlogan`, `vcs`, `xrun`, `vlog`, `sccom`, `vopt` and `vsim` commands, and the boundary widths and pins, with placeholder tool paths. Run each from `builder/base/unittest` with `python3 <test>.py`. The fixture at `unittest/fixtures/vl-boundary-widths/top/rundir` is intended as a simulator check through `make USE_VCS=1 vcs_snapshots` and `make USE_XCELIUM=1 xrun_snapshots`, but it is untested under either simulator.
+The unit tests `test_xcelium_boost_libs.py`, `test_xrun_top_list.py`, `test_questa_flow.py`, `test_make_user_hooks.py`, `test_vl_boundary_pin_widths.py`, `test_vl_boundary_widths_build.py` (which needs Verilator and Clang) and `test_transit_surface_classification.py` cover the Boost link rules, the Xcelium snapshot's top list, the Questa flow's commands, the hook placement and stamps in the `vlogan`, `vcs`, `xrun`, `vlog`, `sccom`, `vopt` and `vsim` commands, and the boundary widths and pins, with placeholder tool paths. Run each from `builder/base/unittest` with `python3 <test>.py`. The fixture at `unittest/fixtures/vl-boundary-widths/top/rundir` is intended as a simulator check through `make USE_VCS=1 vcs_snapshots` and `make USE_XCELIUM=1 xrun_snapshots`, but it is untested under either simulator.
 
 ### 8.2 With the simulator installed
 

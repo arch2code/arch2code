@@ -61,14 +61,19 @@ XRUN_LD_LIBS = $(addprefix -Wld$(comma),$(BOOST_LIBS) -ldl -lrt -lpthread $(A2C_
 
 XRUN_INCDIRS = $(addprefix +incdir+,$(A2C_VL_WRAP_DIRS))
 XRUN_TOP_SV = $(sort $(foreach t,$(A2C_VL_TOPS),$(A2C_VL_SV_$(t))))
-# The HDL is compiled into its own library. xmelab still elaborates the wrapper
-# tops the topology does not instantiate as idle top-levels. The HDL hooks and
+# The HDL is compiled into its own library. The HDL hooks and
 # EXTRA_XRUN_LIB_OPTS follow a2c.f, whose +libext+.sv also serves their -y dirs.
+# xmelab elaborates sc_main, which -sc_main names, and the units -top names:
+# every wrapper top in the manifest, so the wrapper tops the topology does not
+# instantiate are idle top-levels. A unit the HDL lists hold that nothing
+# instantiates is compiled but not elaborated. -top sc_main would name sc_main
+# a second time (*F,CUSCTOP).
 XRUN_DUT_LIB ?= a2c_dut
 ifdef VL_DUT
 XRUN_HDL = -makelib $(XRUN_DUT_LIB) -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
 	$(A2C_HDL_ARGS) $(EXTRA_XRUN_LIB_OPTS) \
-	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(XRUN_INCDIRS) $(XRUN_TOP_SV) -endlib
+	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(XRUN_INCDIRS) $(XRUN_TOP_SV) -endlib \
+	$(addprefix -top $(XRUN_DUT_LIB).,$(A2C_VL_TOPS))
 # xrun reaches the X/Z checkers through a2c.f's -y dirs, which no prerequisite
 # names, so they and their shared include are listed here. A builder layer's
 # -y units are the ones it names for VCS in A2C_LAYER_VCS_LIB_SV_FILES.
