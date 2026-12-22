@@ -5,6 +5,7 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include <utility>
 #include "systemc.h"
 #include "logging.h"
 #include <format>
@@ -106,15 +107,7 @@ public:
     }
     // Binary search on strictly-sorted m_addressMap (invariant enforced in addRegister/addMemory).
     addressElement *tryFind(uint64_t address) {
-        auto it = std::upper_bound(m_addressMap.begin(), m_addressMap.end(), address,
-            [](uint64_t addr, const addressElement &el) { return addr < el.m_address; });
-        if (it != m_addressMap.begin()) {
-            --it;
-            if (maps(*it, address)) {
-                return &(*it);
-            }
-        }
-        return nullptr;
+        return const_cast<addressElement *>(std::as_const(*this).tryFind(address));
     }
     const addressElement *tryFind(uint64_t address) const {
         auto it = std::upper_bound(m_addressMap.begin(), m_addressMap.end(), address,

@@ -255,10 +255,8 @@ inline void push_ack_channel<T>::push( const T& val_, uint64_t userMagic )
     m_value = val_;
     m_active = true;
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
-    if (m_external_arb)
+    if (m_waiting || m_external_arb)
     {
-        m_channel_push_event_ptr->notify(SC_ZERO_TIME);
-    } else if (m_waiting) {
         m_channel_push_event_ptr->notify(SC_ZERO_TIME);
     }
     sc_core::wait(m_channel_ack_event);
@@ -295,10 +293,8 @@ inline void push_ack_channel<T>::pushNonBlocking( const T& val_, uint64_t userMa
     m_active = true;
     m_done = false;
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
-    if (m_external_arb)
+    if (m_waiting || m_external_arb)
     {
-        m_channel_push_event_ptr->notify(SC_ZERO_TIME);
-    } else if (m_waiting) {
         m_channel_push_event_ptr->notify(SC_ZERO_TIME);
     }
 }

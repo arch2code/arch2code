@@ -33,7 +33,8 @@ endif
 # The recipes add -j $(VL_JOBS) after the hooks. Verilator takes the first -j,
 # so a project -j wins. The options stamps leave out the job count, so a
 # VL_JOBS change does not re-verilate.
-VL_VERILATE = verilator $(VERILATOR_OPTS) $(VERILATOR_USER_OPTS) $(EXTRA_VERILATOR_OPTS) $(EXTRA_VL_OPTS) -CFLAGS '$(strip $(VERILATOR_CFLAG_OPTS) $(EXTRA_VL_CFLAGS))'
+VL_VERILATE_HOOKS = $(VERILATOR_USER_OPTS) $(EXTRA_VERILATOR_OPTS) $(EXTRA_VL_OPTS) -CFLAGS '$(strip $(VERILATOR_CFLAG_OPTS) $(EXTRA_VL_CFLAGS))'
+VL_VERILATE = verilator $(VERILATOR_OPTS) $(VL_VERILATE_HOOKS)
 
 # Compiler and flags for Verilator's own make, which builds the verilated model
 # and runtime with the compiler Verilator was configured with unless overridden.
@@ -79,7 +80,7 @@ VL_TOP_EXTRA = -CFLAGS -O3 $(if $(strip $(VL_OPT_ARCH)),-CFLAGS '$(strip $(VL_OP
 VL_TOP_FAST_DEPS = $(A2C_ROOT)/common/verilator/vl_ico_gate.py $(A2C_ROOT)/common/verilator/a2c_vl_pins.h $(A2C_ROOT)/common/systemc/a2cEnv.h $(A2C_ROOT)/common/systemc/bfmClockEdge.h
 VL_TOP_MAKE = python3 $(A2C_ROOT)/common/verilator/vl_ico_gate.py --make
 endif
-VL_TOP_VERILATE = verilator $(VERILATOR_OPTS) $(VL_TOP_PERF_DEFAULTS) $(VERILATOR_USER_OPTS) $(EXTRA_VERILATOR_OPTS) $(EXTRA_VL_OPTS) -CFLAGS '$(strip $(VERILATOR_CFLAG_OPTS) $(EXTRA_VL_CFLAGS))'$(if $(VL_TOP_EXTRA), $(VL_TOP_EXTRA)) -F $(A2C_ROOT)/common/systemVerilog/a2c.f $(A2C_HDL_ARGS) \
+VL_TOP_VERILATE = verilator $(VERILATOR_OPTS) $(VL_TOP_PERF_DEFAULTS) $(VL_VERILATE_HOOKS)$(if $(VL_TOP_EXTRA), $(VL_TOP_EXTRA)) -F $(A2C_ROOT)/common/systemVerilog/a2c.f $(A2C_HDL_ARGS) \
 	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(addprefix +incdir+,$(A2C_VL_WRAP_DIRS))
 VL_OPTS_STAMP = $(A2C_VL_BUILD_DIR)/verilate_opts
 $(shell mkdir -p $(A2C_VL_BUILD_DIR); [ "$$(cat $(VL_OPTS_STAMP) 2>/dev/null)" = "$(VL_TOP_VERILATE)" ] || printf '%s\n' "$(VL_TOP_VERILATE)" > $(VL_OPTS_STAMP))

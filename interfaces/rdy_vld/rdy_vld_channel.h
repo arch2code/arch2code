@@ -399,10 +399,9 @@ inline void rdy_vld_channel<T>::register_port( sc_port_base& port_,
 template <class T>
 inline void rdy_vld_channel<T>::read( T& val_ )
 {
-    // Direct rendezvous fast path for pure model-to-model single-beat channels
-    // with no BFM, external-arb, or peek observers: avoids sc_time_stamp /
-    // sc_delta_count / process lookup and sc_prim_channel::request_update while
-    // preserving exact Delta +1 rendezvous and post-sync val_ assignment.
+    // The direct rendezvous runs on a single-beat channel with no BFM,
+    // external arbiter or peek observer. It keeps the delta +1 rendezvous and
+    // assigns val_ after the sync, as the full path does.
     if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
         if (m_valid && !m_offered) {
             m_transferred = m_value;
@@ -498,10 +497,10 @@ inline void rdy_vld_channel<T>::write( const T& val_ )
 template <class T>
 inline void rdy_vld_channel<T>::writeCore( const T& val_ )
 {
-    // Direct rendezvous fast path for pure model-to-model single-beat channels
-    // with no BFM, external-arb, or peek observers. Eligibility is re-checked
-    // after any timed delay so a late observer subscription takes the full
-    // sc_prim_channel::update() path.
+    // The direct rendezvous runs on a single-beat channel with no BFM,
+    // external arbiter or peek observer. A write checks again after its timed
+    // delay, so an observer that subscribed during the delay gets the full
+    // update() path.
     if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
         m_multi_writer = true;
         if (hasActiveDelay()) {

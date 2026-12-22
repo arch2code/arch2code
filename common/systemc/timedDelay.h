@@ -27,8 +27,7 @@ public:
     void setTimed(int nsec, timedDelayMode mode) override {
         m_delayMode = mode;
         const sc_time oneNs(1, SC_NS);
-        m_nsTicks = (oneNs > SC_ZERO_TIME && sc_time::from_value(oneNs.value()) == oneNs)
-            ? oneNs.value() : 0;
+        m_nsTicks = oneNs > SC_ZERO_TIME ? oneNs.value() : 0;
         if (m_delayMode == TIMED_DELAY_FIXED_INIT) {
             m_delayTime = makeNsTime(nsec);
         } else {
