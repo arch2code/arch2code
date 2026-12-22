@@ -17,8 +17,11 @@ The snapshots are those of examples/simple_ip's
 (run_model, verif, verif:tandem, model:tandem) and the UVM snapshots of
 examples/uvmMem (UVM_DUT=model, rtl and both, and rtl with UVM_COV=1).
 A -top of the project's own unit on EXTRA_XRUN_OPTS is given once, beside
-a2c_xrun_root. EXTRA_XRUN_OPTS naming a2c_xrun_root or sc_main stops the
-build with a make error. A VL_DUT= build compiles no HDL and names no -top.
+a2c_xrun_root. A -top on EXTRA_XRUN_OPTS naming a2c_xrun_root or sc_main
+(bare, with a library or with a view) stops the build with a make error; a
+near name (a2c_dut.my_sc_main) and sc_main as another option's value do not.
+A VL_DUT= build compiles no HDL, names no -top and makes no such check. The VCS analysis
+(USE_VCS=1) leaves a2c_xrun_root.sv out and keeps the other common units.
 """
 
 import glob
@@ -147,6 +150,23 @@ def dryRunFails(rundir, *args):
     return result.returncode != 0, result.stdout + result.stderr
 
 
+def checkVcsList(rundir):
+    """The VCS analysis leaves a2c_xrun_root.sv out and keeps the other common units."""
+    close_db()
+    result = subprocess.run(['make', '-C', rundir, '--no-print-directory', '-n', 'USE_VCS=1', 'VCS_HOME=/hook/vcs',
+                             'BOOST_LIBS=-lboost_program_options -L/hook/boost', 'all'],
+                            capture_output=True, text=True, timeout=3600, env=env())
+    if result.returncode != 0:
+        return [f"USE_VCS=1 make -n failed:\n{result.stdout[-2000:]}\n{result.stderr[-2000:]}"]
+    analysis = [line for line in with_scripts(result.stdout).splitlines()
+                if 'vlogan' in line and '-sc_model' not in line and 'memory_dp.sv' in line]
+    if not analysis:
+        return ["USE_VCS=1: no vlogan analysis command that lists memory_dp.sv"]
+    if any(f'{ROOT_TOP}.sv' in line for line in analysis):
+        return [f"USE_VCS=1: the vlogan analysis lists {ROOT_TOP}.sv"]
+    return []
+
+
 def addStray(project, shared):
     stray = os.path.join(project, 'stray', 'stray.sv')
     os.makedirs(os.path.dirname(stray))
@@ -184,11 +204,25 @@ def checkSimpleIp():
             problems.append(f"EXTRA_XRUN_OPTS=-top {own}: {len(ownCommands)} snapshot commands, expected 2")
         for tokens in ownCommands:
             problems += checkSnapshot(f"simple_ip EXTRA_XRUN_OPTS=-top {own}", tokens, wrappers, stray, [own])
-        for named in (f'{DUT_LIB}.{ROOT_TOP}', 'worklib.sc_main:sc_module'):
+        for named in (f'{DUT_LIB}.{ROOT_TOP}', 'worklib.sc_main:sc_module', 'sc_main'):
             failed, text = dryRunFails(rundir, 'all', f'EXTRA_XRUN_OPTS=-top {named}')
             if not failed or 'a top the build names already' not in text:
                 problems.append(f"EXTRA_XRUN_OPTS=-top {named}: expected a make error naming it as a builder top, "
                                 f"got rc {'!=0' if failed else '0'}")
+        for opts, extra in ((f'-top {DUT_LIB}.my_sc_main', [f'{DUT_LIB}.my_sc_main']), ('-input sc_main', [])):
+            failed, text = dryRunFails(rundir, 'all', f'EXTRA_XRUN_OPTS={opts}')
+            if failed:
+                problems.append(f"EXTRA_XRUN_OPTS={opts}: the build stopped, expected it to go on:\n{text[-2000:]}")
+            else:
+                near = snapshotCommands(with_scripts(text))
+                if len(near) != 1:
+                    problems.append(f"EXTRA_XRUN_OPTS={opts}: {len(near)} snapshot commands, expected 1")
+                for tokens in near:
+                    problems += checkSnapshot(f"simple_ip EXTRA_XRUN_OPTS={opts}", tokens, wrappers, stray, extra)
+        failed, text = dryRunFails(rundir, 'all', 'VL_DUT=', f'EXTRA_XRUN_OPTS=-top {DUT_LIB}.{ROOT_TOP}')
+        if failed:
+            problems.append(f"VL_DUT= with EXTRA_XRUN_OPTS=-top {DUT_LIB}.{ROOT_TOP}: the build stopped; the check applies to VL_DUT builds only")
+        problems += checkVcsList(rundir)
         model = snapshotCommands(dryRun(rundir, 'all', 'VL_DUT='))
         if len(model) != 1 or '-makelib' in model[0] or '-top' in model[0]:
             problems.append(f"VL_DUT=: expected one xrun command with no -makelib and no -top: {model}")

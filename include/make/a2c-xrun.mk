@@ -68,15 +68,16 @@ XRUN_TOP_SV = $(sort $(foreach t,$(A2C_VL_TOPS),$(A2C_VL_SV_$(t))))
 # instantiates it through a foreign-module shell: the wrappers a topology
 # instantiates and a UVM testbench module. A unit the HDL lists hold that
 # nothing instantiates is compiled but not elaborated. Without a -top, xmelab
-# would make every uninstantiated unit a top. Naming sc_main or a2c_xrun_root
-# again on EXTRA_XRUN_OPTS stops the build (sc_main twice is *F,CUSCTOP).
+# would make every uninstantiated unit a top. A -top on EXTRA_XRUN_OPTS that
+# names sc_main or a2c_xrun_root again stops the build (sc_main twice is
+# *F,CUSCTOP); XRUN_EXTRA_TOPS holds each word that follows a -top there.
 XRUN_DUT_LIB ?= a2c_dut
 XRUN_ROOT_SV = $(A2C_ROOT)/common/systemVerilog/a2c_xrun_root.sv
 XRUN_TOPS = a2c_xrun_root
-XRUN_BUILDER_TOPS = $(foreach t,$(XRUN_TOPS) sc_main,$(t) %.$(t))
-XRUN_EXTRA_UNITS = $(foreach w,$(EXTRA_XRUN_OPTS),$(firstword $(subst :, ,$(w))))
-XRUN_TOP_CHECK = $(if $(filter $(XRUN_BUILDER_TOPS),$(XRUN_EXTRA_UNITS)),$(error EXTRA_XRUN_OPTS names $(filter $(XRUN_BUILDER_TOPS),$(XRUN_EXTRA_UNITS)), a top the build names already: -sc_main makes sc_main a top and the snapshot passes -top $(XRUN_DUT_LIB).a2c_xrun_root; name only the project's own units with -top))
 ifdef VL_DUT
+XRUN_BUILDER_TOPS = $(foreach t,$(XRUN_TOPS) sc_main,$(t) %.$(t))
+XRUN_EXTRA_TOPS = $(foreach w,$(patsubst -top@%,%,$(filter -top@%,$(subst -top@ ,-top@,$(strip $(patsubst -top,-top@,$(EXTRA_XRUN_OPTS)))))),$(firstword $(subst :, ,$(w))))
+XRUN_TOP_CHECK = $(if $(filter $(XRUN_BUILDER_TOPS),$(XRUN_EXTRA_TOPS)),$(error EXTRA_XRUN_OPTS names -top $(filter $(XRUN_BUILDER_TOPS),$(XRUN_EXTRA_TOPS)), a top the build names already: -sc_main makes sc_main a top and the snapshot passes -top $(XRUN_DUT_LIB).a2c_xrun_root; name only the project's own units with -top))
 XRUN_HDL = -makelib $(XRUN_DUT_LIB) -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
 	$(A2C_HDL_ARGS) $(EXTRA_XRUN_LIB_OPTS) \
 	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(XRUN_INCDIRS) $(XRUN_TOP_SV) $(XRUN_ROOT_SV) -endlib \
