@@ -36,7 +36,7 @@ XRUN_R_OPTS += -input $(A2C_ROOT)/include/make/a2c-waves-xrun.tcl
 endif
 # UVM_COV=1 (a2c-uvm.mk) elaborates with XRUN_COV_OPTS: block, expression,
 # FSM and toggle coverage of the RTL DUT, and covergroups and assertions (u).
-# A model DUT's snapshot holds the RTL only as an idle top, so it takes u
+# A model DUT's snapshot elaborates no RTL, so it takes u
 # alone. Each run writes its database to cov/<snapshot>/<test>.<seed> under
 # the directory it starts from, or under RL_RUN_DIR, which regrLauncher.py
 # sets to each run's directory.
@@ -63,18 +63,19 @@ XRUN_INCDIRS = $(addprefix +incdir+,$(A2C_VL_WRAP_DIRS))
 XRUN_TOP_SV = $(sort $(foreach t,$(A2C_VL_TOPS),$(A2C_VL_SV_$(t))))
 # The HDL is compiled into its own library. The HDL hooks and
 # EXTRA_XRUN_LIB_OPTS follow a2c.f, whose +libext+.sv also serves their -y dirs.
-# xmelab elaborates sc_main, which -sc_main names, and the units -top names:
-# a2c_xrun_root, an empty module, and the wrapper tops in the manifest, so the
-# wrapper tops the topology does not instantiate are idle top-levels. A unit
-# the HDL lists hold that nothing instantiates is compiled but not elaborated.
-# The wrapper a UVM testbench module instantiates for UVM_DUT=rtl or both
-# (UVM_COV_DUT) is not named, or it would be elaborated a second time beside
-# the testbench's instance. a2c_xrun_root keeps the list non-empty when that
-# leaves no wrapper, since an empty list makes every uninstantiated unit a top.
-# -top sc_main would name sc_main a second time (*F,CUSCTOP).
+# xmelab elaborates sc_main, which -sc_main names, and a2c_xrun_root, an empty
+# module and the only unit -top names. The HDL is elaborated where SystemC
+# instantiates it through a foreign-module shell: the wrappers a topology
+# instantiates and a UVM testbench module. A unit the HDL lists hold that
+# nothing instantiates is compiled but not elaborated. Without a -top, xmelab
+# would make every uninstantiated unit a top. Naming sc_main or a2c_xrun_root
+# again on EXTRA_XRUN_OPTS stops the build (sc_main twice is *F,CUSCTOP).
 XRUN_DUT_LIB ?= a2c_dut
 XRUN_ROOT_SV = $(A2C_ROOT)/common/systemVerilog/a2c_xrun_root.sv
-XRUN_TOPS = a2c_xrun_root $(filter-out $(if $(filter rtl both,$(UVM_DUT)),$(UVM_COV_DUT)),$(A2C_VL_TOPS))
+XRUN_TOPS = a2c_xrun_root
+XRUN_BUILDER_TOPS = $(foreach t,$(XRUN_TOPS) sc_main,$(t) %.$(t))
+XRUN_EXTRA_UNITS = $(foreach w,$(EXTRA_XRUN_OPTS),$(firstword $(subst :, ,$(w))))
+XRUN_TOP_CHECK = $(if $(filter $(XRUN_BUILDER_TOPS),$(XRUN_EXTRA_UNITS)),$(error EXTRA_XRUN_OPTS names $(filter $(XRUN_BUILDER_TOPS),$(XRUN_EXTRA_UNITS)), a top the build names already: -sc_main makes sc_main a top and the snapshot passes -top $(XRUN_DUT_LIB).a2c_xrun_root; name only the project's own units with -top))
 ifdef VL_DUT
 XRUN_HDL = -makelib $(XRUN_DUT_LIB) -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
 	$(A2C_HDL_ARGS) $(EXTRA_XRUN_LIB_OPTS) \
@@ -113,6 +114,7 @@ XRUN_SNAPSHOT_CMD = cd $(XRUN_RUNDIR) && $(XRUN) $(XRUN_OPTS) -clean -xmlibdirna
 XRUN_SNAPSHOT_SH = $(XRUN_STAMP_DIR)/snapshot.sh
 
 $(XRUN_STAMP): $(OBJ) $(XRUN_HDL_DEPS) $(XRUN_OPTS_STAMP)
+	$(XRUN_TOP_CHECK)
 	$(file >$(XRUN_SNAPSHOT_SH),$(XRUN_SNAPSHOT_CMD))
 	@echo "xrun snapshot $(XRUN_SNAPSHOT_DIR): $(XRUN_SNAPSHOT_SH) ($$(wc -c < $(XRUN_SNAPSHOT_SH)) bytes)"
 	/bin/sh $(XRUN_SNAPSHOT_SH)

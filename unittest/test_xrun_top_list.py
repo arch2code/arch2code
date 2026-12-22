@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""The Xcelium snapshot names its HDL tops, so a unit nothing instantiates is never elaborated.
+"""The Xcelium snapshot names only a2c_xrun_root with -top, so a unit nothing instantiates is never elaborated.
 
 Dry runs (make -n) with placeholder XCELIUM_TOOLS and XRUN_GCC_VERS, so they
 need no Xcelium install, in private copies whose include/make/shared.mk adds
 stray.sv on EXTRA_HDL_FILES: a module with two interface ports that nothing
 instantiates, and a port-less module of the project's own. In each snapshot's
 xrun command:
-- stray.sv and a2c_xrun_root.sv are compiled, between -makelib a2c_dut and -endlib;
-- -top a2c_dut.a2c_xrun_root and -top a2c_dut.<top> for every A2C_VL_TOPS
-  entry are each given once, after -endlib, and no other -top: not sc_main,
-  not the stray module;
-- for UVM_DUT=rtl and both, the wrapper the UVM testbench module instantiates
-  (A2C_UVM_HDL_TOP_<tb>) is not named; for UVM_DUT=model it is;
+- stray.sv, a2c_xrun_root.sv and every wrapper file of the manifest
+  (A2C_VL_SV_<top>) are compiled, between -makelib a2c_dut and -endlib;
+- the only -top is a2c_dut.a2c_xrun_root, after -endlib: no wrapper top, not
+  sc_main, not the stray module;
 - the snapshot's opts record holds the same -top list, so a change to the list
   elaborates the snapshot again.
 The snapshots are those of examples/simple_ip's
 `xrun_snapshots DUT_TOPOLOGIES=simple_ip:verif,verif:tandem,model:tandem`
 (run_model, verif, verif:tandem, model:tandem) and the UVM snapshots of
 examples/uvmMem (UVM_DUT=model, rtl and both, and rtl with UVM_COV=1).
-A -top of the project's own unit on EXTRA_XRUN_OPTS is given once, beside the
-builder's list. A VL_DUT= build compiles no HDL and names no -top.
+A -top of the project's own unit on EXTRA_XRUN_OPTS is given once, beside
+a2c_xrun_root. EXTRA_XRUN_OPTS naming a2c_xrun_root or sc_main stops the
+build with a make error. A VL_DUT= build compiles no HDL and names no -top.
 """
 
 import glob
@@ -85,31 +84,31 @@ def snapshotCommands(output):
     return found
 
 
-def manifestTops(project):
+def manifestWrappers(project):
+    """Each wrapper top's file, from A2C_VL_TOPS and A2C_VL_SV_<top> in .gen/build.mk."""
     with open(os.path.join(project, '.gen', 'build.mk')) as f:
-        found = re.findall(r'^A2C_VL_TOPS := (.*)$', f.read(), flags=re.M)
+        text = f.read()
+    found = re.findall(r'^A2C_VL_TOPS := (.*)$', text, flags=re.M)
     if len(found) != 1 or not found[0].split():
         raise AssertionError(f"{project}/.gen/build.mk has no A2C_VL_TOPS")
-    return found[0].split()
-
-
-def uvmHdlTop(project):
-    with open(os.path.join(project, '.gen', 'build.mk')) as f:
-        found = re.findall(r'^A2C_UVM_HDL_TOP_\S+ := (\S+)$', f.read(), flags=re.M)
-    if len(found) != 1:
-        raise AssertionError(f"{project}/.gen/build.mk has not one A2C_UVM_HDL_TOP_<tb>: {found}")
-    return found[0]
+    files = {}
+    for top in found[0].split():
+        sv = re.findall(rf'^A2C_VL_SV_{top} := (\S+)$', text, flags=re.M)
+        if len(sv) != 1:
+            raise AssertionError(f"{project}/.gen/build.mk has not one A2C_VL_SV_{top}: {sv}")
+        files[top] = sv[0]
+    return files
 
 
 def topArgs(tokens):
     return [tokens[i + 1] for i, t in enumerate(tokens) if t == '-top']
 
 
-def wantTops(tops, extra=()):
-    return sorted([f'{DUT_LIB}.{ROOT_TOP}'] + [f'{DUT_LIB}.{t}' for t in tops] + list(extra))
+def wantTops(extra=()):
+    return sorted([f'{DUT_LIB}.{ROOT_TOP}'] + list(extra))
 
 
-def checkSnapshot(label, tokens, tops, stray, extra=()):
+def checkSnapshot(label, tokens, wrappers, stray, extra=()):
     problems = []
     if '-makelib' not in tokens or '-endlib' not in tokens:
         return [f"{label}: no -makelib ... -endlib section: {' '.join(tokens)}"]
@@ -117,28 +116,35 @@ def checkSnapshot(label, tokens, tops, stray, extra=()):
     if tokens[start + 1] != DUT_LIB:
         problems.append(f"{label}: the HDL library is {tokens[start + 1]}, not {DUT_LIB}")
     section = tokens[start:end]
-    for unit in (stray, os.path.join(base_dir, 'common', 'systemVerilog', f'{ROOT_TOP}.sv')):
+    root = os.path.join(base_dir, 'common', 'systemVerilog', f'{ROOT_TOP}.sv')
+    for unit in [stray, root] + sorted(wrappers.values()):
         if unit not in section:
             problems.append(f"{label}: {unit} is not compiled inside -makelib {DUT_LIB} ... -endlib")
-    want = wantTops(tops, extra)
+    want = wantTops(extra)
     got = topArgs(tokens)
     if sorted(got) != want:
-        problems.append(f"{label}: -top names {got}, expected each of {want} once")
+        problems.append(f"{label}: -top names {got}, expected exactly {want}")
     if '-top' in section:
         problems.append(f"{label}: a -top sits inside the -makelib section")
     return problems
 
 
-def checkRecord(label, rundir, topology, tops):
+def checkRecord(label, rundir, topology):
     paths = glob.glob(os.path.join(rundir, 'build_xrun', '*.build', 'xrun', f'xcelium_{topology}.d', 'opts'))
     if len(paths) != 1:
         return [f"{label}: no single opts record for xcelium_{topology}.d: {paths}"]
     with open(paths[0]) as f:
         got = topArgs(shlex.split(f.read()))
-    want = wantTops(tops)
-    if sorted(got) != want:
-        return [f"{label}: the opts record names -top {got}, expected {want}"]
+    if sorted(got) != wantTops():
+        return [f"{label}: the opts record names -top {got}, expected {wantTops()}"]
     return []
+
+
+def dryRunFails(rundir, *args):
+    close_db()
+    result = subprocess.run(['make', '-C', rundir, '--no-print-directory', '-n', *XRUN_ARGS, *args],
+                            capture_output=True, text=True, timeout=3600, env=env())
+    return result.returncode != 0, result.stdout + result.stderr
 
 
 def addStray(project, shared):
@@ -158,7 +164,7 @@ def checkSimpleIp():
         stray = addStray(work, os.path.join(work, 'include', 'make', 'shared.mk'))
         rundir = os.path.join(work, 'rundir')
         output = dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif,verif:tandem,model:tandem')
-        tops = manifestTops(work)
+        wrappers = manifestWrappers(work)
         commands = snapshotCommands(output)
         byTopology = {}
         for tokens in commands:
@@ -169,19 +175,24 @@ def checkSimpleIp():
             problems.append(f"xrun_snapshots: snapshots {sorted(byTopology)}, expected {sorted(expected)}")
         for topology in expected:
             if topology in byTopology:
-                problems += checkSnapshot(f"simple_ip {topology}", byTopology[topology], tops, stray)
-                problems += checkRecord(f"simple_ip {topology}", rundir, topology, tops)
+                problems += checkSnapshot(f"simple_ip {topology}", byTopology[topology], wrappers, stray)
+                problems += checkRecord(f"simple_ip {topology}", rundir, topology)
         own = f'{DUT_LIB}.{OWN_TOP}'
         ownCommands = snapshotCommands(dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif',
                                               f'EXTRA_XRUN_OPTS=-top {own}'))
         if len(ownCommands) != 2:
             problems.append(f"EXTRA_XRUN_OPTS=-top {own}: {len(ownCommands)} snapshot commands, expected 2")
         for tokens in ownCommands:
-            problems += checkSnapshot(f"simple_ip EXTRA_XRUN_OPTS=-top {own}", tokens, tops, stray, [own])
+            problems += checkSnapshot(f"simple_ip EXTRA_XRUN_OPTS=-top {own}", tokens, wrappers, stray, [own])
+        for named in (f'{DUT_LIB}.{ROOT_TOP}', 'worklib.sc_main:sc_module'):
+            failed, text = dryRunFails(rundir, 'all', f'EXTRA_XRUN_OPTS=-top {named}')
+            if not failed or 'a top the build names already' not in text:
+                problems.append(f"EXTRA_XRUN_OPTS=-top {named}: expected a make error naming it as a builder top, "
+                                f"got rc {'!=0' if failed else '0'}")
         model = snapshotCommands(dryRun(rundir, 'all', 'VL_DUT='))
         if len(model) != 1 or '-makelib' in model[0] or '-top' in model[0]:
             problems.append(f"VL_DUT=: expected one xrun command with no -makelib and no -top: {model}")
-        print(f"simple_ip: {len(commands)} snapshot commands, {len(tops)} wrapper tops {tops}")
+        print(f"simple_ip: {len(commands)} snapshot commands, {len(wrappers)} wrapper files compiled")
     finally:
         remove_tree(work)
     return problems
@@ -199,17 +210,12 @@ def checkUvmMem():
         for label, extra in (('model', ['UVM_DUT=model']), ('rtl', ['UVM_DUT=rtl']),
                              ('both', ['UVM_DUT=both']), ('rtl UVM_COV=1', ['UVM_DUT=rtl', 'UVM_COV=1'])):
             commands = snapshotCommands(dryRun(rundir, 'all', *roots, *extra))
-            tops = manifestTops(work)
-            tbWrapper = uvmHdlTop(work)
-            if label == 'model':
-                if tbWrapper not in tops:
-                    problems.append(f"uvmMem: the testbench's wrapper {tbWrapper} is not in A2C_VL_TOPS {tops}")
-            else:
-                tops = [t for t in tops if t != tbWrapper]
+            wrappers = manifestWrappers(work)
             if len(commands) != 1:
                 problems.append(f"uvmMem {label}: {len(commands)} snapshot commands, expected 1")
                 continue
-            problems += checkSnapshot(f"uvmMem {label}", commands[0], tops, stray)
+            problems += checkSnapshot(f"uvmMem {label}", commands[0], wrappers, stray)
+            problems += checkRecord(f"uvmMem {label}", rundir, f"uvm_uvmMem_{extra[0].split('=')[1]}")
             if 'UVM_COV=1' in extra and '-covdut' not in commands[0]:
                 problems.append(f"uvmMem {label}: the coverage build lost -covdut")
             print(f"uvmMem {label}: -top {topArgs(commands[0])}")
@@ -225,8 +231,8 @@ def main():
             print(f"FAIL: {p}")
         print("SOME TESTS FAILED")
         return 1
-    print("PASS: every xrun snapshot names a2c_xrun_root and its wrapper tops with -top, "
-          "and no other unit; a stray EXTRA_HDL_FILES unit is compiled but not a top")
+    print("PASS: every xrun snapshot names only a2c_xrun_root with -top and compiles every wrapper; "
+          "EXTRA_XRUN_OPTS naming a builder top stops the build; a stray EXTRA_HDL_FILES unit is compiled but not a top")
     print("ALL TESTS PASSED")
     return 0
 
