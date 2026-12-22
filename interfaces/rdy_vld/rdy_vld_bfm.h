@@ -82,9 +82,7 @@ public:
         m_clock.rose();
         const sc_time &now = m_clock.rise();
         m_driver->sampleEdge();
-        if (m_hdlBeats != m_sampledBeats + m_lostBeats.count_) {
-            checkLostBeats(m_sampledBeats - (m_lastSampleTime == now ? 1 : 0));
-        }
+        checkLostBeats(m_sampledBeats - (m_lastSampleTime == now ? 1 : 0));
         m_lastEdge = now;
         m_paced.edge(now);
         if (!(*m_vldPtr) || !(*m_rstPtr)) {

@@ -28,7 +28,10 @@ the RTL, and expects:
   warns that SystemC stalled the producer. When the HDL ignores rdy it loses
   beats, and the stalled edge count equals the beats sent minus the beats
   delivered. When the HDL honours rdy every beat arrives in order. Neither
-  case reports a lost beat, because a transfer needs rdy high.
+  case reports a lost beat, because a transfer needs rdy high;
+- a src BFM reports a beat the HDL transferred without the driver sampling it
+  at the edge of that transfer, also when the driver samples the next edge
+  before the monitor counts it.
 """
 
 import os
@@ -1019,9 +1022,141 @@ def test_bfm_model_rates():
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
+
+LOST_PROBE_SRC = PROBE_HEADER + """
+// The HDL stand-in sends back to back, honours rdy and updates its outputs
+// 1 ns after the edge. A second process stands for a broken driver: it raises
+// rdy on the edge after the first transfer, while the BFM's delayed write of
+// the first beat still blocks, so the HDL transfers a beat the BFM never
+// samples. The BFM samples the next beat on the edge after that.
+//
+// This kernel runs a method before a thread woken in the same delta. The
+// probe holds the BFM's edge method back one delta, so the driver thread
+// samples each edge before the monitor counts it, an order IEEE 1666 allows.
+SC_MODULE( lostProbe )
+{
+    sc_clock clk;
+    sc_signal<bool> rst_n;
+    rdy_vld_channel<wordSt> ch;
+    rdy_vld_in<wordSt> in;
+    rvHdl hdl;
+    rdy_vld_src_bfm<wordSt, sc_bv<64>> bfm;
+    int hdlBeats = 0;
+    std::uint64_t lostNs = 0;
+
+    SC_HAS_PROCESS( lostProbe );
+    lostProbe( sc_module_name n )
+      : sc_module( n ), clk( "clk", 10, SC_NS ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), in( "in" ), bfm( "bfm" )
+    {
+        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        ch.setTimed( 15, TIMED_DELAY_FIXED_INIT );
+        SC_THREAD( run ); SC_THREAD( reader ); SC_THREAD( producer ); SC_THREAD( forceRdy ); SC_THREAD( reorder );
+    }
+    static sc_process_handle findEdgeMethod( const std::vector<sc_object *> &objs )
+    {
+        for (sc_object *o : objs) {
+            if (std::string( o->kind() ) == "sc_method_process" && std::string( o->basename() ).starts_with( "bfmEdgeHubRise" )) {
+                return sc_process_handle( o );
+            }
+            sc_process_handle h = findEdgeMethod( o->get_child_objects() );
+            if (h.valid()) { return h; }
+        }
+        return sc_process_handle();
+    }
+    void reorder()
+    {
+        sc_process_handle edge = findEdgeMethod( sc_get_top_level_objects() );
+        sc_assert( edge.valid() );
+        edge.suspend();
+        while (true) {
+            wait( clk.posedge_event() );
+            wait( SC_ZERO_TIME );
+            edge.resume();
+            wait( SC_ZERO_TIME );
+            edge.suspend();
+        }
+    }
+    void reader()
+    {
+        while (true) { wordSt v; in->read( v ); }
+    }
+    void producer()
+    {
+        while (true) {
+            wait( clk.posedge_event() );
+            if (!rst_n) { hdl.vld = 0; continue; }
+            if (hdl.vld && hdl.rdy) { hdlBeats++; }
+            wait( 1, SC_NS );
+            hdl.vld = hdlBeats < 8;
+            wordSt v; v.w = hdlBeats; hdl.data = v.sc_pack();
+        }
+    }
+    void forceRdy()
+    {
+        do { wait( clk.posedge_event() ); } while (!(rst_n && hdl.vld && hdl.rdy));
+        wait( 5, SC_NS );
+        hdl.rdy = 1;
+        wait( clk.posedge_event() );
+        lostNs = sc_time_stamp().value() / 1000;
+        wait( 1, SC_NS );
+        hdl.rdy = 0;
+    }
+    void run()
+    {
+        rst_n = 0;
+        wait( 25, SC_NS );
+        rst_n = 1;
+        wait( 1, SC_US );
+        std::printf( "lost at %llu ns\\n", (unsigned long long)lostNs );
+        sc_stop();
+    }
+};
+
+int sc_main( int, char *[] )
+{
+    logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
+    lostProbe p( "p" );
+    sc_start();
+    std::printf( "probe done\\n" );
+    return 0;
+}
+"""
+
+
+def test_bfm_lost_beat_edge():
+    # The probe writes rdy from two processes, so SystemC checks only for two
+    # writes in one delta.
+    scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
+    tmpdir = tempfile.mkdtemp(prefix='a2c_bfm_lost_beat_')
+    try:
+        binPath = buildProbe(tmpdir, LOST_PROBE_SRC)
+        if not os.path.isfile(binPath):
+            check(False, f"lost-beat probe must build and link: {binPath}")
+            return
+        try:
+            run = subprocess.run([binPath], capture_output=True, text=True, timeout=60,
+                                 env=dict(os.environ, LD_LIBRARY_PATH=scLibdir, SC_SIGNAL_WRITE_CHECK='CONFLICT'))
+        except subprocess.TimeoutExpired:
+            check(False, "lost-beat probe finishes within 60 s")
+            return
+        output = run.stdout + run.stderr
+        before = len(FAILURES)
+        check(run.returncode == 0 and 'probe done' in output, f"lost-beat probe runs to completion (status {run.returncode})")
+        lost = re.search(r'^lost at (\d+) ns$', output, re.M)
+        edge = lost.group(1) if lost else None
+        lines = [line for line in output.splitlines() if line.startswith('p.bfm:')]
+        check(lines == [f'p.bfm:{LOST} at {edge} ns', f'p.bfm:{LOST}, 1 beats in total'],
+              f"rdy_vld src BFM reports the beat lost on the {edge} ns edge, once (got {lines})")
+        if len(FAILURES) > before:
+            print(output)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 if __name__ == '__main__':
     test_bfm_backpressure_checks()
     test_bfm_model_rates()
+    test_bfm_lost_beat_edge()
     if FAILURES:
         print(f"\n  SOME TESTS FAILED ({len(FAILURES)})")
         sys.exit(1)
