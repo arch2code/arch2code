@@ -1,0 +1,2 @@
+# The doc-hash make target needs this: getJiras.py builds the Jira table for the documentation.
+jira>=3.5.0
