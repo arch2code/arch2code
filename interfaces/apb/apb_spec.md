@@ -150,7 +150,7 @@ Completer side, `apb_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `reqReceive(isWrite, addr, data)` | a request is pending | `data` carries the write data |
-| `complete(data, slverr)` | returns at once, except that under `--delay` a read's completion takes the delay between two models. Behind `apb_dst_bfm` the RTL has completed the transfer, so `complete()` takes no delay | `data` is the read data. Required for a read and for a write from `requestWithResponse()`. Harmless for a posted write |
+| `complete(data, slverr)` | returns at once, except that under `--delay` a read's completion takes the delay between two models, and behind `apb_src_bfm`, where the pins show it as wait states. Behind `apb_dst_bfm` the RTL has completed the transfer, so `complete()` takes no delay | `data` is the read data. Required for a read and for a write from `requestWithResponse()`. Harmless for a posted write |
 | `receivedWantsResponse()` | | True when the last request came from `requestWithResponse()` |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | Whether a request is pending, and a shared event for a thread that serves several ports |
 
