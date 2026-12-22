@@ -1602,6 +1602,12 @@ python3 test_vl_fall_skip_rtl.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: co-simulation: a status set with a beat reaches the peek"
+echo "------------------------------------------------------------------------"
+python3 test_vl_cosim_gaps.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: the event-driven BFM idle gives the polling result: APB redrive and PREADY deltas, rdy_vld before the clock is measured, a clock that starts high"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_edge_findings.py || FAILED=1

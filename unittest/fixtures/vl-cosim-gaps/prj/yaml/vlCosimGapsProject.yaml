@@ -1,0 +1,38 @@
+# Two co-simulation gaps the BFMs close, for test_vl_cosim_gaps.py.
+
+yamlFormat: 2
+projectName: vlCosimGaps
+
+topInstance: vcgTop_tb
+
+projectFiles:
+    - ../../yaml/vcg.yaml
+
+clocks:
+    clk:
+        desc: "testbench clock"
+        default: true
+        period: 10
+        timeUnit: ns
+
+instanceGroups:
+    top:
+        varType: inst_top
+        enumPrefix: INST_TOP_
+
+addressObjects:
+    memories:
+        alignment: memsize
+        sizeRoundUpPowerOf2: true
+        sortDescending: true
+    registers:
+        alignment: 8
+        sortDescending: true
+
+dirs:
+    root: ../..
+
+fileGeneration:
+    layout: hierarchical
+    template: $a2c/templates/fileGen/fileGen.py
+    fileCopyrightStatement: ""
