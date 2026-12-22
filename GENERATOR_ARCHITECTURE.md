@@ -1017,6 +1017,12 @@ fileMap entry expresses. The rule is fileMap first, seam only for what falls
 outside it. `examples/mixed` and its encoder units are the seam's only user in
 base or pro.
 
+`A2C_CPP_BLOCK_MODULE_FILES` lists every block module, and
+`A2C_CPP_CONTAINER_BLOCK_MODULE_FILES` the subset whose block has a child
+instance that is not a register handler. The build compiles the containers at
+`-O3` (`-O0` under `A2C_DEBUG=1`) and the leaves at `MODEL_CXX_OPT`, default
+`-O0`.
+
 Verilated tops are explicit records, never derived from file names:
 `A2C_VL_TOPS` lists every top's design-unit name (from `SVWRAPPERNAMES` or the
 registrar pair), `A2C_VL_SV_<top>` names the physical `.sv` holding it,
