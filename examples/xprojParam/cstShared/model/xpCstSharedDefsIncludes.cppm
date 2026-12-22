@@ -46,7 +46,7 @@ struct cshSt_v {
     cshPixelT_v<CSH_WIDTH> data; //Parameterizable pixel payload
     cshTagT tag; //Sample sequence tag
 
-    cshSt_v() = default;
+    cshSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + CSH_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

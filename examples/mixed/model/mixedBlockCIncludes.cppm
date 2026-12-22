@@ -45,7 +45,7 @@ struct seeSt {
     cSizePlusT variablec2; //Three bits of C
     cSizeT variablec; //Two bits of C
 
-    seeSt() = default;
+    seeSt() {}
 
     static constexpr uint16_t _bitWidth = CSIZE_PLUS + CSIZE;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -127,7 +127,7 @@ struct seeSt {
 struct cHeaderSt {
     cBiggerT hdr; //
 
-    cHeaderSt() = default;
+    cHeaderSt() {}
 
     static constexpr uint16_t _bitWidth = 13;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

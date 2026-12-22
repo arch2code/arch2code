@@ -48,7 +48,7 @@ struct csDutSt_v {
     csCfgT cfg; //Width the producing block resolved CS_PIXEL_WIDTH to
     csTagT tag; //Sample sequence tag
 
-    csDutSt_v() = default;
+    csDutSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + CS_PIXEL_WIDTH + 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

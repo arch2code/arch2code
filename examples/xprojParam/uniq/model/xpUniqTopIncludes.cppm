@@ -48,7 +48,7 @@ struct boundarySt {
     boundaryPixelT data; //Pixel payload
     boundaryTagT tag; //Sample sequence tag
 
-    boundarySt() = default;
+    boundarySt() {}
 
     static constexpr uint16_t _bitWidth = 8 + 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

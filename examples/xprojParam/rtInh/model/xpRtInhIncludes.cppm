@@ -64,7 +64,7 @@ template<uint32_t RT_WIDTH>
 struct cfgSt_v {
     cfgDataT_v<RT_WIDTH> value; //xpRtLeaf configuration value
 
-    cfgSt_v() = default;
+    cfgSt_v() {}
 
     static constexpr uint16_t _bitWidth = RT_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

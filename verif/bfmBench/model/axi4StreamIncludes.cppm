@@ -51,7 +51,7 @@ export namespace bfmBench_axi4Stream_ns {
 struct asData40St {
     asBit40T d; //40-bit TDATA
 
-    asData40St() = default;
+    asData40St() {}
 
     static constexpr uint16_t _bitWidth = AS_DATA_A_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -123,7 +123,7 @@ struct asData40St {
 struct asIdSt {
     asBit4T id; //TID
 
-    asIdSt() = default;
+    asIdSt() {}
 
     static constexpr uint16_t _bitWidth = AS_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -195,7 +195,7 @@ struct asIdSt {
 struct asDestSt {
     asBit4T dest; //TDEST
 
-    asDestSt() = default;
+    asDestSt() {}
 
     static constexpr uint16_t _bitWidth = AS_ID_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -267,7 +267,7 @@ struct asDestSt {
 struct asUserSt {
     asBit8T user; //TUSER
 
-    asUserSt() = default;
+    asUserSt() {}
 
     static constexpr uint16_t _bitWidth = AS_USER_BITS;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

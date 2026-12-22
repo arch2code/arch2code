@@ -42,7 +42,7 @@ export namespace simple_ns {
 struct tag_st {
     tag tagId; //tag id
 
-    tag_st() = default;
+    tag_st() {}
 
     static constexpr uint16_t _bitWidth = NUM_TAGS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

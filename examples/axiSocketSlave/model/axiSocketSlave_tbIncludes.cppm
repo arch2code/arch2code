@@ -47,7 +47,7 @@ export namespace axiSocketSlave_tb_ns {
 struct axiAddrSt {
     axiAddrT addr; //
 
-    axiAddrSt() = default;
+    axiAddrSt() {}
 
     static constexpr uint16_t _bitWidth = AXI_ADDRESS_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -119,7 +119,7 @@ struct axiAddrSt {
 struct axiDataSt {
     axiDataT data; //
 
-    axiDataSt() = default;
+    axiDataSt() {}
 
     static constexpr uint16_t _bitWidth = AXI_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -191,7 +191,7 @@ struct axiDataSt {
 struct axiStrobeSt {
     axiStrobeT strobe; //
 
-    axiStrobeSt() = default;
+    axiStrobeSt() {}
 
     static constexpr uint16_t _bitWidth = AXI_STROBE_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

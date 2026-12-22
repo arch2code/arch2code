@@ -45,7 +45,7 @@ export namespace uvmMem_ns {
 struct uvmMemAddrSt {
     uvmMemAddrT address; //
 
-    uvmMemAddrSt() = default;
+    uvmMemAddrSt() {}
 
     static constexpr uint16_t _bitWidth = UVM_MEM_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -118,7 +118,7 @@ struct uvmMemAddrSt {
 struct uvmMemWordSt {
     uvmMemDataT word; //
 
-    uvmMemWordSt() = default;
+    uvmMemWordSt() {}
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -192,7 +192,7 @@ struct uvmMemCmdSt {
     uvmMemAddrT rdAddr; //Address the command reads before its write
     uvmMemAddrT wrAddr; //Address the command writes
 
-    uvmMemCmdSt() = default;
+    uvmMemCmdSt() {}
 
     static constexpr uint16_t _bitWidth = 32 + UVM_MEM_ADDR_WIDTH + UVM_MEM_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

@@ -511,12 +511,6 @@ def main():
             combined = r.stdout + r.stderr
             check(r.returncode != 0 and want_substr in combined, label, f"rc={r.returncode}\n{combined}")
 
-        # 4. Generated struct default constructor must be `= default;` (non-user-provided)
-        #    so value-initialization (T{}, T(), std::array<T,N>{}) zero-initializes under -O2.
-        st_tmpl = open(os.path.join(ROOT, 'templates/systemc/structures.py')).read()
-        check('{declStructName}() = default;' in st_tmpl and '{declStructName}() {{}}' not in st_tmpl,
-              'structures.py emits non-user-provided default ctor (= default;) for -O2 zero-init')
-
     if FAILURES:
         print(f"SOME TESTS FAILED ({len(FAILURES)})")
         return 1

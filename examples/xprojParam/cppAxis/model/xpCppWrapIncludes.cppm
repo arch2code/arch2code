@@ -48,7 +48,7 @@ struct wrapEqSt_v {
     wrapPixelT_v<WRAP_PIXEL_WIDTH> data; //Pixel payload
     wrapTagT tag; //Sample sequence tag
 
-    wrapEqSt_v() = default;
+    wrapEqSt_v() {}
 
     static constexpr uint16_t _bitWidth = WRAP_PIXEL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -136,7 +136,7 @@ struct wrapOrderSt_v {
     wrapFlagT second; //Literal member at the high packed position
     wrapPixelT_v<WRAP_PIXEL_WIDTH> first; //Parameterizable member at the low packed position
 
-    wrapOrderSt_v() = default;
+    wrapOrderSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + WRAP_PIXEL_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -223,7 +223,7 @@ template<uint32_t WRAP_PIXEL_WIDTH>
 struct wrapSignSt_v {
     wrapPixelT_v<WRAP_PIXEL_WIDTH> data; //Pixel payload
 
-    wrapSignSt_v() = default;
+    wrapSignSt_v() {}
 
     static constexpr uint16_t _bitWidth = WRAP_PIXEL_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -299,7 +299,7 @@ struct wrapNestHdrSt {
     wrapFlagT flag; //Header flag
     wrapWordT word; //Header word
 
-    wrapNestHdrSt() = default;
+    wrapNestHdrSt() {}
 
     static constexpr uint16_t _bitWidth = 8 + 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -384,7 +384,7 @@ struct wrapNestSt_v {
     wrapFlagT tail; //Trailing flag
     wrapNestHdrSt hdr; //Nested header
 
-    wrapNestSt_v() = default;
+    wrapNestSt_v() {}
 
     static constexpr uint16_t _bitWidth = WRAP_PIXEL_WIDTH + 8 + wrapNestHdrSt::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

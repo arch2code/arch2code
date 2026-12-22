@@ -184,7 +184,7 @@ struct aSt {
     twoBitT variablea2; //
     aSizeT variablea[ASIZE2]; //One bit of A
 
-    aSt() = default;
+    aSt() {}
 
     static constexpr uint16_t _bitWidth = 2 + ASIZE*ASIZE2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -289,7 +289,7 @@ struct aSt {
 struct aASt {
     aSizeT variablea; //One bit of A
 
-    aASt() = default;
+    aASt() {}
 
     static constexpr uint16_t _bitWidth = ASIZE;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -358,7 +358,7 @@ struct aASt {
 struct aRegSt {
     sevenBitT a; //
 
-    aRegSt() = default;
+    aRegSt() {}
 
     static constexpr uint16_t _bitWidth = 7;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -442,7 +442,7 @@ struct aRegSt {
 struct dRegSt {
     sevenBitT d; //
 
-    dRegSt() = default;
+    dRegSt() {}
 
     static constexpr uint16_t _bitWidth = 7;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -527,7 +527,7 @@ struct dSt {
     fourBitT variabled2; //Four bits of D
     threeBitT variabled; //Three bits of D
 
-    dSt() = default;
+    dSt() {}
 
     static constexpr uint16_t _bitWidth = 4 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -609,7 +609,7 @@ struct dSt {
 struct bigSt {
     bigT big; //
 
-    bigSt() = default;
+    bigSt() {}
 
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -683,7 +683,7 @@ struct nestedSt {
     dSt bob; //
     aSizeT variablea; //One bit of A
 
-    nestedSt() = default;
+    nestedSt() {}
 
     static constexpr uint16_t _bitWidth = seeSt::_bitWidth*2 + dSt::_bitWidth + ASIZE;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -804,7 +804,7 @@ struct nestedSt {
 struct bSizeRegSt {
     bSizeT index; //
 
-    bSizeRegSt() = default;
+    bSizeRegSt() {}
 
     static constexpr uint16_t _bitWidth = BSIZE_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -888,7 +888,7 @@ struct bSizeRegSt {
 struct bSizeSt {
     bSizeT index; //
 
-    bSizeSt() = default;
+    bSizeSt() {}
 
     static constexpr uint16_t _bitWidth = BSIZE_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -961,7 +961,7 @@ struct bSizeSt {
 struct apbAddrSt {
     apbAddrT address; //
 
-    apbAddrSt() = default;
+    apbAddrSt() {}
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1034,7 +1034,7 @@ struct apbAddrSt {
 struct apbDataSt {
     apbDataT data; //
 
-    apbDataSt() = default;
+    apbDataSt() {}
 
     static constexpr uint16_t _bitWidth = DWORD;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1108,7 +1108,7 @@ struct apbDataSt {
 struct cSt {
     sevenBitT sevenBitArray[5]; //An array of total size > 32 bit and < 64 bits
 
-    cSt() = default;
+    cSt() {}
 
     static constexpr uint16_t _bitWidth = 7*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1205,7 +1205,7 @@ struct test1St {
     sevenBitT sevenBitArray2[5]; //An array of total size > 32 bit and < 64 bits
     sevenBitT sevenBitArray[5]; //An array of total size > 32 bit and < 64 bits
 
-    test1St() = default;
+    test1St() {}
 
     static constexpr uint16_t _bitWidth = 7*5 + 7*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1330,7 +1330,7 @@ struct test1St {
 struct test2St {
     cSt thirtyFiveBitArray[5]; //An array of 35 bit * 5
 
-    test2St() = default;
+    test2St() {}
 
     static constexpr uint16_t _bitWidth = cSt::_bitWidth*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1426,7 +1426,7 @@ struct test2St {
 struct test3St {
     aRegSt sevenBitArray[5]; //An array of 7 bit * 5
 
-    test3St() = default;
+    test3St() {}
 
     static constexpr uint16_t _bitWidth = aRegSt::_bitWidth*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1522,7 +1522,7 @@ struct test3St {
 struct test4St {
     aRegSt sevenBitArray; //An array of 7 bit
 
-    test4St() = default;
+    test4St() {}
 
     static constexpr uint16_t _bitWidth = aRegSt::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1600,7 +1600,7 @@ struct test4St {
 struct test5St {
     aRegSt sevenBitArray[10]; //An array of 7 bit * 10
 
-    test5St() = default;
+    test5St() {}
 
     static constexpr uint16_t _bitWidth = aRegSt::_bitWidth*10;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1696,7 +1696,7 @@ struct test5St {
 struct test6St {
     test1St largeStruct; //An array of 70 bit
 
-    test6St() = default;
+    test6St() {}
 
     static constexpr uint16_t _bitWidth = test1St::_bitWidth;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1773,7 +1773,7 @@ struct test6St {
 struct test7St {
     test1St largeStruct[5]; //An array of 70 bit * 5
 
-    test7St() = default;
+    test7St() {}
 
     static constexpr uint16_t _bitWidth = test1St::_bitWidth*5;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1869,7 +1869,7 @@ struct test7St {
 struct test8St {
     wordT words[3]; //Aligned array of 3 words, each word is 16 bits
 
-    test8St() = default;
+    test8St() {}
 
     static constexpr uint16_t _bitWidth = 16*3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -1965,7 +1965,7 @@ struct test8St {
 struct test9St {
     test8St wordArray[4]; //Array of 4 * 48 bits
 
-    test9St() = default;
+    test9St() {}
 
     static constexpr uint16_t _bitWidth = test8St::_bitWidth*4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2062,7 +2062,7 @@ struct signedTestSt {
     twoBitT unsignedValue; //An unsigned two-bit value
     signedByte_t signedValue; //A signed byte value for testing
 
-    signedTestSt() = default;
+    signedTestSt() {}
 
     static constexpr uint16_t _bitWidth = 2 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2151,7 +2151,7 @@ struct mixedSignedSt {
     signedByte_t offset; //Calibration offset
     signedWord_t temp; //Temperature sensor value
 
-    mixedSignedSt() = default;
+    mixedSignedSt() {}
 
     static constexpr uint16_t _bitWidth = 4 + 8 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2251,7 +2251,7 @@ struct mixedSignedSt {
 struct signedArraySt {
     signedNibble_t values[3]; //Array of three signed nibbles
 
-    signedArraySt() = default;
+    signedArraySt() {}
 
     static constexpr uint16_t _bitWidth = 4*3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2354,7 +2354,7 @@ struct nonByteAlignedSignedSt {
     unsigned5bit_t field2; //5-bit unsigned at bit 3-7
     signed3bit_t field1; //3-bit signed at bit 0-2
 
-    nonByteAlignedSignedSt() = default;
+    nonByteAlignedSignedSt() {}
 
     static constexpr uint16_t _bitWidth = 3 + 5 + 5 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2467,7 +2467,7 @@ struct complexMixedSt {
     unsigned9bit_t unsignedB; //9-bit unsigned field
     signed7bit_t signedA; //7-bit signed field
 
-    complexMixedSt() = default;
+    complexMixedSt() {}
 
     static constexpr uint16_t _bitWidth = 8 + 4 + 11 + 9 + 7;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2592,7 +2592,7 @@ struct edgeCaseSignedSt {
     signedNibble_t smallVal; //Small signed value
     signed3bit_t tiny; //Very small signed value
 
-    edgeCaseSignedSt() = default;
+    edgeCaseSignedSt() {}
 
     static constexpr uint16_t _bitWidth = 16 + 11 + 4 + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2710,7 +2710,7 @@ struct mixedArraySignedSt {
     unsigned5bit_t unsignedVals[3]; //Array of 3 non-byte-aligned unsigned values
     signed5bit_t signedVals[4]; //Array of 4 non-byte-aligned signed values
 
-    mixedArraySignedSt() = default;
+    mixedArraySignedSt() {}
 
     static constexpr uint16_t _bitWidth = 5*3 + 5*4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2839,7 +2839,7 @@ struct mixedArraySignedSt {
 struct test37BitRegSt {
     test37BitT value37; //
 
-    test37BitRegSt() = default;
+    test37BitRegSt() {}
 
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -2925,7 +2925,7 @@ struct log2TestSt {
     bSizeIndexT index; //Index field using widthLog2minus1 type
     bSizeCountT count; //Count field using widthLog2 type
 
-    log2TestSt() = default;
+    log2TestSt() {}
 
     static constexpr uint16_t _bitWidth = clog2(BSIZE+1)+1 + clog2(BSIZE) + clog2(BSIZE+1);
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -3021,7 +3021,7 @@ struct nestedLog2St {
     log2TestSt log2Data; //Nested struct with widthLog2 fields
     threeBitT tag; //A plain 3-bit tag
 
-    nestedLog2St() = default;
+    nestedLog2St() {}
 
     static constexpr uint16_t _bitWidth = log2TestSt::_bitWidth + 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -3118,7 +3118,7 @@ struct wideLog2St {
     bSizeCountT countB; //Count field B
     bSizeCountT countA; //Count field A
 
-    wideLog2St() = default;
+    wideLog2St() {}
 
     static constexpr uint16_t _bitWidth = log2TestSt::_bitWidth + DWORD + 4 + 3 + clog2(BSIZE+1)+1 + clog2(BSIZE+1)+1
                                           + clog2(BSIZE) + clog2(BSIZE)*ASIZE2 + clog2(BSIZE+1) + clog2(BSIZE+1);

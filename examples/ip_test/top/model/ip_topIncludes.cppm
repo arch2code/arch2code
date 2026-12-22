@@ -67,7 +67,7 @@ struct srcOut0BoundarySt {
     srcOut0BoundaryT data; //8-bit payload; matches srcOut0St::data@variantSrc0 and ipDataSt::data@variant0
     boundaryMarkerT marker; //Marker bit; matches srcOut0St::marker / ipDataSt::marker
 
-    srcOut0BoundarySt() = default;
+    srcOut0BoundarySt() {}
 
     static constexpr uint16_t _bitWidth = 8 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -150,7 +150,7 @@ struct srcOut1BoundarySt {
     srcOut1BoundaryT data; //70-bit payload; matches srcOut1St::data@variantSrc0 and ipDataSt::data@variant1
     boundaryMarkerT marker; //Marker bit; matches srcOut1St::marker / ipDataSt::marker
 
-    srcOut1BoundarySt() = default;
+    srcOut1BoundarySt() {}
 
     static constexpr uint16_t _bitWidth = 70 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

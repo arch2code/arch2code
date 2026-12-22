@@ -48,7 +48,7 @@ struct miSrcLitSt {
     miLitPixelT data; //Literal pixel payload
     miTagT tag; //Sample sequence tag
 
-    miSrcLitSt() = default;
+    miSrcLitSt() {}
 
     static constexpr uint16_t _bitWidth = 8 + 12 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -142,7 +142,7 @@ struct miSrcParSt_v {
     miSrcPixelT_v<MI_SRC_WIDTH> data; //Parameterizable pixel payload
     miTagT tag; //Sample sequence tag
 
-    miSrcParSt_v() = default;
+    miSrcParSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + MI_SRC_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -240,7 +240,7 @@ struct miDstLitSt {
     miLitPixelT data; //Literal pixel payload
     miTagT tag; //Sample sequence tag
 
-    miDstLitSt() = default;
+    miDstLitSt() {}
 
     static constexpr uint16_t _bitWidth = 8 + 12 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -334,7 +334,7 @@ struct miDstParSt_v {
     miDstPixelT_v<MI_DST_WIDTH> data; //Parameterizable pixel payload
     miTagT tag; //Sample sequence tag
 
-    miDstParSt_v() = default;
+    miDstParSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + MI_DST_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

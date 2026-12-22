@@ -56,7 +56,7 @@ struct simpleData8St {
     simpleData8T data; //8-bit payload @variant0
     simpleMarkerT marker; //marker bit
 
-    simpleData8St() = default;
+    simpleData8St() {}
 
     static constexpr uint16_t _bitWidth = 8 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

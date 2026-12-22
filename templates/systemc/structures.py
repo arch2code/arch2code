@@ -426,7 +426,12 @@ def oneStruct(args, prj, data, struct, value):
         if args.mode == 'fw':
             out.append(f"\n{indent}{declStructName}() {{ memset(this, 0, sizeof({ declStructName })); }}\n")
         else:
-            out.append(f"\n{indent}{declStructName}() = default;\n")
+            # The default constructor is user-provided, so T(), T{}, vector<T>(n) and
+            # std::array<T,N>{} leave the fields uninitialised, as hardware leaves a
+            # register or memory. Code that needs zeroed data clears it explicitly.
+            # Never change this to "= default": that zero-initialises every field and
+            # hides reads of uninitialised data.
+            out.append(f"\n{indent}{declStructName}() {{}}\n")
         # consts
         bitWidthExpr = structBitWidthExpression_cpp(value, prj, isParam)
         prefix = f"{indent}static constexpr uint16_t _bitWidth = "

@@ -58,7 +58,7 @@ export namespace uvmReuse_ns {
 struct uvmReuseCountSt {
     uvmReuseCountT count; //Tick count
 
-    uvmReuseCountSt() = default;
+    uvmReuseCountSt() {}
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

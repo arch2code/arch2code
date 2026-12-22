@@ -44,7 +44,7 @@ struct skSampleSt_v {
     skPixelT_v<SK_PIXEL_WIDTH> data; //Parameterizable pixel payload
     skTagT tag; //Sample sequence tag
 
-    skSampleSt_v() = default;
+    skSampleSt_v() {}
 
     static constexpr uint16_t _bitWidth = SK_PIXEL_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

@@ -44,7 +44,7 @@ struct gnVideoSt_v {
     gnPixelT_v<GN_PIXEL_WIDTH> data; //Pixel payload
     gnTagT tag; //Sample sequence tag
 
-    gnVideoSt_v() = default;
+    gnVideoSt_v() {}
 
     static constexpr uint16_t _bitWidth = GN_PIXEL_WIDTH + 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

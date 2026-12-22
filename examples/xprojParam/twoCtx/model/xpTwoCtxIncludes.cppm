@@ -45,7 +45,7 @@ export namespace xpTwoCtx_ns {
 struct litSt {
     litT v; //Literal payload
 
-    litSt() = default;
+    litSt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -119,7 +119,7 @@ struct tcSt_v {
     tcValT_v<TC_GAIN> val; //Parameterizable payload sized by TC_GAIN
     tcTagT tag; //Sample tag
 
-    tcSt_v() = default;
+    tcSt_v() {}
 
     static constexpr uint16_t _bitWidth = TC_GAIN + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

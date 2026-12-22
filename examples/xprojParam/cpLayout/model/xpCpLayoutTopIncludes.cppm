@@ -46,7 +46,7 @@ struct cpSt_v {
     cpPixelT_v<CP_WIDTH> data; //Parameterizable pixel payload
     cpTagT tag; //Sample tag
 
-    cpSt_v() = default;
+    cpSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + CP_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

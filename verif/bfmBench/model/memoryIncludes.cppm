@@ -46,7 +46,7 @@ export namespace bfmBench_memory_ns {
 struct meAddrSt {
     meAddrT a; //Word address
 
-    meAddrSt() = default;
+    meAddrSt() {}
 
     static constexpr uint16_t _bitWidth = 4;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

@@ -43,7 +43,7 @@ template<uint32_t DATA_WIDTH>
 struct streamSt_v {
     streamDataT_v<DATA_WIDTH> data; //Parameterized stream payload
 
-    streamSt_v() = default;
+    streamSt_v() {}
 
     static constexpr uint16_t _bitWidth = DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -118,7 +118,7 @@ template<typename Config> using streamSt = streamSt_v<Config::DATA_WIDTH>;
 struct streamBndrySt {
     streamBndryDataT data; //Boundary payload; packed layout matches streamSt<dutV0>
 
-    streamBndrySt() = default;
+    streamBndrySt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

@@ -49,7 +49,7 @@ struct csOwnSt_v {
     csCfgT cfg; //Width the producing block resolved its pixel width to
     csTagT tag; //Sample sequence tag
 
-    csOwnSt_v() = default;
+    csOwnSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + CS_OWN_WIDTH + 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -159,7 +159,7 @@ struct csIncSt_v {
     csCfgT cfg; //Width the producing block resolved its pixel width to
     csTagT tag; //Sample sequence tag
 
-    csIncSt_v() = default;
+    csIncSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + CS_PIXEL_WIDTH + 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

@@ -48,7 +48,7 @@ struct inhSt_v {
     inhAlgoT algo; //INH_ALGO the leaf instance resolved
     inhTagT tag; //Sample sequence tag
 
-    inhSt_v() = default;
+    inhSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + INH_WIDTH + 8 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

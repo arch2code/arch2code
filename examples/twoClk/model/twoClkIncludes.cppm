@@ -67,7 +67,7 @@ export namespace twoClk_ns {
 struct twoClkRegAddrSt {
     twoClkRegAddrT address; //
 
-    twoClkRegAddrSt() = default;
+    twoClkRegAddrSt() {}
 
     static constexpr uint16_t _bitWidth = TWO_CLK_REG_ADDR_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -140,7 +140,7 @@ struct twoClkRegAddrSt {
 struct twoClkRegDataSt {
     twoClkRegDataT data; //
 
-    twoClkRegDataSt() = default;
+    twoClkRegDataSt() {}
 
     static constexpr uint16_t _bitWidth = TWO_CLK_REG_DATA_WIDTH;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -214,7 +214,7 @@ struct twoClkRegDataSt {
 struct twoClkTblAddrSt {
     twoClkTblAddrBitsT address; //
 
-    twoClkTblAddrSt() = default;
+    twoClkTblAddrSt() {}
 
     static constexpr uint16_t _bitWidth = TWO_CLK_TBL_WORDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -288,7 +288,7 @@ struct twoClkTblSt {
     twoClkTblLoT lo; //row bits [31:0]
     twoClkTblHiT hi; //row bits [47:32]
 
-    twoClkTblSt() = default;
+    twoClkTblSt() {}
 
     static constexpr uint16_t _bitWidth = 32 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -370,7 +370,7 @@ struct twoClkTblSt {
 struct twoClkLutAddrSt {
     twoClkLutAddrBitsT address; //
 
-    twoClkLutAddrSt() = default;
+    twoClkLutAddrSt() {}
 
     static constexpr uint16_t _bitWidth = TWO_CLK_LUT_WORDS_LOG2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -443,7 +443,7 @@ struct twoClkLutAddrSt {
 struct twoClkLutSt {
     twoClkLutValT val; //value firmware loads
 
-    twoClkLutSt() = default;
+    twoClkLutSt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -515,7 +515,7 @@ struct twoClkLutSt {
 struct twoClkStatsSt {
     twoClkLutValT val; //lut value plus one, written by the sweep
 
-    twoClkStatsSt() = default;
+    twoClkStatsSt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

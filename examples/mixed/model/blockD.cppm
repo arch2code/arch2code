@@ -94,8 +94,8 @@ blockD::blockD(sc_module_name blockName, const char * variant, blockBaseMode bbM
     SC_THREAD(extRwTrack);
     
     // Model-backed storage for memory register blockBTableExt (BSIZE wordlines).
-    // Default init: all zeros.
-    blockBTableExt_shadow_.assign(BSIZE, seeSt());
+    // Rows start at zero.
+    blockBTableExt_shadow_.assign(BSIZE, seeSt(0, 0));
     
     // Model-backed storage for memory register blockBTable37Bit (BSIZE wordlines).
     // Initialize with test pattern (index << 32) | index
@@ -182,7 +182,7 @@ void blockD::blockBTableExtModel(void)
         if (idx >= blockBTableExt_shadow_.size()) {
             log_.logPrint(std::format("blockBTableExtModel: addr out of range idx={}", idx), LOG_ALWAYS);
             if (!isWrite) {
-                blockBTableExt->complete(seeSt());
+                blockBTableExt->complete(seeSt(0, 0));
             }
             continue;
         }

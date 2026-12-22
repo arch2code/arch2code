@@ -48,7 +48,7 @@ struct mtChSt_v {
     mtChPixelT_v<MTX_CH_WIDTH> data; //Pixel payload
     mtChTagT tag; //Sample sequence tag
 
-    mtChSt_v() = default;
+    mtChSt_v() {}
 
     static constexpr uint16_t _bitWidth = 8 + MTX_CH_WIDTH + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

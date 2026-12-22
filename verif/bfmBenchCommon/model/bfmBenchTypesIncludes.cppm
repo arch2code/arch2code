@@ -48,7 +48,7 @@ export namespace bfmBenchCommon_bfmBenchTypes_ns {
 struct pay1St {
     benchBit1T d; //1-bit payload
 
-    pay1St() = default;
+    pay1St() {}
 
     static constexpr uint16_t _bitWidth = 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -117,7 +117,7 @@ struct pay1St {
 struct pay37St {
     benchBit37T d; //37-bit payload
 
-    pay37St() = default;
+    pay37St() {}
 
     static constexpr uint16_t _bitWidth = 37;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -189,7 +189,7 @@ struct pay37St {
 struct pay64St {
     benchBit64T d; //64-bit payload, one beat of a multicycle burst
 
-    pay64St() = default;
+    pay64St() {}
 
     static constexpr uint16_t _bitWidth = 64;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -263,7 +263,7 @@ struct pay130St {
     benchBit64T mid; //Bits 127:64
     benchBit2T hi; //Bits 129:128
 
-    pay130St() = default;
+    pay130St() {}
 
     static constexpr uint16_t _bitWidth = 64 + 64 + 2;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -355,7 +355,7 @@ struct doneSt {
     benchBit1T ran; //1 when +bench= selected the endpoint's bench; 0 when it reported at once without traffic
     benchBit1T pass; //1 when every check of the endpoint passed
 
-    doneSt() = default;
+    doneSt() {}
 
     static constexpr uint16_t _bitWidth = 1 + 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

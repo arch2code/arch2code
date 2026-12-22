@@ -879,6 +879,12 @@ python3 test_sc_pack_word_path.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: generated struct constructors leave the fields uninitialised"
+echo "------------------------------------------------------------------------"
+python3 test_struct_ctor_no_zero.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: dst BFM pins change only in the high phase; a ready lowered after the sample point fails the run"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_pin_timing.py || FAILED=1

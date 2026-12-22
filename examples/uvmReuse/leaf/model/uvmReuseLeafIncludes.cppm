@@ -45,7 +45,7 @@ struct uvmReuseBeatSt {
     uvmReuseBitT last; //Final beat of a packet
     uvmReuseWordT word; //Data word
 
-    uvmReuseBeatSt() = default;
+    uvmReuseBeatSt() {}
 
     static constexpr uint16_t _bitWidth = 1 + 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -127,7 +127,7 @@ struct uvmReuseBeatSt {
 struct uvmReuseAddrSt {
     uvmReuseBusT address; //
 
-    uvmReuseAddrSt() = default;
+    uvmReuseAddrSt() {}
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -200,7 +200,7 @@ struct uvmReuseAddrSt {
 struct uvmReuseDataSt {
     uvmReuseBusT data; //
 
-    uvmReuseDataSt() = default;
+    uvmReuseDataSt() {}
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -275,7 +275,7 @@ template<uint32_t UVM_REUSE_OFF_W>
 struct uvmReuseOffSt_v {
     uvmReuseOffT_v<UVM_REUSE_OFF_W> offset; //Added to each word
 
-    uvmReuseOffSt_v() = default;
+    uvmReuseOffSt_v() {}
 
     static constexpr uint16_t _bitWidth = UVM_REUSE_OFF_W;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

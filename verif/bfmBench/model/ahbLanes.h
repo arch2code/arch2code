@@ -110,6 +110,15 @@ std::string ahbPrt(const DATA &d)
     return std::format("{:x}", uint64_t(d.data));
 }
 
+// The read data of an answer that carries none: a write's or an error's.
+template <class DATA>
+DATA ahbNoData()
+{
+    DATA d;
+    d.data = 0;
+    return d;
+}
+
 // Waits 0, 1 and 3 clocks in turn under +sc_slow.
 inline void ahbSlowWait(const sc_in<bool> *clk, bool slow, uint64_t k)
 {
@@ -277,7 +286,8 @@ void ahbRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
     const bool slow = clk != nullptr && plusargSet("sc_slow");
     const bool badAnswer = faults && plusargSet("bad_answer");
     const uint64_t total = ahbBeatsTo(cfg.n);
-    std::array<DATA, bfmBench_ahb_ns::AH_WORDS> mem{};
+    std::array<DATA, bfmBench_ahb_ns::AH_WORDS> mem;
+    mem.fill(ahbNoData<DATA>());
     bool pass = true;
     uint64_t b = 0;
     unsigned i = 0;
@@ -313,7 +323,7 @@ void ahbRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
         }
         ahbRespSt<DATA> r;
         r.hresp = err;
-        r.hrdata = (!a.hwrite && !err) ? mem[word] : DATA{};
+        r.hrdata = (!a.hwrite && !err) ? mem[word] : ahbNoData<DATA>();
         if (badAnswer && b == cfg.faultAt + 1 && i == 0) {
             r.hrdata.data = r.hrdata.data ^ 1;
         }

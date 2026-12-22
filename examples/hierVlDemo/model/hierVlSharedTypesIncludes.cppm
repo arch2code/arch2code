@@ -42,7 +42,7 @@ struct sharedInfoSt {
     shared_bv32_t value; //
     shared_bv8_t tag; //
 
-    sharedInfoSt() = default;
+    sharedInfoSt() {}
 
     static constexpr uint16_t _bitWidth = 32 + 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;

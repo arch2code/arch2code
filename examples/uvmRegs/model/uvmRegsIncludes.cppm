@@ -82,7 +82,7 @@ export namespace uvmRegs_ns {
 struct uvmRegsWordSt {
     uvmRegsWordT word; //Datapath word
 
-    uvmRegsWordSt() = default;
+    uvmRegsWordSt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -154,7 +154,7 @@ struct uvmRegsWordSt {
 struct uvmRegsAddrSt {
     uvmRegsBusT address; //
 
-    uvmRegsAddrSt() = default;
+    uvmRegsAddrSt() {}
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -227,7 +227,7 @@ struct uvmRegsAddrSt {
 struct uvmRegsDataSt {
     uvmRegsBusT data; //
 
-    uvmRegsDataSt() = default;
+    uvmRegsDataSt() {}
 
     static constexpr uint16_t _bitWidth = 32;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -302,7 +302,7 @@ template<uint32_t UVM_REGS_SCALE_W>
 struct uvmRegsScaleSt_v {
     uvmRegsScaleT_v<UVM_REGS_SCALE_W> offset; //Added to each word
 
-    uvmRegsScaleSt_v() = default;
+    uvmRegsScaleSt_v() {}
 
     static constexpr uint16_t _bitWidth = UVM_REGS_SCALE_W;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -377,7 +377,7 @@ template<typename Config> using uvmRegsScaleSt = uvmRegsScaleSt_v<Config::UVM_RE
 struct uvmRegsModeSt {
     uvmRegsBitT invert; //Invert each word after the tab
 
-    uvmRegsModeSt() = default;
+    uvmRegsModeSt() {}
 
     static constexpr uint16_t _bitWidth = 1;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -446,7 +446,7 @@ struct uvmRegsModeSt {
 struct uvmRegsCountSt {
     uvmRegsWordT count; //Words passed, wrapping
 
-    uvmRegsCountSt() = default;
+    uvmRegsCountSt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -518,7 +518,7 @@ struct uvmRegsCountSt {
 struct uvmRegsScratchSt {
     uvmRegsWordT value; //Scratch value
 
-    uvmRegsScratchSt() = default;
+    uvmRegsScratchSt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -591,7 +591,7 @@ template<uint32_t UVM_REGS_TAB_W>
 struct uvmRegsTabSt_v {
     uvmRegsTabT_v<UVM_REGS_TAB_W> entry; //XORed into each word whose low bits select the row
 
-    uvmRegsTabSt_v() = default;
+    uvmRegsTabSt_v() {}
 
     static constexpr uint16_t _bitWidth = UVM_REGS_TAB_W;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -666,7 +666,7 @@ template<typename Config> using uvmRegsTabSt = uvmRegsTabSt_v<Config::UVM_REGS_T
 struct uvmRegsIdxSt {
     uvmRegsIdxT idx; //Row
 
-    uvmRegsIdxSt() = default;
+    uvmRegsIdxSt() {}
 
     static constexpr uint16_t _bitWidth = 3;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -738,7 +738,7 @@ struct uvmRegsIdxSt {
 struct uvmRegsIdentSt {
     uvmRegsWordT ident; //Fixed identifier
 
-    uvmRegsIdentSt() = default;
+    uvmRegsIdentSt() {}
 
     static constexpr uint16_t _bitWidth = 16;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
@@ -810,7 +810,7 @@ struct uvmRegsIdentSt {
 struct uvmRegsByteSt {
     uvmRegsByteT value; //Byte
 
-    uvmRegsByteSt() = default;
+    uvmRegsByteSt() {}
 
     static constexpr uint16_t _bitWidth = 8;
     static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
