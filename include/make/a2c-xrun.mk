@@ -64,20 +64,26 @@ XRUN_TOP_SV = $(sort $(foreach t,$(A2C_VL_TOPS),$(A2C_VL_SV_$(t))))
 # The HDL is compiled into its own library. The HDL hooks and
 # EXTRA_XRUN_LIB_OPTS follow a2c.f, whose +libext+.sv also serves their -y dirs.
 # xmelab elaborates sc_main, which -sc_main names, and the units -top names:
-# every wrapper top in the manifest, so the wrapper tops the topology does not
-# instantiate are idle top-levels. A unit the HDL lists hold that nothing
-# instantiates is compiled but not elaborated. -top sc_main would name sc_main
-# a second time (*F,CUSCTOP).
+# a2c_xrun_root, an empty module, and the wrapper tops in the manifest, so the
+# wrapper tops the topology does not instantiate are idle top-levels. A unit
+# the HDL lists hold that nothing instantiates is compiled but not elaborated.
+# The wrapper a UVM testbench module instantiates for UVM_DUT=rtl or both
+# (UVM_COV_DUT) is not named, or it would be elaborated a second time beside
+# the testbench's instance. a2c_xrun_root keeps the list non-empty when that
+# leaves no wrapper, since an empty list makes every uninstantiated unit a top.
+# -top sc_main would name sc_main a second time (*F,CUSCTOP).
 XRUN_DUT_LIB ?= a2c_dut
+XRUN_ROOT_SV = $(A2C_ROOT)/common/systemVerilog/a2c_xrun_root.sv
+XRUN_TOPS = a2c_xrun_root $(filter-out $(if $(filter rtl both,$(UVM_DUT)),$(UVM_COV_DUT)),$(A2C_VL_TOPS))
 ifdef VL_DUT
 XRUN_HDL = -makelib $(XRUN_DUT_LIB) -F $(A2C_ROOT)/common/systemVerilog/a2c.f \
 	$(A2C_HDL_ARGS) $(EXTRA_XRUN_LIB_OPTS) \
-	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(XRUN_INCDIRS) $(XRUN_TOP_SV) -endlib \
-	$(addprefix -top $(XRUN_DUT_LIB).,$(A2C_VL_TOPS))
+	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(XRUN_INCDIRS) $(XRUN_TOP_SV) $(XRUN_ROOT_SV) -endlib \
+	$(addprefix -top $(XRUN_DUT_LIB).,$(XRUN_TOPS))
 # xrun reaches the X/Z checkers through a2c.f's -y dirs, which no prerequisite
 # names, so they and their shared include are listed here. A builder layer's
 # -y units are the ones it names for VCS in A2C_LAYER_VCS_LIB_SV_FILES.
-XRUN_HDL_DEPS = $(wildcard $(A2C_SV_DEP_FILES) $(EXTRA_SV_GEN_FILES)) $(A2C_RTL_DOT_F) $(XRUN_TOP_SV) $(A2C_HDL_DEPS) \
+XRUN_HDL_DEPS = $(wildcard $(A2C_SV_DEP_FILES) $(EXTRA_SV_GEN_FILES)) $(A2C_RTL_DOT_F) $(XRUN_TOP_SV) $(XRUN_ROOT_SV) $(A2C_HDL_DEPS) \
 	$(wildcard $(A2C_ROOT)/interfaces/*/*_xcheck.sv) $(A2C_ROOT)/common/systemVerilog/a2c_xcheck.svh \
 	$(A2C_LAYER_VCS_LIB_SV_FILES)
 # The foreign-module shells the registrars include are generated under .gen/vl.

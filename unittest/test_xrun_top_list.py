@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
 """The Xcelium snapshot names its HDL tops, so a unit nothing instantiates is never elaborated.
 
-xmelab makes every unit it compiles and nothing instantiates a top-level unless
-xrun names the tops. A stray module with interface ports then has nothing to
-bind them to, and Xcelium 26.03 reported the failure elsewhere (*E,URRNG in
-memory_dp). The xrun snapshot command therefore passes -top a2c_dut.<top> for
-every wrapper top in the manifest (A2C_VL_TOPS), and none for sc_main, which
--sc_main makes a top already (a second one is *F,CUSCTOP).
-
 Dry runs (make -n) with placeholder XCELIUM_TOOLS and XRUN_GCC_VERS, so they
 need no Xcelium install, in private copies whose include/make/shared.mk adds
 stray.sv on EXTRA_HDL_FILES: a module with two interface ports that nothing
-instantiates. In each snapshot's xrun command:
-- stray.sv is compiled, between -makelib a2c_dut and -endlib;
-- every A2C_VL_TOPS entry is named once, as -top a2c_dut.<top>, after -endlib;
-- no other -top is given: not sc_main, not the stray module;
+instantiates, and a port-less module of the project's own. In each snapshot's
+xrun command:
+- stray.sv and a2c_xrun_root.sv are compiled, between -makelib a2c_dut and -endlib;
+- -top a2c_dut.a2c_xrun_root and -top a2c_dut.<top> for every A2C_VL_TOPS
+  entry are each given once, after -endlib, and no other -top: not sc_main,
+  not the stray module;
+- for UVM_DUT=rtl and both, the wrapper the UVM testbench module instantiates
+  (A2C_UVM_HDL_TOP_<tb>) is not named; for UVM_DUT=model it is;
 - the snapshot's opts record holds the same -top list, so a change to the list
   elaborates the snapshot again.
 The snapshots are those of examples/simple_ip's
 `xrun_snapshots DUT_TOPOLOGIES=simple_ip:verif,verif:tandem,model:tandem`
 (run_model, verif, verif:tandem, model:tandem) and the UVM snapshots of
 examples/uvmMem (UVM_DUT=model, rtl and both, and rtl with UVM_COV=1).
-A VL_DUT= build compiles no HDL and names no -top.
+A -top of the project's own unit on EXTRA_XRUN_OPTS is given once, beside the
+builder's list. A VL_DUT= build compiles no HDL and names no -top.
 """
 
 import glob
@@ -42,6 +40,8 @@ XRUN_ARGS = ['USE_XCELIUM=1', 'XCELIUM_TOOLS=/hook/xcelium', 'XRUN_GCC_VERS=hook
              'BOOST_LIBS=-lboost_program_options -L/hook/boost']
 DUT_LIB = 'a2c_dut'
 STRAY_MODULE = 'strayIfTop'
+OWN_TOP = 'projOwnTop'
+ROOT_TOP = 'a2c_xrun_root'
 STRAY_SV = f"""interface strayAxiIf;
     logic a;
     modport r_sub(input a);
@@ -49,6 +49,9 @@ STRAY_SV = f"""interface strayAxiIf;
 endinterface
 
 module {STRAY_MODULE} (strayAxiIf.r_sub axi_r, strayAxiIf.w_sub axi_w);
+endmodule
+
+module {OWN_TOP};
 endmodule
 """
 
@@ -90,26 +93,38 @@ def manifestTops(project):
     return found[0].split()
 
 
+def uvmHdlTop(project):
+    with open(os.path.join(project, '.gen', 'build.mk')) as f:
+        found = re.findall(r'^A2C_UVM_HDL_TOP_\S+ := (\S+)$', f.read(), flags=re.M)
+    if len(found) != 1:
+        raise AssertionError(f"{project}/.gen/build.mk has not one A2C_UVM_HDL_TOP_<tb>: {found}")
+    return found[0]
+
+
 def topArgs(tokens):
     return [tokens[i + 1] for i, t in enumerate(tokens) if t == '-top']
 
 
-def checkSnapshot(label, tokens, tops, stray):
+def wantTops(tops, extra=()):
+    return sorted([f'{DUT_LIB}.{ROOT_TOP}'] + [f'{DUT_LIB}.{t}' for t in tops] + list(extra))
+
+
+def checkSnapshot(label, tokens, tops, stray, extra=()):
     problems = []
     if '-makelib' not in tokens or '-endlib' not in tokens:
         return [f"{label}: no -makelib ... -endlib section: {' '.join(tokens)}"]
     start, end = tokens.index('-makelib'), tokens.index('-endlib')
     if tokens[start + 1] != DUT_LIB:
         problems.append(f"{label}: the HDL library is {tokens[start + 1]}, not {DUT_LIB}")
-    if stray not in tokens[start:end]:
-        problems.append(f"{label}: {stray} is not compiled inside -makelib {DUT_LIB} ... -endlib")
-    want = sorted(f'{DUT_LIB}.{t}' for t in tops)
+    section = tokens[start:end]
+    for unit in (stray, os.path.join(base_dir, 'common', 'systemVerilog', f'{ROOT_TOP}.sv')):
+        if unit not in section:
+            problems.append(f"{label}: {unit} is not compiled inside -makelib {DUT_LIB} ... -endlib")
+    want = wantTops(tops, extra)
     got = topArgs(tokens)
     if sorted(got) != want:
         problems.append(f"{label}: -top names {got}, expected each of {want} once")
-    if any(STRAY_MODULE in g or 'sc_main' in g for g in got):
-        problems.append(f"{label}: -top names the stray module or sc_main: {got}")
-    if any(i < end for i, t in enumerate(tokens) if t == '-top'):
+    if '-top' in section:
         problems.append(f"{label}: a -top sits inside the -makelib section")
     return problems
 
@@ -120,7 +135,7 @@ def checkRecord(label, rundir, topology, tops):
         return [f"{label}: no single opts record for xcelium_{topology}.d: {paths}"]
     with open(paths[0]) as f:
         got = topArgs(shlex.split(f.read()))
-    want = sorted(f'{DUT_LIB}.{t}' for t in tops)
+    want = wantTops(tops)
     if sorted(got) != want:
         return [f"{label}: the opts record names -top {got}, expected {want}"]
     return []
@@ -156,6 +171,13 @@ def checkSimpleIp():
             if topology in byTopology:
                 problems += checkSnapshot(f"simple_ip {topology}", byTopology[topology], tops, stray)
                 problems += checkRecord(f"simple_ip {topology}", rundir, topology, tops)
+        own = f'{DUT_LIB}.{OWN_TOP}'
+        ownCommands = snapshotCommands(dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif',
+                                              f'EXTRA_XRUN_OPTS=-top {own}'))
+        if len(ownCommands) != 2:
+            problems.append(f"EXTRA_XRUN_OPTS=-top {own}: {len(ownCommands)} snapshot commands, expected 2")
+        for tokens in ownCommands:
+            problems += checkSnapshot(f"simple_ip EXTRA_XRUN_OPTS=-top {own}", tokens, tops, stray, [own])
         model = snapshotCommands(dryRun(rundir, 'all', 'VL_DUT='))
         if len(model) != 1 or '-makelib' in model[0] or '-top' in model[0]:
             problems.append(f"VL_DUT=: expected one xrun command with no -makelib and no -top: {model}")
@@ -178,6 +200,12 @@ def checkUvmMem():
                              ('both', ['UVM_DUT=both']), ('rtl UVM_COV=1', ['UVM_DUT=rtl', 'UVM_COV=1'])):
             commands = snapshotCommands(dryRun(rundir, 'all', *roots, *extra))
             tops = manifestTops(work)
+            tbWrapper = uvmHdlTop(work)
+            if label == 'model':
+                if tbWrapper not in tops:
+                    problems.append(f"uvmMem: the testbench's wrapper {tbWrapper} is not in A2C_VL_TOPS {tops}")
+            else:
+                tops = [t for t in tops if t != tbWrapper]
             if len(commands) != 1:
                 problems.append(f"uvmMem {label}: {len(commands)} snapshot commands, expected 1")
                 continue
@@ -197,8 +225,8 @@ def main():
             print(f"FAIL: {p}")
         print("SOME TESTS FAILED")
         return 1
-    print("PASS: every xrun snapshot names each wrapper top with -top and nothing else; "
-          "a stray EXTRA_HDL_FILES unit is compiled but not a top")
+    print("PASS: every xrun snapshot names a2c_xrun_root and its wrapper tops with -top, "
+          "and no other unit; a stray EXTRA_HDL_FILES unit is compiled but not a top")
     print("ALL TESTS PASSED")
     return 0
 
