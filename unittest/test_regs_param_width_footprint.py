@@ -294,6 +294,7 @@ struct payload_v {
     explicit payload_v( const _packedSt& p ) { unpack( p ); }
     static const char* getValueType() { return ""; }
     std::uint64_t getStructValue() const { return word[0]; }
+    void pack( _packedSt& p ) const { p[0] = word[0]; p[1] = word[1]; }
     void unpack( const _packedSt& p )
     {
         word[0] = W >= 64 ? p[0] : p[0] & ( ( 1ull << W ) - 1 );

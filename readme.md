@@ -14,8 +14,11 @@ A new project starts from a clean, empty git repository. Arch2Code is added as a
 git init myChip && cd myChip
 git submodule add https://github.com/arch2code/arch2code.git builder
 pip3 install -r builder/requirements.txt
+make -C builder selftest
 ./builder/arch2code.py --newproject
 ```
+
+`make -C builder selftest` checks the machine before you create a project. It reports the tools, the Python packages in `requirements.txt`, and the SystemC and Boost environment variables. Then it builds a throwaway project in a temporary directory through the steps below: create, first run, a first design change, build, lint and a second run. It prints one pass/fail table and exits non-zero if any row fails. A failed step keeps the temporary directory and prints the end of its log. It takes under a minute on a typical workstation.
 
 ## What `--newproject` asks and produces
 
@@ -39,12 +42,49 @@ This installs the Arch2Code rules and skills for Claude Code, Gemini CLI, OpenCo
 make -C rundir run
 ```
 
-The first run does not finish. The scaffolded `tb/<name>/<name>External.cppm` has its first test and its end-of-test voter commented out, so nothing can end the run, and after about a second of wall-clock time the watchdog stops it with `No end-of-test voter is registered and no --scTimeLimit is set, so this run can never terminate`. Write the test and the voter as the comments in that file describe, and rename the `test_replace_me` placeholder in `tb/<name>/<name>Config.cpp` to match.
+The first run passes. The scaffolded `tb/<name>/<name>External.cppm` holds a placeholder test, `test_replace_me`, which checks nothing, and an end-of-test voter that ends the run once the test completes. Until you replace the placeholder, each run prints `WARNING: test_replace_me is a placeholder with no checks; replace it with a real test in <name>External.cppm`. Write your tests as the comments in that file describe. Rename or remove `test_replace_me` in both files together: the function and its `ADD_TEST` line in the External, and its entry in the list in `tb/<name>/<name>Config.cpp`.
 
 When RTL was selected, the RTL may also be linted:
 
 ```
 make -C rtl lint
+```
+
+## A first design change
+
+The seed design declares blocks and instances only. To check that a YAML edit regenerates and builds, add a constant and a type above `blocks:` in `yaml/<name>.yaml`:
+
+```yaml
+constants:
+  DATA_WIDTH: {value: 32, desc: "Data bus width"}
+
+types:
+  data_t: {width: DATA_WIDTH, desc: "Data word"}
+```
+
+Then create and fill the new files:
+
+```
+make newmodule
+make gen
+```
+
+`make gen` never creates a file, so `make newmodule` comes first. `make newmodule` creates `model/<name>Includes.cppm` and `rtl/<name>_package.sv`, plus `fw/<name>IncludesFW.h` and `fw/<name>IncludesFW.cpp` when firmware was selected. `make gen` then writes `DATA_WIDTH` and `data_t` into the `.cppm`, the `.sv` package and the firmware `.h`. Build the model without running it:
+
+```
+make -C rundir
+```
+
+When RTL was selected, lint the RTL as well:
+
+```
+make -C rtl lint
+```
+
+Then run it. The run passes and prints the placeholder warning:
+
+```
+make -C rundir run
 ```
 
 # Directory Structure & key files in the root of the repository
