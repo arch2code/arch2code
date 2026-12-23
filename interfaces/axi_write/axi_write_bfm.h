@@ -91,7 +91,7 @@ public:
         m_lowered(name()),
         m_awWithdrawn(name(), "HDL lowered AWVALID or changed the AW between an edge with AWREADY low and the next edge", "clock edges", false, true),
         m_wWithdrawn(name(), "HDL lowered WVALID or changed the W beat between an edge with WREADY low and the next edge", "clock edges", false, true) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_aw_thread);
         SC_THREAD(bfm_driver_w_thread);
         SC_THREAD(bfm_driver_b_thread);
@@ -141,7 +141,6 @@ public:
     }
 
     void bfm_driver_aw_thread() {
-        bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
         m_awDriver->waitLiveEdge();
         m_awDriver->run([this](awT &aw_data) {
@@ -171,7 +170,6 @@ public:
     }
 
     void bfm_driver_w_thread() {
-        bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
         m_wDriver->waitLiveEdge();
         m_wDriver->run([this](wT &w_data) {
@@ -209,7 +207,6 @@ public:
     // pins in the delta after rst_n falls (bfmDrivenBeat), and the next edge
     // takes it.
     void bfm_driver_b_thread() {
-        bfmClockActive _clkAct(clk);
         axiWriteRespSt<BU, ID, IDW> b_data;
         bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->bvalid = 0;
@@ -222,7 +219,6 @@ public:
             // The beat just taken leaves the pins one step after its edge.
             beat.lower();
             while (!m_b->offered(b_data)) {
-                bfmClockIdle _idle(m_clock.shared());
                 wait(m_bOffer);
             }
             if (rst_n.read()) {
@@ -301,7 +297,7 @@ public:
     axi_write_dst_bfm(sc_module_name modulename) :
         m_lowered(name()),
         m_bWithdrawn(name(), "HDL lowered BVALID or changed the B between an edge with BREADY low and the next edge", "clock edges", false, true) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_aw_thread);
         SC_THREAD(bfm_driver_w_thread);
         SC_THREAD(bfm_driver_b_thread);
@@ -338,7 +334,6 @@ public:
     // A reset takes the AW off the pins until the first edge out of it
     // (bfmDrivenBeat).
     void bfm_driver_aw_thread() {
-        bfmClockActive _clkAct(clk);
         axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
         const VL_ID_T zeroId(0);
         const VL_ADDR_T zeroAddr(0);
@@ -371,7 +366,6 @@ public:
             // The beat just taken leaves the pins one step after its edge.
             beat.lower();
             while (!m_aw->offered(aw_data)) {
-                bfmClockIdle _idle(m_clock.shared());
                 wait(m_awOffer);
             }
             beat.raise();
@@ -391,7 +385,6 @@ public:
     // A reset takes the W beat off the pins until the first edge out of it
     // (bfmDrivenBeat).
     void bfm_driver_w_thread() {
-        bfmClockActive _clkAct(clk);
         axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
         const VL_ID_T zeroId(0);
         const VL_DATA_T zeroData(0);
@@ -425,11 +418,9 @@ public:
             beat.lower();
             const bool bursts = m_w->isMultiCycle();
             if (bursts) {
-                bfmClockIdle _idle(m_clock.shared());
                 if_p->receiveDataCycle(w_data);
             } else {
                 while (!m_w->offered(w_data)) {
-                    bfmClockIdle _idle(m_clock.shared());
                     wait(m_wOffer);
                 }
             }
@@ -454,7 +445,6 @@ public:
     }
 
     void bfm_driver_b_thread() {
-        bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
         m_bDriver->waitLiveEdge();
         m_bDriver->run([this](bT &b_data) { if_p->sendRespCycle(b_data); }, nullptr);

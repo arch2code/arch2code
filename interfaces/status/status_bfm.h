@@ -27,7 +27,7 @@ public:
     SC_HAS_PROCESS (status_src_bfm);
 
     status_src_bfm(sc_module_name modulename) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::onClockOnly(clk, true, [this] { m_clock.rose(); });
         bfmEdgeHub::onClockOnly(clk, false, [this] { m_clock.fell(); });
@@ -48,7 +48,6 @@ public:
     // channel, so after each sample the thread waits for the pins to change
     // (A2C_BFM_POLL=1 samples every clock).
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         static const bool poll = a2cEnvOn("A2C_BFM_POLL");
         wait(clk.posedge_event());
         m_clock.rose();
@@ -61,7 +60,6 @@ public:
                 wait(clk.posedge_event());
                 m_clock.rose();
             } else {
-                bfmClockIdle _idle(clk);
                 wait(hdl_if_p->data.value_changed_event());
             }
         }
@@ -74,14 +72,14 @@ private:
     void waitSamplePoint() {
         const sc_time step = sc_get_time_resolution();
         while (true) {
-            if (m_clock.isHigh(clk)) {
+            if (clk.read()) {
                 const sc_time now = sc_time_stamp();
                 const sc_time at = m_clock.measured() ? m_clock.offerPoint() - step : m_clock.rise() + step;
                 if (now <= at) {
                     if (now < at) {
                         wait(at - now);
                     }
-                    if (m_clock.isHigh(clk)) {
+                    if (clk.read()) {
                         return;
                     }
                 }
@@ -109,7 +107,7 @@ public:
     SC_HAS_PROCESS (status_dst_bfm);
 
     status_dst_bfm(sc_module_name modulename) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::onClockOnly(clk, true, [this] { m_clock.rose(); });
     }
@@ -123,7 +121,6 @@ public:
     // No wait after the drive: the thread must be waiting on the channel when
     // the model writes, or a second change in one clock never reaches the pin.
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         // The initial value is on the pin at time 0. A model write at time 0
         // that ran before this thread goes on the pin at the drive point, as
         // every other write does.
@@ -133,7 +130,6 @@ public:
         bool written = !(data.sc_pack() == m_initial.sc_pack());
         while (true) {
             if (!written) {
-                bfmClockIdle _idle(clk);
                 if_p->read(data);
             }
             written = false;

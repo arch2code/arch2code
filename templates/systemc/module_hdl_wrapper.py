@@ -17,7 +17,7 @@ def sec_clock_decl(args, prj, data):
     # A gated sc_signal, not an sc_clock: under socket lockstep every clock
     # must stop while the Python partner holds the quantum, and an sc_clock
     # cannot be paused.
-    return '\n'.join(f"a2c_clock_signal {row['clock']};" for row in data['wrapperClocks'])
+    return '\n'.join(f"sc_signal<bool> {row['clock']};" for row in data['wrapperClocks'])
 
 def sec_clock_ctor_init(args, prj, data):
     return ',\n'.join(f'{row["clock"]}("{row["clock"]}")' for row in data['wrapperClocks'])
@@ -53,10 +53,6 @@ def sec_clock_threads(args, prj, data, lockstep=True):
                          f"else {{ SC_METHOD(clock_gen_{row['clock']}__m); }}"
                          for row in data['wrapperClocks'] if row['direction'] == 'input')
     return '\n'.join(f"SC_METHOD(clock_gen_{row['clock']}__m);"
-                     for row in data['wrapperClocks'] if row['direction'] == 'input')
-
-def sec_clock_trace_disable(args, prj, data):
-    return '\n'.join(f"clock_gen_{row['clock']}_fall_->sleepBlocked = true;"
                      for row in data['wrapperClocks'] if row['direction'] == 'input')
 
 def sec_clock_gens(args, prj, data, thread=True):
@@ -313,7 +309,6 @@ def render_sc(args, prj, data):
             # low under VCS / Xcelium / Questa.
             sec_clock_start=sec_clock_start(args, prj, data, 'A2C_HDL_CLOCK_START'),
             sec_clock_threads=sec_clock_threads(args, prj, data),
-            sec_clock_trace_disable=sec_clock_trace_disable(args, prj, data),
             sec_clock_gens=sec_clock_gens(args, prj, data),
             sec_reset_decl=sec_reset_decl(args, prj, data),
             sec_reset_threads=sec_reset_threads(args, prj, data),
@@ -493,7 +488,6 @@ public:
 
 #ifdef VERILATOR
     void vl_trace(VerilatedVcdC* tfp, int levels, int options = 0) override {
-        {{ sec_clock_trace_disable | indent(8) }}
         dut_hdl->trace(tfp, levels, options);
     }
 #endif
@@ -530,45 +524,19 @@ private:
     // period and no thread switch, for a run in which gating cannot start
     // (clock_gen_gatable()). The first call, at initialization, arms it, as
     // clock_gen() first waits, and records time 0 as the first rise of a clock
-    // that starts high. A clock woken in a nominal high phase its pin skipped
-    // ends that phase at the nominal fall with no pin change
-    // (a2c_clock_signal::endVirtualHigh()).
-    void clock_step(a2c_clock_signal &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
-        if (fall && fall->resuming) {
-            fall->resuming = false;
-            const sc_time now = sc_time_stamp();
-            if (now < fall->nextEdgeAt) {
-                next_trigger(fall->nextEdgeAt - now);
-                return;
-            }
-        }
-        if (started && fall && fall->fallPending) {
-            sig.endVirtualHigh();
-            fall->onFall();
-            if (fall->trySleep()) {
-                next_trigger(fall->wakeEvent);
-            } else {
-                next_trigger(half);
-            }
-            return;
-        }
+    // that starts high.
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
         if (!started && fall && A2C_HDL_CLOCK_START) {
             fall->onRise(half);
         }
         if (started) {
-            const bool rising = !sig.pinValue();
+            const bool rising = !sig.read();
             sig.write(rising);
-            if (rising) {
-                if (fall) {
+            if (fall) {
+                if (rising) {
                     fall->onRise(half);
-                }
-            } else {
-                if (fall) {
+                } else {
                     fall->onFall();
-                    if (fall->trySleep()) {
-                        next_trigger(fall->wakeEvent);
-                        return;
-                    }
                 }
             }
         }
@@ -632,7 +600,6 @@ private:
     // own default clock is literally named clk declares a same-named member,
     // which a parameter named clk would otherwise shadow (-Wshadow).
     void reset_driver(sc_signal<bool> &rst, sc_signal<bool> &reset_driver_clk, int cycles) {
-        bfmClockActive _rstAct(reset_driver_clk);
         if (socketSyncLockstepActive()) {
             rst.write(socketSyncRstN());
             while (true) {

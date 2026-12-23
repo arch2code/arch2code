@@ -35,7 +35,7 @@ public:
         m_scStalls(name(), "SystemC stalled a backpressure: false producer", "clock edges", false, true),
         m_withdrawn(name(), "HDL lowered vld or changed the beat between an edge with rdy low and the next edge", "clock edges", false, true),
         m_paced(name()) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { transfer_monitor(); });
         bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
@@ -63,7 +63,6 @@ public:
     }
 
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
         m_driver->waitLiveEdge();
         m_driver->run([this](DATA_T &data) {
@@ -145,7 +144,7 @@ public:
         m_stalls(name(), "HDL stalled a backpressure: false interface", "clock edges"),
         m_lowered(name()),
         m_paced(name()) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
         bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
@@ -177,7 +176,6 @@ public:
     // the pins until the first edge out of it (bfmDrivenBeat). A multicycle
     // channel's burst is read when its first beat goes on the pins.
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         DATA_T data;
         const VL_DATA_T zeroData(0);
         VL_DATA_T packData(0);
@@ -196,10 +194,7 @@ public:
             // where the next one goes on them.
             beat.lower();
             if (m_chnl->isMultiCycle()) {
-                {
-                    bfmClockIdle _idle(m_clock.shared());
-                    if_p->readClocked(data);
-                }
+                if_p->readClocked(data);
                 beat.raise();
                 do {
                     beat.heldEdge();
@@ -208,7 +203,6 @@ public:
                 continue;
             }
             while (!m_chnl->offered(data)) {
-                bfmClockIdle _idle(m_clock.shared());
                 wait(m_offer);
             }
             beat.raise();

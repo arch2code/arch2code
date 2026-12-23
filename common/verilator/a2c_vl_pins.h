@@ -14,10 +14,6 @@
 #include <type_traits>
 #include <typeinfo>
 #include <unordered_map>
-#if __has_include("bfmClockEdge.h")
-#include "bfmClockEdge.h"
-#define A2C_VL_PINS_HAS_CLOCK_SIGNAL 1
-#endif
 
 template <int W>
 struct a2cPinSlot {
@@ -137,26 +133,15 @@ VL_ATTR_NOINLINE inline void a2cWriteSww(PORT_T &svar, a2cPinSlot<VL_WORDS_I(OBI
     }
 
 // Input pins: when bound to an exact sc_core::sc_signal<T>, read() returns a
-// stable reference for the whole run. A final a2c_clock_signal gives the same
-// through pinValue(), the pin level, which stays low while the clock sleeps.
-// Cache initialization is out-of-line so hot eval functions do not inline
-// sc_port_base::report_error / sc_abort; custom sc_signal_in_if channels or
-// sc_signal subclasses fall back to svar.read().
+// stable reference for the whole run. Cache initialization is out-of-line so
+// hot eval functions do not inline sc_port_base::report_error / sc_abort;
+// custom sc_signal_in_if channels or sc_signal subclasses fall back to
+// svar.read().
 template <typename PORT_T, typename VAL_T>
 VL_ATTR_NOINLINE inline const VAL_T &a2cInRefInit(const PORT_T &svar, const void *&cachedPort, const VAL_T *&cachedVal) {
     const VAL_T &ref = svar.read();
     const auto *iface = svar.get_interface();
     bool exactStable = (iface != nullptr) && (typeid(*iface) == typeid(sc_core::sc_signal<VAL_T>));
-#ifdef A2C_VL_PINS_HAS_CLOCK_SIGNAL
-    if constexpr (std::is_same_v<VAL_T, bool>) {
-        if (!exactStable && iface != nullptr && typeid(*iface) == typeid(a2c_clock_signal)) {
-            const bool &pin = dynamic_cast<const a2c_clock_signal *>(iface)->pinValue();
-            cachedPort = static_cast<const void *>(&svar);
-            cachedVal = &pin;
-            return pin;
-        }
-    }
-#endif
     if (exactStable) {
         cachedPort = static_cast<const void *>(&svar);
         cachedVal = &ref;

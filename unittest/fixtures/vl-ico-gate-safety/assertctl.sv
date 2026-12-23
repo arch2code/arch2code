@@ -1,4 +1,4 @@
-// Finding 4: an immediate assertion whose error input stays high. Assertions are off while the
+// An immediate assertion whose error input stays high. Assertions are off while the
 // design settles, then the testbench turns them on without touching any input.
 module assertctl_inner(
     input clk, input bit err, input bit [7:0] d,

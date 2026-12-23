@@ -1347,8 +1347,8 @@ def check_sc_clock_per_declared_period(emitted):
     1 ns. The clock is an sc_signal, not an sc_clock, because socket lockstep
     must be able to stop it."""
     text = emitted['verif/fastProd_hdl_sc_wrapper.h']
-    for decl in ('a2c_clock_signal clk;', 'a2c_clock_signal clkSlow;',
-                 'a2c_clock_signal clkPico;'):
+    for decl in ('sc_signal<bool> clk;', 'sc_signal<bool> clkSlow;',
+                 'sc_signal<bool> clkPico;'):
         _expect(text, decl, 'each resolved clock is its own gated signal',
                 'fastProd SC wrapper')
     for half in ('clk_half_(sc_time(1, SC_NS) / 2)',

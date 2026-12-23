@@ -1573,23 +1573,6 @@ def _ctl_members(ctls):
             '    void a2cCtlSave();',
             '    bool a2cCtlSame() const;']
 
-def _emit_sleep_init(clk_port, ctls):
-    """Registers the DUT with its clock's sleep record. Nothing wakes a sleeping clock when
-    assertion control changes, so a DUT whose NBA reads it keeps its clock awake."""
-    sig = 'dynamic_cast<const sc_core::sc_interface*>(%s.get_interface())' % clk_port
-    if ctls:
-        return '        bfmDirectFall::blockSleep(%s);\n' % sig
-    return ('        if (a2cFastActive && a2cCanQuiesce) {\n'
-            '            bfmDirectFall::registerDut(%s, &a2cQuiescent, &a2cFallOn);\n'
-            '            a2cClkRec = bfmDirectFall::find(%s);\n'
-            '        } else {\n'
-            '            bfmDirectFall::blockSleep(%s);\n'
-            '        }\n') % (sig, sig, sig)
-
-# A non-clock input change ends quiescence. A sleeping clock delivers no edge to report it, so
-# eval_step wakes the clock here.
-_WAKE_CLOCK = '            if (a2cClkRec && a2cClkRec->sleeping) a2cClkRec->wake();\n'
-
 def _emit_snap_def(V, state_subs):
     """Emit UB-free snapshot/compare helpers using uintptr_t for TOP and offsetof + static_assert for POD subcells."""
     copy_lines = [
@@ -1680,7 +1663,6 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
         '        const bool clkRise = (*a2cStamp_%s == now) && (a2cClkVal ? *a2cClkVal : %s.read());\n'
         '        if (!clkRise) {\n'
         '            a2cQuiescent = false;\n'
-        + _WAKE_CLOCK +
         '            %s___024root___eval_ico(&(vlSymsp->TOP), 1U);\n'
         '            return;\n'
         '        }\n'
@@ -1714,18 +1696,17 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
         '        if (a2cIcoFirst) (void)a2cInputsChanged();\n'
         '        {\n'
         '            const auto *_clkIf = %s.get_interface();\n'
-        '            if (_clkIf && (typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>) || typeid(*_clkIf) == typeid(a2c_clock_signal))) {\n'
+        '            if (_clkIf && typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>)) {\n'
         '                a2cClkVal = &(%s.read());\n'
         '            }\n'
         '        }\n'
         '        a2cInitStampArrays();\n'
         '        a2cFastActive = a2cGated && !a2cFallOn && !a2cNoFastEval;\n'
-        '%s'
         '    }\n'
         '}\n'
-    ) % (V, V, clk_port, clk_port, V, V, V, V, clk_port, clk_port, _emit_sleep_init(clk_port, ctls))
+    ) % (V, V, clk_port, clk_port, V, V, V, V, clk_port, clk_port)
     c = c.replace(old_step, new_step, 1)
-    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n', '#include "bfmClockEdge.h"\n'):
+    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n'):
         if inc not in c:
             c = c.replace('#include <cstdio>\n', '#include <cstdio>\n' + inc, 1)
 
@@ -1758,7 +1739,6 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
         '    std::vector<unsigned char> a2cSnap;',
         '    void a2cSnapshotState();',
         '    bool a2cStateUnchanged() const;',
-        '    bfmDirectFallRec *a2cClkRec = nullptr;',
     ] + _ctl_members(ctls))
     beo_add = (
         '        a2cNoFastEval = a2cEnvOn("A2C_VL_NO_FAST_EVAL");\n'
@@ -1769,8 +1749,7 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
     h = h[:k] + '\n'.join(fast_mem) + '\n' + h[k:]
     if '#include <vector>' not in h:
         h = h.replace('#include <cstdio>\n', '#include <cstdio>\n#include <vector>\n', 1)
-    h = h.replace('#include <cstdio>\n', '#include <cstdio>\nstruct bfmDirectFallRec;\n', 1)
-    return h, c, texts_new, rh_patch, 'quiesce-only (quiesce=yes[%d subs]%s)' % (len(state_subs), ', no sleep (assertion control)' if ctls else '')
+    return h, c, texts_new, rh_patch, 'quiesce-only (quiesce=yes[%d subs])' % len(state_subs)
 
 def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, others):
     """Add V3 (Deferred NBA_CONE / OUT_CONE split) and V4 (Adaptive Flop Quiescence Skip).
@@ -2177,7 +2156,6 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
         '            a2cInputsPending = true;\n'
         '            a2cNbaCombDirty = true;\n'
         '            a2cQuiescent = false;\n'
-        + _WAKE_CLOCK +
         '%s'
         '            return;\n'
         '        }\n'
@@ -2203,21 +2181,19 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
         '        if (a2cIcoFirst) (void)a2cInputsChanged();\n'
         '        {\n'
         '            const auto *_clkIf = %s.get_interface();\n'
-        '            if (_clkIf && (typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>) || typeid(*_clkIf) == typeid(a2c_clock_signal))) {\n'
+        '            if (_clkIf && typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>)) {\n'
         '                a2cClkVal = &(%s.read());\n'
         '            }\n'
         '        }\n'
         '        a2cInitStampArrays();\n'
         '%s'
         '        a2cFastActive = a2cGated && !a2cFallOn && !a2cNoFastEval;\n'
-        '%s'
         '    }\n'
         '}\n'
-    ) % (V, V, clk_port, clk_port, ico_out_call, edge_decl, V, prep_arg, quiesce_block, end_eval_call, clk_port, clk_port, init_se_state,
-         _emit_sleep_init(clk_port, ctls))
+    ) % (V, V, clk_port, clk_port, ico_out_call, edge_decl, V, prep_arg, quiesce_block, end_eval_call, clk_port, clk_port, init_se_state)
 
     c = c.replace(old_step, new_step, 1)
-    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n', '#include "bfmClockEdge.h"\n'):
+    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n'):
         if inc not in c:
             c = c.replace('#include <cstdio>\n', '#include <cstdio>\n' + inc, 1)
 
@@ -2231,7 +2207,6 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
         '    bool a2cNbaCombDirty = false;',
         '    bool a2cQuiescent = false;',
         '    const bool *a2cClkVal = nullptr;',
-        '    bfmDirectFallRec *a2cClkRec = nullptr;',
         '    const sc_dt::uint64 *a2cOtherStamps[%d] = {};' % max(1, len(others)),
         '    const sc_dt::uint64 *a2cOutStamps[%d] = {};' % max(1, len(out_ins)),
         '    const sc_dt::uint64 *a2cSeStamps[%d] = {};' % max(1, len(se_ins)),
@@ -2316,12 +2291,10 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
     h = h[:k] + '\n'.join(fast_mem) + '\n' + h[k:]
     if '#include <vector>' not in h:
         h = h.replace('#include <cstdio>\n', '#include <cstdio>\n#include <vector>\n', 1)
-    h = h.replace('#include <cstdio>\n', '#include <cstdio>\nstruct bfmDirectFallRec;\n', 1)
 
-    msg = 'fast-eval (ico_out=%d/%dL %d/%d in, nba_out=%d/%dL, loc=%d, strip=%d, quiesce=%s[%d subs]%s)' % (
+    msg = 'fast-eval (ico_out=%d/%dL %d/%d in, nba_out=%d/%dL, loc=%d, strip=%d, quiesce=%s[%d subs])' % (
         ico0_out_ln, ico0_tot_ln, len(out_ins), len(others),
-        nba1_out_ln, nba1_tot_ln, n_loc, n_strip, 'yes' if can_quiesce else 'no', len(state_subs),
-        ', no sleep (assertion control)' if ctls else ''
+        nba1_out_ln, nba1_tot_ln, n_loc, n_strip, 'yes' if can_quiesce else 'no', len(state_subs)
     )
     return h, c, texts_new, rh_patch, msg
 

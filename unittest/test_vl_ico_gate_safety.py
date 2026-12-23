@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""Reproducers for six review findings against the Verilator fast-eval patcher
-(common/verilator/vl_ico_gate.py) and the generated HDL wrapper's clock sleep.
+"""Cases where the Verilator fast-eval patcher (common/verilator/vl_ico_gate.py) must refuse
+a design or keep its behaviour.
 
-Each case FAILS while its defect is present. A case whose scenario the gate refuses
-(the design is not patched for fast eval) passes: a refused design is a refutation.
-
-  sleep           finding 1:  a non-clock input change leaves a sleeping clock asleep
-  latch           finding 2:  fast eval loses state held in an input-enabled latch
-  nested_index    finding 3:  _analyze_stmts drops a write whose subscript holds a subscript
-  assert_ctl      finding 4:  the quiescent return ignores Verilated::assertOn(true)
-  assert_hoist    finding 9:  the assertCtlGet hoist stores a uint32_t result in a bool
-  printtimescale  finding 11: quiescence suppresses $printtimescale
-  purity          the quiescence purity check passes a call it does not know, such as
+  latch           a value an input-enabled latch stores between clock edges reaches the flop
+  nested_index    _analyze_stmts fails closed on a write whose subscript holds a subscript
+  assert_ctl      Verilated::assertOn(true) on a quiescent design reports the failing assertion
+  assert_hoist    the assertCtlGet hoist keeps the uint32_t result (the ASSERT_CTL_KILL count)
+  printtimescale  quiescence keeps $printtimescale running on every rising edge
+  purity          the quiescence purity check refuses a call it does not know, such as
                   VL_PRINTF_MT or a C function from $c
 
-The end-to-end cases verilate a fixture from unittest/fixtures/vl-ico-gate-review2 twice,
+A case whose scenario the gate refuses (the design is not patched for fast eval) passes.
+The end-to-end cases verilate a fixture from unittest/fixtures/vl-ico-gate-safety twice,
 patched by the gate (as the wrapper flow builds it) and unpatched, and drive both with one
-sc_main. usage: test_vl_ico_gate_review2.py [--only sleep,2,nested_index,...]
+sc_main. usage: test_vl_ico_gate_safety.py [--only latch,nested_index,...]
 """
 
 import argparse
@@ -28,13 +25,12 @@ import sys
 import tempfile
 
 from _addrctl_helpers import base_dir, test_dir
-from _hdl_clock_gen import write_clock_header
 from test_vl_ico_gate_fast import GATE_PY, PINS_H, VL_FLAGS, VL_CFLAGS, JOBS, run
 
 sys.path.insert(0, os.path.join(base_dir, 'common', 'verilator'))
 import vl_ico_gate as gate  # noqa: E402
 
-FIXTURE = os.path.join(test_dir, 'fixtures', 'vl-ico-gate-review2')
+FIXTURE = os.path.join(test_dir, 'fixtures', 'vl-ico-gate-safety')
 
 
 def clean_env(**extra):
@@ -70,33 +66,6 @@ def execute(exe, **env):
 
 def fast_eval_engaged(msg):
     return 'fast-eval (' in msg and 'quiesce=yes' in msg
-
-
-def case_sleep(work):
-    top = 'twoclk_hdl_sv_wrapper'
-    inc = os.path.join(work, 'twoclk_inc')
-    os.makedirs(inc, exist_ok=True)
-    write_clock_header(os.path.join(inc, 'a2c_gen_clock.h'), 'ClockA', [('clka', 10, 'ns')], socket_stubs=True)
-    exe, msg = build(work, 'twoclk', top, True, ['-CFLAGS', '-I' + inc])
-    if not exe:
-        return [(False, 'sleep: build', msg)]
-    if not fast_eval_engaged(msg):
-        return [(True, 'sleep: REFUTED, the gate refuses this two-clock design', msg)]
-    # clka's clock_step() sleeps once the DUT is quiescent; en then rises on clkb's domain.
-    runs = {label: execute(exe, **env) for label, env in (
-        ('fast', {}), ('A2C_NO_CLK_SLEEP', {'A2C_NO_CLK_SLEEP': '1'}), ('A2C_VL_NO_FAST_EVAL', {'A2C_VL_NO_FAST_EVAL': '1'}))}
-    pat = re.compile(r'clka sleeping before en rises: (\d)\nclka sleeping after en rises: (\d)\n'
-                     r'clka rises after en: nominal 20, observed (\d+); q=(\d+)')
-    got = {k: pat.search(v) for k, v in runs.items()}
-    detail = msg + '\n' + '\n'.join(f'--- {k}\n{v}' for k, v in runs.items())
-    if not all(got.values()):
-        return [(False, 'sleep: the runs printed no result', detail)]
-    slept = got['fast'].group(1) == '1'
-    fast, ref = got['fast'].groups()[2:], got['A2C_VL_NO_FAST_EVAL'].groups()[2:]
-    return [(slept, 'sleep: precondition, clka sleeps before en rises', detail),
-            (fast == ref and ref == ('20', '20'),
-             f'sleep: clka runs 20 edges and q counts 20 after en rises, as without fast eval (fast {fast}, reference {ref})',
-             detail)]
 
 
 def case_latch(work):
@@ -219,18 +188,17 @@ def case_assert_hoist(work):
              out + (r.stdout + r.stderr))]
 
 
-CASES = {'sleep': case_sleep, 'latch': case_latch, 'nested_index': case_nested_index,
+CASES = {'latch': case_latch, 'nested_index': case_nested_index,
          'assert_ctl': case_assert_ctl, 'assert_hoist': case_assert_hoist, 'printtimescale': case_printtimescale,
          'purity': case_purity}
-BY_FINDING = {'1': 'sleep', '2': 'latch', '3': 'nested_index', '4': 'assert_ctl', '9': 'assert_hoist', '11': 'printtimescale'}
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--only', default='', help='comma-separated cases or finding numbers: ' + ','.join(f'{k}={v}' for k, v in BY_FINDING.items()))
-    names = [BY_FINDING.get(n, n) for n in ap.parse_args().only.split(',') if n] or list(CASES)
+    ap.add_argument('--only', default='', help='comma-separated cases: ' + ','.join(CASES))
+    names = [n for n in ap.parse_args().only.split(',') if n] or list(CASES)
     failures = []
-    with tempfile.TemporaryDirectory(prefix='vl_ico_gate_review2_') as work:
+    with tempfile.TemporaryDirectory(prefix='vl_ico_gate_safety_') as work:
         for name in names:
             for ok, message, detail in CASES[name](work):
                 print(f"{'PASS' if ok else 'FAIL'}: {message}")

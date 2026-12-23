@@ -1,4 +1,4 @@
-// Finding 2: a latch held by an input enable, read by a flop. held has no direct combinational
+// A latch held by an input enable, read by a flop. held has no direct combinational
 // output; comb_out is the only output cone.
 module latch_inner(
     input clk, input bit en, input bit [7:0] d,

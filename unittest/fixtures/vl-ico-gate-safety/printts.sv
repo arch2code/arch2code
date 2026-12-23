@@ -1,4 +1,4 @@
-// Finding 11: $printtimescale on every rising edge of a design whose state is constant.
+// $printtimescale on every rising edge of a design whose state is constant.
 module printts_inner(
     input clk, input rst_n, input bit en, input bit [7:0] din,
     output bit [7:0] q, output bit [7:0] comb_out

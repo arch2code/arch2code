@@ -1608,15 +1608,15 @@ python3 test_vl_ico_gate_findings.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: fast eval wakes a sleeping clock on an input change, refuses latches and unparsed writes, and tracks assertion control"
+echo "Test Suite ${idx}: fast eval refuses latches, unparsed writes and unknown calls, tracks assertion control and keeps \$printtimescale"
 echo "------------------------------------------------------------------------"
-python3 test_vl_ico_gate_review2.py || FAILED=1
+python3 test_vl_ico_gate_safety.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: a sleeping clock reads and falls as the free-running one, counts its time-0 rise, and BFM idle wakes and direct rdy_vld rendezvous match the reference paths"
+echo "Test Suite ${idx}: BFM idle wakes return where the polling loop returns, and a direct rdy_vld rendezvous reads the same in either process order"
 echo "------------------------------------------------------------------------"
-python3 test_bfm_sleep_review2.py || FAILED=1
+python3 test_bfm_idle_rendezvous.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1824,7 +1824,7 @@ python3 test_vl_ico_gate_fast.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
-echo "Test Suite ${idx}: SystemC runtime performance invariants (clock sleep, pack, delay, rdy_vld)"
+echo "Test Suite ${idx}: SystemC runtime performance invariants (shared clock timing, pack, delay, rdy_vld)"
 echo "------------------------------------------------------------------------"
 python3 test_perf_invariants.py || FAILED=1
 idx=$((idx+1))

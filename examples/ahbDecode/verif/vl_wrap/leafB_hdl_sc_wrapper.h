@@ -54,7 +54,7 @@ public:
     VleafB_hdl_sv_wrapper *dut_hdl;
 #endif
 
-    a2c_clock_signal clk;
+    sc_signal<bool> clk;
 
     ahb_dst_bfm<ahbRegAddrSt, ahbRegDataSt, sc_bv<32>, sc_bv<32>> ahbReg_bfm_inst;
 
@@ -110,7 +110,6 @@ public:
 
 #ifdef VERILATOR
     void vl_trace(VerilatedVcdC* tfp, int levels, int options = 0) override {
-        clock_gen_clk_fall_->sleepBlocked = true;
         dut_hdl->trace(tfp, levels, options);
     }
 #endif
@@ -135,45 +134,19 @@ private:
     // period and no thread switch, for a run in which gating cannot start
     // (clock_gen_gatable()). The first call, at initialization, arms it, as
     // clock_gen() first waits, and records time 0 as the first rise of a clock
-    // that starts high. A clock woken in a nominal high phase its pin skipped
-    // ends that phase at the nominal fall with no pin change
-    // (a2c_clock_signal::endVirtualHigh()).
-    void clock_step(a2c_clock_signal &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
-        if (fall && fall->resuming) {
-            fall->resuming = false;
-            const sc_time now = sc_time_stamp();
-            if (now < fall->nextEdgeAt) {
-                next_trigger(fall->nextEdgeAt - now);
-                return;
-            }
-        }
-        if (started && fall && fall->fallPending) {
-            sig.endVirtualHigh();
-            fall->onFall();
-            if (fall->trySleep()) {
-                next_trigger(fall->wakeEvent);
-            } else {
-                next_trigger(half);
-            }
-            return;
-        }
+    // that starts high.
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
         if (!started && fall && A2C_HDL_CLOCK_START) {
             fall->onRise(half);
         }
         if (started) {
-            const bool rising = !sig.pinValue();
+            const bool rising = !sig.read();
             sig.write(rising);
-            if (rising) {
-                if (fall) {
+            if (fall) {
+                if (rising) {
                     fall->onRise(half);
-                }
-            } else {
-                if (fall) {
+                } else {
                     fall->onFall();
-                    if (fall->trySleep()) {
-                        next_trigger(fall->wakeEvent);
-                        return;
-                    }
                 }
             }
         }
@@ -237,7 +210,6 @@ private:
     // own default clock is literally named clk declares a same-named member,
     // which a parameter named clk would otherwise shadow (-Wshadow).
     void reset_driver(sc_signal<bool> &rst, sc_signal<bool> &reset_driver_clk, int cycles) {
-        bfmClockActive _rstAct(reset_driver_clk);
         if (socketSyncLockstepActive()) {
             rst.write(socketSyncRstN());
             while (true) {

@@ -1,4 +1,4 @@
-// Finding 2: en pulses high between two rising edges of clk; the flop must see the latched d.
+// En pulses high between two rising edges of clk; the flop must see the latched d.
 #include <systemc.h>
 #include <cstdio>
 #include "Vlatch_hdl_sv_wrapper.h"

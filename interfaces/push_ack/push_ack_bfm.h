@@ -29,7 +29,7 @@ public:
     SC_HAS_PROCESS (push_ack_src_bfm);
 
     push_ack_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
         bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
@@ -43,7 +43,6 @@ public:
     // model that answers in zero time completes it on the next edge, as a
     // destination whose ack follows push combinationally does.
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         // rst_n is asserted a delta after construction, so sample it at clock
         // edges rather than at time zero.
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -124,7 +123,7 @@ public:
     push_ack_dst_bfm(sc_module_name modulename) :
         m_lowered(name()),
         m_complete([this] { if_p->ack(); }) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::onClockOnly(clk, true, [this] { edge_monitor(); });
         bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
@@ -149,7 +148,6 @@ public:
     // the HDL takes it. A reset takes the push off the pins until the first
     // edge out of it (bfmDrivenBeat).
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         DATA_T data;
@@ -163,10 +161,7 @@ public:
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
             beat.lower();
-            {
-                bfmClockIdle _idle(m_clock.shared());
-                if_p->pushReceive(data);
-            }
+            if_p->pushReceive(data);
             beat.raise();
             sc_time sampled;
             const bool certain = m_clock.waitTakenIdle(beat, ready, [] {}, [](uint64_t) {},

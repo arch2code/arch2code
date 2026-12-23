@@ -1,4 +1,4 @@
-// Finding 4: Verilated::assertOn(true) after the design went quiescent, with no input change.
+// Verilated::assertOn(true) after the design went quiescent, with no input change.
 #include <systemc.h>
 #include <cstdio>
 #include "Vassertctl_hdl_sv_wrapper.h"

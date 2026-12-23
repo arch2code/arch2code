@@ -1,4 +1,4 @@
-// Finding 11: $printtimescale runs on every rising edge in the unpatched model. The design is
+// $printtimescale runs on every rising edge in the unpatched model. The design is
 // reset, then held idle, so its state is constant from the third edge on.
 #include <systemc.h>
 #include <cstdio>
