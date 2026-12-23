@@ -248,10 +248,14 @@ def constructorInit(args, prj, data):
             typenameKw = 'typename ' if '<Config>' in regType else ''
             regType = bareParameterizedType(regType, hasOwnParams)
             initValue = f'{typenameKw}{regType}::_packedSt({defaultValue})'
+            name = regData["register"]
             if regData['countValue'] is None:
-                out.append(f'        ,{ regData["register"] }({initValue})')
+                out.append(f'        ,{ name }({", ".join(intf_gen_utils.sc_reg_init_args(regData, initValue, name))})')
             else:
-                out.append(f'        ,{ regData["register"] }{{ {{ {", ".join([initValue] * regData["countValue"])} }} }}')
+                elements = [intf_gen_utils.sc_reg_init_args(regData, initValue, f'{name}[{k}]')
+                            for k in range(regData['countValue'])]
+                elements = [element[0] if len(element) == 1 else f'{{{", ".join(element)}}}' for element in elements]
+                out.append(f'        ,{ name }{{ {{ {", ".join(elements)} }} }}')
         else:
             out.append(f'        ,{ regData["register"] }()')
     if data['blockInfo']['isRegHandler']:

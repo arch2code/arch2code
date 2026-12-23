@@ -26,9 +26,10 @@ Write the RTL a routed leaf needs behind its registers. The generator writes the
 | :--- | :--- | :--- |
 | `ro` | `status_if` | drives `<reg>.data` |
 | `rw` | `status_if` | reads `<reg>.data` |
+| `wo`, `w1`, `wo1` | `status_if` | reads `<reg>.data`, as for `rw` |
 | `ext` | `external_reg_if` | reads `<reg>.write` and `<reg>.wdata`, drives `<reg>.rdata`, and with `regBusErrorResponses` drives `<reg>.pslverr` |
 
-The generators build a register of any other access type, such as `w1c`, as `ext` until they support it natively, so its RTL follows the `ext` row. `rc`, `rs`, `wrc` and `wrs` do not clear or set on read yet, because of the missing read strobe described next.
+The handler holds a `wo`, `w1` or `wo1` register in the same flops as an `rw` one. A read of `wo` or `wo1` returns 0. Every bit of a `w1` or `wo1` register is write-once. The handler keeps one written flag per field, Reserved fields such as `align` padding included, cleared by reset and set by the first write to the field's word, and a field whose flag is set keeps its value on later writes. A Reserved field that crosses a 32-bit word boundary has one flag per word. With no byte strobes a write covers every field in its word, so the flags of one word always change together; they are kept per field to match the SystemRDL `w1` and UVM `W1` and `WO1` behavior, and for byte strobes. The generators build a register of any other access type, such as `w1c`, as `ext` until they support it natively, so its RTL follows the `ext` row. `rc`, `rs`, `wrc` and `wrs` do not clear or set on read yet, because of the missing read strobe described next.
 
 `external_reg_if` has no read strobe, so reading an `ext` register cannot trigger logic such as clear-on-read.
 

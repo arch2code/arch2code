@@ -96,22 +96,32 @@ def get_hwregs(prj, data):
             direction = "_out" if inst['direction'] == 'src' else "_in"
             port_type = port_type + direction
             datatype = intf_gen_utils.sc_structure_field_type(inst, 'structure', 'structureKey', prj)
+            # A register built as rw takes its reset value, and its name when it is write-once.
+            init, element_inits = None, None
+            if inst['regType'] == 'rw':
+                default = (f"{'typename ' if '<Config>' in datatype else ''}"
+                           f"{bareParameterizedType(datatype, hasOwnParams)}::_packedSt({hex(prj.getConst(inst['defaultValue']))})")
+                init = ', '.join(intf_gen_utils.sc_reg_init_args(inst, default, inst['register']))
+                if inst['countValue'] is not None:
+                    element_inits = [', '.join(intf_gen_utils.sc_reg_init_args(inst, default, f"{inst['register']}[{k}]"))
+                                     for k in range(inst['countValue'])]
             hwregs.append({
                 "is_memory": False,
                 "name": inst['register'] + '_reg',
                 "datatype": datatype,
                 "datatype_inclass": bareParameterizedType(datatype, hasOwnParams),
-                "packedst_typename": 'typename ' if '<Config>' in datatype else '',
                 "size_rounded": roundup_multiple(inst['maxBytes'], 4),
                 "size": inst['maxBytes'],
                 # "ro" : 'true' if ( inst['regType'] == 'ro' or port_type == 'external_reg_out' ) else 'false', # FIXME: consider changing this to a more general rule with property in interface definition
                 "ro" : 'true' if inst['regType'] == 'ro' else 'false',
+                "access_args": intf_gen_utils.sc_reg_access_args(inst),
                 "offset": const_name,
                 "offset_value": hex(inst['offset']),
                 "const_name": const_name,
                 "port_type": port_type,
                 "port_name": inst['register'],
-                "default": hex(prj.getConst(inst['defaultValue'])) if inst['regType'] == 'rw' else None,
+                "init": init,
+                "element_inits": element_inits,
                 # An array register holds one hwRegisterIf per element of its port vector.
                 "count": inst['count'] if inst['countValue'] is not None else None,
                 "elements": range(inst['countValue']) if inst['countValue'] is not None else None,
@@ -242,9 +252,9 @@ public:
     {% if entry.is_memory -%}
     hwMemoryPort< {{entry.addresstype}}, {{entry.datatype}}{% if entry.row_bytes %}, {{entry.row_bytes}}{% endif %} > {{entry.name}}; // {{entry.descr}}
     {% elif entry.count is not none -%}
-    std::array< hwRegisterIf< {{entry.datatype}}, {{entry.port_type}}<{{entry.datatype}}>, {{entry.size_rounded}}, {{entry.ro}}>, {{entry.count}} > {{entry.name}}; // {{entry.descr}}
+    std::array< hwRegisterIf< {{entry.datatype}}, {{entry.port_type}}<{{entry.datatype}}>, {{entry.size_rounded}}, {{entry.ro}}{{entry.access_args}}>, {{entry.count}} > {{entry.name}}; // {{entry.descr}}
     {% else -%}
-    hwRegisterIf< {{entry.datatype}}, {{entry.port_type}}<{{entry.datatype}}>, {{entry.size_rounded}}, {{entry.ro}}> {{entry.name}}; // {{entry.descr}}
+    hwRegisterIf< {{entry.datatype}}, {{entry.port_type}}<{{entry.datatype}}>, {{entry.size_rounded}}, {{entry.ro}}{{entry.access_args}}> {{entry.name}}; // {{entry.descr}}
     {% endif -%}
     {% endfor %}{{param_reimports_block}}'''
 
@@ -272,9 +282,9 @@ SC_HAS_PROCESS({{blockname}});
         {% elif entry.is_memory -%}
         ,{{entry.name}}({{thisq}}{{entry.port_name}})
         {% elif entry.count is not none -%}
-        ,{{entry.name}}{ { {% for k in entry.elements %}{&{{thisq}}{{entry.port_name}}[{{k}}]{% if entry.default %}, {{entry.packedst_typename}}{{entry.datatype_inclass}}::_packedSt({{entry.default}}){% endif %}}{% if not loop.last %}, {% endif %}{% endfor %} } }
-        {% elif entry.default -%}
-        ,{{entry.name}}(&{{thisq}}{{entry.port_name}}, {{entry.packedst_typename}}{{entry.datatype_inclass}}::_packedSt({{entry.default}}))
+        ,{{entry.name}}{ { {% for k in entry.elements %}{&{{thisq}}{{entry.port_name}}[{{k}}]{% if entry.init %}, {{entry.element_inits[k]}}{% endif %}}{% if not loop.last %}, {% endif %}{% endfor %} } }
+        {% elif entry.init -%}
+        ,{{entry.name}}(&{{thisq}}{{entry.port_name}}, {{entry.init}})
         {% else -%}
         ,{{entry.name}}(&{{thisq}}{{entry.port_name}})
         {% endif -%}

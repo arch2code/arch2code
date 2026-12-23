@@ -170,17 +170,17 @@ def field(name, width, lsb, reset=0):
 def expected_registers():
     return [
         {'name': 'ctrl', 'className': 'ubDut_reg_ctrl', 'offset': 0x120,
-         'uvmAccess': 'RW', 'volatile': False,
+         'uvmAccess': 'RW', 'mapRights': 'RW', 'volatile': False,
          'width': each(lambda v: 8), 'fields': each(lambda v: [field('data', 8, 0)])},
         {'name': 'cfg', 'className': 'ubDut_reg_cfg', 'offset': 0x128,
-         'uvmAccess': 'RW', 'volatile': False,
+         'uvmAccess': 'RW', 'mapRights': 'RW', 'volatile': False,
          'width': each(lambda v: 8 + UB_W[v]),
          'fields': each(lambda v: [field('hi', 8, UB_W[v]), field('lo', UB_W[v], 0, reset=5)])},
         {'name': 'wide', 'className': 'ubDut_reg_wide', 'offset': 0x130,
-         'uvmAccess': 'RO', 'volatile': True,
+         'uvmAccess': 'RO', 'mapRights': 'RO', 'volatile': True,
          'width': each(lambda v: 40), 'fields': each(lambda v: [field('word', 32, 8), field('tag', 8, 0)])},
         {'name': 'aligned', 'className': 'ubDut_reg_aligned', 'offset': 0x138,
-         'uvmAccess': 'RW', 'volatile': False,
+         'uvmAccess': 'RW', 'mapRights': 'RW', 'volatile': False,
          'width': each(lambda v: 24),
          'fields': each(lambda v: [field('a', 8, 16), field('reserved0', 8, 8), field('b', 8, 0)])},
     ]

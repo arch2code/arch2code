@@ -101,7 +101,7 @@ def badge(access):
 
 def legendText(access):
     accessType = ACCESS_TYPES[access]
-    if accessType.regType == access:
+    if accessType.regType != 'ext' or access == 'ext':
         return accessType.behavior
     if accessType.changesOnRead:
         return (f"{accessType.behavior}. Reads do not reach the owning block yet, so the clear or set on read "

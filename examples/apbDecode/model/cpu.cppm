@@ -42,6 +42,7 @@ public:
     void memAccessTest(void);
     void test_reg_cpu_arr(void);
     void test_reg_align(void);
+    void test_reg_access_types(void);
 
     void writeBlockATable0Mem(const int, aMemSt &);
     void readBlockATable0Mem(const int, aMemSt &);
@@ -110,6 +111,7 @@ void cpu::test_apbDecode(void)
 
     memAccessTest();
     test_reg_align();
+    test_reg_access_types();
 }
 
 // rwAlign stores every bit, padding included. Its fields sit at the bits align gives them, and blockB copies
@@ -135,6 +137,62 @@ void cpu::test_reg_align(void)
     apbReg->request(false, addr, rd);
     Q_ASSERT(rd.data == 0xbe0d, std::format("roRsvd got {:#x} want 0xbe0d", (uint64_t)rd.data));
     log_.logPrint("CPU aligned and reserved register field check success", LOG_ALWAYS);
+}
+
+// woB reads 0 while blockB holds each value written. Each field of w1B takes
+// its first write after reset and drops later ones; a write to word 0 writes
+// mid and lo, a write to word 1 writes hi. wo1B drops its second write and
+// reads 0. roWoEcho and roWo1Echo show what blockB holds. The Reserved fields
+// of w1Align are write-once too, and each element of w1Arr has its own flags.
+void cpu::test_reg_access_types(void)
+{
+    apbAddrSt addr;
+    apbDataSt wr, rd;
+    auto write = [&](uint64_t offset, uint32_t data) {
+        addr.address = BASE_ADDR_UBLOCKB + offset;
+        wr.data = data;
+        apbReg->request(true, addr, wr);
+    };
+    auto expect = [&](uint64_t offset, uint32_t want, const char *what) {
+        addr.address = BASE_ADDR_UBLOCKB + offset;
+        apbReg->request(false, addr, rd);
+        Q_ASSERT(rd.data == want, std::format("{} got {:#x} want {:#x}", what, (uint64_t)rd.data, want));
+    };
+
+    write(REG_BLOCKB_WOB, 0x12345678);
+    expect(REG_BLOCKB_WOB, 0, "woB read");
+    expect(REG_BLOCKB_ROWOECHO, 0x12345678, "roWoEcho after a woB write");
+    write(REG_BLOCKB_WOB, 0x9abcdef0);
+    expect(REG_BLOCKB_ROWOECHO, 0x9abcdef0, "roWoEcho after a second woB write");
+
+    expect(REG_BLOCKB_W1B, 0xa5a5a5a5, "w1B word 0 at reset");
+    write(REG_BLOCKB_W1B, 0x11112222);
+    write(REG_BLOCKB_W1B, 0x33334444);
+    expect(REG_BLOCKB_W1B, 0x11112222, "w1B word 0 after a second write");
+    expect(REG_BLOCKB_W1B + 4, 0, "w1B word 1 before its first write");
+    write(REG_BLOCKB_W1B + 4, 0x5555);
+    write(REG_BLOCKB_W1B + 4, 0x6666);
+    expect(REG_BLOCKB_W1B + 4, 0x5555, "w1B word 1 after a second write");
+
+    write(REG_BLOCKB_WO1B, 0xcafef00d);
+    write(REG_BLOCKB_WO1B, 0x0badf00d);
+    expect(REG_BLOCKB_WO1B, 0, "wo1B read");
+    expect(REG_BLOCKB_ROWO1ECHO, 0xcafef00d, "roWo1Echo after two wo1B writes");
+
+    write(REG_BLOCKB_W1ALIGN, 0xdeadbeef);
+    write(REG_BLOCKB_W1ALIGN, 0x21524110);
+    expect(REG_BLOCKB_W1ALIGN, 0xdeadbeef, "w1Align, Reserved fields included, after a second write");
+
+    for (uint32_t i = 0; i < REGARR_N; i++)
+    {
+        write(REG_BLOCKB_W1ARR + i * REG_BLOCKB_W1ARR_STRIDE, 0x100 + i);
+    }
+    for (uint32_t i = 0; i < REGARR_N; i++)
+    {
+        write(REG_BLOCKB_W1ARR + i * REG_BLOCKB_W1ARR_STRIDE, 0xffff);
+        expect(REG_BLOCKB_W1ARR + i * REG_BLOCKB_W1ARR_STRIDE, 0x100 + i, "w1Arr element after a second write");
+    }
+    log_.logPrint("CPU wo, w1 and wo1 register check success", LOG_ALWAYS);
 }
 
 std::array<aMemSt, MEMORYA_WORDS>  aTableData0_ = {{

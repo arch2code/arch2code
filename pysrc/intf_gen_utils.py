@@ -435,6 +435,24 @@ def _type_width_expr_cpp(type_row, prj, config_scope):
         constSpelling=lambda key: emissionUtils.constReference_cpp(key, prj, config_scope),
         literalWidth=lambda v: str(prj.resolveTypeWidth(v)))
 
+def sc_reg_access_args(reg):
+    """The READ_ZERO and WRITE_ONCE template arguments of hwRegister and
+    hwRegisterIf for the register's access type, each ', true' or ', false',
+    with trailing false ones left out so an rw register spells none."""
+    flags = [reg['readsZero'], reg['onceFields'] is not None]
+    while flags and not flags[-1]:
+        flags.pop()
+    return ''.join(f", {str(flag).lower()}" for flag in flags)
+
+def sc_reg_init_args(reg, default, name):
+    """Constructor arguments of a register built as rw, after its port if it
+    has one: the reset value, and for a write-once register the name its drop
+    notices use and its fields as {name, msb, lsb}."""
+    if reg['onceFields'] is not None:
+        fields = ', '.join(f'{{"{f["name"]}", {f["msb"]}, {f["lsb"]}}}' for f in reg['onceFields'])
+        return [default, f'std::string(this->name()) + ".{name}"', f'{{{fields}}}']
+    return [default]
+
 def sc_type_payload_name(payload, prj, config_override=None):
     # A bound `type`/`typeStruct` payload's positional template argument is a
     # (name, width) pair rather than the single name a `struct` payload

@@ -73,6 +73,10 @@ structures:
     tag: {varType: u4T, align: 8, generator: register, desc: "Tag nibble"}
     mid: {varType: u8T, align: 8, generator: register, desc: "Middle byte"}
     lo:  {varType: u3T, align: 4, generator: register, desc: "Low bits"}
+  onceSt:
+    hi:  {varType: u16T, generator: register, desc: "[47:32] - word 1"}
+    mid: {varType: u16T, generator: register, desc: "[31:16] - word 0"}
+    lo:  {varType: u16T, generator: register, desc: "[15:0] - word 0"}
   rsvdRegSt:
     hi:   {varType: u8T, generator: register, desc: "Copy of rwAlign mid"}
     rsvd: {entryType: Reserved, width: 4}
@@ -172,6 +176,13 @@ registers:
   - {register: roB,      regType: ro,  block: blockB,   structure: aSizeRegSt, desc: A Read Only register}
   - {register: rwAlign,  regType: rw,  block: blockB,   structure: alignRegSt, desc: "A Read Write register whose fields align pads"}
   - {register: roRsvd,   regType: ro,  block: blockB,   structure: rsvdRegSt,  desc: "A Read Only register with a reserved field, driven from rwAlign"}
+  - {register: woB,      regType: wo,  block: blockB,   structure: un0ExtRegSt, desc: "A Write Only register; reads return 0"}
+  - {register: roWoEcho, regType: ro,  block: blockB,   structure: un0ExtRegSt, desc: "A Read Only register blockB drives from woB"}
+  - {register: w1B,      regType: w1,  block: blockB,   structure: onceSt,     defaultValue: 0x0000a5a5a5a5, desc: "A Write Once register wider than the bus; each field takes its first write after reset"}
+  - {register: wo1B,     regType: wo1, block: blockB,   structure: un0ExtRegSt, desc: "A Write Once register whose reads return 0"}
+  - {register: roWo1Echo, regType: ro, block: blockB,   structure: un0ExtRegSt, desc: "A Read Only register blockB drives from wo1B"}
+  - {register: w1Align,  regType: w1,  block: blockB,   structure: alignRegSt, desc: "A Write Once register whose align padding is Reserved fields, each write-once"}
+  - {register: w1Arr,    regType: w1,  block: blockB,   structure: arrRegSt,   count: REGARR_N, desc: "A Write Once register array"}
   - {register: roA,      regType: ro,  block: blockA,   structure: aRegSt,     desc: A Read Only register}
   - {register: rwUn0A,   regType: rw,  block: blockA,   structure: un0ARegSt,  defaultValue: 0x1234abcdef, desc: A unaligned Read Write register}
   - {register: roUn0A,   regType: ro,  block: blockA,   structure: un0ARegSt,  desc: A unaligned Read Only register}

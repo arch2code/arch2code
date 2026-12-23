@@ -195,7 +195,7 @@ def reg_block_class(block, variant):
     else:
         lines.append("        default_map = create_map(\"default_map\", 'h0, 4, UVM_LITTLE_ENDIAN, 1);")
     for reg in block['registers']:
-        lines.append(f'        default_map.add_reg({reg["name"]}, \'h{reg["offset"]:x}, "{reg["uvmAccess"]}");')
+        lines.append(f'        default_map.add_reg({reg["name"]}, \'h{reg["offset"]:x}, "{reg["mapRights"]}");')
     for mem in block['memories']:
         lines += [f'        default_map.add_mem({mem["name"]}, \'h{mem["offset"]:x}, "{mem["mapRights"]}");',
                   f'        a2c_map.set_mem_stride({mem["name"]}, {mem["rowBytes"]});']

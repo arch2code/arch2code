@@ -296,6 +296,42 @@ struct alignRegSt {
     {}
 
 };
+struct onceSt {
+    u16T lo; /* [15:0] */ //[15:0] - word 0
+    u16T mid; /* [31:16] */ //[31:16] - word 0
+    u16T hi; /* [47:32] */ //[47:32] - word 1
+
+    onceSt() { memset(this, 0, sizeof(onceSt)); }
+
+    static constexpr uint16_t _bitWidth = 16 + 16 + 16;
+    static constexpr uint16_t _byteWidth = (_bitWidth + 7) >> 3;
+    typedef uint64_t _packedSt;
+    inline void pack(_packedSt &_ret) const
+    {
+        memset(&_ret, 0, sizeof(_ret));
+        _ret = lo;
+        _ret |= (uint64_t)mid << (16 & 63);
+        _ret |= (uint64_t)hi << (32 & 63);
+    }
+    inline void unpack(const _packedSt &_src)
+    {
+        uint16_t _pos{0};
+        lo = (u16T)((_src >> (_pos & 63)) & ((1ULL << 16) - 1));
+        _pos += 16;
+        mid = (u16T)((_src >> (_pos & 63)) & ((1ULL << 16) - 1));
+        _pos += 16;
+        hi = (u16T)((_src >> (_pos & 63)) & ((1ULL << 16) - 1));
+    }
+    explicit onceSt(
+        u16T lo_,
+        u16T mid_,
+        u16T hi_) :
+        lo(lo_),
+        mid(mid_),
+        hi(hi_)
+    {}
+
+};
 struct rsvdRegSt {
     u4T lo; /* [3:0] */ //Copy of rwAlign tag
     uint8_t rsvd; /* [7:4] */ //Reserved
