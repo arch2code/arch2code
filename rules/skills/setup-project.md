@@ -68,7 +68,7 @@ The default placement is almost always right, so do not add an override to repro
 | Key | Rule |
 | :--- | :--- |
 | `yamlFormat: 2` | Required. `make db` rejects a project file without it and tells you to run `make migrate`. |
-| `migrateLevel` | Written by `arch2code.py --newproject` and `make migrate`, after `yamlFormat:`. `make db` stops a project, or a child project, below the builder's level and tells you to run `make migrate` (`migrate-project.md`). Do not edit it by hand. |
+| `migrateLevel` | Written by `arch2code.py --newproject` and `make migrate`, after `yamlFormat:`. `make db` stops a project, or a child project, below the builder's level and tells you to run `make migrate`. A child-only project file without `yamlFormat:` cannot run it; the message names `migrateYaml.py --stamp-level <file>` instead (`migrate-project.md`, "migrateLevel"). Do not edit it by hand. |
 | `projectName` | The project's name. It prefixes the project's C++ module names. |
 | `dirs:` | Only `root` is required, relative to the project file. Other segments come from the base config. |
 | `projectFiles:` | The entry design files. See `design-yaml-includes.md`. |

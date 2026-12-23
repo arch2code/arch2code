@@ -272,7 +272,9 @@ A definitions-only project has no `TOPCONTEXT` and emits no `rtl.f`.
 - **Migrate level.** `make db` stops when the root project or any child project's
   `migrateLevel:` is not the builder's `CURRENT_MIGRATE_LEVEL` (missing counts as 0), naming that
   project file. A child is fixed by `make migrate` in its own `rundir/`, which stamps it only
-  when the run leaves no TODO.
+  when the run leaves no TODO. A child-only project file without `yamlFormat:` cannot run
+  `make migrate`: its level's changes are applied by hand and `migrateYaml.py --stamp-level
+  <file>`, which the message names, writes `migrateLevel:` as its first line.
 - **Re-run stamped children.** After a builder update, run every child's `make migrate` again even
   when it is already stamped. Otherwise the parent imports module names the child's stale files
   no longer export.

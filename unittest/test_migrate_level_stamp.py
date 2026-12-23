@@ -2,10 +2,14 @@
 """migrateLevel stamp (`make migrate`).
 
 migrateYaml.stampMigrateLevel writes the single top-level migrateLevel: line:
-it inserts it after yamlFormat:, or replaces the value of the one already
-there, and changes nothing else. The make migrate recipe runs it last, only
-when no step left a TODO. The recipe checks copy examples/helloWorld into a
-scratch directory and run make migrate there.
+it inserts it after yamlFormat: (first in a child-only file without one), or
+replaces the value of the one already there, never lowers a higher one, and
+changes nothing else. The make migrate recipe runs it last, only when no step
+left a TODO or a change still to make; a run that ends without it deletes the
+database it built with the gate relaxed. The recipe checks copy
+examples/helloWorld into a scratch directory and run make migrate there; two
+of them use a builder root whose migrateYaml.py swaps the level passes for a
+stub pass.
 """
 
 import os
@@ -64,7 +68,14 @@ def test_stamp_text():
           and len(re.findall(r"^migrateLevel:", out, re.M)) == 1,
           "an existing value is replaced in place, not duplicated")
     rc, out = _stamp("projectName: p\n")
-    check(rc != 0 and out == "projectName: p\n", "no yamlFormat: line: refused, file unchanged")
+    check(rc == 0 and out == f"migrateLevel: {L}\nprojectName: p\n",
+          "no yamlFormat: line (a child-only project file): inserted as the first line")
+    rc, out = _stamp("---\nprojectName: p\n")
+    check(rc == 0 and out == f"---\nmigrateLevel: {L}\nprojectName: p\n",
+          "no yamlFormat: line: inserted after a leading document marker")
+    high = f"yamlFormat: 2\nmigrateLevel: {L + 1}\n"
+    rc, out = _stamp(high)
+    check(rc != 0 and out == high, "a level above the builder's is not lowered")
     two = "yamlFormat: 2\nmigrateLevel: 0\nmigrateLevel: 0\n"
     rc, out = _stamp(two)
     check(rc != 0 and out == two, "two migrateLevel: lines: refused, file unchanged")
@@ -73,11 +84,58 @@ def test_stamp_text():
           "yamlFormat: as the last line without a newline")
 
 
-def _make(project, target):
-    env = dict(os.environ, NO_COLOR='1')
+class _Report:
+    def __init__(self, applied=(), manual=()):
+        self.projectName = "stub"
+        self.applied = list(applied)
+        self.manual = list(manual)
+
+    @property
+    def clean(self):
+        return not self.manual
+
+
+def test_read_only_change_blocks():
+    """A read-only run whose pass would still change a file is unclean; the
+    same report on a writing run is clean."""
+    saved = migrateYaml.MIGRATE_LEVEL_PASSES
+    try:
+        for applied, manual, write, expect in (([], [], False, True), (["x"], [], False, False),
+                                               (["x"], [], True, True), ([], ["t"], True, False)):
+            migrateYaml.MIGRATE_LEVEL_PASSES = {
+                1: [("stub", lambda prj, write=False: _Report(applied, manual), lambda r, w: "stub")]}
+            failures = []
+            got = migrateYaml._runLevelPasses(failures, None, "db", write)
+            check(got == expect and not failures,
+                  f"applied={applied} manual={manual} write={write}: clean is {expect}")
+    finally:
+        migrateYaml.MIGRATE_LEVEL_PASSES = saved
+
+
+def _make(project, target, root=base_dir, env=None):
+    env = dict(os.environ if env is None else env, NO_COLOR='1')
     return subprocess.run(['make', '-C', os.path.join(project, 'rundir'), f'REPO_ROOT={project}',
-                           f'A2C_ROOT={base_dir}', '-j8', target],
+                           f'A2C_ROOT={root}', '-j8', target],
                           capture_output=True, text=True, timeout=600, env=env)
+
+
+def _copyHelloWorld(tmp):
+    project = os.path.join(tmp, 'helloWorld')
+    shutil.copytree(os.path.join(base_dir, 'examples', 'helloWorld'), project,
+                    ignore=shutil.ignore_patterns('*.db', '.*.db', '.gen', 'build'))
+    return project, os.path.join(project, 'arch', 'yaml', 'project.yaml')
+
+
+def _unstamp(prjFile, stamped):
+    with open(prjFile, 'w') as f:
+        f.write(stamped.replace(f"migrateLevel: {L}\n", ""))
+
+
+def _gateStops(project, root=base_dir):
+    """make db on the copy, with the builder root make migrate used, stops at
+    the migrateLevel gate."""
+    result = _make(project, 'db', root)
+    return result.returncode != 0 and "is at migrateLevel: 0, but this builder" in result.stdout + result.stderr
 
 
 THREAD_HEAD = "void consumer::consumerInRdyVld(void)\n{\n"
@@ -128,12 +186,137 @@ def test_recipe():
             after = f.read()
         check(result.returncode != 0 and "TODO_CYCLE_DECL_SITE" in out and "migrateLevel" not in after,
               "a TODO left by the pass fails make migrate and writes no stamp")
+        check(not os.path.exists(os.path.join(project, 'helloWorld.db')),
+              "the failed make migrate deletes the database it built with the gate relaxed")
+        check(_gateStops(project), "make db after the failed make migrate stops at the gate")
+
+        env = dict(os.environ, A2C_MIGRATING='1')
+        result = _make(project, 'db', env=env)
+        check(result.returncode != 0 and "is at migrateLevel: 0, but this builder" in result.stdout,
+              "A2C_MIGRATING=1 exported from the environment does not relax the gate")
+    finally:
+        remove_tree(tmp)
+
+
+# The block pair helloWorld's consumer had before it was ported to a .cppm.
+LEGACY_PAIR_COMMIT = '14ce4c4d^'
+LEGACY_CALL = "    test_rdy_vld->setCycleTransaction(PORTTYPE_IN);\n"
+
+
+def test_recipe_ports_then_moves():
+    """Class in consumer.h, its thread in consumer.cpp: the level pass cannot
+    move the call before --port, so make migrate runs it again after --port,
+    moves the call into the new .cppm and stamps, all in one run."""
+    tmp = tempfile.mkdtemp(prefix='migrate_level_port_', dir=test_dir)
+    try:
+        project, prjFile = _copyHelloWorld(tmp)
+        with open(prjFile) as f:
+            stamped = f.read()
+        _unstamp(prjFile, stamped)
+        model = os.path.join(project, 'model')
+        for ext in ('h', 'cpp'):
+            text = subprocess.run(['git', '-C', base_dir, 'show',
+                                   f'{LEGACY_PAIR_COMMIT}:examples/helloWorld/model/consumer.{ext}'],
+                                  capture_output=True, text=True, check=True).stdout
+            if ext == 'cpp':
+                text = text.replace(THREAD_HEAD, THREAD_HEAD + LEGACY_CALL)
+                check(LEGACY_CALL in text, "the legacy thread carries the call")
+            with open(os.path.join(model, f'consumer.{ext}'), 'w') as f:
+                f.write(text)
+        os.remove(os.path.join(model, 'consumer.cppm'))
+        result = _make(project, 'migrate')
+        out = result.stdout + result.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        with open(os.path.join(model, 'consumer.cppm')) as f:
+            cppm = f.read()
+        eoe = cppm.find("void consumer::end_of_elaboration()\n{\n" + LEGACY_CALL)
+        check("BLOCK_PORTED" in out and "CYCLE_DECL_MOVE" in out and eoe >= 0
+              and (THREAD_HEAD + LEGACY_CALL) not in cppm,
+              "the call the porter brought into consumer.cppm is moved into end_of_elaboration()")
+        check(result.returncode == 0 and after == stamped,
+              f"the same make migrate stamps ({out[-600:]})")
+    finally:
+        remove_tree(tmp)
+
+
+# Stands in for migrateYaml.py: the real one with its level passes replaced by
+# one stub pass. STUB_LEVEL_PASS=advisory renders an advisory item and is
+# clean; STUB_LEVEL_PASS=raise raises (a phase failure).
+STUB_MIGRATE = """#!/usr/bin/env python3
+import os
+import sys
+sys.path.insert(0, {base!r})
+import migrateYaml
+
+
+class Report:
+    projectName = "stub"
+    applied = []
+    manual = []
+    clean = True
+
+
+def run(prj, write=False):
+    if os.environ.get("STUB_LEVEL_PASS") == "raise":
+        raise RuntimeError("stub level pass failed")
+    return Report()
+
+
+def render(report, write):
+    return "=== stub level pass ===\\n  advisory: STUB_ADVISORY a name the pass cannot classify"
+
+
+migrateYaml.MIGRATE_LEVEL_PASSES = {{1: [("stub level pass", run, render)]}}
+sys.exit(migrateYaml.main())
+"""
+
+
+def _stubRoot(root):
+    os.makedirs(root)
+    for name in os.listdir(base_dir):
+        if name not in ('migrateYaml.py', '.git'):
+            os.symlink(os.path.join(base_dir, name), os.path.join(root, name))
+    stub = os.path.join(root, 'migrateYaml.py')
+    with open(stub, 'w') as f:
+        f.write(STUB_MIGRATE.format(base=base_dir))
+    os.chmod(stub, 0o755)
+    return root
+
+
+def test_recipe_stub_pass():
+    tmp = tempfile.mkdtemp(prefix='migrate_level_stub_', dir=test_dir)
+    try:
+        project, prjFile = _copyHelloWorld(tmp)
+        root = _stubRoot(os.path.join(tmp, 'a2c'))
+        with open(prjFile) as f:
+            stamped = f.read()
+
+        _unstamp(prjFile, stamped)
+        result = _make(project, 'migrate', root, dict(os.environ, STUB_LEVEL_PASS='advisory'))
+        out = result.stdout + result.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        check("STUB_ADVISORY" in out and result.returncode == 0 and after == stamped,
+              f"an advisory-only level pass lets make migrate stamp ({out[-400:]})")
+
+        _unstamp(prjFile, stamped)
+        result = _make(project, 'migrate', root, dict(os.environ, STUB_LEVEL_PASS='raise'))
+        out = result.stdout + result.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        check("TODO_PHASE_FAILED" in out and result.returncode != 0 and "migrateLevel" not in after,
+              "a level pass that raises fails make migrate and writes no stamp")
+        check(_gateStops(project, root), "make db after the phase failure stops at the gate")
     finally:
         remove_tree(tmp)
 
 
 if __name__ == '__main__':
     test_stamp_text()
+    test_read_only_change_blocks()
     test_recipe()
+    test_recipe_ports_then_moves()
+    test_recipe_stub_pass()
     print(f"\n{len(FAILURES)} failure(s)" if FAILURES else "\nall migrateLevel stamp checks passed")
     sys.exit(1 if FAILURES else 0)

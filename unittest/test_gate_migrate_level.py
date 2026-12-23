@@ -100,11 +100,35 @@ def test_levels():
           "--migrating turns the below-level stop into a warning")
 
 
-def _composition(tmp, childLevel):
+def test_bad_values():
+    # The YAML text after "migrateLevel: ": a bool, a string, an empty value
+    # (null), a negative number and a float.
+    for text in ('true', '"1"', '', '-1', '1.0'):
+        rc, out = _build(text)
+        check(rc != 0 and "must be a whole number" in out and "Traceback" not in out,
+              f"migrateLevel: {text!r} stops with a clear error, not a TypeError ({out[-200:]})")
+        rc, out = _build(text, '--migrating')
+        check(rc != 0 and "must be a whole number" in out,
+              f"--migrating does not let migrateLevel: {text!r} through")
+
+
+def test_migrating_needs_yaml_format():
+    project_path, arch_paths = make_project([('arch', ARCH_YAML)], yaml_format=None, migrate_level=None)
+    db_path = tempfile.mktemp(suffix='.db', dir=test_dir)
+    try:
+        result = _arch2code(project_path, db_path, '--migrating')
+        out = result.stdout + result.stderr
+        check(result.returncode != 0 and "is not migrated to yamlFormat" in out,
+              "--migrating with no yamlFormat: still stops at the yamlFormat gate")
+    finally:
+        cleanup([project_path, db_path] + arch_paths)
+
+
+def _composition(tmp, childLevel, childFormat=True):
     os.makedirs(os.path.join(tmp, 'ip'))
     with open(os.path.join(tmp, 'ip', 'arch.yaml'), 'w') as f:
         f.write('constants:\n  C1: {value: 1, desc: "a constant"}\n')
-    child = ["projectName: ipPrj", "yamlFormat: 2"]
+    child = ["projectName: ipPrj"] + (["yamlFormat: 2"] if childFormat else [])
     if childLevel is not None:
         child.append(f"migrateLevel: {childLevel}")
     child += ["dirs:", "  root: .", "fileGeneration:", "  template: none",
@@ -141,10 +165,39 @@ def test_child_project():
         out = result.stdout + result.stderr
         check(result.returncode == 0 and "Child project" not in out,
               "a child at the level draws no warning")
+    with tempfile.TemporaryDirectory(dir=test_dir) as tmp:
+        root = _composition(tmp, '"x"')
+        result = _arch2code(root, os.path.join(tmp, 'c.db'))
+        out = result.stdout + result.stderr
+        check(result.returncode != 0 and "must be a whole number" in out and "Traceback" not in out,
+              "a child's migrateLevel that is not a whole number stops with a clear error")
+
+
+def test_child_without_yaml_format():
+    """A child-only project file (no yamlFormat:) cannot run make migrate, so
+    the message names the stamp command, and that command works."""
+    with tempfile.TemporaryDirectory(dir=test_dir) as tmp:
+        root = _composition(tmp, None, childFormat=False)
+        childFile = os.path.join(tmp, 'ip', 'ipProject.yaml')
+        result = _arch2code(root, os.path.join(tmp, 'c.db'))
+        out = result.stdout + result.stderr
+        command = f"{os.path.join(base_dir, 'migrateYaml.py')} --stamp-level {childFile}"
+        check(result.returncode != 0 and "no yamlFormat: line" in out and command in out,
+              f"the message names the stamp command for the child ({out[-400:]})")
+        stamp = subprocess.run(command.split(), capture_output=True, text=True, timeout=60)
+        with open(childFile) as f:
+            text = f.read()
+        check(stamp.returncode == 0 and text.startswith(f"migrateLevel: {CURRENT_MIGRATE_LEVEL}\n"),
+              "the named command stamps the child's first line")
+        result = _arch2code(root, os.path.join(tmp, 'c.db'))
+        check(result.returncode == 0, "the build passes after the named command")
 
 
 if __name__ == '__main__':
     test_levels()
+    test_bad_values()
+    test_migrating_needs_yaml_format()
     test_child_project()
+    test_child_without_yaml_format()
     print(f"\n{len(FAILURES)} failure(s)" if FAILURES else "\nall migrateLevel gate checks passed")
     sys.exit(1 if FAILURES else 0)

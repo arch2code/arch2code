@@ -17,7 +17,7 @@ Run it from the project's `rundir/`. It migrates the one project
 `A2C_PRJ_YAML` names. It converges: a migrated, orphan-free project re-runs
 clean, exits 0 and changes nothing.
 
-The target runs nine steps:
+The target runs ten steps:
 
 1.  **`migrateYaml.py --write <project.yaml>`**, the text conversion. It never
     opens the database. It runs the text phases below and stamps
@@ -75,10 +75,14 @@ The target runs nine steps:
 6.  **`make gen`** fills the generated regions.
 7.  **`migrateYaml.py --port --write --db <db>`**, the block port (Section 6).
     It needs the filled `<block>.cppm`, so it runs after `gen`.
-8.  **`migrateYaml.py --sweep --db <db>`** without `--write`, printed under
+8.  **`migrateYaml.py --level-passes --write --db <db>`** runs the migrate-level
+    passes again, so code that step 7 moved from a `.h`/`.cpp` pair into a
+    `.cppm` is migrated in the same run.
+9.  **`migrateYaml.py --sweep --db <db>`** without `--write`, printed under
     `=== pending after all phases (read-only sweep) ===`. It lists what is
-    still left.
-9.  **`migrateYaml.py --stamp-level <project.yaml>`**, only when the recipe
+    still left. A migrate-level pass that would still change a file counts as
+    pending here, like a TODO.
+10. **`migrateYaml.py --stamp-level <project.yaml>`**, only when the recipe
     would exit 0. It writes `migrateLevel:` (Section 1, "migrateLevel").
 
 ### Exit status
@@ -102,9 +106,10 @@ The target runs nine steps:
   Python traceback with no `Phase failures` list, the open failed. It still
   exits 1, so treat it as a failure, not pending work. Fix the cause and re-run
   `make migrate`.
-- On a run that reaches step 8, the recipe exits 1 when step 3 exited 3, when
-  step 5 or 7 left an item, or when step 8 still reports one, and 0 otherwise.
-  Only a run that would exit 0 reaches step 9.
+- On a run that reaches step 9, the recipe exits 1 when step 3 exited 3, when
+  step 5, 7 or 8 left an item or failed, or when step 9 still reports one, and
+  0 otherwise. Only a run that would exit 0 reaches step 10. A run that ends
+  without step 10 deletes the database (Section 1, "migrateLevel").
   Make prints the code in its `Error N` line and itself exits 2 for any recipe
   failure, so a script must read `Error N`, not `$?`.
 
@@ -171,29 +176,50 @@ migrateLevel: 1
   a missing one counts as 0. The message names the project file and asks for
   `make migrate`, then `make clean && make gen`. A level above the builder's
   stops with a request for a newer builder.
-- Each child project in `projectFiles:` is gated the same way. The message
-  names the child's project file: run `make migrate` in that child's
-  `rundir/` first (bottom-up, as in "Composed builds").
+- `migrateLevel:` must be a whole number of 0 or more; anything else (`true`,
+  a string, an empty value) stops the build.
+- Each child project in `projectFiles:` is gated the same way: a child below
+  or above the builder's level stops the build, and a child at the level is
+  accepted. The message names the child's project file: run `make migrate` in
+  that child's `rundir/` first (bottom-up, as in "Composed builds"). A
+  child-only project file with no `yamlFormat:` line cannot run `make
+  migrate`, and the parent's passes do not edit the child's files. Apply each
+  level's changes to its files by hand (the passes below), then stamp it with
+  the command the message names, `<A2C_ROOT>/migrateYaml.py --stamp-level
+  <child project file>`, which writes `migrateLevel:` as the file's first
+  line.
 - `make migrate` builds its database before it can stamp, so its own `make
-  db`, `newmodule` and `gen` pass `A2C_MIGRATING=1` (`arch2code.py
-  --migrating`) and the top project's low level only warns. This is internal
-  to the recipe; do not set it yourself. It does not affect the yamlFormat
-  gate, a child project or a level above the builder's.
-- Step 9 writes the stamp only when the whole recipe leaves no TODO. It
-  replaces the value of an existing `migrateLevel:` line or inserts the line
-  after `yamlFormat:`, and changes nothing else in the file. Advisories never
-  block it.
+  db`, `newmodule` and `gen` pass `A2C_MIGRATING=1` on their command line
+  (`arch2code.py --migrating`) and the top project's low level only warns.
+  The db rule ignores `A2C_MIGRATING` from the environment; do not set it
+  yourself. It does not affect the yamlFormat gate, a child project or a level
+  above the builder's.
+- Step 10 writes the stamp only when the whole recipe leaves no TODO and no
+  migrate-level change still to make. It replaces the value of an existing
+  `migrateLevel:` line or inserts the line after `yamlFormat:`, and changes
+  nothing else in the file. It never lowers a level above the builder's.
+  Advisories never block it.
+- A `make migrate` that ends without the stamp, because a step failed or an
+  item remains, deletes the database it built with the gate relaxed. The next
+  `make db` rebuilds it and stops at the gate until a `make migrate` stamps.
 - Level 1 holds one pass, the `setCycleTransaction()` site pass
   (`pysrc/migrateCycleTransactionSite.py`). A channel's
   `setCycleTransaction()` asserts once the run has started, so a port must
   declare it in its module's `end_of_elaboration()`. With `--write` the pass
-  moves a call that is the first statement of an `SC_THREAD` or `SC_CTHREAD`
-  body, or of a member function called only there, into the class's
-  `end_of_elaboration()` in the same file, creating the override when there is
-  none. It moves only `<member>->setCycleTransaction(<arg>);` alone on its
-  line, with an empty or `PORTTYPE_` argument. Calls in a constructor,
-  `before_end_of_elaboration()` or `end_of_elaboration()` stay. Any other call
-  is `TODO_CYCLE_DECL_SITE`.
+  moves a call that is the first statement of a thread body, or of a member
+  function called only there, into the class's `end_of_elaboration()` in the
+  same file, creating the override when there is none. A thread is a member
+  function that the class's one constructor in the same file registers with
+  `SC_THREAD` or `SC_CTHREAD`, once, directly in the constructor body, with no
+  preprocessor line before the registration and no `dont_initialize()` after
+  it. It moves only `<member>->setCycleTransaction(<arg>);` alone on its line,
+  with an empty or `PORTTYPE_` argument, where the file neither declares the
+  member as a pointer nor assigns it. It creates the override only in a class
+  whose bases are `sc_module`, `blockBase` or the generated `<class>Base`,
+  because the override does not chain to a base's. Calls in a constructor
+  (`SC_CTOR` included), `before_end_of_elaboration()` or
+  `end_of_elaboration()` stay. Any other call, including one inside an `#if`
+  region, is `TODO_CYCLE_DECL_SITE`.
 
 The levels and their passes are listed in `MIGRATE_LEVEL_PASSES` in
 `migrateYaml.py`.
@@ -280,7 +306,7 @@ says which failures halt.
 | `TODO_UNSUPPORTED_LAYOUT` | sweep | A hierarchical-layout context still has a legacy header-mode file beside its current file, so that context is not swept. The sweep continues with the others. | Finish the format migration in functional layout before opting into hierarchical (Section 7). |
 | `TODO_MISSING_PARAM_LINE` | sweep re-stamp | A generated file has a marker but no `GENERATED_CODE_PARAM` line to re-stamp. | Add the line the report quotes at the top of the file's generated preamble, then re-run. |
 | `TODO_UNMANIFESTED_SRC_DIR` | sweep | A directory under `base`, `model`, `fw` or `tb` holds C++ the build manifest does not compile. | Section 3 |
-| `TODO_CYCLE_DECL_SITE` | sweep, level 1 | A `setCycleTransaction()` call the pass cannot move with certainty: in `start_of_simulation()`, after a `wait()` or other code, inside a condition, loop or lambda, in a helper not called only at a thread's start, in a generated region, on a port expression such as `rd(p)`, with a non-literal argument, or in a file the pass cannot parse. Blocks the `migrateLevel:` stamp. | Move the declaration into the module's `end_of_elaboration()` by hand, keeping any loop or condition it needs, then re-run. |
+| `TODO_CYCLE_DECL_SITE` | sweep, level 1 | A `setCycleTransaction()` call the pass cannot move with certainty: in `start_of_simulation()`, after a `wait()` or other code, inside a condition, loop or lambda, in a helper not called only at a thread's start, in a function that is not a thread by the pass's rule (registered by another class, conditionally, after a preprocessor line, with `dont_initialize()`, or by a constructor in another file), inside an `#if` region, in a generated region, on a port expression such as `rd(p)` or a member that is a pointer or is assigned, with a non-literal argument, sharing its line with a `/* */` comment, in a class with a base other than `sc_module`, `blockBase` or `<class>Base` that has no `end_of_elaboration()` yet, or in a file the pass cannot parse. Blocks the `migrateLevel:` stamp. | Move the declaration into the module's `end_of_elaboration()` by hand, keeping any loop or condition it needs, then re-run. |
 | `TODO_STALE_SV_NAME` | sweep | User SV names a generated module or package by its old project-qualified name. The paragraph after this table says what it matches. | Rename the reference to the name the message gives, then re-run. |
 | `TODO_FILE_PREFIX_BOTH_EXIST` | prefix move | A file exists at both its unprefixed and prefixed names. Neither moves. Halts. | Keep the copy holding your code at the prefixed name, delete the other, re-run. |
 | `TODO_FILE_PREFIX_CHAIN` | prefix move | An unprefixed name is also another artifact's current name, so no file moves. Halts. | Put each artifact's code at its prefixed name by hand, then re-run. The message lists the chain. |

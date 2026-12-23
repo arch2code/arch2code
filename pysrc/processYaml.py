@@ -9571,7 +9571,7 @@ class projectCreate:
         migrate recipe), and a level below the builder's then only warns. The
         yamlFormat gate has no such bypass.
         """
-        level = self.proj.get('migrateLevel', 0)
+        level = self._migrateLevelOf(self.proj, f"Project '{self.projFile}'")
         if level == CURRENT_MIGRATE_LEVEL:
             return
         if level > CURRENT_MIGRATE_LEVEL:
@@ -9596,14 +9596,47 @@ class projectCreate:
         )
         exit(warningAndErrorReport())
 
+    @staticmethod
+    def _migrateLevelOf(raw, where):
+        """The project file's migrateLevel: (missing counts as 0); stop on a
+        value that is not a plain whole number."""
+        if 'migrateLevel' not in raw:
+            return 0
+        level = raw['migrateLevel']
+        # ruamel.yaml loads some integers as an int subclass (ScalarInt); bool
+        # is an int subclass too and is refused.
+        if not isinstance(level, int) or isinstance(level, bool) or level < 0:
+            printError(
+                f"{where} has migrateLevel: {level!r}. It must be a whole number "
+                f"of 0 or more; make migrate writes it, so do not edit it by hand."
+            )
+            exit(warningAndErrorReport())
+        return int(level)
+
     def _gateChildMigrateLevel(self, projName, f, raw):
         """Stop the build when a child project is not at this builder's
         migrate level. make migrate migrates one project, so the remedy is a
-        run in the child's own tree; --migrating does not apply here."""
-        level = raw.get('migrateLevel', 0)
+        run in the child's own tree; --migrating does not apply here. A child
+        project file with no yamlFormat: line cannot be built, or migrated, on
+        its own, so its message names the stamp command instead."""
+        childFile = os.path.abspath(f)
+        level = self._migrateLevelOf(raw, f"Child project '{projName}' ({childFile})")
         if level == CURRENT_MIGRATE_LEVEL:
             return
-        childFile = os.path.abspath(f)
+        if level < CURRENT_MIGRATE_LEVEL and 'yamlFormat' not in raw:
+            migrateYaml = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                       "migrateYaml.py")
+            printError(
+                f"Child project '{projName}' ({childFile}) is at migrateLevel: "
+                f"{level}, but this builder's migrate level is "
+                f"{CURRENT_MIGRATE_LEVEL}.\n"
+                f"       It has no yamlFormat: line, so make migrate cannot run in it. "
+                f"Apply each level's\n"
+                f"       changes to its files by hand (migrate-project skill, "
+                f"migrateLevel), then stamp it:\n\n"
+                f"           {migrateYaml} --stamp-level {childFile}\n"
+            )
+            exit(warningAndErrorReport())
         if level > CURRENT_MIGRATE_LEVEL:
             printError(
                 f"Child project '{projName}' ({childFile}) declares migrateLevel: "

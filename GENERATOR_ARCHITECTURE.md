@@ -1057,12 +1057,14 @@ project, and `projectCreate` hard-stops without it. A second line,
 `migrateLevel:`, records the last migrate level a clean `make migrate` reached;
 `projectCreate` stops the root or a child project below the builder's
 `CURRENT_MIGRATE_LEVEL`, and `migrateYaml.MIGRATE_LEVEL_PASSES` lists the
-`--sweep` passes each level adds. The sentinel is **coarse** —
+passes each level adds (run in `--sweep`, and again with `--level-passes
+--write` after the module port; their contract is the comment above the
+registry). The sentinel is **coarse** —
 whole-project, not per-phase. Several phases therefore run *before* the
 already-stamped short-circuit. Exit statuses distinguish clean /
 manual-work-remains / blocked, and
 `make migrate` chains text phases → `db` → sweep → `newmodule` → tb port → `gen`
-→ module port, an order dictated by the create/fill split above.
+→ module port → level passes, an order dictated by the create/fill split above.
 
 Migration must know about ownership (so a composed build does not delete or
 re-stamp a child's artefacts), about stamps (whose vocabulary it is changing),
