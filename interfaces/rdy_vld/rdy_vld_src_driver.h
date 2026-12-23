@@ -70,7 +70,7 @@ public:
         resetOpts.spawn_method();
         resetOpts.set_sensitivity(&m_rst_n.negedge_event());
         resetOpts.dont_initialize();
-        sc_spawn([this] { resetAsserted(); }, sc_gen_unique_name("reset_held"), &resetOpts);
+        sc_spawn([this] { resetAsserted(); }, sc_core::sc_gen_unique_name("reset_held", true), &resetOpts);
     }
 
     // The BFM calls this from a method on the rising edge. An edge out of

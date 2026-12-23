@@ -326,7 +326,7 @@ struct bfmHeldRequest {
         opts.spawn_method();
         opts.set_sensitivity(&rst_n.neg());
         opts.dont_initialize();
-        sc_spawn([this] { reset(); }, sc_gen_unique_name("held_reset"), &opts);
+        sc_spawn([this] { reset(); }, sc_core::sc_gen_unique_name("held_reset", true), &opts);
     }
     void take(const PINS_T &pins) {
         takeLater(pins);
