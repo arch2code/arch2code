@@ -264,21 +264,14 @@ help::
 	@echo "  VL_INST / VL_TYPE / VL_TANDEM=1  - DUT topology of the VCS snapshot build/run_<inst>_<type>[_tandem];"
 	@echo "                                     repeat the same --vlInst/--vlType/--vlTandem when running it"
 
-# Regression snapshots: run_model plus one link per DUT_TOPOLOGY_LIST entry
-# (a2c-systemc.mk). The links share AN.DB and csrc, so they run in sequence;
-# the objects are compiled once. dutRun.py maps a test's arguments to the
-# snapshot with the same naming.
-ifeq ($(VL_DUT),)
-ifneq ($(filter vcs_snapshots,$(MAKECMDGOALS)),)
-$(error vcs_snapshots links the DUT snapshots; VL_DUT= selects the model-only binary)
-endif
-endif
-
+# Regression snapshots: one link per DUT_TOPOLOGY_LIST entry (a2c-systemc.mk),
+# and no run_model. The links share AN.DB and csrc, so they run in sequence;
+# the first compiles the objects and the others reuse them. dutRun.py maps a
+# test's arguments to the snapshot with the same naming.
 .PHONY: vcs_snapshots
 vcs_snapshots: gen
-	+$(MAKE) VL_INST= $(BIN_DIR)/run_model
 	+$(foreach t,$(DUT_TOPOLOGY_LIST),$(call dut_topology_make,$(t)) all &&) true
 
 help::
-	@echo "  vcs_snapshots                    - link build/run_model and one snapshot per DUT_TOPOLOGIES entry"
+	@echo "  vcs_snapshots                    - link one snapshot per DUT_TOPOLOGIES entry (no run_model: model tests run on the native build)"
 	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif|model[:tandem]; normally set from the regression file build command)"

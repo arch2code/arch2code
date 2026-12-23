@@ -56,8 +56,8 @@ endif
 # also gates the std::format fmt shim below.
 CPP_STD ?= $(C_STD_VER)
 
-# The simulator flows exist to elaborate the RTL DUT; VL_DUT= on the command
-# line still selects a model-only snapshot.
+# The simulator flows exist to elaborate the RTL DUT; a model-only build
+# stops (see DUT_TOPOLOGY below).
 ifneq ($(USE_VCS)$(USE_XCELIUM)$(USE_QUESTA),)
 ifneq ($(word 2,$(if $(USE_VCS),VCS) $(if $(USE_XCELIUM),XCELIUM) $(if $(USE_QUESTA),QUESTA)),)
 $(error USE_VCS, USE_XCELIUM and USE_QUESTA are exclusive)
@@ -250,9 +250,10 @@ BIN = run
 ifneq ($(USE_VCS)$(USE_XCELIUM)$(USE_QUESTA),)
 # VCS, Xcelium and Questa elaborate the SystemC/HDL topology into the snapshot,
 # so each DUT topology (see a2c-vcs.mk, a2c-xrun.mk, a2c-questa.mk) is its own
-# snapshot and binary:
-# run_<inst>_<type>[_tandem], or run_model when no RTL instance is elaborated
-# (VL_INST= on the command line keeps the compiled objects of a VL_DUT build).
+# snapshot and binary, run_<inst>_<type>[_tandem], or a UVM snapshot
+# (a2c-uvm.mk). Every snapshot holds RTL or a UVM testbench. Model tests run
+# on the native build (make regr, build/run), so a build of the models alone,
+# with VL_DUT= or as run_model (VL_INST=), stops.
 ifdef VL_DUT
 VL_INST ?= $(HDL_TOP_MODULE)
 endif
@@ -260,6 +261,13 @@ VL_TYPE ?= verif
 VL_TANDEM ?= 0
 DUT_TOPOLOGY ?= $(if $(VL_INST),$(VL_INST)_$(VL_TYPE)$(if $(filter 1,$(VL_TANDEM)),_tandem),model)
 BIN = run_$(DUT_TOPOLOGY)
+A2C_SIM_SWITCH = USE_$(if $(USE_VCS),VCS,$(if $(USE_XCELIUM),XCELIUM,QUESTA))=1
+ifeq ($(VL_DUT),)
+$(error $(A2C_SIM_SWITCH) with VL_DUT= builds the models alone: model tests run on the native build (make regr, build/run), not under VCS, Xcelium or Questa)
+endif
+ifeq ($(DUT_TOPOLOGY),model)
+$(error $(A2C_SIM_SWITCH) with no VL_INST builds run_model, the models alone: model tests run on the native build (make regr, build/run), not under VCS, Xcelium or Questa)
+endif
 # The simulators run sc_main up to its first sc_start to elaborate the
 # topology, so the snapshot build needs the testbench command line the
 # snapshot is later run with.
@@ -267,9 +275,9 @@ DUT_TESTBENCH ?= $(HDL_TOP_MODULE)
 DUT_ELAB_ARGS ?= $(DUT_TESTBENCH) $(if $(VL_INST),--vlInst $(VL_INST) --vlType $(VL_TYPE)) $(if $(filter 1,$(VL_TANDEM)),--vlTandem)
 # Regression snapshots, one entry per block: <inst>:<type>[:tandem][,<type>[:tandem]]...
 # e.g. top:verif,verif:tandem,model:tandem. Regression files pass one
-# DUT_TOPOLOGIES+=<entry> per block on the build command line. Every test that
-# instantiates no RTL runs on run_model. See vcs_snapshots, xrun_snapshots and
-# questa_snapshots.
+# DUT_TOPOLOGIES+=<entry> per block on the build command line. A test that
+# instantiates no RTL runs on the native build only. See vcs_snapshots,
+# xrun_snapshots and questa_snapshots.
 DUT_TOPOLOGIES ?= $(HDL_TOP_MODULE):verif,verif:tandem
 comma := ,
 space := $(subst ,, )
@@ -553,9 +561,9 @@ help::
 	@echo "Makefile Runtime Variables:"
 	@echo "  VL_DUT=1	- Build verilator wrapper for the DUT instances"
 	@echo "  VL_TIMING=1	- Verilate and lint with --timing"
-	@echo "  USE_VCS=1	- Compile for VCS and link with vcs (with VL_DUT=1: RTL DUT elaborated by VCS)"
-	@echo "  USE_XCELIUM=1	- Compile for Xcelium and build its snapshot with xrun (with VL_DUT=1: RTL DUT elaborated by Xcelium)"
-	@echo "  USE_QUESTA=1	- Compile for Questa and build its optimized design with vlog/sccom/vopt (with VL_DUT=1: RTL DUT elaborated by Questa)"
+	@echo "  USE_VCS=1	- Compile for VCS and link with vcs (RTL DUT elaborated by VCS; VL_DUT= stops: model tests run natively)"
+	@echo "  USE_XCELIUM=1	- Compile for Xcelium and build its snapshot with xrun (RTL DUT elaborated by Xcelium; VL_DUT= stops: model tests run natively)"
+	@echo "  USE_QUESTA=1	- Compile for Questa and build its optimized design with vlog/sccom/vopt (RTL DUT elaborated by Questa; VL_DUT= stops: model tests run natively)"
 
 #------------------------------------------------------------------------
 # Generate compile_commands.json for clangd/OpenCode

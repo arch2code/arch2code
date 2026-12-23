@@ -40,9 +40,10 @@ QUESTA_HOME, so they need no Questa install. Checks:
   exits 1 when vsim exits 0 but printed a "# ** Error",
   "# ** Error (suppressible)", "# ** Fatal" or "# ** Failure" line (the
   negative controls);
-- VL_DUT= builds without -DQUESTA_DUT, vlog and -L a2c_dut, and
-  questa_snapshots refuses it;
-- questa_snapshots builds run_model, then one sub-make per topology.
+- VL_DUT= stops the build, and so does questa_snapshots with it (model tests
+  run on the native build; test_sim_no_run_model.py checks the message);
+- questa_snapshots makes questa_shared (the vlog and the sccom link, once),
+  then one sub-make per topology, and no run_model.
 """
 
 import glob
@@ -413,24 +414,22 @@ def main():
         if 'opt_a__b_verif' not in dotted.stdout or 'a2c_opt_a__b_verif' not in dotted.stdout:
             failures.append(f"VL_INST=a.b does not spell the dot __: {tool(dotted.stdout, 'vopt')}")
 
-        model = dryRun(rundir, 'all', *QUESTA_ARGS, 'VL_DUT=')
-        if model.returncode != 0:
-            failures.append(f"VL_DUT= dry run failed:\n{model.stderr}")
-        else:
-            if any('-DQUESTA_DUT' in c for c in compiles(model.stdout)) or tool(model.stdout, 'vlog') \
-                    or any('a2c_dut' in c for c in tool(model.stdout, 'vopt')):
-                failures.append("VL_DUT= still compiles the DUT for Questa")
-        refuse = dryRun(rundir, 'questa_snapshots', *QUESTA_ARGS, 'VL_DUT=')
-        if refuse.returncode == 0 or 'questa_snapshots builds the DUT snapshots' not in refuse.stderr:
-            failures.append(f"questa_snapshots with VL_DUT= did not stop:\n{refuse.stderr}")
+        for target in ('all', 'questa_snapshots'):
+            refuse = dryRun(rundir, target, *QUESTA_ARGS, 'VL_DUT=')
+            if refuse.returncode == 0 or 'model tests run on the native build' not in refuse.stderr:
+                failures.append(f"{target} with VL_DUT= did not stop with the native-build message:\n{refuse.stderr}")
 
         snaps = dryRun(rundir, 'questa_snapshots', *QUESTA_ARGS,
                        'DUT_TOPOLOGIES=simple_ip:verif,model:tandem')
         subs = [line for line in snaps.stdout.splitlines() if re.search(r'make\S* .*VL_INST=', line)]
-        wanted = ['VL_INST= ', 'VL_INST=simple_ip VL_TYPE=verif VL_TANDEM=0',
+        wanted = ['VL_INST=simple_ip VL_TYPE=verif VL_TANDEM=0',
                   'VL_INST=simple_ip VL_TYPE=model VL_TANDEM=1']
-        if snaps.returncode != 0 or [w for w in wanted if not any(w in s for s in subs)]:
-            failures.append(f"questa_snapshots does not make run_model and each topology:\n{subs}\n{snaps.stderr}")
+        shared = [line for line in snaps.stdout.splitlines() if re.search(r'make\S* .*questa_shared', line)]
+        if snaps.returncode != 0 or [w for w in wanted if not any(w in s for s in subs)] or len(shared) != 1:
+            failures.append(f"questa_snapshots does not make questa_shared once and each topology:\n"
+                            f"{shared}\n{subs}\n{snaps.stderr}")
+        if any(re.search(r'VL_INST=(\s|$)', s) for s in subs) or 'run_model' in snaps.stdout:
+            failures.append(f"questa_snapshots makes run_model:\n{subs}")
 
         if failures:
             for failure in failures:
@@ -438,7 +437,7 @@ def main():
             print("SOME TESTS FAILED")
             return 1
         print(f"PASS: USE_QUESTA=1 builds the Questa flow ({len(cxx)} compiles, 1 vlog, 2 sccom, "
-              f"1 vopt, run script); the switches are exclusive and VL_DUT= builds the model design")
+              f"1 vopt, run script); the switches are exclusive and VL_DUT= stops the build")
         print("ALL TESTS PASSED")
         return 0
     finally:

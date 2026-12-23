@@ -17,7 +17,7 @@ Every flow compiles the same SystemC testbench and models, written as C++20 modu
 | Questa | `USE_QUESTA=1` | Clang, `-fPIC`, plus a one-file `sc_main` stub compiled by `sccom` | `sccom -link`, `vopt` and `vsim` (Questa SystemC kernel) | compiled by `vlog`, elaborated by `vopt` | `rundir/build_questa/run_<topology>` (a script) |
 
 - `USE_VCS`, `USE_XCELIUM` and `USE_QUESTA` are exclusive. Setting two stops make with `USE_VCS, USE_XCELIUM and USE_QUESTA are exclusive`.
-- Each switch implies `VL_DUT=1`. Pass an empty `VL_DUT=` on the command line for a model-only simulator binary.
+- Each switch implies `VL_DUT=1`. Every simulator snapshot holds RTL or a UVM testbench. A model-only build, `VL_DUT=` or `VL_INST=` (which names `run_model`), stops with a make error: model tests run on the native build (the plain model or Verilator flow, `make regr`), not under a simulator.
 - In the simulator flows Clang only compiles. The simulator links the objects with its own SystemC kernel and its own GCC.
 
 ### 1.2 Preprocessor macros
@@ -54,12 +54,12 @@ A run must therefore use the topology its snapshot was built with, and each topo
 | `VL_TANDEM` | `0` | `1` adds `--vlTandem` |
 | `DUT_TESTBENCH` | `HDL_TOP_MODULE` | testbench name passed as the first argument during elaboration. Set it when the testbench a project runs is not named after `HDL_TOP_MODULE` |
 | `DUT_ELAB_ARGS` | `$(DUT_TESTBENCH)` plus the `--vlInst`, `--vlType` and `--vlTandem` options above | the `sc_main` arguments of the elaboration run |
-| `DUT_TOPOLOGY` | `<VL_INST>_<VL_TYPE>[_tandem]`, or `model` when `VL_INST` is empty | snapshot name suffix |
+| `DUT_TOPOLOGY` | `<VL_INST>_<VL_TYPE>[_tandem]`; `model` when `VL_INST` is empty, which stops the build | snapshot name suffix |
 | `DUT_TOPOLOGIES` | `$(HDL_TOP_MODULE):verif,verif:tandem` | topology list for `vcs_snapshots`, `xrun_snapshots` and `questa_snapshots` |
 
 - The binary is `run_<DUT_TOPOLOGY>`. Dots in the instance path stay in the name, for example `run_top.u_child_verif`, so distinct paths never share a snapshot. Questa's library and design-unit names spell each dot `__` (`a2c_opt_top__u_child_verif`, `opt_top__u_child_verif`), because a dot there reads as `library.unit`.
-- `run_model` holds no RTL instance. It serves every test without `--vlInst` and every model test without `--vlTandem`.
-- A model/model tandem test (`--vlType model --vlTandem`) constructs a second model instance, which a `run_model` snapshot does not hold under Xcelium. The dispatcher sends such a test to `run_<inst>_model_tandem` in every simulator flow, so each needs that snapshot.
+- No flow builds `run_model`, a snapshot with no RTL instance. A test without `--vlInst`, and a model test without `--vlTandem`, runs on the native build only. Under any simulator switch, `VL_DUT=` stops with `USE_<SIM>=1 with VL_DUT= builds the models alone: model tests run on the native build (make regr, build/run), not under VCS, Xcelium or Questa`, and an empty `VL_INST` with `USE_<SIM>=1 with no VL_INST builds run_model, the models alone: ...`.
+- A model/model tandem test (`--vlType model --vlTandem`) constructs a second model instance. The dispatcher sends it to `run_<inst>_model_tandem` in every simulator flow, so each needs that snapshot. It holds the two models and no RTL.
 - A `DUT_TOPOLOGIES` entry is `<inst>:<cfg>[,<cfg>]...`, where `<cfg>` is `verif`, `verif:tandem` or `model:tandem`.
 - The `tandem` configurations need a builder layer that registers tandem blocks (`<block>_tandem`). Without one, set `DUT_TOPOLOGIES=<top>:verif`.
 - Uninstantiated RTL tops cost nothing at run time under VCS (tested with VCS W-2024.09-SP2).
@@ -70,14 +70,14 @@ A run must therefore use the topology its snapshot was built with, and each topo
 
 | Test arguments | Snapshot |
 | :--- | :--- |
-| no `--vlInst` | `<base>_model` |
+| no `--vlInst` | none: `dutRun.py` stops (model test) |
 | `--vlInst X`, `--vlType verif` or no `--vlType` | `<base>_X_verif` |
 | `--vlInst X --vlType verif --vlTandem` | `<base>_X_verif_tandem` |
 | `--vlInst X --vlType model --vlTandem` | `<base>_X_model_tandem` |
-| `--vlInst X --vlType model` without `--vlTandem` | `<base>_model` |
+| `--vlInst X --vlType model` without `--vlTandem` | none: `dutRun.py` stops (model test) |
 | `--uvmDut D --uvmTop T` (section 9.7) | `<base>_uvm_T_D` |
 
-`--uvmDut` without `--uvmTop`, or `--uvmTop` without `--uvmDut`, stops `dutRun.py` with an error. A missing snapshot exits with `dutRun: no snapshot <binary> for arguments ...`. A regression file keeps one run command, for example `../builder/dutRun.py build/run <testbench>` for VCS, `../builder/dutRun.py build_xrun/run <testbench>` for Xcelium and `../builder/dutRun.py build_questa/run <testbench>` for Questa.
+A test that maps to no RTL, tandem or UVM snapshot, one without `--vlInst` or a model test without `--vlTandem`, stops `dutRun.py` with `dutRun: model tests run on the native build, not under VCS, Xcelium or Questa`, under every base and whether or not a stale `run_model` is present. The VCS base `build/run` shares its directory with the native binary, but the native regression runs `build/run` directly and never through `dutRun.py`, so the dispatcher refuses a model test without telling the bases apart. `--uvmDut` without `--uvmTop`, or `--uvmTop` without `--uvmDut`, stops `dutRun.py` with an error. A missing snapshot exits with `dutRun: no snapshot <binary> for arguments ...`. A regression file keeps one run command, for example `../builder/dutRun.py build/run <testbench>` for VCS, `../builder/dutRun.py build_xrun/run <testbench>` for Xcelium and `../builder/dutRun.py build_questa/run <testbench>` for Questa.
 
 ### 1.5 Generated boundary files
 
@@ -157,7 +157,7 @@ In a VCS install the GCC 13 build of SystemC 2.3.4 sits under `$VCS_HOME/etc/sys
 
 ### 2.5 Licences
 
-- VCS reads its licence from the Synopsys licence variables, for example `SNPSLMD_LICENSE_FILE`. The default `VCS_OPTS` and `VLOGAN_OPTS` carry `+vcs+lic+wait`, so a build or run waits for a free licence. Every VCS binary, `run_model` included, is a `simv` and takes a runtime licence.
+- VCS reads its licence from the Synopsys licence variables, for example `SNPSLMD_LICENSE_FILE`. The default `VCS_OPTS` and `VLOGAN_OPTS` carry `+vcs+lic+wait`, so a build or run waits for a free licence. Every VCS binary is a `simv` and takes a runtime licence.
 - Xcelium reads `LM_LICENSE_FILE`. The snapshot build stops at elaboration, so it never simulates and checks out no simulation licence. Each test's `xrun -R` run takes the licence. The build writes the value set at build time into each run script, so a run started outside the build environment finds the same servers. The script captures no other licence variable.
 - Questa 2026.3 checked out a seat only through `SALT_LICENSE_SERVER`; the same server list in `LM_LICENSE_FILE` or `MGLS_LICENSE_FILE` made `vsim` exit with code 4. The build writes `SALT_LICENSE_SERVER` into each run script the way the Xcelium flow writes `LM_LICENSE_FILE`. One SystemC and HDL run holds one `msimhdlsim` and one `msimsystemc` seat. The Command Reference documents that `vsim` waits in the licence queue when no seat is free unless `-lic_noqueue` (or `License = noqueue` in the ini) is given.
 - Keep regression parallelism within the licence seats the site holds under its vendor agreements (section 5.6).
@@ -205,7 +205,7 @@ These are set in the project's `include/make/shared.mk` (and `rundir/Makefile`),
 | `USE_VCS` | unset | `1` selects the VCS flow and implies `VL_DUT=1` |
 | `USE_XCELIUM` | unset | `1` selects the Xcelium flow and implies `VL_DUT=1` |
 | `USE_QUESTA` | unset | `1` selects the Questa flow and implies `VL_DUT=1` |
-| `VL_DUT` | `1` under a simulator switch, else unset | RTL DUT in the build. `VL_DUT=` gives a model-only binary |
+| `VL_DUT` | `1` under a simulator switch, else unset | RTL DUT in the build. `VL_DUT=` under a simulator switch stops the build: model tests run on the native build |
 | `VL_TIMING` | unset | `1` verilates and lints with `--timing` and adds Verilator's timing runtime to the Verilator library. Verilator flow and `make lint` only. Set it in `shared.mk`, on the command line or in the environment. A rundir `Makefile` setting does not reach the Verilator build |
 | `SKIP_GEN` | unset | `1` skips the `gen` step. Under `USE_VCS`, `USE_XCELIUM` or `USE_QUESTA` the build still runs `--vlBoundary` when `.gen/vl` is older than the database, because the `vlogan -sc_model` step and the registrar objects depend on it |
 
@@ -353,18 +353,18 @@ Run every command from the project's `rundir/`.
 | `make -j8 USE_VCS=1 all` | `build/run_<topology>` for `VL_INST`, `VL_TYPE`, `VL_TANDEM` (default `build/run_<HDL_TOP_MODULE>_verif`) |
 | `make -j8 USE_VCS=1 VL_TANDEM=1 all` | `build/run_<HDL_TOP_MODULE>_verif_tandem` |
 | `make -j8 USE_VCS=1 VL_INST=top.u_child all` | `build/run_top.u_child_verif` |
-| `make -j8 USE_VCS=1 VL_DUT= all` | `build/run_model`, no RTL in the build |
-| `make -j8 USE_VCS=1 vcs_snapshots` | `build/run_model` plus one snapshot per `DUT_TOPOLOGIES` configuration. The links run in sequence because they share `AN.DB` and `csrc` |
+| `make USE_VCS=1 VL_DUT= all`, or `VL_INST=`, likewise under `USE_XCELIUM` and `USE_QUESTA` | nothing: a make error says model tests run on the native build |
+| `make -j8 USE_VCS=1 vcs_snapshots` | one snapshot per `DUT_TOPOLOGIES` configuration, and no `run_model`. The links run in sequence because they share `AN.DB` and `csrc`; the first compiles the objects |
 | `make -j8 USE_XCELIUM=1 all` | `build_xrun/run_<topology>`, same selection as VCS |
-| `make -j8 USE_XCELIUM=1 xrun_snapshots` | `build_xrun/run_model` plus one snapshot per configuration. The elaborations run in parallel |
+| `make -j8 USE_XCELIUM=1 xrun_snapshots` | `xrun_objs`, the objects once, then one snapshot per configuration, and no `run_model`. The elaborations run in parallel |
 | `make -j8 USE_QUESTA=1 all` | `build_questa/run_<topology>`, same selection as VCS |
-| `make -j8 USE_QUESTA=1 questa_snapshots` | `build_questa/run_model`, whose build also compiles the HDL and links the SystemC library once, then one `vopt` per configuration, in parallel, each into its own library |
+| `make -j8 USE_QUESTA=1 questa_snapshots` | `questa_shared`, which compiles the HDL and links the SystemC library once, then one `vopt` per configuration, in parallel, each into its own library, and no `run_model` |
 | `make USE_VCS=1 gen`, `make USE_XCELIUM=1 gen`, `make USE_QUESTA=1 gen` | generation including `.gen/vl` boundary files |
 | `make help USE_VCS=1`, `make help USE_XCELIUM=1`, `make help USE_QUESTA=1` | targets and flow variables. The parse checks need `VCS_HOME`, or `XCELIUM_TOOLS` and `XRUN_GCC_VERS`, or `QUESTA_HOME`, and also `BOOST_INCLUDE` and `LD_BOOST` or `BOOST_LIBS`, plus `SYSTEMC_INCLUDE` and `SYSTEMC_LIBDIR` under VCS. Placeholders satisfy them |
 | `make help-hooks` | every `EXTRA_*` hook, the command it feeds, and its value |
 | `make clean` | the database, `.gen/`, `build/`, `build_xrun/`, `build_questa/`, and in the rundir `AN.DB`, `csrc`, `vc_hdrs.h`, `vcs.log`, `vlogan_*.log`, `xcelium*.d`, `xrun*.log`, `xrun*.history`, and any `waves.shm`, `waves.fsdb` or `tr_db.log`, and in `QUESTA_RUNDIR` `a2c_dut`, `a2c_sc`, `a2c_opt_*`, `a2c_questa.ini`, `vopt_*.log` and `*.vstf`, whatever switch is set. Run it from the project root, which reads no toolchain variable. From `rundir/` it needs the same variables as a build |
 
-- `vcs_snapshots`, `xrun_snapshots` and `questa_snapshots` stop when `VL_DUT=` is given.
+- `vcs_snapshots`, `xrun_snapshots` and `questa_snapshots` stop when `VL_DUT=` is given, as every simulator build does.
 - Objects compile once per flow. Each further VCS topology is a link, each further Xcelium topology an elaboration, each further Questa topology a `vopt`.
 - Run a snapshot with the same `--vlInst`, `--vlType` and `--vlTandem` it was built with, or through `dutRun.py`:
 
@@ -390,7 +390,7 @@ Run every command from the project's `rundir/`.
 1. Clang compiles the C++ with the Cadence defines and `-fPIC` into `build_xrun/<project>.build/`.
 2. One `xrun $(XRUN_OPTS) -gcc_vers $(XRUN_GCC_VERS) -elaborate -clean -xmlibdirname xcelium_<topology>.d $(EXTRA_XRUN_OPTS) -makelib a2c_dut -F a2c.f <HDL hooks> $(EXTRA_XRUN_LIB_OPTS) -F rtl.f <RTL modules> <wrapper tops> a2c_xrun_root.sv -endlib -top a2c_dut.a2c_xrun_root <objects> -Wld,<each link token> +systemc_args+<each DUT_ELAB_ARGS word>` in `XRUN_RUNDIR`, log `xrun_xcelium_<topology>.log`. It compiles the HDL, links the objects into a shared library, and elaborates the snapshot. It stops after elaboration, so the build never simulates and checks out no simulation licence. Each test's `xrun -R` run (step 3) takes the licence.
 3. The build writes `build_xrun/run_<topology>`, a shell script that exports the captured `LM_LICENSE_FILE`, turns each argument into `+systemc_args+<arg>`, and runs `cd <XRUN_RUNDIR> && exec xrun -R -xmlibdirname xcelium_<topology>.d $(XRUN_R_OPTS) $(EXTRA_XRUN_R_OPTS)`.
-4. The tops are named. `-sc_main` makes `sc_main` a top, and `-top a2c_dut.a2c_xrun_root` names `a2c_xrun_root`, an empty builder module (`common/systemVerilog/a2c_xrun_root.sv`), the only unit `-top` names. The HDL is elaborated only where SystemC instantiates it through its foreign-module shell: the wrappers the topology instantiates, and a UVM testbench module, which instantiates its wrapper for `UVM_DUT=rtl` or `both`. A wrapper top the topology does not instantiate, and any other unit the HDL lists hold that nothing instantiates, such as a project file on `EXTRA_HDL_FILES`, is compiled but not elaborated. Without a `-top`, xmelab would elaborate every such unit as a top, and a module with interface ports there has nothing to bind them to. A project may name its own units with `-top a2c_dut.<unit>` on `EXTRA_XRUN_OPTS`. Under `VL_DUT`, the snapshot rule stops with a make error when a `-top` on `EXTRA_XRUN_OPTS` names `a2c_xrun_root` or `sc_main`; `sc_main` named with `-top` would be a top twice (`*F,CUSCTOP`). A model-only build (`VL_DUT=`) compiles none of the builder's HDL and passes no `-top`; a unit a project passes on `EXTRA_XRUN_OPTS` is still compiled and elaborated as xrun's defaults decide. A `bind` at compilation-unit scope binds only where its target is elaborated as HDL. In a snapshot that instantiates the target block's SystemC model and not its RTL, `run_model` among them, the bind names the SystemC module and xmelab stops with `*F,SVBUNSP`. A project gives a bind file only to the snapshots whose RTL holds the target, selected by `DUT_TOPOLOGY` (`manage-build`, User hooks).
+4. The tops are named. `-sc_main` makes `sc_main` a top, and `-top a2c_dut.a2c_xrun_root` names `a2c_xrun_root`, an empty builder module (`common/systemVerilog/a2c_xrun_root.sv`), the only unit `-top` names. The HDL is elaborated only where SystemC instantiates it through its foreign-module shell: the wrappers the topology instantiates, and a UVM testbench module, which instantiates its wrapper for `UVM_DUT=rtl` or `both`. A wrapper top the topology does not instantiate, and any other unit the HDL lists hold that nothing instantiates, such as a project file on `EXTRA_HDL_FILES`, is compiled but not elaborated. Without a `-top`, xmelab would elaborate every such unit as a top, and a module with interface ports there has nothing to bind them to. A project may name its own units with `-top a2c_dut.<unit>` on `EXTRA_XRUN_OPTS`. Under `VL_DUT`, the snapshot rule stops with a make error when a `-top` on `EXTRA_XRUN_OPTS` names `a2c_xrun_root` or `sc_main`; `sc_main` named with `-top` would be a top twice (`*F,CUSCTOP`). A `bind` at compilation-unit scope binds only where its target is elaborated as HDL. In a snapshot that instantiates the target block's SystemC model and not its RTL, the bind names the SystemC module and xmelab stops with `*F,SVBUNSP`. No flow builds `run_model`, so a bind into a block needs scoping only when some snapshot of the build holds that block as a SystemC model: a `verif` topology of another instance, under which the block stays a model (a sibling, or the parent of the replaced instance), the block's own `model:tandem` snapshot, and its UVM `UVM_DUT=model` snapshot. A project then gives the bind file only to the snapshots whose RTL holds the target, selected by `DUT_TOPOLOGY` (`manage-build`, User hooks). Where every snapshot of the build holds the target's RTL, the bind file needs no selection. A snapshot that holds both the model and the RTL of the target (`verif:tandem`, `UVM_DUT=both`) has not been run with such a bind under Xcelium.
 
 ### 5.4 What the Questa flow runs
 
@@ -419,7 +419,6 @@ Run every command from the project's `rundir/`.
 - The C++ objects do not record their compile flags. A build flavour stamp recompiles them when the flow, `VL_DUT`, or the Xcelium or Questa release (`XCELIUM_TOOLS`, `QUESTA_HOME`) changes. A changed `A2C_CLANG`, `EXTRA_CXX_FLAGS` or `VCS_HOME` does not. The Xcelium snapshot and run-script records hold `XRUN`. No stamp records `XRUN_RUNDIR` or `VCS_RUNDIR`, so changing one rebuilds no snapshot and rewrites no run script, although the run scripts embed `XRUN_RUNDIR`. Run `make clean` after changing any of these.
 - The Questa stamps record the `vlog`, `sccom -link`, `vopt` and run-script arguments the same way, each with the tools its step runs (`VLIB` and `VLOG`, `SCCOM`, `VOPT`, `VSIM`), the last with `SALT_LICENSE_SERVER` and `QUESTA_VSIM_DO`. Another `QUESTA_HOME` therefore recompiles the C++ (build flavour) and reruns every step. No stamp records `QUESTA_RUNDIR`.
 - VCS, Xcelium and Questa outputs coexist. VCS shares `build/` with the plain and Verilator flows; Xcelium has its own `build_xrun/` and Questa its own `build_questa/`.
-- One Questa build serves one flavour: a `VL_DUT=` build in the same `QUESTA_RUNDIR` relinks `a2c_sc` without `QUESTA_DUT`, and make rebuilds the other topologies' designs before they run again.
 
 ### 5.6 Regressions
 
@@ -444,7 +443,7 @@ The builder provides the snapshot targets and the dispatcher. It has no simulato
 - The launcher joins a `command+` list with spaces onto `build.command`. Command-line `DUT_TOPOLOGIES+=` entries replace the builder default.
 - A command-line `DUT_TOPOLOGIES`, such as the regression build command's, replaces any value the rundir Makefile sets.
 - Xcelium uses `make -j8 USE_XCELIUM=1 xrun_snapshots` and `../builder/dutRun.py build_xrun/run <testbench>`; Questa uses `make -j8 USE_QUESTA=1 questa_snapshots` and `../builder/dutRun.py build_questa/run <testbench>`.
-- Take the configurations from each block's tests: `verif` for `--vlType verif`, `verif:tandem` for `--vlType verif --vlTandem`, `model:tandem` for `--vlType model --vlTandem`. Tests that run on `run_model` need no entry.
+- Take the configurations from each block's tests: `verif` for `--vlType verif`, `verif:tandem` for `--vlType verif --vlTandem`, `model:tandem` for `--vlType model --vlTandem`. Tests without `--vlInst`, and model tests without `--vlTandem`, stay out of a simulator regression file: they run in the native regression (`make regr`), and `dutRun.py` stops them.
 - Set `session.jobs` to the runtime licence count and do not pass `-j` to the launcher, which overrides it. A `rundir/Makefile` target modelled on the examples' `regr` passes `-j$(REGR_JOBS)`. Drop it, or set `REGR_JOBS` to the licence count. A VCS run beyond the seat count waits in `Queuing for License` until its timeout.
 - Allow for snapshot build time in `build.timeout`.
 - A run or build that reaches its timeout, or a launcher that is interrupted, terminated or hung up, has its whole process group stopped (SIGINT or SIGTERM, then SIGKILL after 5 s; `regrLauncher/runner.py`): the Questa run script runs `vsim` under a pipeline, so killing only the script would leave `vsim` running and holding its licence.
@@ -529,7 +528,8 @@ A builder layer adds its own arguments through `A2C_LAYER_CXX_FLAGS`, `A2C_LAYER
 | :--- | :--- | :--- |
 | `VCS_HOME is not set`, `XCELIUM_TOOLS is not set`, `XRUN_GCC_VERS is not set` or `QUESTA_HOME is not set`, also under `make -n` or `make clean` | the checks run while make parses | source the site script, or give placeholder values for a dry run. Run `make clean` from the project root |
 | `LD_BOOST is not set` | `BOOST_LIBS` unset or empty, Xcelium and Questa included | set a non-empty `BOOST_LIBS` or `LD_BOOST` |
-| `vcs_snapshots links the DUT snapshots; VL_DUT= selects ...` or `xrun_snapshots builds the DUT snapshots; VL_DUT= selects the model-only snapshot` (`questa_snapshots` likewise) | `VL_DUT=` with a snapshot-set target | drop `VL_DUT=` |
+| make: `USE_<SIM>=1 with VL_DUT= builds the models alone: model tests run on the native build ...` or `USE_<SIM>=1 with no VL_INST builds run_model, the models alone: ...` | a model-only build under a simulator switch | run model tests on the native build (`make regr`, `build/run`); drop `VL_DUT=` and give `VL_INST` an RTL instance |
+| `dutRun: model tests run on the native build, not under VCS, Xcelium or Questa` | a test without `--vlInst`, or a model test without `--vlTandem`, in a simulator regression file | move the test to the native regression file |
 | `'X' has different definitions in different modules` (Clang) | Clang 16 | use Clang 18 or newer |
 | `recursive lazy load`, `Bad file data` or an internal compiler error on a `.cppm` | GCC on the module units | use Clang |
 | `'format' file not found` | libstdc++ older than GCC 13 | point Clang at GCC 13 (section 2.2) |
@@ -544,11 +544,11 @@ A builder layer adds its own arguments through `A2C_LAYER_CXX_FLAGS`, `A2C_LAYER
 | VCS link `make[2]: *** read jobs pipe: Bad file descriptor` | VCS's internal make inheriting the jobserver (seen with GNU Make 4.2.1) | the builder clears `MAKEFLAGS` for `vcs`. The `jobserver unavailable: using -j1` warning that follows is expected |
 | VCS runs `Queuing for License` until timeout | more parallel runs than runtime licences | lower `session.jobs` |
 | Two VCS builds in one rundir fail or remove each other's `csrc` | they share `AN.DB`, `csrc` and `vcs.log` | one VCS build or regression per rundir at a time |
-| Xcelium `*F,SVBUNSP ... 'SystemC target (<block>)' is not yet supported` | a compilation-unit `bind` whose target block the snapshot holds only as its SystemC model, for example any bind into a block in `run_model` | give the bind file only to the snapshots whose RTL holds the target, selected by `DUT_TOPOLOGY` (`manage-build`, User hooks) |
+| Xcelium `*F,SVBUNSP ... 'SystemC target (<block>)' is not yet supported` | a compilation-unit `bind` whose target block the snapshot holds only as its SystemC model, for example a bind into a block in another instance's `verif` snapshot, the block's `model:tandem` snapshot or its `UVM_DUT=model` snapshot | give the bind file only to the snapshots whose RTL holds the target, selected by `DUT_TOPOLOGY` (`manage-build`, User hooks) |
 | Xcelium `*F,CUSCTOP` | `-top sc_main` given outside `EXTRA_XRUN_OPTS`; `-sc_main` already makes `sc_main` a top | do not name `sc_main` with `-top` |
 | make: `EXTRA_XRUN_OPTS names -top ..., a top the build names already` | a `-top` on `EXTRA_XRUN_OPTS` names `a2c_xrun_root` or `sc_main` (`VL_DUT=1` builds) | name only the project's own units with `-top` |
 | Xcelium `*E,SVNT2S` | a 2-state net type such as `wire int unsigned` in RTL | declare a variable and drive it with `assign` |
-| Xcelium `xmsim *F,SCOBNF: SystemC object ... not found` | run arguments build a hierarchy the snapshot lacks, for example a model/model tandem test on `run_model` | add the configuration to `DUT_TOPOLOGIES` |
+| Xcelium `xmsim *F,SCOBNF: SystemC object ... not found` | run arguments build a hierarchy the snapshot lacks, for example a model/model tandem test on a `verif` snapshot | add the configuration to `DUT_TOPOLOGIES` |
 | Xcelium `SCK1026`, `sc_main` did not call `sc_start` | `sc_main` returned before its first `sc_start` during elaboration, for example with `Invalid testBench selected` because `DUT_TESTBENCH` names no testbench | set `DUT_TESTBENCH` |
 | Xcelium link `R_X86_64_32 ... can not be used when making a shared object` | static non-PIC library, often Boost | use a shared or PIC build |
 | Xcelium link options split wrongly | `xrun` forwards each `-Wld,` argument as one token, so `-Wl,-rpath,<dir>` and tokens with spaces cannot pass | keep `BOOST_LIBS` and `EXTRA_LD_FLAGS` tokens space-free, set runtime paths with `LD_LIBRARY_PATH` |
@@ -587,7 +587,7 @@ Harmless warnings: Xcelium `*W,SCK910` on `sc_start(0)`, `SPDUSD` and `LIBNOU` f
 
 ### 8.1 Without a simulator
 
-The unit tests `test_xcelium_boost_libs.py`, `test_xrun_top_list.py`, `test_questa_flow.py`, `test_make_user_hooks.py`, `test_vl_boundary_pin_widths.py`, `test_vl_boundary_widths_build.py` (which needs Verilator and Clang) and `test_transit_surface_classification.py` cover the Boost link rules, the Xcelium snapshot's top list, the Questa flow's commands, the hook placement and stamps in the `vlogan`, `vcs`, `xrun`, `vlog`, `sccom`, `vopt` and `vsim` commands, and the boundary widths and pins, with placeholder tool paths. Run each from `builder/base/unittest` with `python3 <test>.py`. The fixture at `unittest/fixtures/vl-boundary-widths/top/rundir` is intended as a simulator check through `make USE_VCS=1 vcs_snapshots` and `make USE_XCELIUM=1 xrun_snapshots`, but it is untested under either simulator.
+The unit tests `test_xcelium_boost_libs.py`, `test_xrun_top_list.py`, `test_questa_flow.py`, `test_sim_no_run_model.py`, `test_make_user_hooks.py`, `test_vl_boundary_pin_widths.py`, `test_vl_boundary_widths_build.py` (which needs Verilator and Clang) and `test_transit_surface_classification.py` cover the Boost link rules, the Xcelium snapshot's top list, the refusal of model-only simulator builds, the Questa flow's commands, the hook placement and stamps in the `vlogan`, `vcs`, `xrun`, `vlog`, `sccom`, `vopt` and `vsim` commands, and the boundary widths and pins, with placeholder tool paths. Run each from `builder/base/unittest` with `python3 <test>.py`. The fixture at `unittest/fixtures/vl-boundary-widths/top/rundir` is intended as a simulator check through `make USE_VCS=1 vcs_snapshots` and `make USE_XCELIUM=1 xrun_snapshots`, but it is untested under either simulator.
 
 ### 8.2 With the simulator installed
 
@@ -609,8 +609,6 @@ source site-questa.sh
 cd examples/hierVlDemo && make clean && cd rundir
 make -j8 USE_QUESTA=1 all
 ./build_questa/run_hierVlDemo_verif hierVlDemo --vlInst hierVlDemo
-make -j8 USE_QUESTA=1 VL_DUT= all
-./build_questa/run_model hierVlDemo
 ```
 
 VCS:
@@ -620,8 +618,6 @@ source site-vcs.sh
 cd examples/hierVlDemo && make clean && cd rundir
 make -j8 USE_VCS=1 all
 ./build/run_hierVlDemo_verif hierVlDemo --vlInst hierVlDemo
-make -j8 USE_VCS=1 VL_DUT= all
-./build/run_model hierVlDemo
 ```
 
 - Each run ends with `No error` and exits 0. A VCS run also prints the VCS simulation report.

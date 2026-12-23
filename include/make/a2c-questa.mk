@@ -170,24 +170,21 @@ help::
 	@echo "  QUESTA_HOME                      - Questa release directory, holding bin/vsim (required with USE_QUESTA=1)"
 	@echo "  QUESTA_PTRARRAY_COPY=1           - build against a copy of Questa's SystemC headers whose ptrarray.h defines"
 	@echo "                                     m_default_init_size in the class (Siemens case #02437403); off by default"
-	@echo "  questa_snapshots                 - build run_model and one optimized design per DUT_TOPOLOGIES entry"
+	@echo "  questa_snapshots                 - build one optimized design per DUT_TOPOLOGIES entry (no run_model: model tests run on the native build)"
 	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif|model[:tandem]; normally set from the regression file build command)"
 
-# Regression snapshots: run_model, whose build also compiles the HDL and links
-# the shared SystemC library once, then one vopt per DUT_TOPOLOGY_LIST entry,
-# each in its own library, so they run in parallel. dutRun.py maps a test's
-# arguments to the snapshot with the same naming.
-ifeq ($(VL_DUT),)
-ifneq ($(filter questa_snapshots,$(MAKECMDGOALS)),)
-$(error questa_snapshots builds the DUT snapshots; VL_DUT= selects the model-only snapshot)
-endif
-endif
+# Regression snapshots: questa_shared compiles the HDL and links the shared
+# SystemC library once, then one vopt per DUT_TOPOLOGY_LIST entry, each in its
+# own library, so they run in parallel. No run_model is built. dutRun.py maps
+# a test's arguments to the snapshot with the same naming.
 QUESTA_SNAPSHOTS = $(addprefix questa_snapshot+,$(subst :,+,$(DUT_TOPOLOGY_LIST)))
 
-.PHONY: questa_snapshots
+.PHONY: questa_snapshots questa_shared
 questa_snapshots: gen
-	+$(MAKE) VL_INST= $(BIN_DIR)/run_model
+	+$(MAKE) questa_shared
 	+$(MAKE) $(QUESTA_SNAPSHOTS)
+
+questa_shared: $(QUESTA_SCLINK_STAMP) $(QUESTA_VLOG_STAMP)
 
 questa_snapshot+%:
 	+$(call dut_topology_make,$(subst +,:,$*)) all

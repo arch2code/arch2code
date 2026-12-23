@@ -60,6 +60,7 @@ EXAMPLE_READERS=(
     test_xcelium_boost_libs.py        # reads examples/simple_ip (copytree)
     test_xrun_top_list.py             # reads examples/simple_ip + examples/uvmMem (copytree)
     test_questa_flow.py               # reads examples/simple_ip (copytree)
+    test_sim_no_run_model.py          # reads examples/simple_ip (copytree)
     test_sv_names_match_file_stem.py  # reads every examples/ tree
     test_payload_direct_copy.py       # reads examples/xprojParam/cppAxis + ip_test + simple_ip
     test_container_param_cross_project_vl.py  # reads examples/xprojParam (copytree)
