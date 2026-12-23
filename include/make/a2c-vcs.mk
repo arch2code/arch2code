@@ -51,10 +51,11 @@ endif
 
 # Design units a2c.f offers through -y search dirs. vcs does not consult those
 # at elaboration in the vlogan flow, so they are analyzed explicitly with the
-# design. a2c.f already names flops.sv and asserts.svh.
+# design. a2c.f already names flops.sv and asserts.svh; a2c_xrun_root.sv is the
+# Xcelium snapshot's -top only (a2c-xrun.mk).
 VCS_LIB_SV_FILES ?= $(wildcard $(A2C_ROOT)/interfaces/*/*_if.sv) \
 	$(wildcard $(A2C_ROOT)/interfaces/*/*_xcheck.sv) \
-	$(filter-out %/flops.sv,$(wildcard $(A2C_ROOT)/common/systemVerilog/*.sv))
+	$(filter-out %/flops.sv %/a2c_xrun_root.sv,$(wildcard $(A2C_ROOT)/common/systemVerilog/*.sv))
 VCS_LIB_SV_FILES += $(A2C_LAYER_VCS_LIB_SV_FILES) $(EXTRA_VCS_LIB_SV_FILES)
 
 VCS_SV_DEPS = $(wildcard $(A2C_SV_DEP_FILES) $(EXTRA_SV_GEN_FILES)) $(A2C_RTL_DOT_F)

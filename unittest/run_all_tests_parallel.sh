@@ -58,6 +58,7 @@ EXAMPLE_READERS=(
     test_rundir_o3_context_src.py     # reads examples/simple_ip (copytree)
     test_make_user_hooks.py           # reads examples/simple_ip (copytree)
     test_xcelium_boost_libs.py        # reads examples/simple_ip (copytree)
+    test_xrun_top_list.py             # reads examples/simple_ip + examples/uvmMem (copytree)
     test_questa_flow.py               # reads examples/simple_ip (copytree)
     test_sv_names_match_file_stem.py  # reads every examples/ tree
     test_payload_direct_copy.py       # reads examples/xprojParam/cppAxis + ip_test + simple_ip
