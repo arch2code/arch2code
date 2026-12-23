@@ -48,7 +48,9 @@ def line(regex, count):
     return {"regex": regex, "count": count}
 
 
-EXIT1 = line("^exit code : 1", 1)
+# main.cpp ends a failing run with "exit code : <n> ", one space after the
+# code; the anchors match code 1 only, not 10 to 19.
+EXIT1 = line("^exit code : 1 $", 1)
 PREMATURE = line(q("Premature end of test detected"), 3)
 
 # Order-agnostic pins. A failing run logs each error once where it happens,
