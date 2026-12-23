@@ -65,7 +65,9 @@ public:
             m_rdy = m_rdyValue;
             m_rdyWritten = m_rdyValue;
             m_rdyPending = false;
-        }, sc_gen_unique_name("drive_rdy"), &opts);
+        // Xcelium does not see sc_gen_unique_name's default argument in a
+        // registrar unit that imports a module before this header.
+        }, sc_core::sc_gen_unique_name("drive_rdy", true), &opts);
         sc_spawn_options resetOpts;
         resetOpts.spawn_method();
         resetOpts.set_sensitivity(&m_rst_n.negedge_event());
