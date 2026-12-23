@@ -14,7 +14,7 @@
 //                  in the same delta, on a port a BFM serves (ST3, status
 //                  only, since a raw write is a word of its own)
 //   +sc_mid        the sender writes 7 ns after the edge, on a port a BFM
-//                  serves (ST5)
+//                  serves (ST5, RW5)
 //   +sc_late       the raw receiver waits 20 clocks before its first read,
 //                  on a port a BFM serves (RW2)
 //   +sc_raw_sleep  the raw receiver sleeps across one edge after every tenth

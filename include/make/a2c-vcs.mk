@@ -51,10 +51,11 @@ endif
 
 # Design units a2c.f offers through -y search dirs. vcs does not consult those
 # at elaboration in the vlogan flow, so they are analyzed explicitly with the
-# design. a2c.f already names flops.sv and asserts.svh.
+# design. a2c.f already names flops.sv and asserts.svh; a2c_xrun_root.sv is the
+# Xcelium snapshot's -top only (a2c-xrun.mk).
 VCS_LIB_SV_FILES ?= $(wildcard $(A2C_ROOT)/interfaces/*/*_if.sv) \
 	$(wildcard $(A2C_ROOT)/interfaces/*/*_xcheck.sv) \
-	$(filter-out %/flops.sv,$(wildcard $(A2C_ROOT)/common/systemVerilog/*.sv))
+	$(filter-out %/flops.sv %/a2c_xrun_root.sv,$(wildcard $(A2C_ROOT)/common/systemVerilog/*.sv))
 VCS_LIB_SV_FILES += $(A2C_LAYER_VCS_LIB_SV_FILES) $(EXTRA_VCS_LIB_SV_FILES)
 
 VCS_SV_DEPS = $(wildcard $(A2C_SV_DEP_FILES) $(EXTRA_SV_GEN_FILES)) $(A2C_RTL_DOT_F)
@@ -263,21 +264,14 @@ help::
 	@echo "  VL_INST / VL_TYPE / VL_TANDEM=1  - DUT topology of the VCS snapshot build/run_<inst>_<type>[_tandem];"
 	@echo "                                     repeat the same --vlInst/--vlType/--vlTandem when running it"
 
-# Regression snapshots: run_model plus one link per DUT_TOPOLOGY_LIST entry
-# (a2c-systemc.mk). The links share AN.DB and csrc, so they run in sequence;
-# the objects are compiled once. dutRun.py maps a test's arguments to the
-# snapshot with the same naming.
-ifeq ($(VL_DUT),)
-ifneq ($(filter vcs_snapshots,$(MAKECMDGOALS)),)
-$(error vcs_snapshots links the DUT snapshots; VL_DUT= selects the model-only binary)
-endif
-endif
-
+# Regression snapshots: one link per DUT_TOPOLOGY_LIST entry (a2c-systemc.mk),
+# and no run_model. The links share AN.DB and csrc, so they run in sequence;
+# the first compiles the objects and the others reuse them. dutRun.py maps a
+# test's arguments to the snapshot with the same naming.
 .PHONY: vcs_snapshots
 vcs_snapshots: gen
-	+$(MAKE) VL_INST= $(BIN_DIR)/run_model
 	+$(foreach t,$(DUT_TOPOLOGY_LIST),$(call dut_topology_make,$(t)) all &&) true
 
 help::
-	@echo "  vcs_snapshots                    - link build/run_model and one snapshot per DUT_TOPOLOGIES entry"
-	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif|model[:tandem]; normally set from the regression file build command)"
+	@echo "  vcs_snapshots                    - link one snapshot per DUT_TOPOLOGIES entry (no run_model: model tests run on the native build)"
+	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif[:tandem]; normally set from the regression file build command)"

@@ -371,19 +371,21 @@ def internal_monitor_build(mon):
     name = mon['name']
     cfg = f"{name}_cfg"
     agent = mon['agent']
-    return [f'{name}_config_t {cfg} = {name}_config_t::type_id::create("{cfg}");',
-            f'if (!uvm_config_db#({name}_vif_t)::get(this, "", "{name}", {cfg}.vif)) begin',
-            f'    `uvm_fatal("A2C_CFG", "no virtual {mon["interfaceType"]}_if \'{name}\'")',
-            'end',
-            f"{cfg}.clk_vif = {mon['clockVif']};",
-            f"{cfg}.role = a2c_uvm_pkg::A2C_DST;",
-            f"{cfg}.is_active = UVM_PASSIVE;",
-            f'{cfg}.port_name = "{name}";',
-            f"{cfg}.joint_watch = 0;",
-            f'uvm_config_db#({name}_config_t)::set(this, "{agent}", "cfg", {cfg});',
-            f'{agent} = {name}_agent_t::type_id::create("{agent}", this);',
-            f'{mon["digest"]} = a2c_uvm_pkg::a2c_txn_digest#({name}_item_t)::type_id::create("{mon["digest"]}", this);',
-            f'{mon["digest"]}.port_name = "{name}";']
+    lines = [f'{name}_config_t {cfg} = {name}_config_t::type_id::create("{cfg}");',
+             f'if (!uvm_config_db#({name}_vif_t)::get(this, "", "{name}", {cfg}.vif)) begin',
+             f'    `uvm_fatal("A2C_CFG", "no virtual {mon["interfaceType"]}_if \'{name}\'")',
+             'end',
+             f"{cfg}.clk_vif = {mon['clockVif']};",
+             f"{cfg}.role = a2c_uvm_pkg::A2C_DST;",
+             f"{cfg}.is_active = UVM_PASSIVE;",
+             f'{cfg}.port_name = "{name}";',
+             f"{cfg}.joint_watch = 0;"]
+    if mon['backpressureOverridable']:
+        lines.append(f"{cfg}.no_backpressure = {int(not mon['backpressure'])};")
+    return lines + [f'uvm_config_db#({name}_config_t)::set(this, "{agent}", "cfg", {cfg});',
+                    f'{agent} = {name}_agent_t::type_id::create("{agent}", this);',
+                    f'{mon["digest"]} = a2c_uvm_pkg::a2c_txn_digest#({name}_item_t)::type_id::create("{mon["digest"]}", this);',
+                    f'{mon["digest"]}.port_name = "{name}";']
 
 
 def agent_build(port, variant):

@@ -29,11 +29,11 @@ public:
 
     SC_HAS_PROCESS (req_ack_src_bfm);
 
-    req_ack_src_bfm(sc_module_name modulename) : m_held(name()) {
+    req_ack_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {
@@ -77,7 +77,9 @@ public:
             m_clock.driving();
             hdl_if_p->ack = true;
             hdl_if_p->rdata = rdata.sc_pack();
-            wait(clk.posedge_event());
+            // A reset before the edge abandons the request and withdraws the
+            // answer at once, at the top of the loop.
+            wait(clk.posedge_event() | rst_n.negedge_event());
             if (rst_n) {
                 m_held.check(hdl_if_p->req, hdl_if_p->data.read());
             }
@@ -86,6 +88,9 @@ public:
 
     void request_monitor() {
         m_clock.rose();
+        if (!m_held.inCall_) {
+            return;
+        }
         if (rst_n) {
             m_held.monitor(hdl_if_p->req, hdl_if_p->data.read());
         } else {
@@ -123,8 +128,15 @@ public:
         m_complete([this] { if_p->ack(m_rdata); }) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
+    }
+
+    virtual void end_of_elaboration() {
+        // getChannel() reaches the model's channel through a port thunker's adapter.
+        auto *chnl = dynamic_cast<hdlAckerChannel *>(if_p->getChannel());
+        Q_ASSERT_CTX(chnl != nullptr, name(), "BFM is bound to an interface that is not a req_ack_channel");
+        chnl->setHdlAcker();
     }
 
     virtual void end_of_simulation() {
@@ -150,12 +162,13 @@ public:
             if_p->reqReceive(data);
             beat.raise();
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
+            const bool certain = m_clock.waitTakenIdle(beat, ready, [] {}, [](uint64_t) {},
+                                                       hdl_if_p->ack.value_changed_event(), sampled);
             m_rdata.sc_unpack(hdl_if_p->rdata);
             m_rdataChanged.sample(hdl_if_p->rdata.read());
             m_complete.start();
             if (certain) {
-                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
+                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered, hdl_if_p->ack.value_changed_event())) {
                     if (rst_n.read()) {
                         m_rdataChanged.check(&m_clock, hdl_if_p->rdata.read());
                     }

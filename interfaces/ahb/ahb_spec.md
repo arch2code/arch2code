@@ -15,7 +15,7 @@
 | `hprot` | src | `_ahbProtT`, 4 bits | Bit 0 data or opcode, bit 1 privileged, bit 2 bufferable, bit 3 cacheable |
 | `hmastlock` | src | 1 | The transfer is part of a locked sequence |
 | `hwdata` | src | `data_t` | Write data, driven in the write's data phase |
-| `hready` | src | 1 | The bus's ready, which the subordinate samples. On this point-to-point link the manager drives it from `hreadyout` |
+| `hready` | src | 1 | The bus's ready, which the subordinate samples. On this point-to-point link the manager drives it from `hreadyout`, and `ahb_src_bfm` fails the run at a rising edge where they differ |
 | `hreadyout` | dst | 1 | Low for a wait state; high ends the data phase |
 | `hrdata` | dst | `data_t` | Read data, valid in the last clock of a read's data phase |
 | `hresp` | dst | 1 | 1 for ERROR, 0 for OKAY |
@@ -241,7 +241,7 @@ sequenceDiagram
     C->>M: receiveResp returns
 ```
 
-Timing class: `elastic`. Backpressure: on and not overridable. `--delay` delays the manager's `sendAddr()`, which `ahb_dst_bfm` shows on the pins as IDLE, or BUSY inside a burst. Behind `ahb_dst_bfm` it never delays a response, because an AHB manager cannot stall one, so the response sub-channel logs `setTimed(...) ignored: no backpressure`. Between two models both sub-channels take the delay. Behind `ahb_src_bfm` the delay falls on the subordinate's `sendResp()`, which the pins show as wait states.
+Timing class: `elastic`. Backpressure: on and not overridable. `--delay` delays the manager's `sendAddr()`, which `ahb_dst_bfm` shows on the pins as IDLE, or BUSY inside a burst. Behind `ahb_dst_bfm` it never delays a response, because an AHB manager cannot stall one, so the response sub-channel logs `setTimed(...) ignored: the RTL completes before this call`. Between two models both sub-channels take the delay. Behind `ahb_src_bfm` the delay runs twice, in the BFM's own `sendAddr()` on the channel and in the subordinate's `sendResp()`, and the pins show both as wait states.
 
 The BFMs time each transfer this way:
 
@@ -292,7 +292,7 @@ Rules:
 ## Reset
 
 - `ahb_dst_bfm` drives IDLE with `hsel`, `hmastlock`, `haddr`, `hwrite`, `hsize`, `hburst`, `hprot` and `hwdata` low from the timestep where reset asserts until the reset ends, as AMBA AHB-Lite (ARM IHI 0033) requires. A rising edge in reset abandons the transfer in its data phase, and the one in its address phase if its `sendAddr()` has completed or it is a SEQ. The model gets an ERROR response for each, with no response deadline. If the reset ends a burst with beats left, each SEQ the model sends after it, up to its next NONSEQ, also gets an ERROR. A NONSEQ still offered goes on the pins one step after the first rising edge out of reset.
-- `ahb_src_bfm` drives `hreadyout` high and `hresp` and `hrdata` low from one step after each rising edge in reset, the zero-wait OKAY an IDLE gets. A reset abandons the transfer the model is serving: the model's call completes, and the HDL gets no response for it. A write whose `hwdata` the reset reaches first never goes to the model. The BFM releases a lock the RTL held, so `hmastUnlockEvent()` fires in reset. Out of reset it takes the first transfer the RTL raises and holds that data phase in wait states until the abandoned call returns.
+- `ahb_src_bfm` drives `hreadyout` high and `hresp` and `hrdata` low from the timestep where reset asserts until the reset ends, the zero-wait OKAY an IDLE gets, also for a reset that asserts and releases between two rising edges. A reset abandons the transfer the model is serving: the model's call completes, and the HDL gets no response for it. A write whose `hwdata` the reset reaches first never goes to the model. The BFM releases a lock the RTL held, also through a locked IDLE, so `hmastUnlockEvent()` fires in reset. Out of reset it takes the first transfer the RTL raises and holds that data phase in wait states until the abandoned call returns.
 
 `ahb_testplan.md` requirement H9, its "Reset probe" section and `unittest/test_ahb_reset_probe.py` cover these cases.
 

@@ -33,7 +33,8 @@ endif
 # The recipes add -j $(VL_JOBS) after the hooks. Verilator takes the first -j,
 # so a project -j wins. The options stamps leave out the job count, so a
 # VL_JOBS change does not re-verilate.
-VL_VERILATE = verilator $(VERILATOR_OPTS) $(VERILATOR_USER_OPTS) $(EXTRA_VERILATOR_OPTS) $(EXTRA_VL_OPTS) -CFLAGS '$(strip $(VERILATOR_CFLAG_OPTS) $(EXTRA_VL_CFLAGS))'
+VL_VERILATE_HOOKS = $(VERILATOR_USER_OPTS) $(EXTRA_VERILATOR_OPTS) $(EXTRA_VL_OPTS) -CFLAGS '$(strip $(VERILATOR_CFLAG_OPTS) $(EXTRA_VL_CFLAGS))'
+VL_VERILATE = verilator $(VERILATOR_OPTS) $(VL_VERILATE_HOOKS)
 
 # Compiler and flags for Verilator's own make, which builds the verilated model
 # and runtime with the compiler Verilator was configured with unless overridden.
@@ -54,29 +55,32 @@ endif
 # change re-verilates each top even when no named file's mtime moves.
 # Wrapper speed-ups, on while VL_A2C_FAST is 1, true or yes (the default is 1;
 # 0 or any other value turns them off, as the A2C_* run-time switches read by
-# a2cEnvOn()). a2c_vl_pins.h replaces the SystemC
-# pin macros in the model's precompiled header (skips a write of an unchanged
-# output, keeps one temporary per site, reads inputs through a cached pointer).
-# vl_ico_gate.py patches each generated top between verilate and compile, so
-# the input-combinational region runs only after a non-clock input changed.
-# Verilator --build runs its C++ make as $MAKE once the sources are written, so
-# each top's verilate gets MAKE set to VL_TOP_MAKE in its environment (below
-# the rule); the script patches the top, then runs make with the same
-# arguments. The recipe itself is unchanged, so its jobserver and dry-run
-# handling stay as they are. With VL_A2C_FAST=0 none of this applies.
+# a2cEnvOn()). Automatically disabled when --threads is passed to Verilator.
+# a2c_vl_pins.h replaces the SystemC pin macros in the model's precompiled
+# header (skips a write of an unchanged output via a per-port cache slot and
+# thread_local sc_bv temporary, reads standard sc_signal inputs through a cached
+# pointer). vl_ico_gate.py patches each generated top between verilate and
+# compile, so the input-combinational region runs only after a non-clock input
+# changed. Verilator --build runs its C++ make as $MAKE once the sources are
+# written, so each top's verilate gets MAKE set to VL_TOP_MAKE in its
+# environment (below the rule); the script patches the top, then runs make with
+# the same arguments. The recipe itself is unchanged, so its jobserver and
+# dry-run handling stay as they are. With VL_A2C_FAST=0 none of this applies.
 VL_A2C_FAST ?= 1
-VL_A2C_FAST_ON = $(filter 1 true yes,$(strip $(VL_A2C_FAST)))
+VL_THREADS_OPT = $(filter --threads --threads=%,$(VERILATOR_OPTS) $(VERILATOR_USER_OPTS) $(EXTRA_VERILATOR_OPTS) $(EXTRA_VL_OPTS))
+VL_A2C_FAST_ON = $(if $(VL_THREADS_OPT),,$(filter 1 true yes,$(strip $(VL_A2C_FAST))))
 ifneq ($(VL_A2C_FAST_ON),)
-# a2c_vl_pins.h keeps its pin caches in unsynchronised static variables and
-# has not been checked with Verilator --threads N > 1. A project that
-# Verilates with --threads should set VL_A2C_FAST=0.
 # A patched top includes a2cEnv.h by name, so common/systemc goes on the
-# include path of its C++ compile.
-VL_TOP_EXTRA = --compiler-include $(A2C_ROOT)/common/verilator/a2c_vl_pins.h -CFLAGS -I$(A2C_ROOT)/common/systemc
-VL_TOP_FAST_DEPS = $(A2C_ROOT)/common/verilator/vl_ico_gate.py $(A2C_ROOT)/common/verilator/a2c_vl_pins.h $(A2C_ROOT)/common/systemc/a2cEnv.h
+# include path of its C++ compile. Performance defaults precede project hooks
+# (VERILATOR_USER_OPTS / EXTRA_VERILATOR_OPTS / EXTRA_VL_OPTS) so project
+# overrides for --x-assign, --x-initial, --output-split, etc. win.
+VL_OPT_ARCH ?= -march=native
+VL_TOP_PERF_DEFAULTS = -O3 --x-assign fast --x-initial fast --output-split 0 --output-split-cfuncs 0
+VL_TOP_EXTRA = -CFLAGS -O3 $(if $(strip $(VL_OPT_ARCH)),-CFLAGS '$(strip $(VL_OPT_ARCH))') --compiler-include $(A2C_ROOT)/common/verilator/a2c_vl_pins.h -CFLAGS -I$(A2C_ROOT)/common/systemc
+VL_TOP_FAST_DEPS = $(A2C_ROOT)/common/verilator/vl_ico_gate.py $(A2C_ROOT)/common/verilator/a2c_vl_pins.h $(A2C_ROOT)/common/systemc/a2cEnv.h $(A2C_ROOT)/common/systemc/bfmClockEdge.h
 VL_TOP_MAKE = python3 $(A2C_ROOT)/common/verilator/vl_ico_gate.py --make
 endif
-VL_TOP_VERILATE = $(VL_VERILATE)$(if $(VL_TOP_EXTRA), $(VL_TOP_EXTRA)) -F $(A2C_ROOT)/common/systemVerilog/a2c.f $(A2C_HDL_ARGS) \
+VL_TOP_VERILATE = verilator $(VERILATOR_OPTS) $(VL_TOP_PERF_DEFAULTS) $(VL_VERILATE_HOOKS)$(if $(VL_TOP_EXTRA), $(VL_TOP_EXTRA)) -F $(A2C_ROOT)/common/systemVerilog/a2c.f $(A2C_HDL_ARGS) \
 	-F $(A2C_RTL_DOT_F) $(A2C_SV_FILES) $(addprefix +incdir+,$(A2C_VL_WRAP_DIRS))
 VL_OPTS_STAMP = $(A2C_VL_BUILD_DIR)/verilate_opts
 $(shell mkdir -p $(A2C_VL_BUILD_DIR); [ "$$(cat $(VL_OPTS_STAMP) 2>/dev/null)" = "$(VL_TOP_VERILATE)" ] || printf '%s\n' "$(VL_TOP_VERILATE)" > $(VL_OPTS_STAMP))

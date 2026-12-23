@@ -2306,8 +2306,9 @@ private:
 // The first break of each check, queued for UVM: each lateResp scenario's
 // unwaited response, and heldData's and heldAddr's changed request. No other
 // scenario may break the contract, heldRaise's legal raise of a transfer and
-// the one-thread managers under a delay included. The unwaited response also
-// fails the run; a held-request break does not.
+// the one-thread managers under a delay included. Under UVM no break fails
+// the run: UVM owns the verdict, and failUntaken() fails the run on the five
+// breaks the fixture never took.
 static void verifyContractBreaks()
 {
     const std::string unwaited = "SystemC was not waiting for a response when the HDL ended the data phase";
@@ -2335,8 +2336,11 @@ static void verifyContractBreaks()
     expect("heldData held-request break", heldData, 1);
     expect("heldAddr held-request break", heldAddr, 1);
     expect("other contract breaks", other, 0);
-    expect("unwaited response fails the run", errorCode::getExitCode(), 1);
-    expect("run failed for an unwaited response", errorCode::getErrorString().find(unwaited) != std::string::npos, 1);
+    expect("no break fails the run under UVM", errorCode::getExitCode(), -1);
+    bfmContractCheck::failUntaken();
+    expect("untaken breaks fail the run", errorCode::getExitCode(), 1);
+    expect("run failed for the untaken breaks",
+           errorCode::getErrorString().find("5 BFM contract break(s) never reached UVM") != std::string::npos, 1);
     std::printf("scenario contractBreaks lateResp:%u lateRespFixed:%u lateRespRand:%u heldData:%u heldAddr:%u other:%u "
                 "exitCode:%d\n",
                 late, lateFixed, lateRand, heldData, heldAddr, other, errorCode::getExitCode());

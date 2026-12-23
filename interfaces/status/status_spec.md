@@ -134,7 +134,7 @@ sequenceDiagram
     participant P as pins
     M->>C: write v
     C-->>B: event wakes read
-    B->>B: settle past a rising edge in this timestep
+    B->>B: wait for the drive point, now while the clock is high or one step after the next rising edge while it is low
     B->>C: readNonBlocking
     B->>P: drive data with v
     Note over P: RTL samples data at the next rising edge
@@ -171,9 +171,9 @@ Rules:
 
 The protocol has no reset behaviour of its own. The source drives a value in reset like on any other clock.
 
-- `status_src_bfm` copies the pins into the channel at every rising edge, in reset too.
-- `status_dst_bfm` drives the channel's initial value at time 0, before any write, and then drives the pins whenever the channel's value changes, in reset too.
-- Neither BFM holds anything across an edge, so a reset in the middle of a run has nothing to drop or repeat. The pins and the channel agree again at the next edge. The [test plan](status_testplan.md) ("Reset probe") records that no reset case applies.
+- `status_src_bfm` copies the pins into the channel within each clock, in reset too, at its sample point: one time-resolution step before the offer point once a high phase of at least four steps is measured, one step after the rising edge until then. A src BFM first offers a beat no earlier than the offer point, so a model that peeks at or reads a beat the RTL first offers at an edge sees the status the RTL set at that edge. A status that depends combinationally on pins the BFMs drive one step after the edge is seen in the same clock only when the high phase is at least six steps; one that depends on a UVM driver's drive 100 ps after the edge only when half the high phase less one step exceeds 100 ps. Otherwise it reaches the model at the next clock's sample point, as does a change after the sample point or while the clock is low. The BFM waits for the pins to change between samples (`A2C_BFM_POLL=1` samples every clock).
+- `status_dst_bfm` drives the channel's initial value at time 0, as the channel held it before any process ran, and then drives the pins whenever the channel's value changes, in reset too. A write at time 0 follows the rules below, whichever process runs first. A change made while the clock is high goes on the pins at once, one step later in the timestep of a rising edge, and one made while the clock is low goes on them one step after the next rising edge, as a handshake dst BFM drives a call.
+- Neither BFM holds anything across an edge, so a reset in the middle of a run has nothing to drop or repeat. The pins and the channel agree again at the src BFM's next sample point and at the dst BFM's next drive. The [test plan](status_testplan.md) ("Reset probe") records that no reset case applies.
 
 ## Multicycle transfers
 

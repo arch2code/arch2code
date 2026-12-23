@@ -88,6 +88,8 @@ public:
         
 
         clkRef.write(A2C_HDL_CLOCK_START);
+        clock_gen_clkRef_fall_->gatable = clock_gen_gatable();
+        clock_gen_clkRef_fall_->sharedTiming = !clock_gen_clkRef_fall_->gatable;
         if (clock_gen_gatable()) { SC_THREAD(clock_gen_clkRef); } else { SC_METHOD(clock_gen_clkRef__m); }
         SC_THREAD(reset_driver_rstRef_n);
         SC_METHOD(clkDiv_edge_count); sensitive << clkDiv.value_changed_event(); dont_initialize();
@@ -136,11 +138,23 @@ private:
     // edge, so the clock returns to free-running.
     // The free-running clock_gen() as a method, one timed trigger per half
     // period and no thread switch, for a run in which gating cannot start
-    // (clock_gen_gatable()). The first call, at initialization, only arms it,
-    // as clock_gen() first waits.
-    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {
+    // (clock_gen_gatable()). The first call, at initialization, arms it, as
+    // clock_gen() first waits, and records time 0 as the first rise of a clock
+    // that starts high.
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
+        if (!started && fall && A2C_HDL_CLOCK_START) {
+            fall->onRise(half);
+        }
         if (started) {
-            toggle_clock(sig, fall);
+            const bool rising = !sig.read();
+            sig.write(rising);
+            if (fall) {
+                if (rising) {
+                    fall->onRise(half);
+                } else {
+                    fall->onFall();
+                }
+            }
         }
         started = true;
         if (socketSyncTimeGated()) {

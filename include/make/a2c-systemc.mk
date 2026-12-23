@@ -56,8 +56,8 @@ endif
 # also gates the std::format fmt shim below.
 CPP_STD ?= $(C_STD_VER)
 
-# The simulator flows exist to elaborate the RTL DUT; VL_DUT= on the command
-# line still selects a model-only snapshot.
+# The simulator flows exist to elaborate the RTL DUT; a model-only build
+# stops (see DUT_TOPOLOGY below).
 ifneq ($(USE_VCS)$(USE_XCELIUM)$(USE_QUESTA),)
 ifneq ($(word 2,$(if $(USE_VCS),VCS) $(if $(USE_XCELIUM),XCELIUM) $(if $(USE_QUESTA),QUESTA)),)
 $(error USE_VCS, USE_XCELIUM and USE_QUESTA are exclusive)
@@ -250,9 +250,11 @@ BIN = run
 ifneq ($(USE_VCS)$(USE_XCELIUM)$(USE_QUESTA),)
 # VCS, Xcelium and Questa elaborate the SystemC/HDL topology into the snapshot,
 # so each DUT topology (see a2c-vcs.mk, a2c-xrun.mk, a2c-questa.mk) is its own
-# snapshot and binary:
-# run_<inst>_<type>[_tandem], or run_model when no RTL instance is elaborated
-# (VL_INST= on the command line keeps the compiled objects of a VL_DUT build).
+# snapshot and binary, run_<inst>_verif[_tandem], or a UVM snapshot
+# (a2c-uvm.mk). Every snapshot holds RTL or a UVM testbench. Model tests and
+# model/model tandem run on the native build (make regr, build/run), so a
+# build of the models alone, with VL_DUT=, as run_model (VL_INST=) or with
+# VL_TYPE=model, stops, and so does a model:tandem DUT_TOPOLOGIES entry.
 ifdef VL_DUT
 VL_INST ?= $(HDL_TOP_MODULE)
 endif
@@ -260,16 +262,26 @@ VL_TYPE ?= verif
 VL_TANDEM ?= 0
 DUT_TOPOLOGY ?= $(if $(VL_INST),$(VL_INST)_$(VL_TYPE)$(if $(filter 1,$(VL_TANDEM)),_tandem),model)
 BIN = run_$(DUT_TOPOLOGY)
+A2C_SIM_SWITCH = USE_$(if $(USE_VCS),VCS,$(if $(USE_XCELIUM),XCELIUM,QUESTA))=1
+ifeq ($(VL_DUT),)
+$(error $(A2C_SIM_SWITCH) with VL_DUT= builds the models alone: model tests run on the native build (make regr, build/run), not under VCS, Xcelium or Questa)
+endif
+ifeq ($(DUT_TOPOLOGY),model)
+$(error $(A2C_SIM_SWITCH) with no VL_INST builds run_model, the models alone: model tests run on the native build (make regr, build/run), not under VCS, Xcelium or Questa)
+endif
+ifeq ($(VL_TYPE),model)
+$(error $(A2C_SIM_SWITCH) with VL_TYPE=model builds the models alone: model/model tandem runs on the native build (make regr, build/run), not under VCS, Xcelium or Questa)
+endif
 # The simulators run sc_main up to its first sc_start to elaborate the
 # topology, so the snapshot build needs the testbench command line the
 # snapshot is later run with.
 DUT_TESTBENCH ?= $(HDL_TOP_MODULE)
 DUT_ELAB_ARGS ?= $(DUT_TESTBENCH) $(if $(VL_INST),--vlInst $(VL_INST) --vlType $(VL_TYPE)) $(if $(filter 1,$(VL_TANDEM)),--vlTandem)
-# Regression snapshots, one entry per block: <inst>:<type>[:tandem][,<type>[:tandem]]...
-# e.g. top:verif,verif:tandem,model:tandem. Regression files pass one
-# DUT_TOPOLOGIES+=<entry> per block on the build command line. Every test that
-# instantiates no RTL runs on run_model. See vcs_snapshots, xrun_snapshots and
-# questa_snapshots.
+# Regression snapshots, one entry per block: <inst>:verif[:tandem][,verif[:tandem]],
+# e.g. top:verif,verif:tandem. Regression files pass one
+# DUT_TOPOLOGIES+=<entry> per block on the build command line. A test that
+# instantiates no RTL runs on the native build only. See vcs_snapshots,
+# xrun_snapshots and questa_snapshots.
 DUT_TOPOLOGIES ?= $(HDL_TOP_MODULE):verif,verif:tandem
 comma := ,
 space := $(subst ,, )
@@ -277,6 +289,9 @@ dut_topology_inst = $(firstword $(subst :, ,$(1)))
 dut_topology_expand = $(addprefix $(call dut_topology_inst,$(1)):,$(subst $(comma), ,$(patsubst $(call dut_topology_inst,$(1)):%,%,$(1))))
 DUT_TOPOLOGY_LIST = $(foreach t,$(DUT_TOPOLOGIES),$(call dut_topology_expand,$(t)))
 dut_topology_words = $(subst :, ,$(1))
+ifneq ($(filter %:model %:model:tandem,$(DUT_TOPOLOGY_LIST)),)
+$(error DUT_TOPOLOGIES names $(filter %:model %:model:tandem,$(DUT_TOPOLOGY_LIST)): model/model tandem runs on the native build (make regr, build/run), not under VCS, Xcelium or Questa; the simulator configurations are verif and verif:tandem)
+endif
 dut_topology_make = $(MAKE) VL_INST=$(word 1,$(call dut_topology_words,$(1))) VL_TYPE=$(word 2,$(call dut_topology_words,$(1))) VL_TANDEM=$(if $(word 3,$(call dut_topology_words,$(1))),1,0)
 endif
 BUILD_DIR = $(BIN_DIR)/$(PROJECTNAME).build
@@ -388,7 +403,9 @@ CPP_MODULE_OBJ_FLAGS := $(filter-out -I% -isystem/% -fmacro-prefix-map=%,$(CXX_F
 # output path that downstream consumers of build/run depend on.
 # The Xcelium and Questa flavors also name the release (XCELIUM_TOOLS,
 # QUESTA_HOME): the objects compile against its SystemC headers.
-BUILD_FLAVOR := $(if $(USE_VCS),vcs-,)$(if $(USE_XCELIUM),xrun-$(XCELIUM_TOOLS)-,)$(if $(USE_QUESTA),questa-$(QUESTA_HOME)-$(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),ptrarray-copy-),)$(if $(VL_DUT),vl$(if $(VL_COV),-cov,),model)
+MODEL_CXX_OPT ?= -O0
+CONTAINER_CXX_OPT := $(if $(filter 1,$(A2C_DEBUG)),-O0,-O3)
+BUILD_FLAVOR := $(if $(USE_VCS),vcs-,)$(if $(USE_XCELIUM),xrun-$(XCELIUM_TOOLS)-,)$(if $(USE_QUESTA),questa-$(QUESTA_HOME)-$(if $(filter 1,$(QUESTA_PTRARRAY_COPY)),ptrarray-copy-),)$(if $(VL_DUT),vl$(if $(VL_COV),-cov,),model)-$(MODEL_CXX_OPT)-$(CONTAINER_CXX_OPT)
 FLAVOR_STAMP := $(BUILD_DIR)/.build_flavor
 $(shell mkdir -p $(BUILD_DIR); [ "$$(cat $(FLAVOR_STAMP) 2>/dev/null)" = "$(BUILD_FLAVOR)" ] || printf '%s\n' "$(BUILD_FLAVOR)" > $(FLAVOR_STAMP))
 
@@ -398,20 +415,24 @@ $(shell mkdir -p $(BUILD_DIR); [ "$$(cat $(FLAVOR_STAMP) 2>/dev/null)" = "$(BUIL
 
 # main receipe to build the binary
 
-# Optimization per object. The user's model code, meaning the block modules and
-# every .cpp outside the manifest and the builder source dirs, builds at -O0 to
-# stay debuggable. The generated context code builds at -O3 and everything else
-# at -O2. The level precedes CXX_FLAGS, so an -O in EXTRA_CXX_FLAGS wins.
+# Optimization per object. The user's model code, meaning the leaf block modules
+# and every .cpp outside the manifest and the builder source dirs, builds at
+# MODEL_CXX_OPT (default -O0). The container block modules
+# (A2C_CPP_CONTAINER_BLOCK_MODULE_FILES) build at -O3, or -O0 under A2C_DEBUG=1.
+# The generated context code builds at -O3 and everything else at -O2. The level
+# precedes CXX_FLAGS, so an -O in EXTRA_CXX_FLAGS wins.
 CXX_OPT = -O2
 MODEL_CPP_SRC := $(filter-out $(A2C_SC_GEN_SRC_FILES) $(O3_CPP_SRC) \
 	$(foreach dir,$(A2C_SRC_DIRS),$(dir)/%),$(CPP_SRC))
 CPP_BLOCK_MODULE_OBJ := $(foreach src,$(filter $(A2C_CPP_BLOCK_MODULE_FILES),$(CPP_MODULE_SRC)),$(call cpp_module_obj,$(src)))
-MODEL_OBJ := $(MODEL_CPP_SRC:%.cpp=$(BUILD_DIR)/%.o) $(CPP_BLOCK_MODULE_OBJ)
-$(MODEL_OBJ): private CXX_OPT := -O0
+CPP_CONTAINER_BLOCK_MODULE_OBJ := $(foreach src,$(filter $(A2C_CPP_CONTAINER_BLOCK_MODULE_FILES),$(CPP_MODULE_SRC)),$(call cpp_module_obj,$(src)))
+MODEL_OBJ := $(MODEL_CPP_SRC:%.cpp=$(BUILD_DIR)/%.o) $(filter-out $(CPP_CONTAINER_BLOCK_MODULE_OBJ),$(CPP_BLOCK_MODULE_OBJ))
+$(MODEL_OBJ): private CXX_OPT := $(MODEL_CXX_OPT)
+$(CPP_CONTAINER_BLOCK_MODULE_OBJ): private CXX_OPT := $(CONTAINER_CXX_OPT)
 
 # All .o files go to build dir. Every TU emits its own weak copy of the inline
 # and template code it uses (pack, unpack, the BFMs) and the linker keeps the
-# first, so the -O0 model objects link last.
+# first, so the model objects link last (protecting weak copies when MODEL_CXX_OPT=-O0).
 OBJ = $(filter-out $(MODEL_OBJ),$(CPP_SRC:%.cpp=$(BUILD_DIR)/%.o) $(CPP_MODULE_OBJ)) $(MODEL_OBJ)
 # Gcc/Clang will create these .d files containing dependencies.
 DEP = $(OBJ:%.o=%.d)
@@ -480,7 +501,7 @@ $(foreach src,$(filter-out $(A2C_CPP_CONTEXT_MODULE_FILES),$(CPP_MODULE_SRC)),$(
 
 .SECONDARY: $(CPP_MODULE_PCM)
 
-$(BUILD_DIR)/%.module.o : $(BUILD_DIR)/%.pcm
+$(BUILD_DIR)/%.module.o : $(BUILD_DIR)/%.pcm $(FLAVOR_STAMP)
 	mkdir -p $(@D)
 	$(CXX) $(CXX_OPT) $(CPP_MODULE_OBJ_FLAGS) -c $< -o $@
 
@@ -547,9 +568,9 @@ help::
 	@echo "Makefile Runtime Variables:"
 	@echo "  VL_DUT=1	- Build verilator wrapper for the DUT instances"
 	@echo "  VL_TIMING=1	- Verilate and lint with --timing"
-	@echo "  USE_VCS=1	- Compile for VCS and link with vcs (with VL_DUT=1: RTL DUT elaborated by VCS)"
-	@echo "  USE_XCELIUM=1	- Compile for Xcelium and build its snapshot with xrun (with VL_DUT=1: RTL DUT elaborated by Xcelium)"
-	@echo "  USE_QUESTA=1	- Compile for Questa and build its optimized design with vlog/sccom/vopt (with VL_DUT=1: RTL DUT elaborated by Questa)"
+	@echo "  USE_VCS=1	- Compile for VCS and link with vcs (RTL DUT elaborated by VCS; VL_DUT= stops: model tests run natively)"
+	@echo "  USE_XCELIUM=1	- Compile for Xcelium and build its snapshot with xrun (RTL DUT elaborated by Xcelium; VL_DUT= stops: model tests run natively)"
+	@echo "  USE_QUESTA=1	- Compile for Questa and build its optimized design with vlog/sccom/vopt (RTL DUT elaborated by Questa; VL_DUT= stops: model tests run natively)"
 
 #------------------------------------------------------------------------
 # Generate compile_commands.json for clangd/OpenCode

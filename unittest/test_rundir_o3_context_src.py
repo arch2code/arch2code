@@ -9,6 +9,7 @@ The rundir Makefile is deleted and re-scaffolded by newmodule. Checks:
   module (A2C_CPP_CONTEXT_MODULE_FILES) compiles its object at -O3 while Clang
   precompiles its PCM without -O3, every firmware context .cpp
   (A2C_CPP_CONTEXT_SRC_FILES) compiles at -O3, and no other module does;
+- under A2C_DEBUG=1 the container block modules compile without -O3;
 - EXTRA_O3_CPP_SRC naming the context sources again, as older rundir Makefiles
   do, draws no make warning;
 - with the original rundir Makefile, which carries the old EXTRA_O3_CPP_SRC
@@ -34,17 +35,19 @@ def makeLists(rundir, *args):
         'printLists: ; '
         '$(foreach f,$(A2C_CPP_CONTEXT_MODULE_FILES),'
         '$(info contextModule $(f) $(call cpp_module_pcm,$(f))))'
-        '$(foreach f,$(filter-out $(A2C_CPP_CONTEXT_MODULE_FILES),$(CPP_MODULE_SRC)),'
-        '$(info otherModule $(f) $(call cpp_module_pcm,$(f))))'
+        '$(foreach f,$(A2C_CPP_CONTAINER_BLOCK_MODULE_FILES),'
+        '$(info containerModule $(f) $(call cpp_module_pcm,$(f))))'
+        '$(foreach f,$(filter-out $(A2C_CPP_CONTEXT_MODULE_FILES) $(A2C_CPP_CONTAINER_BLOCK_MODULE_FILES),'
+        '$(CPP_MODULE_SRC)),$(info otherModule $(f) $(call cpp_module_pcm,$(f))))'
         '$(foreach f,$(A2C_CPP_CONTEXT_SRC_FILES),$(info contextSrc $(f)))@:')
     result = run(['make', '-C', rundir, '--no-print-directory', '--eval', printer,
                   'printLists', *args])
     if result.returncode != 0:
         raise AssertionError(f"printLists failed:\n{result.stdout}\n{result.stderr}")
-    lists = {'contextModule': {}, 'otherModule': {}, 'contextSrc': []}
+    lists = {'contextModule': {}, 'containerModule': {}, 'otherModule': {}, 'contextSrc': []}
     for line in result.stdout.splitlines():
         fields = line.split(' ')
-        if fields[0] in ('contextModule', 'otherModule'):
+        if fields[0] in ('contextModule', 'containerModule', 'otherModule'):
             lists[fields[0]][fields[1]] = fields[2]
         elif fields[0] == 'contextSrc':
             lists['contextSrc'].append(fields[1])
@@ -76,7 +79,7 @@ def precompileOf(commands, source):
     return hits[0]
 
 
-def checkFlags(label, output, lists, gcc):
+def checkFlags(label, output, lists, gcc, containerO3=True):
     # Returns the failures for one compile log.
     failures = []
     commands = compileCommands(output)
@@ -85,9 +88,9 @@ def checkFlags(label, output, lists, gcc):
         if ('-O3' in tokens) != want:
             failures.append(f"{label}: {what} {'lacks' if want else 'carries'} -O3")
 
-    if not lists['contextModule'] or not lists['contextSrc'] or not lists['otherModule']:
+    if not all(lists.values()):
         failures.append(f"{label}: a manifest list is empty: {lists}")
-    for kind, want in (('contextModule', True), ('otherModule', False)):
+    for kind, want in (('contextModule', True), ('containerModule', containerO3), ('otherModule', False)):
         for src, pcm in lists[kind].items():
             if gcc:
                 expect(compileOf(commands, src), want, f"module object of {src}")
@@ -140,6 +143,8 @@ def main():
         failures += checkFlags('clang dry run', dryRun(rundir), lists, gcc=False)
         failures += checkFlags('gcc dry run', dryRun(rundir, 'USE_GCC=1'),
                                makeLists(rundir, 'USE_GCC=1'), gcc=True)
+        failures += checkFlags('clang dry run, A2C_DEBUG=1', dryRun(rundir, 'A2C_DEBUG=1'), lists,
+                               gcc=False, containerO3=False)
         failures += checkFlags('clang dry run, context sources in EXTRA_O3_CPP_SRC',
                                dryRun(rundir, DUPLICATE_O3), lists, gcc=False)
 
@@ -158,7 +163,8 @@ def main():
                 print(f"FAIL: {failure}")
             print("SOME TESTS FAILED")
             return 1
-        print(f"PASS: {len(lists['contextModule'])} context modules and "
+        print(f"PASS: {len(lists['contextModule'])} context modules, "
+              f"{len(lists['containerModule'])} container block modules and "
               f"{len(lists['contextSrc'])} firmware context sources compile at -O3, "
               f"{len(lists['otherModule'])} other modules do not; the model and run-vl pass")
         print("ALL TESTS PASSED")

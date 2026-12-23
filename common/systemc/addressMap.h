@@ -1,9 +1,11 @@
 #ifndef ADDRESSMAP_H
 #define ADDRESSMAP_H
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <memory>
 #include <functional>
+#include <utility>
 #include "systemc.h"
 #include "logging.h"
 #include <format>
@@ -65,55 +67,68 @@ public:
         (void)cpu_write_with_error(address, val);
     }
     bool cpu_write_with_error(uint64_t address, uint32_t val) {
+        return writeElement(find(address), address, val);
+    }
+    bool writeElement(addressElement *it, uint64_t address, uint32_t val) {
         m_lastWriteAddress = address;
-        auto it = find(address);
         if (it->m_type == addressElementType::REG) {
-            log_.logPrint([&]() { return std::format("Reg {} Write Addr:0x{:x} Val:0x{:x}", it->m_name, address, val); });
+            if (log_.isMatch(LOG_NORMAL)) {
+                log_.logPrint(std::format("Reg {} Write Addr:0x{:x} Val:0x{:x}", it->m_name, address, val));
+            }
         } else {
             if (it->m_accessFunc) {
                 it->m_accessFunc(true, address, val);
                 return false;
             }
-            log_.logPrint([&]() { return std::format("Mem {} Write Addr:0x{:x} Val:0x{:x}", it->m_name, address, val); });
+            if (log_.isMatch(LOG_NORMAL)) {
+                log_.logPrint(std::format("Mem {} Write Addr:0x{:x} Val:0x{:x}", it->m_name, address, val));
+            }
         }
         return it->m_ptr->cpu_write_with_error((address - it->m_address), val);
     }
     uint32_t cpu_read(uint64_t address) {
-        auto it = find(address);
+        return readElement(find(address), address);
+    }
+    uint32_t readElement(addressElement *it, uint64_t address) {
         uint32_t val = 0;
         if (it->m_accessFunc) {
             it->m_accessFunc(false, address, val);
             return val;
         }
         val = it->m_ptr->cpu_read((address - it->m_address));
-        if (it->m_type == addressElementType::REG) {
-            log_.logPrint([&]() { return std::format("Reg {} Read Addr:0x{:x} Val:0x{:x}", it->m_name, address, val); });
-        } else {
-            log_.logPrint([&]() { return std::format("Mem {} Read Addr:0x{:x} Val:0x{:x}", it->m_name, address, val); });
+        if (log_.isMatch(LOG_NORMAL)) {
+            if (it->m_type == addressElementType::REG) {
+                log_.logPrint(std::format("Reg {} Read Addr:0x{:x} Val:0x{:x}", it->m_name, address, val));
+            } else {
+                log_.logPrint(std::format("Mem {} Read Addr:0x{:x} Val:0x{:x}", it->m_name, address, val));
+            }
         }
         return val;
     }
-    // linear search for now
-    addressElement *find(uint64_t address) {
-        for (auto &it : m_addressMap)
-        {
-            if (maps(it, address))
-            {
-                return &it;
+    // Binary search on strictly-sorted m_addressMap (invariant enforced in addRegister/addMemory).
+    addressElement *tryFind(uint64_t address) {
+        return const_cast<addressElement *>(std::as_const(*this).tryFind(address));
+    }
+    const addressElement *tryFind(uint64_t address) const {
+        auto it = std::upper_bound(m_addressMap.begin(), m_addressMap.end(), address,
+            [](uint64_t addr, const addressElement &el) { return addr < el.m_address; });
+        if (it != m_addressMap.begin()) {
+            --it;
+            if (maps(*it, address)) {
+                return &(*it);
             }
+        }
+        return nullptr;
+    }
+    addressElement *find(uint64_t address) {
+        if (auto *el = tryFind(address)) {
+            return el;
         }
         Q_ASSERT_CTX(false, "", std::format("Invalid address 0x{:x}", address));
         return nullptr;
     }
     bool contains(uint64_t address) const {
-        for (auto &it : m_addressMap)
-        {
-            if (maps(it, address))
-            {
-                return true;
-            }
-        }
-        return false;
+        return tryFind(address) != nullptr;
     }
 private:
     // A register answers only at the offset of each of its 32-bit words, as the
@@ -146,7 +161,8 @@ void registerHandler(addressMap &regs, sc_port< BUS_IN_IF< ADDR, DATA > > &busIn
         uint64_t address = addr._getAddress() & (addressMask);
         // An address that decodes to no register word or memory drops the write and reads 0xBADDC0DE,
         // as an empty decoder slot and the generated RTL do
-        if (!regs.contains(address))
+        addressElement *el = regs.tryFind(address);
+        if (el == nullptr)
         {
             if (isWrite)
             {
@@ -164,10 +180,10 @@ void registerHandler(addressMap &regs, sc_port< BUS_IN_IF< ADDR, DATA > > &busIn
         }
         if (isWrite)
         {
-            const bool slverr = regs.cpu_write_with_error(address, data._getData());
+            const bool slverr = regs.writeElement(el, address, data._getData());
             busIn->complete(data, errorResponses && slverr);
         } else {
-            data._setData(regs.cpu_read(address));
+            data._setData(regs.readElement(el, address));
             busIn->complete(data, false);
         }
     }

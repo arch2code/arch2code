@@ -114,6 +114,16 @@ bfm_break.count = (model_dut || env.dual_dut) ? 1 : 0;
 ```
 
 *   Set `count` per DUT: an error that only the model's BFMs raise is 0 on the RTL.
+*   A BFM break that fails a run outside UVM, such as the stall above or `HDL lowered ready`, leaves the verdict to UVM in a UVM run, so `a2c_expected_error` can expect it. A break the testbench module never took still fails the run.
+*   On a lane that has both a monitor and a SystemC BFM, such as a model DUT's `rdy_vld` or `axi4_stream` port, one fault can raise two IDs: the monitor's `A2C_STALL` or `A2C_HOLD`, and the BFM's `A2C_BFM_CONTRACT`. The monitor reports on each edge the fault lasts; the BFM reports once. Expect both, with one catcher per ID (spec section 10.2):
+
+```systemverilog
+mon_stall       = a2c_expected_error::type_id::create("mon_stall", this);  // build_phase, beside bfm_break
+mon_stall.id    = "A2C_STALL";
+mon_stall.text  = "on a backpressure: false interface";
+mon_stall.count = (model_dut || env.dual_dut) ? stalled_edges : 0;          // connect_phase, stalled_edges from the test
+```
+
 *   Two `a2c_expected_error`s whose matches overlap depend on catcher order; give the narrower one the earlier name (spec section 9.8).
 *   Do not write new tests on `a2c_error_demoter`. It demotes every match and checks no count.
 

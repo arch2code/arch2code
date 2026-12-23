@@ -206,6 +206,7 @@ class genSystemC:
             structData['trackerVar'] = trackerVar
             structData['trackerType'] = trackerType
             structData['register'] = register
+            structData['hasDatapath'] = prj.structureHasDatapath(structData['structureKey'])
             if datapathVar:
                 structData['vars'][datapathVar]['entryType'] = 'NamedType'
                 structData['vars'][datapathVar]['varType'] = 'uint8_t *'

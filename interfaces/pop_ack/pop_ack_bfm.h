@@ -28,7 +28,7 @@ public:
 
     SC_HAS_PROCESS (pop_ack_src_bfm);
 
-    pop_ack_src_bfm(sc_module_name modulename) : m_held(name()) {
+    pop_ack_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
@@ -70,7 +70,9 @@ public:
             m_clock.driving();
             hdl_if_p->ack = true;
             hdl_if_p->rdata = rdata.sc_pack();
-            wait(clk.posedge_event());
+            // A reset before the edge abandons the request and withdraws the
+            // answer at once, at the top of the loop.
+            wait(clk.posedge_event() | rst_n.negedge_event());
             if (rst_n) {
                 m_held.check(hdl_if_p->pop, true);
             }
@@ -118,6 +120,13 @@ public:
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
         bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+    }
+
+    virtual void end_of_elaboration() {
+        // getChannel() reaches the model's channel through a port thunker's adapter.
+        auto *chnl = dynamic_cast<hdlAckerChannel *>(if_p->getChannel());
+        Q_ASSERT_CTX(chnl != nullptr, name(), "BFM is bound to an interface that is not a pop_ack_channel");
+        chnl->setHdlAcker();
     }
 
     virtual void end_of_simulation() {

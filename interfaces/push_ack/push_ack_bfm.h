@@ -28,11 +28,11 @@ public:
 
     SC_HAS_PROCESS (push_ack_src_bfm);
 
-    push_ack_src_bfm(sc_module_name modulename) : m_held(name()) {
+    push_ack_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {
@@ -60,7 +60,7 @@ public:
                 wait(clk.posedge_event());
                 continue;
             }
-            data.sc_unpack(hdl_if_p->data);
+            bfmUnpackFromSig(hdl_if_p->data, data);
             m_held.take(hdl_if_p->data.read());
             m_held.inCall_ = true;
             if_p->push(data);
@@ -75,7 +75,9 @@ public:
             }
             m_clock.driving();
             hdl_if_p->ack = true;
-            wait(clk.posedge_event());
+            // A reset before the edge abandons the request and withdraws the
+            // answer at once, at the top of the loop.
+            wait(clk.posedge_event() | rst_n.negedge_event());
             if (rst_n) {
                 m_held.check(hdl_if_p->push, hdl_if_p->data.read());
             }
@@ -84,6 +86,9 @@ public:
 
     void request_monitor() {
         m_clock.rose();
+        if (!m_held.inCall_) {
+            return;
+        }
         if (rst_n) {
             m_held.monitor(hdl_if_p->push, hdl_if_p->data.read());
         } else {
@@ -120,8 +125,15 @@ public:
         m_complete([this] { if_p->ack(); }) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
+    }
+
+    virtual void end_of_elaboration() {
+        // getChannel() reaches the model's channel through a port thunker's adapter.
+        auto *chnl = dynamic_cast<hdlAckerChannel *>(if_p->getChannel());
+        Q_ASSERT_CTX(chnl != nullptr, name(), "BFM is bound to an interface that is not a push_ack_channel");
+        chnl->setHdlAcker();
     }
 
     virtual void end_of_simulation() {
@@ -141,10 +153,10 @@ public:
         DATA_T data;
         bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->push = false;
-            hdl_if_p->data = (VL_DATA_T) (0);
+            hdl_if_p->data = m_zeroData;
         }, [this, &data] {
             hdl_if_p->push = true;
-            hdl_if_p->data = data.sc_pack();
+            bfmPackToSig(hdl_if_p->data, m_packData, data);
         });
         auto ready = [this] { return hdl_if_p->ack.read(); };
         while (true) {
@@ -152,9 +164,10 @@ public:
             if_p->pushReceive(data);
             beat.raise();
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, ready, [] {}, sampled);
+            const bool certain = m_clock.waitTakenIdle(beat, ready, [] {}, [](uint64_t) {},
+                                                       hdl_if_p->ack.value_changed_event(), sampled);
             m_complete.start();
-            if (certain && !m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, ready, sampled, m_lowered, hdl_if_p->ack.value_changed_event())) {
                 do {
                     beat.heldEdge();
                 } while (!ready());
@@ -177,6 +190,8 @@ private:
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
     bfmCompleter m_complete;
+    VL_DATA_T m_zeroData = VL_DATA_T(0);
+    VL_DATA_T m_packData = VL_DATA_T(0);
 
 };
 

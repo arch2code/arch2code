@@ -41,7 +41,7 @@ public:
 
     SC_HAS_PROCESS (apb_src_bfm);
 
-    apb_src_bfm(sc_module_name modulename) : m_held(name()) {
+    apb_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
@@ -60,11 +60,14 @@ public:
     void bfm_driver_thread() {
         hdl_if_p->pslverr = false;
         hdl_if_p->pready = false;
-        hdl_if_p->prdata = VL_DATA_T(0);
+        hdl_if_p->prdata = m_zeroData;
         do { wait(clk.posedge_event()); } while (!rst_n);
         // While the BFM was in an abandoned call, the HDL may have passed
         // the setup phase of its next transfer, so an access phase starts one.
         bool afterAbandon = false;
+        const sc_event_or_list idleEv =
+            hdl_if_p->psel.value_changed_event() | hdl_if_p->penable.value_changed_event() |
+            rst_n.value_changed_event();
         while (true) {
             // Only an edge out of reset that samples a setup phase starts a
             // transfer.
@@ -74,8 +77,7 @@ public:
                 // read at once. A2C_BFM_POLL=1 keeps the polling loop.
                 static const bool poll = a2cEnvOn("A2C_BFM_POLL");
                 if (!poll) {
-                    wait(hdl_if_p->psel.value_changed_event() | hdl_if_p->penable.value_changed_event() |
-                         rst_n.value_changed_event());
+                    wait(idleEv);
                     if (clk.posedge()) {
                         continue;
                     }
@@ -87,9 +89,9 @@ public:
             ADDR_T addr;
             DATA_T data;
             const bool is_write = hdl_if_p->pwrite;
-            addr.sc_unpack(hdl_if_p->paddr);
+            bfmUnpackFromSig(hdl_if_p->paddr, addr);
             if( is_write ) {
-                data.sc_unpack(hdl_if_p->pwdata);
+                bfmUnpackFromSig(hdl_if_p->pwdata, data);
             }
             m_clock.rose();
             m_held.take(pins());
@@ -110,19 +112,22 @@ public:
             hdl_if_p->pready = true;
             hdl_if_p->pslverr = slverr;
             if( !is_write ) {
-                hdl_if_p->prdata = VL_DATA_T(data.sc_pack());
+                bfmPackToSig(hdl_if_p->prdata, m_packData, data);
             }
             waitEdge();
             m_clock.leaveRise(clk);
             hdl_if_p->pslverr = false;
             hdl_if_p->pready = false;
-            hdl_if_p->prdata = VL_DATA_T(0);
+            hdl_if_p->prdata = m_zeroData;
             wait(clk.posedge_event());
         }
     }
 
     void request_monitor() {
         m_clock.rose();
+        if (!m_held.inCall_) {
+            return;
+        }
         if (rst_n) {
             // pins() builds the request's values, so they are built only on
             // the edges bfmHeldRequest::monitor() would check.
@@ -137,16 +142,24 @@ public:
 private:
 
     // PWDATA carries nothing on a read, so a read compares it as zero.
-    using pinsT = std::tuple<VL_ADDR_T, bool, VL_DATA_T>;
+    using pinsT = std::tuple<typename bfmPinSnap<VL_ADDR_T>::type, bool, typename bfmPinSnap<VL_DATA_T>::type>;
     pinsT pins() const {
         const bool is_write = hdl_if_p->pwrite;
-        return {hdl_if_p->paddr.read(), is_write, is_write ? hdl_if_p->pwdata.read() : VL_DATA_T(0)};
+        return {bfmPinSnap<VL_ADDR_T>::read(hdl_if_p->paddr), is_write,
+                is_write ? bfmPinSnap<VL_DATA_T>::read(hdl_if_p->pwdata) : bfmPinSnap<VL_DATA_T>::zero()};
     }
-    // APB holds PSEL from the setup phase to the edge that completes the
-    // transfer.
-    bool selected() const { return hdl_if_p->psel; }
+    // APB holds PSEL from the setup phase, and PSEL and PENABLE from the
+    // access phase, to the edge that completes the transfer. Every edge the
+    // check sees comes after the setup phase, so both must be high there.
+    bool selected() const { return hdl_if_p->psel && hdl_if_p->penable; }
+    // Returns at the edge that completes the transfer, or as soon as a reset
+    // asserts before it, which abandons the transfer; the driver then drops
+    // PREADY, PSLVERR and PRDATA at once.
     void waitEdge() {
-        wait(clk.posedge_event());
+        wait(clk.posedge_event() | rst_n.negedge_event());
+        if (!clk.posedge()) {
+            return;
+        }
         m_clock.rose();
         if (rst_n) {
             m_held.check(selected(), pins());
@@ -159,6 +172,8 @@ private:
     // clock is high goes on the pins at once, so the transfer completes at
     // the next edge, as with a slave whose PREADY follows its own answer.
     bfmSameClockAnswer m_clock;
+    VL_DATA_T m_zeroData = VL_DATA_T(0);
+    VL_DATA_T m_packData = VL_DATA_T(0);
 
 };
 
@@ -184,14 +199,15 @@ public:
         m_complete([this] { complete(); }) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
         m_chnl = dynamic_cast<apb_channel<ADDR_T, DATA_T> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an apb_channel");
         if_p->setExternalEvent(&m_offer);
+        m_chnl->setHdlCompleter();
     }
 
     virtual void end_of_simulation() {
@@ -242,12 +258,12 @@ public:
             restart();
             m_slverr = hdl_if_p->pslverr;
             if ( !m_isWrite ) {
-                m_data.sc_unpack(hdl_if_p->prdata);
+                bfmUnpackFromSig(hdl_if_p->prdata, m_data);
             }
             m_responseChanged.sample(response());
-            m_complete.start();
+            m_complete.start(!m_chnl->hasActiveDelay());
             if (certain) {
-                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered)) {
+                if (m_clock.waitTakenEdge(beat, ready, sampled, m_lowered, hdl_if_p->pready.value_changed_event())) {
                     if (rst_n.read()) {
                         m_responseChanged.check(&m_clock, response());
                     }
@@ -284,15 +300,20 @@ private:
     // edge. A reset in the setup clock idles the pins, and the setup phase
     // starts again one step after the first edge out of the reset.
     void setupAccess() {
+        if (!m_setupEvBuilt) {
+            m_setupEv |= clk.posedge_event();
+            m_setupEv |= rst_n.negedge_event();
+            m_setupEvBuilt = true;
+        }
         while (true) {
             hdl_if_p->psel = true;
-            hdl_if_p->paddr = m_addr.sc_pack();
+            bfmPackToSig(hdl_if_p->paddr, m_packAddr, m_addr);
             if ( m_isWrite ) {
                 hdl_if_p->pwrite = true;
-                hdl_if_p->pwdata = m_data.sc_pack();
+                bfmPackToSig(hdl_if_p->pwdata, m_packData, m_data);
             }
             do {
-                wait(clk.posedge_event() | rst_n.negedge_event());
+                wait(m_setupEv);
             } while (rst_n && !clk.posedge());
             if (rst_n) {
                 m_clock.rose();
@@ -309,19 +330,21 @@ private:
     void idle() {
         hdl_if_p->penable = false;
         hdl_if_p->psel = false;
-        hdl_if_p->paddr = VL_ADDR_T(0);
+        hdl_if_p->paddr = m_zeroAddr;
         hdl_if_p->pwrite = false;
-        hdl_if_p->pwdata = VL_DATA_T(0);
+        hdl_if_p->pwdata = m_zeroData;
     }
 
     // The response the model takes: PRDATA on a read, which a write ignores,
     // and PSLVERR on both.
-    std::pair<VL_DATA_T, bool> response() const {
-        return {m_isWrite ? VL_DATA_T(0) : hdl_if_p->prdata.read(), hdl_if_p->pslverr.read()};
+    using respT = std::pair<typename bfmPinSnap<VL_DATA_T>::type, bool>;
+    respT response() const {
+        return {m_isWrite ? bfmPinSnap<VL_DATA_T>::zero() : bfmPinSnap<VL_DATA_T>::read(hdl_if_p->prdata),
+                hdl_if_p->pslverr.read()};
     }
 
-    // The channel's timed delay runs in reqReceive() and complete(), on the
-    // completer's thread, so the slave never sees a select without an access.
+    // Runs on the completer's thread, after the RTL has completed the
+    // transfer, so the channel takes no timed delay here (setHdlCompleter()).
     void complete() {
         ADDR_T takenAddr;
         DATA_T takenData;
@@ -338,8 +361,14 @@ private:
     bool m_slverr = false;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
-    bfmReadDataChanged<std::pair<VL_DATA_T, bool>> m_responseChanged;
+    bfmReadDataChanged<respT> m_responseChanged;
     bfmCompleter m_complete;
+    sc_event_or_list m_setupEv;
+    bool m_setupEvBuilt = false;
+    VL_ADDR_T m_zeroAddr = VL_ADDR_T(0);
+    VL_DATA_T m_zeroData = VL_DATA_T(0);
+    VL_ADDR_T m_packAddr = VL_ADDR_T(0);
+    VL_DATA_T m_packData = VL_DATA_T(0);
 
 };
 

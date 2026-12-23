@@ -25,10 +25,14 @@ the RTL, and expects:
 - a src BFM whose reader is away holds rdy low until the reader is back, so it
   takes no beat the reader has no room for;
 - a src BFM on a no-backpressure channel whose reader stalls lowers rdy, and
-  warns that SystemC stalled the producer. When the HDL ignores rdy it loses
+  fails the run with `SystemC stalled a backpressure: false producer`, which
+  sets the exit status (errorCode). When the HDL ignores rdy it loses
   beats, and the stalled edge count equals the beats sent minus the beats
   delivered. When the HDL honours rdy every beat arrives in order. Neither
-  case reports a lost beat, because a transfer needs rdy high.
+  case reports a lost beat, because a transfer needs rdy high;
+- a src BFM reports a beat the HDL transferred without the driver sampling it
+  at the edge of that transfer, also when the driver samples the next edge
+  before the monitor counts it.
 """
 
 import os
@@ -372,6 +376,7 @@ int sc_main( int, char *[] )
     logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
     probe p( "p" );
     sc_start();
+    std::printf( "errorCode %d %s\\n", errorCode::getExitCode(), errorCode::getErrorString().c_str() );
     std::printf( "probe done\\n" );
     return 0;
 }
@@ -399,6 +404,7 @@ struct rvFamily {
     using src = rdy_vld_src_bfm<wordSt, sc_bv<64>>;
     using dst = rdy_vld_dst_bfm<wordSt, sc_bv<64>>;
     static std::uint64_t get( in &p ) { wordSt v; p->read( v ); return v.w; }
+    static bool active( in &p ) { return p->isActive(); }
     static void put( out &p, std::uint64_t w ) { wordSt v; v.w = w; p->write( v ); }
     static sc_signal<bool> &vld( hdl &h ) { return h.vld; }
     static sc_signal<bool> &rdy( hdl &h ) { return h.rdy; }
@@ -414,6 +420,7 @@ struct axFamily {
     using src = axi4_stream_src_bfm<wordSt, wordSt, wordSt, sc_bv<64>, sc_bv<64>, sc_bv<64>, sc_bv<8>, sc_bv<8>>;
     using dst = axi4_stream_dst_bfm<wordSt, wordSt, wordSt, sc_bv<64>, sc_bv<64>, sc_bv<64>, sc_bv<8>, sc_bv<8>>;
     static std::uint64_t get( in &p ) { streamInfo s; p->receiveInfo( s ); return s.tdata.w; }
+    static bool active( in &p ) { return p->isActive(); }
     static void put( out &p, std::uint64_t w ) { streamInfo s; s.tdata.w = w; p->sendInfo( s, std::nullopt ); }
     static sc_signal<bool> &vld( hdl &h ) { return h.tvalid; }
     static sc_signal<bool> &rdy( hdl &h ) { return h.tready; }
@@ -457,8 +464,9 @@ void hdlConsumer( sc_in<bool> &clk, sc_in<bool> &rst_n, typename F::hdl &h, std:
 
 // A model reader behind a src BFM. A transactional reader calls the port
 // again at once; a clock-paced one first waits for the next edge. With a
-// delay of one clock period the BFM's delayed write ends on an edge, so a
-// transactional reader comes back in that edge's first deltas.
+// delay of one clock period each read holds ready low for a clock before the
+// handshake, and the reader calls again in the deltas of the edge that
+// transferred its beat.
 template <typename F>
 struct srcRate : sc_module {
     sc_in<bool> clk, rst_n;
@@ -516,8 +524,9 @@ struct dstRate : sc_module {
 // completes. With a seed the HDL sink is ready on a random half of the edges;
 // without one it is always ready, and the model then comes back to its input
 // on the first edge after each input transfer, a delta after the edge's own.
-// A delay of one clock period on the input channel ends the src BFM's write
-// on an edge, so the model's output write enters in that edge's first deltas.
+// A delay of one clock period on the input channel holds each read's ready
+// low for a clock, and the read returns at its handshake edge, so the model's
+// output write enters in that edge's deltas.
 template <typename F>
 struct relay : sc_module {
     sc_in<bool> clk, rst_n;
@@ -572,6 +581,61 @@ struct relayTwo : sc_module {
     void output() { while (true) { wordSt v; midIn->read( v ); F::put( out, v.w ); } }
     void producer() { hdlProducer<F>( clk, rst_n, inHdl, RELAY_BEATS, inTimes ); }
     void consumer() { hdlConsumer<F>( clk, rst_n, outHdl, 0, 0, times, vals ); }
+    void print() { std::printf( "rec %s times=%s recv=%s\\n", name(), join( times ).c_str(), join( vals ).c_str() ); }
+};
+
+// A multicycle rdy_vld relay of one-beat bursts on a clock that changes a
+// delta after the timed wake, as the gated lockstep clock_gen does. Both
+// channels delay each call one clock period, so the output's writeClocked()
+// returns in the timestep its delay ended, before that timestep's edge. A
+// transactional relay reads again before the edge; a paced one first waits
+// for the edge, which comes in the same timestep, one clock after the input
+// transferred its last beat. The zero and handshake relays wait a delta, or
+// write a channel with no delay that another thread reads, and so read again
+// in the edge's delta without waiting on the clock: the clock-paced notice's
+// documented false-positive limit.
+enum { GATED_TXN, GATED_EDGE, GATED_ZERO, GATED_HANDSHAKE };
+struct relayGated : sc_module {
+    sc_in<bool> clk, rst_n;
+    rdy_vld_channel<wordSt> inCh, outCh;
+    rdy_vld_in<wordSt> in;
+    rdy_vld_out<wordSt> out;
+    rvHdl inHdl, outHdl;
+    rvFamily::src inBfm;
+    rvFamily::dst outBfm;
+    int pace;
+    rdy_vld_channel<wordSt> hsCh;
+    rdy_vld_out<wordSt> hsOut;
+    rdy_vld_in<wordSt> hsIn;
+    std::vector<std::uint64_t> inTimes, times, vals;
+    SC_HAS_PROCESS( relayGated );
+    relayGated( sc_module_name n, int pace_ ) : sc_module( n ),
+        inCh( "inCh", "tb", BACKPRESSURE_ALLOWED, "fixed_size", sizeof( wordSt ), "" ),
+        outCh( "outCh", "tb", BACKPRESSURE_ALLOWED, "fixed_size", sizeof( wordSt ), "" ),
+        in( "in" ), out( "out" ), inBfm( "inBfm" ), outBfm( "outBfm" ), pace( pace_ ),
+        hsCh( "hsCh", "tb", BACKPRESSURE_ALLOWED ), hsOut( "hsOut" ), hsIn( "hsIn" )
+    {
+        hsOut( hsCh ); hsIn( hsCh ); SC_THREAD( hsReader );
+        inCh.setTimed( 10, TIMED_DELAY_FIXED_INIT );
+        outCh.setTimed( 10, TIMED_DELAY_FIXED_INIT );
+        in( inCh ); inBfm.if_p( inCh ); inBfm.hdl_if_p( inHdl ); inBfm.clk( clk ); inBfm.rst_n( rst_n );
+        out( outCh ); outBfm.if_p( outCh ); outBfm.hdl_if_p( outHdl ); outBfm.clk( clk ); outBfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( producer ); SC_THREAD( consumer );
+    }
+    void model()
+    {
+        while (true) {
+            wordSt v;
+            in->readClocked( v );
+            out->writeClocked( v );
+            if (pace == GATED_EDGE) { wait( clk.posedge_event() ); }
+            if (pace == GATED_ZERO) { wait( SC_ZERO_TIME ); }
+            if (pace == GATED_HANDSHAKE) { hsOut->write( v ); }
+        }
+    }
+    void hsReader() { while (true) { wordSt v; hsIn->read( v ); } }
+    void producer() { hdlProducer<rvFamily>( clk, rst_n, inHdl, RELAY_BEATS, inTimes ); }
+    void consumer() { hdlConsumer<rvFamily>( clk, rst_n, outHdl, 0, 0, times, vals ); }
     void print() { std::printf( "rec %s times=%s recv=%s\\n", name(), join( times ).c_str(), join( vals ).c_str() ); }
 };
 
@@ -655,6 +719,8 @@ SC_MODULE( rateProbe )
     srcDepth<axFamily> axSrcDepth;
     dstDepth<rvFamily> rvDstDepth, rvDstMulti;
     dstDepth<axFamily> axDstDepth;
+    sc_signal<bool> gatedClk;
+    relayGated rvRelayGated, rvRelayGatedPaced, rvRelayGatedZero, rvRelayGatedHs;
 
     SC_HAS_PROCESS( rateProbe );
     rateProbe( sc_module_name n )
@@ -665,7 +731,9 @@ SC_MODULE( rateProbe )
         rvSrcDelay10( "rvSrcDelay10", false, 10 ), axSrcDelay10( "axSrcDelay10", false, 10 ),
         rvRelayDelay10( "rvRelayDelay10", 0, 10 ), axRelayDelay10( "axRelayDelay10", 0, 10 ),
         rvRelay( "rvRelay", 7 ), axRelay( "axRelay", 7 ), rvRelayReady( "rvRelayReady", 0 ), axRelayReady( "axRelayReady", 0 ), rvRelayTwo( "rvRelayTwo" ), axRelayTwo( "axRelayTwo" ), rvSrcDepth( "rvSrcDepth" ), axSrcDepth( "axSrcDepth" ),
-        rvDstDepth( "rvDstDepth", false ), rvDstMulti( "rvDstMulti", true ), axDstDepth( "axDstDepth", false )
+        rvDstDepth( "rvDstDepth", false ), rvDstMulti( "rvDstMulti", true ), axDstDepth( "axDstDepth", false ),
+        rvRelayGated( "rvRelayGated", GATED_TXN ), rvRelayGatedPaced( "rvRelayGatedPaced", GATED_EDGE ),
+        rvRelayGatedZero( "rvRelayGatedZero", GATED_ZERO ), rvRelayGatedHs( "rvRelayGatedHs", GATED_HANDSHAKE )
     {
         auto bind = [this]( auto &m ) { m.clk( clk ); m.rst_n( rst_n ); };
         bind( rvSrcTxn ); bind( rvSrcPaced ); bind( axSrcTxn ); bind( axSrcPaced );
@@ -675,7 +743,21 @@ SC_MODULE( rateProbe )
         bind( rvRelayTwo ); bind( axRelayTwo );
         bind( rvRelay ); bind( axRelay ); bind( rvSrcDepth ); bind( axSrcDepth );
         bind( rvDstDepth ); bind( rvDstMulti ); bind( axDstDepth );
-        SC_THREAD( run );
+        rvRelayGated.clk( gatedClk ); rvRelayGated.rst_n( rst_n );
+        rvRelayGatedPaced.clk( gatedClk ); rvRelayGatedPaced.rst_n( rst_n );
+        rvRelayGatedZero.clk( gatedClk ); rvRelayGatedZero.rst_n( rst_n );
+        rvRelayGatedHs.clk( gatedClk ); rvRelayGatedHs.rst_n( rst_n );
+        SC_THREAD( run ); SC_THREAD( gatedClock );
+    }
+
+    // In phase with clk, each change a delta after the timed wake.
+    void gatedClock()
+    {
+        while (true) {
+            wait( SC_ZERO_TIME );
+            gatedClk = !gatedClk.read();
+            wait( 5, SC_NS );
+        }
     }
 
     void run()
@@ -691,6 +773,7 @@ SC_MODULE( rateProbe )
         rvRelayTwo.print(); axRelayTwo.print();
         rvRelay.print(); axRelay.print(); rvSrcDepth.print(); axSrcDepth.print();
         rvDstDepth.print(); rvDstMulti.print(); axDstDepth.print();
+        rvRelayGated.print(); rvRelayGatedPaced.print(); rvRelayGatedZero.print(); rvRelayGatedHs.print();
         sc_stop();
     }
 };
@@ -700,6 +783,163 @@ int sc_main( int, char *[] )
     logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
     rateProbe p( "p" );
     sc_start();
+    std::printf( "probe done\\n" );
+    return 0;
+}
+"""
+
+
+# rvFamily and axFamily from the rate probe.
+FAMILIES = RATE_PROBE_SRC[RATE_PROBE_SRC.index('// The two families'):RATE_PROBE_SRC.index('// The HDL offers `count`')]
+
+RELEASE_PROBE_SRC = PROBE_HEADER + FAMILIES + """
+constexpr int BEATS = 8;
+
+// An HDL producer that raises vld with the first beat as reset releases at
+// 25 ns, so the first edge out of reset, at 30 ns, already carries it, and
+// sends the rest back to back. Reset clears vld at once, and each reset pulse
+// adds 10 to the beats that follow it. On a backpressure: false channel it
+// ignores rdy. waiting: the model reader waits in read() from time 0; absent:
+// from 45 ns. pulse: the channel allows backpressure, the reader waits from
+// 100 ns, and a reset pulse from 42 to 45 ns clears the beat the producer
+// held at the 30 and 40 ns edges. swap: the channel allows backpressure, the
+// BFM offers beat 0, which the producer holds at the 30 ns edge, at the
+// 32.5 ns offer point, a reset pulse from 36 to 38 ns clears it, the producer
+// raises beat 10 as that pulse releases, and the reader looks at the channel
+// at 39 ns and then reads. late: a backpressure: false channel whose reset
+// releases at 31 ns, after the 30 ns edge, with no beat; the reader enters
+// read() at 36 ns, in the low phase. early: as late, but the reader enters
+// read() at 32 ns, in the high phase, and the producer raises the first beat
+// as reset releases, so the 40 ns edge carries it. first: as early, but the
+// clock first rises at 5 ns, reset releases at 6 ns and the reader enters
+// read() at 7 ns, in the high phase of the first clock, before any high phase
+// has been measured; the 15 ns edge carries the first beat. The probe records
+// the times, in ps, at which rdy rises.
+template <typename F>
+struct releaseSrc : sc_module {
+    sc_in<bool> clk, rst_n;
+    typename F::chan ch;
+    typename F::in in;
+    typename F::hdl hdl;
+    typename F::src bfm;
+    std::string mode;
+    bool bp;
+    std::vector<std::uint64_t> times, recv, rises, active;
+    SC_HAS_PROCESS( releaseSrc );
+    releaseSrc( sc_module_name n, const std::string &mode_ )
+      : sc_module( n ), ch( "ch", "tb", mode_ == "pulse" || mode_ == "swap" ? BACKPRESSURE_ALLOWED : BACKPRESSURE_NONE ),
+        in( "in" ), bfm( "bfm" ), mode( mode_ ), bp( mode_ == "pulse" || mode_ == "swap" )
+    {
+        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( producer );
+        SC_METHOD( rdyTrace ); sensitive << F::rdy( hdl ); dont_initialize();
+    }
+    void rdyTrace()
+    {
+        if (F::rdy( hdl ).read()) { rises.push_back( sc_time_stamp().value() ); }
+    }
+    void model()
+    {
+        if (mode == "absent") { wait( 45, SC_NS ); }
+        if (mode == "pulse") { wait( 100, SC_NS ); }
+        if (mode == "late") { wait( 36, SC_NS ); }
+        if (mode == "early") { wait( 32, SC_NS ); }
+        if (mode == "first") { wait( 7, SC_NS ); }
+        if (mode == "swap") {
+            wait( 39, SC_NS );
+            active.push_back( F::active( in ) );
+        }
+        while (true) { recv.push_back( F::get( in ) ); }
+    }
+    void producer()
+    {
+        int sent = 0, resets = 0;
+        F::setData( hdl, 0 );
+        if (mode == "late") { return; }
+        wait( rst_n.posedge_event() );
+        F::vld( hdl ) = 1;
+        while (true) {
+            wait( clk.posedge_event() | rst_n.negedge_event() | rst_n.posedge_event() );
+            if (!rst_n) {
+                if (rst_n.negedge()) { resets++; }
+                F::vld( hdl ) = 0;
+                continue;
+            }
+            if (!clk.posedge()) {
+                if (mode == "swap") { F::vld( hdl ) = 1; F::setData( hdl, sent + 10 * resets ); }
+                continue;
+            }
+            if (F::vld( hdl ) && (!bp || F::rdy( hdl ))) {
+                times.push_back( sc_time_stamp().value() / 1000 );
+                sent++;
+            }
+            F::vld( hdl ) = sent < BEATS;
+            F::setData( hdl, sent + 10 * resets );
+        }
+    }
+    void print()
+    {
+        std::string t, r, u, a;
+        for (auto v : times) { t += std::format( "{},", v ); }
+        for (auto v : recv) { r += std::format( "{},", v ); }
+        for (auto v : rises) { u += std::format( "{},", v ); }
+        for (auto v : active) { a += std::format( "{},", v ); }
+        std::printf( "rec times=%s recv=%s rises=%s active=%s\\n", t.c_str(), r.c_str(), u.c_str(), a.c_str() );
+    }
+};
+
+SC_MODULE( releaseProbe )
+{
+    sc_clock clk;
+    sc_signal<bool> rst_n;
+    std::unique_ptr<releaseSrc<rvFamily>> rv;
+    std::unique_ptr<releaseSrc<axFamily>> ax;
+    std::string mode;
+
+    SC_HAS_PROCESS( releaseProbe );
+    releaseProbe( sc_module_name n, const std::string &scenario )
+      : sc_module( n ), clk( "clk", sc_time( 10, SC_NS ), 0.5, sc_time( scenario.ends_with( "_first" ) ? 5 : 0, SC_NS ), true )
+    {
+        mode = scenario.substr( scenario.find( '_' ) + 1 );
+        if (scenario.starts_with( "rv" )) {
+            rv = std::make_unique<releaseSrc<rvFamily>>( "src", mode );
+            rv->clk( clk ); rv->rst_n( rst_n );
+        } else {
+            ax = std::make_unique<releaseSrc<axFamily>>( "src", mode );
+            ax->clk( clk ); ax->rst_n( rst_n );
+        }
+        SC_THREAD( run );
+    }
+
+    void run()
+    {
+        rst_n = 0;
+        wait( mode == "first" ? 6 : mode == "late" || mode == "early" ? 31 : 25, SC_NS );
+        rst_n = 1;
+        if (mode == "pulse") {
+            wait( 17, SC_NS );
+            rst_n = 0;
+            wait( 3, SC_NS );
+            rst_n = 1;
+        }
+        if (mode == "swap") {
+            wait( 11, SC_NS );
+            rst_n = 0;
+            wait( 2, SC_NS );
+            rst_n = 1;
+        }
+        wait( 1, SC_US );
+        if (rv) { rv->print(); } else { ax->print(); }
+        sc_stop();
+    }
+};
+
+int sc_main( int argc, char *argv[] )
+{
+    logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
+    releaseProbe p( "p", argc > 1 ? argv[1] : "" );
+    sc_start();
+    std::printf( "errorCode %d %s\\n", errorCode::getExitCode(), errorCode::getErrorString().c_str() );
     std::printf( "probe done\\n" );
     return 0;
 }
@@ -836,6 +1076,11 @@ def test_bfm_backpressure_checks():
               f"rvSrcNoneGap warns of the SystemC stall at 50 ns and counts {hdl - received} stalled edges, "
               f"one per lost beat, with no lost-beat warning (got {lines})")
 
+        # The stall checks are the probe's only checks that fail the run.
+        code = re.search(r'^errorCode (-?\d+) (.*)$', output, re.M)
+        check(code is not None and code.group(1) == '1' and SC_STALL in code.group(2),
+              f"a SystemC stall sets exit status 1 with its message (got {code.group(0) if code else None})")
+
         # The HDL honours rdy on a no-backpressure channel, so the slow reader
         # stalls it from the 50 ns edge but loses nothing.
         for family in ['rv', 'ax']:
@@ -855,6 +1100,7 @@ def test_bfm_backpressure_checks():
 
 
 PACED = 'the model came back exactly one clock after each of'
+DELAYED_NOTICE = 'Under --delay this can also be a model whose next call follows its delayed write in the same delta'
 THRESHOLD = 32
 RATE_BEATS = 3 * THRESHOLD
 RELAY_BEATS = 1000
@@ -894,11 +1140,19 @@ def test_bfm_model_rates():
       BFM, whose write() returned before the edge, and logs nothing;
     - a transactional writer whose channel delays each write 15 ns, past the
       next sample point, moves one beat per two clocks and logs no notice;
-    - a delay of one clock period on a src BFM's channel ends each of the
-      BFM's writes on an edge, so a transactional reader behind it comes back
-      in that edge's first deltas, and so does the output write of a relay
-      fed by it. Neither logs a notice, because the delay, not a wait on the
-      clock, put the call on the edge;
+    - a delay of one clock period on a src BFM's channel holds each read's
+      ready low for a clock before the handshake. Neither a transactional
+      reader behind it nor a relay fed by it logs a notice;
+    - on a clock that changes a delta after the timed wake, a multicycle
+      relay whose output delays each write one clock period gets its
+      writeClocked() back before that timestep's edge. A transactional relay
+      reads again before the edge and logs no notice; one that waits on the
+      edge first comes back one clock after each input transfer, and its src
+      BFM logs one notice, worded for a delayed channel: it says the model
+      may be clock-paced and claims no rate. A relay that instead waits a
+      delta, or writes a channel with no delay, before it reads again also
+      reads in the edge's delta and gets the same notice: the documented
+      false-positive limit;
     - a transactional model between a src BFM and a dst BFM, with a sink that
       is ready on a random half of the edges or always ready, logs no notice
       on either port. Into the always-ready sink it moves one beat per clock,
@@ -1014,14 +1268,282 @@ def test_bfm_model_rates():
               f"rvDstMulti: the first burst leaves the model at 30 ns, before the HDL takes its first beat at "
               f"80 ns, and the second on the 110 ns edge, when the HDL has taken the first (returns {returns})")
         check(pacedLines(output, 'rvDstMulti') == [], "rvDstMulti logs no clock-paced notice")
+        rec = records.get('rvRelayGated', {})
+        check(rec.get('recv') == list(range(RELAY_BEATS)),
+              f"rvRelayGated: a transactional relay on a gated clock moves all {RELAY_BEATS} beats in order")
+        check(pacedLines(output, 'rvRelayGated') == [],
+              f"rvRelayGated: a read made before the edge, after a delayed write returned in that timestep, "
+              f"logs no clock-paced notice (got {pacedLines(output, 'rvRelayGated')})")
+        lines = pacedLines(output, 'rvRelayGatedPaced')
+        check(len(lines) == 1 and lines[0].startswith('p.rvRelayGatedPaced.inBfm:port p.rvRelayGatedPaced.inCh')
+              and f'{PACED} {THRESHOLD} transfers in a row' in lines[0] and DELAYED_NOTICE in lines[0],
+              f"rvRelayGatedPaced: a relay that waits on the edge after its delayed write returned logs one "
+              f"notice naming its input port, worded for a delayed channel (got {lines})")
+        for scenario, how in (('rvRelayGatedZero', 'waits a delta'), ('rvRelayGatedHs', 'writes an untimed channel')):
+            rec = records.get(scenario, {})
+            check(rec.get('recv') == list(range(RELAY_BEATS)),
+                  f"{scenario}: a relay that {how} after its delayed write moves all {RELAY_BEATS} beats in order")
+            # The documented false-positive limit of the clock-paced notice: the
+            # relay never waits on the clock, but its next read lands in the
+            # gated edge's delta, as a clock-paced relay's would. Its channel
+            # has a delay, so the notice says the model may be clock-paced.
+            lines = pacedLines(output, scenario)
+            check(len(lines) == 1 and lines[0].startswith(f'p.{scenario}.inBfm:port p.{scenario}.inCh')
+                  and DELAYED_NOTICE in lines[0] and 'one beat per two clocks' not in lines[0],
+                  f"{scenario}: a relay that {how} after its delayed write, and so reads again in the delta of "
+                  f"the edge, logs the delayed-channel notice once, claiming no rate (got {lines})")
         if len(FAILURES) > before:
             print(output)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
+
+LOST_PROBE_SRC = PROBE_HEADER + """
+// The HDL stand-in sends back to back, honours rdy and updates its outputs
+// 1 ns after the edge. The src BFM spends the channel's delay in the model's
+// read(), with ready low, before the handshake. A second process stands for
+// a broken driver: from 5 ns after the first transfer it holds rdy high over
+// four edges while the BFM's ready is low. The BFM takes the beats of the
+// first two forced edges and blocks in its write until the model's delayed
+// read() raises ready. The second of those delays ends in the timestep of
+// the third forced edge, and the write returns in a later delta than that
+// edge, so the HDL transfers a beat the BFM never samples. The BFM samples
+// the next beat, on the fourth forced edge.
+//
+// This kernel runs a method before a thread woken in the same delta. The
+// probe holds the BFM's edge method back one delta, so the driver thread
+// samples each edge before the monitor counts it, an order IEEE 1666 allows.
+SC_MODULE( lostProbe )
+{
+    sc_clock clk;
+    sc_signal<bool> rst_n;
+    rdy_vld_channel<wordSt> ch;
+    rdy_vld_in<wordSt> in;
+    rvHdl hdl;
+    rdy_vld_src_bfm<wordSt, sc_bv<64>> bfm;
+    int hdlBeats = 0;
+    std::uint64_t lostNs = 0;
+
+    SC_HAS_PROCESS( lostProbe );
+    lostProbe( sc_module_name n )
+      : sc_module( n ), clk( "clk", 10, SC_NS ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), in( "in" ), bfm( "bfm" )
+    {
+        in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        ch.setTimed( 15, TIMED_DELAY_FIXED_INIT );
+        SC_THREAD( run ); SC_THREAD( reader ); SC_THREAD( producer ); SC_THREAD( forceRdy ); SC_THREAD( reorder );
+    }
+    static sc_process_handle findEdgeMethod( const std::vector<sc_object *> &objs )
+    {
+        for (sc_object *o : objs) {
+            if (std::string( o->kind() ) == "sc_method_process" && std::string( o->basename() ).starts_with( "bfmEdgeHubRise" )) {
+                return sc_process_handle( o );
+            }
+            sc_process_handle h = findEdgeMethod( o->get_child_objects() );
+            if (h.valid()) { return h; }
+        }
+        return sc_process_handle();
+    }
+    void reorder()
+    {
+        sc_process_handle edge = findEdgeMethod( sc_get_top_level_objects() );
+        sc_assert( edge.valid() );
+        edge.suspend();
+        while (true) {
+            wait( clk.posedge_event() );
+            wait( SC_ZERO_TIME );
+            edge.resume();
+            wait( SC_ZERO_TIME );
+            edge.suspend();
+        }
+    }
+    void reader()
+    {
+        while (true) { wordSt v; in->read( v ); }
+    }
+    void producer()
+    {
+        while (true) {
+            wait( clk.posedge_event() );
+            if (!rst_n) { hdl.vld = 0; continue; }
+            if (hdl.vld && hdl.rdy) { hdlBeats++; }
+            wait( 1, SC_NS );
+            hdl.vld = hdlBeats < 8;
+            wordSt v; v.w = hdlBeats; hdl.data = v.sc_pack();
+        }
+    }
+    void forceRdy()
+    {
+        do { wait( clk.posedge_event() ); } while (!(rst_n && hdl.vld && hdl.rdy));
+        wait( 5, SC_NS );
+        hdl.rdy = 1;
+        for (int forced = 0; forced < 3; forced++) { wait( clk.posedge_event() ); }
+        lostNs = sc_time_stamp().value() / 1000;
+        wait( clk.posedge_event() );
+        wait( 1, SC_NS );
+        hdl.rdy = 0;
+    }
+    void run()
+    {
+        rst_n = 0;
+        wait( 25, SC_NS );
+        rst_n = 1;
+        wait( 1, SC_US );
+        std::printf( "lost at %llu ns\\n", (unsigned long long)lostNs );
+        sc_stop();
+    }
+};
+
+int sc_main( int, char *[] )
+{
+    logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
+    lostProbe p( "p" );
+    sc_start();
+    std::printf( "probe done\\n" );
+    return 0;
+}
+"""
+
+
+def test_bfm_lost_beat_edge():
+    # The probe writes rdy from two processes, so SystemC checks only for two
+    # writes in one delta.
+    scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
+    tmpdir = tempfile.mkdtemp(prefix='a2c_bfm_lost_beat_')
+    try:
+        binPath = buildProbe(tmpdir, LOST_PROBE_SRC)
+        if not os.path.isfile(binPath):
+            check(False, f"lost-beat probe must build and link: {binPath}")
+            return
+        try:
+            run = subprocess.run([binPath], capture_output=True, text=True, timeout=60,
+                                 env=dict(os.environ, LD_LIBRARY_PATH=scLibdir, SC_SIGNAL_WRITE_CHECK='CONFLICT'))
+        except subprocess.TimeoutExpired:
+            check(False, "lost-beat probe finishes within 60 s")
+            return
+        output = run.stdout + run.stderr
+        before = len(FAILURES)
+        check(run.returncode == 0 and 'probe done' in output, f"lost-beat probe runs to completion (status {run.returncode})")
+        lost = re.search(r'^lost at (\d+) ns$', output, re.M)
+        edge = lost.group(1) if lost else None
+        lines = [line for line in output.splitlines() if line.startswith('p.bfm:')]
+        check(lines == [f'p.bfm:{LOST} at {edge} ns', f'p.bfm:{LOST}, 1 beats in total'],
+              f"rdy_vld src BFM reports the beat lost on the {edge} ns edge, once (got {lines})")
+        if len(FAILURES) > before:
+            print(output)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def test_bfm_release_edge():
+    """A src BFM at reset edges: a backpressure: false lane takes a beat at the
+    first edge out of reset, and a reset pulse between edges clears a held beat.
+
+    The HDL producer raises vld with its first beat as reset releases, so the
+    first edge out of reset carries it, and ignores rdy from then on:
+
+    - with a model reader already waiting in read(), rdy is high at that edge,
+      so the BFM takes every beat, in order, from that edge on, logs nothing
+      and leaves the exit status unset;
+    - with the reader absent until after the second edge, the BFM logs
+      `SystemC stalled a backpressure: false producer` at that first edge and
+      the run fails with that message.
+
+    On a channel that allows backpressure, a beat the HDL held at an edge with
+    rdy low and that an asynchronous reset pulse clears before the next edge
+    is no break: the BFM logs nothing, takes every beat once the reader comes
+    and leaves the exit status unset. If the BFM had offered that beat, the
+    pulse withdraws the offer: isActive() is false after it, and the reader
+    gets the beat the HDL raises after the pulse.
+
+    On a backpressure: false lane whose reset releases after an edge, a
+    reader that enters read() in the following low phase does not move rdy
+    before the next rising edge; rdy rises one step after it. One that enters
+    read() in the high phase raises rdy at once, also in the first clock,
+    before any high phase has been measured.
+    """
+    scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
+    tmpdir = tempfile.mkdtemp(prefix='a2c_bfm_release_')
+    try:
+        binPath = buildProbe(tmpdir, RELEASE_PROBE_SRC)
+        if not os.path.isfile(binPath):
+            check(False, f"release probe must build and link: {binPath}")
+            return
+        for family in ['rv', 'ax']:
+            for case in ['waiting', 'absent', 'pulse', 'swap', 'late', 'early', 'first']:
+                scenario = f'{family}_{case}'
+                try:
+                    run = subprocess.run([binPath, scenario], capture_output=True, text=True, timeout=60,
+                                         env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
+                except subprocess.TimeoutExpired:
+                    check(False, f"{scenario}: release probe finishes within 60 s")
+                    continue
+                output = run.stdout + run.stderr
+                before = len(FAILURES)
+                check(run.returncode == 0 and 'probe done' in output,
+                      f"{scenario}: release probe runs to completion (status {run.returncode})")
+                rec = parseRateRecords(output.replace('rec times=', 'rec p.src times=')).get('src', {})
+                lines = bfmLines(output, 'src')
+                code = re.search(r'^errorCode (-?\d+) (.*)$', output, re.M)
+                if case == 'waiting':
+                    # The producer ignores rdy on this lane, so only what the
+                    # model received shows whether the BFM took each beat.
+                    check(rec.get('recv') == IN_ORDER,
+                          f"{scenario}: the BFM takes every beat from the 30 ns edge on, in order ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                    check(code is not None and code.group(1) == '-1',
+                          f"{scenario}: the exit status stays unset (got {code.group(0) if code else None})")
+                elif case == 'swap':
+                    check(rec.get('active') == [0],
+                          f"{scenario}: after the reset pulse the channel shows no beat at 39 ns ({rec})")
+                    check(rec.get('recv') == [10 + i for i in range(BEATS)],
+                          f"{scenario}: the reader gets beat 10 and the rest, never beat 0 ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                    check(code is not None and code.group(1) == '-1',
+                          f"{scenario}: the exit status stays unset (got {code.group(0) if code else None})")
+                elif case == 'late':
+                    check(rec.get('rises', [None])[0] == 40001,
+                          f"{scenario}: rdy rises one step after the 40 ns edge, not in the low phase ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                elif case == 'early':
+                    check(rec.get('rises', [None])[0] == 32000,
+                          f"{scenario}: rdy rises as the reader enters read() at 32 ns, in the high phase ({rec})")
+                    check(rec.get('recv') == IN_ORDER,
+                          f"{scenario}: the BFM takes every beat from the 40 ns edge on, in order ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                    check(code is not None and code.group(1) == '-1',
+                          f"{scenario}: the exit status stays unset (got {code.group(0) if code else None})")
+                elif case == 'first':
+                    check(rec.get('rises', [None])[0] == 7000,
+                          f"{scenario}: rdy rises as the reader enters read() at 7 ns, in the first high phase, "
+                          f"before any high phase has been measured ({rec})")
+                    check(rec.get('recv') == IN_ORDER,
+                          f"{scenario}: the BFM takes every beat from the 15 ns edge on, in order ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                    check(code is not None and code.group(1) == '-1',
+                          f"{scenario}: the exit status stays unset (got {code.group(0) if code else None})")
+                elif case == 'pulse':
+                    check(rec.get('recv') == [10 + i for i in range(BEATS)],
+                          f"{scenario}: the BFM takes every beat once the reader comes, in order ({rec})")
+                    check(lines == [], f"{scenario}: the BFM logs nothing (got {lines})")
+                    check(code is not None and code.group(1) == '-1',
+                          f"{scenario}: the exit status stays unset (got {code.group(0) if code else None})")
+                else:
+                    check(lines[:1] == [f'p.src.bfm:{SC_STALL} at 30 ns'],
+                          f"{scenario}: the BFM logs the SystemC stall at the 30 ns edge (got {lines})")
+                    check(code is not None and code.group(1) == '1'
+                          and code.group(2) == f'p.src.bfm:{SC_STALL} at 30 ns',
+                          f"{scenario}: the run fails with the stall's message (got {code.group(0) if code else None})")
+                if len(FAILURES) > before:
+                    print(output)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 if __name__ == '__main__':
     test_bfm_backpressure_checks()
     test_bfm_model_rates()
+    test_bfm_lost_beat_edge()
+    test_bfm_release_edge()
     if FAILURES:
         print(f"\n  SOME TESTS FAILED ({len(FAILURES)})")
         sys.exit(1)

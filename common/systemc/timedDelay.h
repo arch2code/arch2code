@@ -26,11 +26,13 @@ public:
 
     void setTimed(int nsec, timedDelayMode mode) override {
         m_delayMode = mode;
+        const sc_time oneNs(1, SC_NS);
+        m_nsTicks = oneNs > SC_ZERO_TIME ? oneNs.value() : 0;
         if (m_delayMode == TIMED_DELAY_FIXED_INIT) {
-            m_delayTime = sc_time(nsec, SC_NS);
+            m_delayTime = makeNsTime(nsec);
         } else {
             m_delayRNG = randFactory::createUniformRandDistrObj(m_hash, 0, nsec);
-            m_delayTime = sc_time(m_delayRNG->generate(), SC_NS);
+            m_delayTime = makeNsTime(m_delayRNG->generate());
         }
     }
 
@@ -38,12 +40,14 @@ public:
         if ((m_delayTime > SC_ZERO_TIME) || waitOnZero) {
             wait(m_delayTime);
         }
-        m_delayTime = getNextDelay();
+        if (m_delayMode == TIMED_DELAY_RAND_FULL) {
+            m_delayTime = makeNsTime(m_delayRNG->generate());
+        }
     }
 
     sc_time getNextDelay(void) override {
         if (m_delayMode == TIMED_DELAY_RAND_FULL) {
-            return sc_time(m_delayRNG->generate(), SC_NS);
+            return makeNsTime(m_delayRNG->generate());
         } else {
             return m_delayTime;
         }
@@ -51,7 +55,13 @@ public:
 
 private:
 
+    inline sc_time makeNsTime(int nsec) const {
+        return m_nsTicks ? sc_time::from_value(static_cast<sc_dt::uint64>(nsec) * m_nsTicks)
+                         : sc_time(nsec, SC_NS);
+    }
+
     std::size_t m_hash;
+    sc_dt::uint64 m_nsTicks = 0;
     sc_time m_delayTime = SC_ZERO_TIME;
     timedDelayMode m_delayMode = TIMED_DELAY_FIXED_INIT;
     std::unique_ptr<randObject> m_delayRNG;

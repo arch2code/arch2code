@@ -9,7 +9,7 @@ This plan lists what the `raw` BFMs (`raw_src_bfm`, `raw_dst_bfm`) must do and t
 | W1 | raw has no handshake. The src BFM samples the pins at every edge and writes the word to the channel, which blocks until the SystemC reader takes it. | `raw_bfm.h`, `raw_src_bfm` |
 | W2 | A reader that keeps up takes one word per clock. An edge that passes while a word waits loses that edge's word. The BFM counts such edges in a warning, and a lost word never fails the run. | `raw_bfm.h`, `raw_src_bfm` |
 | W3 | Edges before the reader's first read do not count as lost, because a reader may start late. | `raw_bfm.h`, `edge_monitor` |
-| W4 | The dst BFM drives each word SystemC writes at once, or one step after the edge in a rising edge's timestep, and holds it until the next write. It takes at most one word per clock. | `raw_bfm.h`, `raw_dst_bfm` |
+| W4 | The dst BFM takes each word from the channel as SystemC writes it and drives it at the drive point of a handshake BFM's answer: at once while the clock is high, one step after the next rising edge while it is low. It holds the word on the pins until the next one, and takes the next word from the channel only after the rising edge that follows the drive, so it takes at most one word per clock. | `raw_bfm.h`, `raw_dst_bfm` |
 | W5 | raw has fixed timing, so its channel ignores `--delay`. | `systemc-interfaces` skill, "Timed delays" |
 
 ## How the bench checks them
@@ -39,7 +39,8 @@ Function rows run on seeds 1, 2 and 3, except `rw1_keeps_up` and `rw2_late`, whi
 | RW2 | Function | W3 | The reader waits 20 clocks before its first read (`+sc_late`) and the first value comes at clock 30 (`+snd_first=30`): no lost-edge warning | T1 | `rw2_late` |
 | RW3 | Function | W4 | A model write reaches the RTL receiver on its clock and holds there, with gaps of 0, 1, 0 to 3, 5 and 16 clocks | T2 | `g1`, `g4_gap_alt`, `g4_gap_rand`, `g4_gap_long`, `g4_hold5`, `g5_long` |
 | RW4 | Misuse | W2 | The reader sleeps across one edge after every tenth of its first 200 reads (`+sc_raw_sleep`, with `+gap=alt` so each value is held two clocks): the src BFM logs its first lost edge and 20 in total, and the run passes | T1 | `rw4_sleep` |
-| G6 | n/a | W5 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
+| RW5 | Function | W4 | The model writes lane A's values 7 ns after the edge, in the low phase (`+sc_mid`). The dst BFM takes each from the channel at once and drives it one step after the next rising edge, where a handshake dst BFM drives an answer made at the same point, so the RTL receiver samples the first value at clock `+rcv_first` plus 1 and every later value on its clock. The BFM takes the next word from the channel only after the edge that follows that drive, so a value written in the next low phase would wait a clock in the channel; the row holds each value two clocks (`+gap=alt`) | T2 | `rw5_mid` |
+| G6 | Oracle | W5 | `--delay 25`, fixed and randFull: each channel logs `setTimed(25ns) ignored: fixed timing` once, and every lane keeps the clocks of the run without the delay on its RATE line | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G15 | Oracle | W1 | The lane A sender drives all ones in reset; the receiver's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | G17 | Oracle | W1, W4 | Lane A: a value skipped, a corrupt value, one idle clock, one idle clock too few, an extra value, a late first value, a withheld done report | extra in T0, T1, T2, T4; skip and corrupt in T1, T4; the rest in T4 | `g17_extra`, `g17_skip`, `g17_corrupt`, `g17_idle`, `g17_early`, `first_late`, `g17_nodone` |
 
@@ -65,4 +66,4 @@ None found.
 - RW4 sleeps across one edge after every tenth read, not "every tenth clock". A reader that sleeps for one posedge wakes at the next edge and takes that edge's word, so it loses nothing. It runs with `+gap=alt`, so each value is held two clocks and a lost edge loses no value, which keeps the run passing as RW4 requires. The sleeps stop after the first 200 reads, so the total is 20 on every simulator. A sleep at the last value made the total depend on whether the reader saw that value before its 470th read, which differed by one between VCS and the other simulators.
 - RW3's gap of 5 clocks comes from `+long_hold=5` before value n/2. The `+gap` patterns give 0, 1, 0 to 3 and 16.
 - The bench adds T4 and the oracle rows the other types have, which the proposal does not list for raw.
-- The bench has no delay rows, since the channel ignores `--delay`.
+- The delay rows check only that the channel ignores `--delay`.

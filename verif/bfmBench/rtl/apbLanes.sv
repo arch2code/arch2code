@@ -55,6 +55,8 @@ endfunction
 // +gap=alt has). R3 misuse control: +bad_drop lowers PSEL and PENABLE for one
 // clock once the access phase has waited a clock for PREADY, then raises both
 // again, back in the access phase, so the src BFM's held call can complete.
+// +bad_penable does the same to PENABLE alone, with PSEL held high (AP10
+// control).
 // +bad_setup holds transfer n/2's setup phase for a second clock (R3
 // control). +bad_r1 flips PWDATA bit 0 of a read from the falling edge in its
 // setup phase to the rising edge that completes it, from transfer n/2 on,
@@ -91,7 +93,7 @@ module apbSndLane
     benchCfgT cfg;
     benchCountT sndWait;
     bit clockExact;
-    bit badResetVld, badExtra, badCorrupt, badIdle, badEarly, badDrop, badSetup, badR1;
+    bit badResetVld, badExtra, badCorrupt, badIdle, badEarly, badDrop, badSetup, badR1, badPenable;
     benchCountT nSend;
     string label;
 
@@ -108,6 +110,7 @@ module apbSndLane
         badDrop     = cfg.selected && FAULTS && $test$plusargs("bad_drop");
         badSetup    = cfg.selected && FAULTS && $test$plusargs("bad_setup");
         badR1       = cfg.selected && FAULTS && $test$plusargs("bad_r1");
+        badPenable  = cfg.selected && FAULTS && $test$plusargs("bad_penable");
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
@@ -116,7 +119,7 @@ module apbSndLane
     localparam benchCountT sndWait = '0;
     localparam bit clockExact = 1'b1;
     localparam bit badResetVld = 1'b0, badExtra = 1'b0, badCorrupt = 1'b0, badIdle = 1'b0, badEarly = 1'b0,
-                   badDrop = 1'b0, badSetup = 1'b0;
+                   badDrop = 1'b0, badSetup = 1'b0, badPenable = 1'b0;
     localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
 `endif
 
@@ -129,7 +132,7 @@ module apbSndLane
     `DFF_INST(logic, dropDone)
     `DFF_INST(logic, setupDone)
 
-    logic offered, xfer, dropNow, setupHold;
+    logic offered, xfer, dropNow, penableNow, setupHold;
     // Set by the +bad_r1 fault in the checker region.
     logic r1Flip;
     benchCountT pair, firstAt;
@@ -139,12 +142,13 @@ module apbSndLane
         pair = idx >> 1;
         offered = started && gapLeft == '0 && idx < nSend;
         dropNow = badDrop && !dropDone && offered && inAccess && waited && idx == cfg.faultAt;
+        penableNow = badPenable && !dropDone && offered && inAccess && waited && idx == cfg.faultAt;
         wdata = DW'(benchPayload(cfg.seed, STREAM, 0, DW, 64'(pair)));
         if (badCorrupt && idx == cfg.faultAt) begin
             wdata[0] = !wdata[0];
         end
         psel    = (offered && !dropNow) || (badResetVld && !rst_n);
-        penable = offered && inAccess && !dropNow;
+        penable = offered && inAccess && !dropNow && !penableNow;
         pwrite  = offered && !idx[0];
         paddr   = offered ? AW'(apbAddrOf(STREAM, pair, AW)) : '0;
         pwdata  = (offered && !idx[0]) ? wdata : '0;
@@ -162,7 +166,7 @@ module apbSndLane
         n_expClock = expClock;
         n_inAccess = rst_n && offered && !xfer && !setupHold;
         n_waited   = rst_n && penable && !xfer;
-        n_dropDone = dropDone || dropNow;
+        n_dropDone = dropDone || dropNow || penableNow;
         n_setupDone = setupDone || setupHold;
         firstAt    = '0;
         if (!started) begin

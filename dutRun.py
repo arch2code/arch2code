@@ -9,7 +9,13 @@ file keeps a single run command: it names the base binary and the test's own
 The topology name follows DUT_TOPOLOGY in a2c-systemc.mk: <inst>_<type>[_tandem],
 dots kept as-is since they are legal in file/target names, and `model` for a
 test without --vlInst. A model test with --vlInst and without --vlTandem is not
-a listed topology and runs on `model` as well. A UVM test carries --uvmDut <dut>
+a listed topology and maps to `model` as well. No simulator flow builds
+run_model: model tests run on the native build (make regr, build/run run
+directly, without this dispatcher), so a test that maps to `model` stops with
+an error under every base, build/run (VCS), build_xrun/run (Xcelium) and
+build_questa/run (Questa). A model/model tandem test (--vlType model
+--vlTandem) stops in the same way: model/model tandem runs on the native
+build. A UVM test carries --uvmDut <dut>
 and --uvmTop <top> and runs on uvm_<top>_<dut>, the snapshot uvm_snapshots
 builds; either option without the other is an error.
 
@@ -49,7 +55,14 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     base, args = sys.argv[1], sys.argv[2:]
-    binary = f'{base}_{topology(args)}'
+    name = topology(args)
+    if option(args, '--vlInst') is not None and option(args, '--vlType') == 'model' and '--vlTandem' in args:
+        sys.exit(f'dutRun: model/model tandem tests run on the native build, not under VCS, Xcelium or Questa; '
+                 f'the arguments {" ".join(args)} name no RTL, verif tandem or UVM snapshot of {base}')
+    if name == 'model':
+        sys.exit(f'dutRun: model tests run on the native build, not under VCS, Xcelium or Questa; '
+                 f'the arguments {" ".join(args)} name no RTL, verif tandem or UVM snapshot of {base}')
+    binary = f'{base}_{name}'
     if not os.access(binary, os.X_OK):
         sys.exit(f'dutRun: no snapshot {binary} for arguments {" ".join(args)}; '
                  f'build it with the vcs_snapshots, xrun_snapshots, questa_snapshots or uvm_snapshots target')

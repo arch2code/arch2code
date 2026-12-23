@@ -123,7 +123,7 @@ Destination side, `pop_ack_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `popReceive()` | a pop is pending | Returns no value. The source stays blocked until `ack()`. |
-| `ack(a)` | only a `--delay`, if one is set | Gives the item and completes the pop. Under `--delay` it waits out the delay first. |
+| `ack(a)` | only a `--delay`, if one is set | Gives the item and completes the pop. Under `--delay` it waits out the delay first, except when a dst BFM calls it for the RTL, which has already acked. |
 | `isActive()`, `isNotActive()` | does not block | Whether a pop waits for its `ack()`. |
 | `setExternalEvent(&ev)` | does not block | Replaces the channel's own event with `ev`, so one thread can service several ports. Each pop notifies `ev`. |
 
@@ -178,7 +178,7 @@ Timing class and delays:
 
 - `timing: elastic`. A handshake paces each pop.
 - Backpressure is always on (`backpressure: { default: true, overridable: false }`). The channel takes no backpressure argument.
-- `--delay` delays both `pop()`, before the pop, and `ack()`, before the item.
+- `--delay` delays `pop()`, before the pop, and `ack()`, before the item, each with a delay of its own. Behind a dst BFM the RTL acks before the BFM calls `ack()`, so that call ignores the delay and the run logs `setTimed(...) ignored: the RTL completes before this call` once for the channel. The model's `pop()` still returns at the sample point.
 - A model that answers in zero time against a src BFM gives one item per clock. `pop_ack_dst_bfm` drives the model's next pop in the clock after the previous handshake edge, so it also moves one item per clock against a same-cycle `ack`. The ack BFMs log no clock-paced notice.
 
 One thread pops a port. A second concurrent `pop()` fails `multiple threads driving interface, did you set multiwrite?`, and `setMultiDriver()` fails `multiple drivers on <name> pop_ack interface is invalid`.
@@ -247,7 +247,7 @@ Not applicable: [pop_ack_if.yaml](pop_ack_if.yaml) lists `multicycle_types: []`.
 ## Limits and known issues
 
 - No UVM agent gives a DUT source a same-cycle `ack`. The responder's answer comes from the sequence once the monitor has sampled the pop, so the earliest `ack` is the clock after the pop. See [SIMULATOR_INTEGRATION.md](../../specs/SIMULATOR_INTEGRATION.md) section 9.10, "The kinds of `A2C_DST` driver".
-- An HDL that drops `pop` inside the model's call is only logged, as `HDL dropped or changed a request between the edge the BFM took it and the edge it completed`, and the run passes. Under UVM the first such break fails the run as an `A2C_BFM_CONTRACT` `UVM_ERROR` (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See O3 in the [test plan](pop_ack_testplan.md).
+- An HDL that drops `pop` inside the model's call fails the run, with `HDL dropped or changed a request between the edge the BFM took it and the edge it completed` at the first such break. Under UVM it is an `A2C_BFM_CONTRACT` `UVM_ERROR` instead, and UVM decides the run (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See O3 in the [test plan](pop_ack_testplan.md).
 - The UVM `random` row does not run in `both`. The RTL relay pops ahead and the model relay does not, so paired mode raises `A2C_MODEL_THROTTLE`. See "Departures from the proposal" in the [test plan](pop_ack_testplan.md).
 - There are no `rt` or `rt_fire` UVM rows. See "Rows not built" in the [test plan](pop_ack_testplan.md).
 - PO2 and `g18_pair` run with `+no_rate`, so they check payloads and order but not clocks. See "Departures from the proposal" in the [test plan](pop_ack_testplan.md).

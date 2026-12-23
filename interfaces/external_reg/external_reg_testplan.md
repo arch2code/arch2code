@@ -17,7 +17,7 @@ This plan lists what the `external_reg` BFMs (`external_reg_src_bfm`, `external_
 - `yaml/externalReg.yaml` declares two lanes, each a sender `uSnd` that plays the register handler and an owner `uRcv`. Lane A carries a 37-bit register and the faults, lane B a 130-bit struct register. There is no relay, so T3 and T5 are n/a.
 - Write k carries payload k, and the owner shows the written value inverted. One clock after the last write the owner shows a marker, payload n of ID 1, with no write (ER6). A model owner shows it only on a port a src BFM serves, since a model sender has no clock to order the marker after its last read-back.
 - The RTL sender (`rtl/externalRegLanes.sv`) cycles the strobe code through 2'b01, 2'b10 and 2'b11, and drives other values on `wdata` between strobes. It checks `rdata` at every edge: 0 out of reset, each write's value from the clock after its strobe, and the marker two clocks after the last write. Write k waits `benchGap(k)` idle clocks, with no gap after the last write.
-- The RTL owner checks each write against the sequence and on its exact clock, R1 on the strobe and `wdata`, and R8 (no strobe in reset). In T2 its first write lands on clock 0, from the command the model issued in reset, so T2 runs with `+rcv_first=0`.
+- The RTL owner checks each write against the sequence and on its exact clock, R1 on the strobe and `wdata`, and R8 (no strobe in reset). It checks the first write against its clock on its own, `+rcv_first` plus the first gap, and logs `first write at clock N, expected clock M` when it differs. In T2 the model issues its first command in reset, and the dst BFM drives it one step after the first edge out of reset, clock 0, so the owner takes it at clock 1 and T2 runs with `+rcv_first=1`.
 - The model sender (`model/externalRegLanes.h`) checks the value it reads back after each write and, on a port a dst BFM serves, waits for the marker. The model owner checks each write and publishes its inverse before it returns to `read()`.
 
 ## Topologies
@@ -26,7 +26,7 @@ This plan lists what the `external_reg` BFMs (`external_reg_src_bfm`, `external_
 | --- | --- | --- |
 | T0 | none | none |
 | T1 | `bfmBench.uExternalReg.uSnd` | none |
-| T2 | `bfmBench.uExternalReg.uRcv` | `+rcv_first=0` |
+| T2 | `bfmBench.uExternalReg.uRcv` | `+rcv_first=1` |
 | T3 | n/a | no relay |
 | T4 | `bfmBench.uExternalReg` | none |
 | T5 | n/a | no relay |
@@ -48,7 +48,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | ER6 | Oracle | E2 | The RTL owner shows no marker (`+bad_marker`). In T4 the RTL sender's `rdata` check fires. In T2 the model sender does no clock check: it waits for the marker to the time limit and, at the end of simulation, logs that it still waits for it and what `rdata` shows | T4; T2 | `er6_marker` |
 | ER7 | Function | E4 | Each `reg_write_cmd()` becomes exactly one strobe, on its exact clock, back to back | T2 | `g1`, `g5_long` |
 | ER8 | Misuse | E3 | The model owner waits a clock inside write n/2 (`+sc_reg_wait`): the src BFM asserts with the fixed-timing message and the RTL sender reads a stale value | T1 | `er8_wait` |
-| G6 | n/a | E5 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
+| G6 | Oracle | E5 | `--delay 25`, fixed and randFull: each channel logs `setTimed(25ns) ignored: fixed timing` once, and every lane keeps the clocks of the run without the delay on its RATE line | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G15 | Oracle | E1 | Lane A sender strobes in reset; the owner's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | S4 | Oracle | E1 | The RTL sender lowers the strobe from the falling edge (`+bad_r1`): the owner's R1 and exact-clock checks fire | T4 | `r1_write` |
 | G17 | Oracle | E1 | Lane A: an extra write, a corrupt one, one idle clock, one idle clock too few (`+bad_early` with `+gap=alt`), a withheld done report | extra in T0, T1, T2, T4; corrupt in T1, T4; the rest in T4 | `g17_extra`, `g17_corrupt`, `g17_idle`, `g17_early`, `g17_nodone` |
@@ -77,4 +77,4 @@ No UVM row is built yet. The bench has no external_reg relay, so a UVM bench wou
 - ER2, ER3 and ER6 run in T4 as well as T1, since the RTL sender's checks hold there too. ER2 and ER3 do not run in T2: the model sender cannot see `wdata` between strobes or `rdata` before its first write.
 - `+bad_level` runs in T4 only. In T2 the model sender reads back after the strobe's edge, where a combinational `rdata` already shows the value, so the fault is not visible.
 - The dst BFM reset fixes are checked in `unittest/test_external_reg_dst_bfm.py`, not in a new probe; `test_external_reg_reset_probe.py` covers the src BFM.
-- The bench has no delay rows, since the channel ignores `--delay`.
+- The delay rows check only that the channel ignores `--delay`.

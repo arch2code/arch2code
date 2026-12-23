@@ -13,7 +13,10 @@ setTimed, so the probe calls it twice on each channel and expects:
 - a BACKPRESSURE_NONE rdy_vld channel, a BACKPRESSURE_NONE axi4_stream
   channel, a status channel and a memory channel deliver at time zero, and
   each logs the dropped delay exactly once;
-- setTimed(0) logs nothing.
+- setTimed(0) logs nothing;
+- a BACKPRESSURE_NONE rdy_vld channel keeps reporting no backpressure to
+  bfmNoBackpressure() after setHdlCompletes() replaces its timed-delay rule,
+  so the BFM hold and stall checks stay on.
 
 The probe also instantiates the rdy_vld and axi4_stream thunker constructors,
 which take the same argument.
@@ -38,6 +41,7 @@ PROBE_SRC = """
 #include "push_ack_channel.h"
 #include "rdy_vld_port_thunker.h"
 #include "axi4_stream_port_thunker.h"
+#include "bfmContractCheck.h"
 #include <cstdint>
 #include <cstdio>
 #include <format>
@@ -147,6 +151,8 @@ SC_MODULE( probe )
         expect( statSeen == SC_ZERO_TIME, std::format( "status delivers at 0 s (got {})", statSeen.to_string() ) );
         expect( memSeen == SC_ZERO_TIME, std::format( "memory delivers at 0 s (got {})", memSeen.to_string() ) );
         expect( pushSeen == sc_time( 10, SC_NS ), std::format( "push_ack delivers at 10 ns (got {})", pushSeen.to_string() ) );
+        noneCh.setHdlCompletes();
+        expect( bfmNoBackpressure( &noneCh, "noneCh" ), "BACKPRESSURE_NONE rdy_vld keeps no backpressure after setHdlCompletes()" );
         std::printf( "failures=%d\\n", failures );
         sc_stop();
     }
@@ -188,7 +194,7 @@ def test_set_timed_ignore_runtime():
         output = run.stdout + run.stderr
         before = len(FAILURES)
         check(run.returncode == 0, f"probe exits with status 0 (got {run.returncode})")
-        check(output.count('PASS: ') == 6 and 'failures=0' in output, "all six timing checks pass")
+        check(output.count('PASS: ') == 7 and 'failures=0' in output, "all seven checks pass")
         for channel, reason in [('noneCh', 'no backpressure'), ('streamChtx', 'no backpressure'),
                                 ('statCh', 'fixed timing'), ('memCh_req', 'fixed timing')]:
             line = f'{channel}:setTimed(10ns) ignored: {reason}'

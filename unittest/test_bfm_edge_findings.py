@@ -16,8 +16,8 @@ loops); both must give the same, correct result.
 - rdy_vld: the clock is low and reset released from time 0; the model enters
   read() p1 ps after the first rising edge and the HDL raises vld p2 ps after
   it, before the BFM has measured the clock. The handshake takes place at the
-  rising edge the polling path takes (the 2nd, or the 3rd when vld rises 1 ps
-  after the edge's reader entry).
+  2nd rising edge, in the default and the polling path: a read() that starts
+  in the first high phase, before its falling edge, raises ready then.
 - edge start: a clock written high during construction, as the HDL wrapper
   does under Verilator. A rising-edge callback registered with bfmEdgeHub in a
   constructor is called once at that start and once per later rise.
@@ -98,7 +98,7 @@ def case_rdy_vld(work):
         return [(False, 'rdy_vld: probe build', diag)]
     out = []
     for label, env in MODES:
-        for p1, p2, edge in ((1, 2000, 2), (1, 100, 2), (1, 4000, 2), (1, 4900, 2), (1, 1, 3), (0, 2000, 2)):
+        for p1, p2, edge in ((1, 2000, 2), (1, 100, 2), (1, 4000, 2), (1, 4900, 2), (1, 1, 2), (0, 2000, 2)):
             rc, text = run(exe, [p1, p2], env)
             m = re.search(r'hs_edge=(-?\d+)', text)
             out.append((rc == 0 and m is not None and int(m.group(1)) == edge,

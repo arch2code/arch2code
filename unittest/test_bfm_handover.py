@@ -32,12 +32,15 @@ read(). The BFM offers it a beat at the offer point after vld rises, so the
 RTL takes the first beat at the next rising edge. In rtl=arbreset such a
 model must not see a beat that reset took off the wire, and in rtl=arbdrop a
 beat the RTL dropped with no handshake. rtl=arbdroplate drops it after the
-offer point, so the BFM withdraws it at the rising edge instead.
+offer point, so the BFM withdraws it at the rising edge instead. Either drop
+breaks the hold rule of a port with backpressure, so the src BFM's hold check
+fails the run.
 
 Every run also checks that it ends without a hang or a Q_ASSERT, that no
 pin the BFM drives changes in the timestep of a rising edge, raise or drop,
 that order holds and no beat is lost, and, with no delay, that no model call returns on
-a reset edge. The no-backpressure contract checks still report a stall.
+a reset edge. The no-backpressure contract checks still report a stall, and
+a src BFM's stall report fails the run.
 
 A BFM never reads ready in the timestep where it drove the beat's pins.
 RTL ready may follow the port's own valid and data, and settles some deltas
@@ -81,7 +84,9 @@ and the RTL sees it, and a memory RTL the read data, at the next edge.
 
 status, raw and external_reg drive a level through values 1 to 8. The far
 side sees every value that stays on the wire across an edge out of reset,
-once and in order, on the edge after it is driven; external_reg also checks
+once and in order, on the edge after it is driven (a status value going into
+the model: at the src BFM's sample point in the clock it is driven in, one
+step before the offer point); external_reg also checks
 the model's mirror and the values it publishes back. memory and the level
 channels ignore setTimed(), so they run at delay 0 only.
 
@@ -168,9 +173,8 @@ CASES += [Case('chain', 'dst', m, 0, 'allowed', 0) for m in CHAIN_LOOPS]
 # point, so a send lands just before a reset edge.
 CASES += [Case('rv', 'dst', 'samplereset', 0, 'allowed', 0)]
 CASES += [Case('wfirst', 'src', 'always', 0, 'allowed', d) for d in DELAYS]
-# A delayed aw or w src run moves a beat every other edge. Its reset, 55 ns
-# after the lane starts, lands while a delayed model call blocks. resetlate
-# starts the reset an edge later, where vld and ready are high.
+# A delayed src run moves a beat every third edge. resetlate starts the reset
+# on the handshake edge after the one a reset run starts on.
 CASES += [Case(f, 'src', 'resetlate', 0, 'allowed', 15) for f in ('aw', 'w')]
 CASES += [Case(f, 'dst', 'hold', 0, 'none', 0) for f in ('rv', 'axis')]
 CASES += [Case(f, 'src', 'always', 25, 'none', 0) for f in ('rv', 'axis')]
@@ -215,7 +219,6 @@ DST_RULE_1 = ('dst write returns never run ahead of handshakes',
               'dst write returns at a sample point before its handshake edge')
 SRC_RULE_1 = 'src handshake only while the model waits in read()'
 SRC_RETURN = 'src read returns at its handshake edge'
-SRC_COUNT = 'src read count matches handshakes'
 ORDER = 'order kept, no beat lost'
 RESET_RETURN = 'no model return on a reset edge'
 ACK_RULE_1 = "src handshake only after the model's ack"
@@ -224,11 +227,30 @@ ACK_RETURN = "src handshake on the first edge after the model's ack reaches the 
 DONE = 'probe runs to completion'
 EDGE_WRITE = "no BFM pin changes in a rising edge's timestep"
 NO_ASSERT = 'no Q_ASSERT stops the run'
+MEM_LATE = ('SystemC completed a read after the time step of the edge that sampled it; request() must not consume '
+            'simulated time')
+# The src BFMs' hold check, per family, for a beat the RTL drops with ready low.
+WITHDRAWN = {f: f"HDL lowered {v} or changed {b} between an edge with {r} low and the next edge"
+             for f, v, b, r in (('rv', 'vld', 'the beat', 'rdy'), ('axis', 'TVALID', 'the beat', 'TREADY'),
+                                ('ar', 'ARVALID', 'the AR', 'ARREADY'), ('aw', 'AWVALID', 'the AW', 'AWREADY'))}
+
+
+def failingCheck(case):
+    """The contract check that fails the run, or None for a run that passes."""
+    if case.bp == 'none' and case.dir == 'src':
+        return SC_STALL
+    if case.rtl in ('arbdrop', 'arbdroplate'):
+        return WITHDRAWN[case.family]
+    # The memory src model completes a read in the timestep of the next edge.
+    if case.family == 'mem' and case.dir == 'src' and case.rtl in EDGE:
+        return MEM_LATE
+    return None
 ARB_FIRST = 'an arbitrating reader gets the first beat at the first edge after vld and its read()'
 ARB_RATE = 'an arbitrating reader moves as fast as a reader that waits in read()'
-# Handshake gap of a reader that waits in read(), per delay: a delayed send
-# holds ready low until it returns.
-WAITING_GAP = {0: PERIOD, 15: 2 * PERIOD}
+# Handshake gap of a reader that waits in read(), per delay. The read()
+# after a handshake holds ready low for the delay, which ends in the low phase
+# of the next clock, so ready rises one step after the edge after that.
+WAITING_GAP = {0: PERIOD, 15: 3 * PERIOD}
 
 
 def anyCase(case):
@@ -256,7 +278,7 @@ def sampleReset(case):
 
 
 # The src families whose delayed reset the fixture moves off the default 45 ns.
-MOVED_RESET = ('rv', 'axis', 'ar', 'aw', 'w')
+MOVED_RESET = ('rv', 'axis', 'ar', 'aw', 'w', 'r', 'b')
 
 
 # A row marks checks that fail today: (families, direction, checks, applies
@@ -275,10 +297,10 @@ EXPECTED_FAILURES = [
     XFail(('b',), 'dst', (ORDER,), inReset, 'hs missing, model ok', B_DROP),
 
     XFail(('rv',), 'src', (ORDER,), inReset, 'hs missing, model missing+duplicate', TAKE_IN_RESET),
-    XFail(('rv',), 'src', (RESET_RETURN, SRC_COUNT), inReset, None, TAKE_IN_RESET),
+    XFail(('rv',), 'src', (RESET_RETURN,), inReset, None, TAKE_IN_RESET),
     XFail(('rv',), 'src', (SRC_RETURN,), inReset, 'count', TAKE_IN_RESET),
     XFail(('axis',), 'src', (ORDER,), inReset, 'hs missing, model missing+duplicate', TAKE_IN_RESET),
-    XFail(('axis',), 'src', (RESET_RETURN, SRC_COUNT), inReset, None, TAKE_IN_RESET),
+    XFail(('axis',), 'src', (RESET_RETURN,), inReset, None, TAKE_IN_RESET),
     XFail(('axis',), 'src', (SRC_RETURN,), inReset, 'count', TAKE_IN_RESET),
     XFail(('r',), 'src', (ORDER,), inReset, 'hs missing, model missing+duplicate', R_TAKE_IN_RESET),
     XFail(('r',), 'src', (RESET_RETURN,), inReset, None, R_TAKE_IN_RESET),
@@ -293,7 +315,7 @@ EXPECTED_FAILURES = [
           f"{B_TAKE_IN_RESET}, so the second B finds no write waiting for its ID"),
     XFail(('w',), 'src', (ORDER,), lambda c: inReset(c) or resetLate(c), 'hs missing, model missing+duplicate',
           DUMMY_W),
-    XFail(('w',), 'src', (RESET_RETURN, SRC_COUNT), lambda c: inReset(c) or resetLate(c), None, DUMMY_W),
+    XFail(('w',), 'src', (RESET_RETURN,), lambda c: inReset(c) or resetLate(c), None, DUMMY_W),
     XFail(('w',), 'src', (SRC_RETURN,), lambda c: inReset(c) or resetLate(c), 'count', DUMMY_W),
 ]
 
@@ -317,11 +339,14 @@ ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the requ
 # serves the RTL's repeat of it.
 ACK_SRC_ABANDONED = (f"{ACK_SRC_RESET_DELAYED}. The reset abandons that request, so the BFM gives the RTL no ack "
                      "for it and the model also serves the RTL's repeat")
+# The dst row holds at every delay: since the completion takes no delay once
+# the RTL has acked, a call completes at the sample point before a reset with or
+# without a delay, as on the rdy_vld and AXI dst rows above.
 for fam, dstLines, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'src', (ORDER,), resetDelayed, srcOrder, f"{srcLine} {ACK_SRC_ABANDONED}"),
         XFail((fam,), 'src', (ACK_RULE_1,), resetDelayed, 'count', f"{srcLine} {ACK_SRC_ABANDONED}"),
-        XFail((fam,), 'dst', DST_RULE_1, lambda c: inReset(c) and c.delay == 0, None, f"{dstLines} {RESET_DST}"),
+        XFail((fam,), 'dst', DST_RULE_1, inReset, None, f"{dstLines} {RESET_DST}"),
         XFail((fam,), 'src', (ORDER,), lambda c: inReset(c) and c.delay == 0, srcOrder, f"{srcLine} {ACK_SRC_RESET}"),
         XFail((fam,), 'src', (ACK_RULE_1, ACK_RETURN), lambda c: inReset(c) and c.delay == 0, 'count',
               f"{srcLine} {ACK_SRC_RESET}"),
@@ -626,18 +651,16 @@ def handshakeChecks(case, ev, output):
         check(case, SRC_RULE_1, not unwaited,
               f"handshakes with no read waiting: {unwaited}, reads={[t for _, t in calls]} hs={hsTimes}",
               f"first at beat {unwaited[0]}" if unwaited else '')
-        if case.delay == 0:
-            check(case, SRC_RETURN,
-                  len(rets) == len(hs) and all(r[1] == h[1] for r, h in zip(rets, hs)),
-                  f"returns={[t for _, t in rets]} hs={hsTimes}", 'count' if len(rets) != len(hs) else 'edge')
-        else:
-            check(case, SRC_COUNT, len(rets) == len(hs),
-                  f"{len(rets)} reads returned, {len(hs)} handshakes")
+        # A delayed read spends its delay with ready low, before the
+        # handshake, so it too returns at its handshake edge.
+        check(case, SRC_RETURN,
+              len(rets) == len(hs) and all(r[1] == h[1] for r, h in zip(rets, hs)),
+              f"returns={[t for _, t in rets]} hs={hsTimes}", 'count' if len(rets) != len(hs) else 'edge')
     if case.rtl == 'arb' and hs and vld:
         # The BFM offers each beat at the offer point after vld rises, so the
         # model's read() raises ready before the next rising edge. A model
         # that first reads later, in the low phase, raises it a clock later.
-        first = max(nextEdge(vld[0][1]), readyEdge(calls[0][1]))
+        first = max(nextEdge(vld[0][1]), readyEdge(calls[0][1] + case.delay * 1000))
         check(case, ARB_FIRST, hsTimes[0] == first,
               f"vld {vld[0][1]}, first handshake {hsTimes[0]}, expected {first}")
         gaps = sorted({b - a for a, b in zip(hsTimes, hsTimes[1:])})
@@ -665,27 +688,16 @@ def handshakeChecks(case, ev, output):
         # The fixture times these resets to a phase, so a timing change that
         # moves the reset off it fails here.
         r0 = min(t for _, t in ev['rst'])
-        if case.rtl == 'resetlate' or case.family in ('rv', 'axis', 'ar'):
-            check(case, 'the reset starts on an edge with vld and ready high',
-                  r0 in {t for _, t in ev.get('rsths', [])},
-                  f"first reset edge {r0}, vld and ready {ev.get('rsths', [])}")
-        else:
-            inFlight = [hv for hv, h in hs for rv, r in rets if hv == rv and h < r0 < r]
-            check(case, 'the reset starts while a delayed model call blocks', bool(inFlight),
-                  f"first reset edge {r0}, hs={hs} model={rets}")
+        check(case, 'the reset starts on an edge with vld and ready high',
+              r0 in {t for _, t in ev.get('rsths', [])},
+              f"first reset edge {r0}, vld and ready {ev.get('rsths', [])}")
     if case.dir == 'src' and case.rtl in ('reset', 'resetlate'):
-        # A src BFM has ready high at a reset edge unless the edge falls between
-        # a handshake and the return of that beat's delayed model call. Ready
-        # is low then, so the reset meets the next beat with vld alone. A
-        # resetlate run must meet vld and ready high. An _ack src BFM samples
-        # the request alone.
+        # A src BFM's reset run meets vld and ready high. An _ack src BFM
+        # samples the request alone.
         if case.family in TWO_PHASE:
             met = ev.get('rstvld', [])
-        elif case.rtl == 'resetlate':
-            met = ev.get('rsths', [])
         else:
-            met = ev.get('rsths', []) + [(v, t) for v, t in ev.get('rstvld', [])
-                                         if any(hv == rv and h < t < r for hv, h in hs for rv, r in rets)]
+            met = ev.get('rsths', [])
         check(case, 'the reset meets a beat on the wire', bool(met), f"reset edges with the beat on the wire: {met}")
     if case.bp == 'none':
         line = STALL if case.dir == 'dst' else SC_STALL
@@ -940,9 +952,16 @@ def levelChecks(case, ev):
     if case.delay == 0 and got == want:
         # The model reads the value at time 0 before any edge.
         times = [t for v, t in drv if v in want] if case.family == 'status' else [t for _, t in drv]
-        expect = [t + PERIOD if t else 0 for t in times]
-        check(case, 'the model sees each value on the edge after the RTL drives it',
-              [t for _, t in rets] == expect, f"RTL drives {times}, model gets {[t for _, t in rets]}",
+        if case.family == 'status':
+            # status_src_bfm takes the pins one step before the offer point of
+            # the clock the RTL drives a value in, and one step after the first
+            # edge, before a high phase is measured.
+            expect = [t + HIGH // 2 - STEP if t else STEP for t in times]
+            what = 'the model sees each value at the sample point of the clock the RTL drives it in'
+        else:
+            expect = [t + PERIOD if t else 0 for t in times]
+            what = 'the model sees each value on the edge after the RTL drives it'
+        check(case, what, [t for _, t in rets] == expect, f"RTL drives {times}, model gets {[t for _, t in rets]}",
               lagHow([t for _, t in rets], expect))
     if case.family == 'extreg':
         pub, seen = ev.get('pub', []), smp
@@ -985,7 +1004,13 @@ def test_bfm_handover():
             if status is not None:
                 asserted = re.search(r'^probe assert (.*)$', output, re.M)
                 how = re.sub(r'\((?:\S*/)?([^/:]+):\d+\)', r'(\1)', asserted.group(1)) if asserted else f"exit {status}"
-                check(case, NO_ASSERT, status == 0 and not asserted, f"status {status}, {how}", how)
+                expected = failingCheck(case)
+                if expected:
+                    check(case, f"the run fails with '{expected}'",
+                          status != 0 and asserted is not None and asserted.group(1).startswith(f"p.dut.bfm:{expected} at "),
+                          f"status {status}, {how}", how)
+                else:
+                    check(case, NO_ASSERT, status == 0 and not asserted, f"status {status}, {how}", how)
                 edgeWrites = re.findall(r'^pinedge (\w+) (\d+)$', output, re.M)
                 check(case, EDGE_WRITE, not edgeWrites, f"pin changes at {edgeWrites[:8]}")
                 ev = events(output)

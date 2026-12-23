@@ -57,6 +57,15 @@ std::string apbPrt(const DATA &d)
     return std::format("{:x}", uint64_t(d.data));
 }
 
+// The read data of an answer that carries none: a write's or an error's.
+template <class DATA>
+DATA apbNoData()
+{
+    DATA d;
+    d.data = 0;
+    return d;
+}
+
 // Sends one lane's transfers in order and checks each response. A request a
 // dst BFM completes must return at a point the BFM may return it; a posted
 // write returns at once and is not checked. Only the first bad return and the
@@ -229,7 +238,8 @@ void apbRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
     const bool slow = clk != nullptr && plusargSet("sc_slow");
     const bool ackWait = clk != nullptr && faults && plusargSet("sc_ack_wait");
     const bool badAnswer = faults && plusargSet("bad_answer");
-    std::array<DATA, bfmBench_apb_ns::AP_WORDS> mem{};
+    std::array<DATA, bfmBench_apb_ns::AP_WORDS> mem;
+    mem.fill(apbNoData<DATA>());
     bool pass = true;
     for (uint64_t k = 0;; k++) {
         bool isWrite;
@@ -257,7 +267,7 @@ void apbRcvLane(logBlock &log, const config &cfg, IN &in, unsigned stream, bool 
         if (isWrite && !err) {
             mem[word] = d;
         }
-        DATA r = (!isWrite && !err) ? mem[word] : DATA{};
+        DATA r = (!isWrite && !err) ? mem[word] : apbNoData<DATA>();
         if (badAnswer && k == cfg.faultAt + 1) {
             r.data = r.data ^ 1;
         }

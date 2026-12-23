@@ -129,7 +129,7 @@ Destination side, `req_ack_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `reqReceive(r)` | a request is pending | Copies the request. The source stays blocked until `ack()`. |
-| `ack(a)` | only a `--delay`, if one is set | Sends the answer and completes the request. Under `--delay` it waits out the delay first. |
+| `ack(a)` | only a `--delay`, if one is set | Sends the answer and completes the request. Under `--delay` it waits out the delay first, except when a dst BFM calls it for the RTL, which has already acked. |
 | `isActive()`, `isNotActive()` | does not block | Whether a request waits for its `ack()`. |
 | `setExternalEvent(&ev)` | does not block | Replaces the channel's own event with `ev`, so one thread can service several ports. Each request notifies `ev`. |
 
@@ -185,7 +185,7 @@ Timing class and delays:
 
 - `timing: elastic`. A handshake paces each request.
 - Backpressure is always on (`backpressure: { default: true, overridable: false }`). The channel takes no backpressure argument.
-- `--delay` delays both `req()`, before the request, and `ack()`, before the answer.
+- `--delay` delays `req()`, before the request, and `ack()`, before the answer, each with a delay of its own. Behind a dst BFM the RTL acks before the BFM calls `ack()`, so that call ignores the delay and the run logs `setTimed(...) ignored: the RTL completes before this call` once for the channel. The model's `req()` still returns at the sample point.
 - A model that answers in zero time against a src BFM completes one request per clock. `req_ack_dst_bfm` drives the model's next request in the clock after the previous handshake edge, so it also moves one request per clock against a same-cycle `ack`. The ack BFMs log no clock-paced notice.
 
 One thread sends requests at a time. A second concurrent `req()` fails `multiple threads driving interface`. `setMultiDriver()` on the port gives the channel a mutex lock that serialises several requesting threads.
@@ -255,7 +255,7 @@ Not applicable: [req_ack_if.yaml](req_ack_if.yaml) lists `multicycle_types: []`.
 ## Limits and known issues
 
 - No UVM agent gives a DUT requester a same-cycle `ack`. The responder's answer comes from the sequence once the monitor has sampled the request, so the earliest `ack` is the clock after the request. See [SIMULATOR_INTEGRATION.md](../../specs/SIMULATOR_INTEGRATION.md) section 9.10, "The kinds of `A2C_DST` driver".
-- An HDL that drops or changes a request inside the model's call is only logged, as `HDL dropped or changed a request between the edge the BFM took it and the edge it completed`, and the run passes. Under UVM the first such break fails the run as an `A2C_BFM_CONTRACT` `UVM_ERROR` (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See Q3 in the [test plan](req_ack_testplan.md).
+- An HDL that drops or changes a request inside the model's call fails the run, with `HDL dropped or changed a request between the edge the BFM took it and the edge it completed` at the first such break. Under UVM it is an `A2C_BFM_CONTRACT` `UVM_ERROR` instead, and UVM decides the run (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See Q3 in the [test plan](req_ack_testplan.md).
 - No UVM row runs in `both`. The bench's model relay answers its input only once its output's answer has come back, so paired mode raises `A2C_MODEL_THROTTLE`. See "Departures from the proposal" in the [test plan](req_ack_testplan.md).
 - There are no `rt` or `rt_fire` UVM rows, because the bench has no real-time rule for this type. See "Rows not built" in the [test plan](req_ack_testplan.md).
 - The model has no mid-run reset. See Q7 in the [test plan](req_ack_testplan.md).

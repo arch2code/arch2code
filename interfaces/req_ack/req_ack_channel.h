@@ -75,7 +75,8 @@ template <class R, class A>
 class req_ack_channel
 : public req_ack_in_if<R, A>,
   public req_ack_out_if<R, A>,
-  public sc_prim_channel
+  public sc_prim_channel,
+  public hdlAckerChannel
 {
 public:
     // constructor const char * module, std::string block
@@ -129,6 +130,9 @@ public:
         m_channel_req_event_ptr = event;
         m_external_arb = true;
     }
+    // A dst BFM calls ack() once the RTL has acked, so --delay does not apply
+    // to it. Set at elaboration.
+    void setHdlAcker() override { ack_interfaceBase.setHdlCompletes(); }
 
     // portBase overrides
     void setMultiDriver(std::string name, std::function<std::string(const uint64_t &value)> prt = nullptr) override
@@ -212,9 +216,8 @@ inline void req_ack_channel<R, A>::reqReceive( R& req_ )
     req_ = m_req_data;
     m_value_written = false;
     m_waiting = false;
-    uint64_t tag = req_.getStructValue();
     if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        req_interfaceBase.interfaceLog(req_.prt(req_interfaceBase.isDebugLog), tag);
+        req_interfaceBase.interfaceLog(req_.prt(req_interfaceBase.isDebugLog), req_.getStructValue());
     }
 }
 
@@ -262,9 +265,8 @@ inline void req_ack_channel<R, A>::req( const R& req_, A& ack_, uint64_t userMag
     }
     sc_core::wait(m_channel_ack_event);
     ack_ = m_ack_data;
-    uint64_t tag = ack_.getStructValue();
     if (ack_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), tag);
+        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), ack_.getStructValue());
     }
     m_multi_writer = false;
     if (req_interfaceBase.isLocking())
@@ -315,9 +317,8 @@ inline void req_ack_channel<R, A>::waitAck( A& ack_  )
         sc_core::wait(m_channel_ack_event);
     }
     ack_ = m_ack_data;
-    uint64_t tag = ack_.getStructValue();
     if (ack_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), tag);
+        ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), ack_.getStructValue());
     }
     m_multi_writer = false;
     if (req_interfaceBase.isLocking())

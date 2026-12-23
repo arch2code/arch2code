@@ -70,6 +70,11 @@ public:
         m_external_event_ptr = event;
         m_external_arb = true;
     }
+    // The completer's side of a transfer, a write's reqReceive() and a read's
+    // complete(), runs data_interfaceBase's timed delay. A dst BFM makes those
+    // calls once the RTL has completed the transfer, so --delay does not apply
+    // to them. Set at elaboration.
+    void setHdlCompleter() { data_interfaceBase.setHdlCompletes(); }
 
     void trace( sc_trace_file* tf ) const override;
 
@@ -89,6 +94,9 @@ public:
     virtual void setLogging(verbosity_e verbosity) override { req_interfaceBase.setLogging(verbosity); data_interfaceBase.setLogging(verbosity); }
     virtual void setTimed(int nsec, timedDelayMode mode) override { req_interfaceBase.setTimed(nsec, mode); data_interfaceBase.setTimed(nsec, mode); }
     virtual sc_prim_channel* getChannel(void) override { return this; }
+    bool hasActiveDelay() const {
+        return req_interfaceBase.hasActiveDelay() || data_interfaceBase.hasActiveDelay();
+    }
 
 protected:
     R   m_req_data; // typically this is the address field plus any user defined fields
@@ -177,15 +185,13 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req
         // Legacy writes acknowledge here; response-aware writes wait for complete().
         data = m_data;
         req = m_req_data;
-        uint64_t tag = req.getStructValue();
         if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-            req_interfaceBase.interfaceLog(std::string("write " ) + req.prt(req_interfaceBase.isDebugLog), tag);
+            req_interfaceBase.interfaceLog(std::string("write " ) + req.prt(req_interfaceBase.isDebugLog), req.getStructValue());
         }
-        tag = data.getStructValue();
         if (data_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-            data_interfaceBase.interfaceLog(std::string("write " ) + data.prt(data_interfaceBase.isDebugLog), tag);
+            data_interfaceBase.interfaceLog(std::string("write " ) + data.prt(data_interfaceBase.isDebugLog), data.getStructValue());
         }
-        req_interfaceBase.delay();
+        data_interfaceBase.delay();
 
         m_value_written = false;
         m_received_wants_response = m_req_wait_response;
@@ -201,9 +207,8 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req
     m_received_wants_response = m_req_wait_response;
     m_received_posted_write = false;
     req = m_req_data;
-    uint64_t tag = req.getStructValue();
     if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        req_interfaceBase.interfaceLog(std::string("read " ) + req.prt(req_interfaceBase.isDebugLog), tag);
+        req_interfaceBase.interfaceLog(std::string("read " ) + req.prt(req_interfaceBase.isDebugLog), req.getStructValue());
     }
 }
 
@@ -225,8 +230,8 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::complete(const D& data, bool slv
     m_slverr = slverr;
     m_resp_pending = true;
 
-    uint64_t tag = m_req_is_write ? m_req_data.getStructValue() : m_data.getStructValue();
     if (!m_req_is_write && data_interfaceBase.log_.isMatch(LOG_NORMAL)) {
+        uint64_t tag = m_data.getStructValue();
         std::ostringstream oss;
         oss << "read req:" << m_req_data.prt(req_interfaceBase.isDebugLog)
             << " data:" << m_data.prt(data_interfaceBase.isDebugLog);

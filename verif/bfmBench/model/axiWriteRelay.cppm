@@ -61,7 +61,7 @@ private:
         if (!m_cfg.selected) {
             return;
         }
-        bfmBench::axiWrRelayLane(inB, outB, false);
+        bfmBench::axiWrRelayLane(inB, outB, false, &m_cfg);
     }
     const bfmBench::config m_cfg = bfmBench::configOf("axi_write");
 

@@ -87,13 +87,16 @@ public:
 
     SC_HAS_PROCESS (axi_write_src_bfm);
 
-    axi_write_src_bfm(sc_module_name modulename) : m_lowered(name()) {
+    axi_write_src_bfm(sc_module_name modulename) :
+        m_lowered(name()),
+        m_awWithdrawn(name(), "HDL lowered AWVALID or changed the AW between an edge with AWREADY low and the next edge", "clock edges", false, true),
+        m_wWithdrawn(name(), "HDL lowered WVALID or changed the W beat between an edge with WREADY low and the next edge", "clock edges", false, true) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_aw_thread);
         SC_THREAD(bfm_driver_w_thread);
         SC_THREAD(bfm_driver_b_thread);
         bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -103,24 +106,25 @@ public:
         m_b = dynamic_cast<rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> *>(m_chnl->m_resp_in.get_interface());
         Q_ASSERT_CTX(m_b != nullptr, name(), "axi_write channel does not carry B on a rdy_vld_channel");
         m_b->setExternalEvent(&m_bOffer);
+        m_b->setBfmWatched();
         m_aw = dynamic_cast<rdy_vld_channel<awT> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_aw != nullptr, name(), "axi_write channel does not carry AW on a rdy_vld_channel");
         m_w = dynamic_cast<rdy_vld_channel<wT> *>(m_chnl->m_data_in.get_interface());
         Q_ASSERT_CTX(m_w != nullptr, name(), "axi_write channel does not carry W on a rdy_vld_channel");
-        m_awDriver.emplace(*m_aw, clk, rst_n, hdl_if_p->awvalid, hdl_if_p->awready, m_clock, [this](awT &aw_data) {
+        m_awDriver.emplace(*m_aw, clk, rst_n, hdl_if_p->awvalid, hdl_if_p->awready, m_clock, m_awWithdrawn, [this](awT &aw_data) {
             aw_data.awid = (ID) hdl_if_p->awid.read().to_uint();
-            aw_data.awaddr.sc_unpack(hdl_if_p->awaddr);
+            bfmUnpackFromSig(hdl_if_p->awaddr, aw_data.awaddr);
             aw_data.awlen = (uint8_t) hdl_if_p->awlen.read().to_uint();
             aw_data.awsize = (_axiSizeT) hdl_if_p->awsize.read().to_uint();
             aw_data.awburst = (_axiBurstT) hdl_if_p->awburst.read().to_uint();
-            if constexpr (hasOptionalPayload<AWU>) { aw_data.user.sc_unpack(hdl_if_p->awuser); }
+            if constexpr (hasOptionalPayload<AWU>) { bfmUnpackFromSig(hdl_if_p->awuser, aw_data.user); }
         });
-        m_wDriver.emplace(*m_w, clk, rst_n, hdl_if_p->wvalid, hdl_if_p->wready, m_clock, [this](wT &w_data) {
+        m_wDriver.emplace(*m_w, clk, rst_n, hdl_if_p->wvalid, hdl_if_p->wready, m_clock, m_wWithdrawn, [this](wT &w_data) {
             w_data.wid = (ID) hdl_if_p->wid.read().to_uint();
-            w_data.wdata.sc_unpack(hdl_if_p->wdata);
-            w_data.wstrb.sc_unpack(hdl_if_p->wstrb);
+            bfmUnpackFromSig(hdl_if_p->wdata, w_data.wdata);
+            bfmUnpackFromSig(hdl_if_p->wstrb, w_data.wstrb);
             w_data.wlast = (bool) hdl_if_p->wlast.read();
-            if constexpr (hasOptionalPayload<WU>) { w_data.user.sc_unpack(hdl_if_p->wuser); }
+            if constexpr (hasOptionalPayload<WU>) { bfmUnpackFromSig(hdl_if_p->wuser, w_data.user); }
         }, [this] { return wReady(); },
             // wReady() needs a read() waiting on the channel this lane drives.
             dynamic_cast<sc_interface *>(m_w) == m_chnl->m_data_out.get_interface(),
@@ -132,11 +136,13 @@ public:
 
     virtual void end_of_simulation() {
         m_lowered.report();
+        m_awWithdrawn.report();
+        m_wWithdrawn.report();
     }
 
     void bfm_driver_aw_thread() {
         wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_awDriver->waitLiveEdge();
         m_awDriver->run([this](awT &aw_data) {
             {
                 std::lock_guard<std::mutex> lock(m_pending_mutex);
@@ -165,7 +171,7 @@ public:
 
     void bfm_driver_w_thread() {
         wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_wDriver->waitLiveEdge();
         m_wDriver->run([this](wT &w_data) {
             {
                 std::lock_guard<std::mutex> lock(m_pending_mutex);
@@ -229,9 +235,10 @@ public:
             if constexpr (hasOptionalPayload<BU>) { hdl_if_p->buser = b_data.user.sc_pack(); }
             auto taken = [this] { return !rst_n.read() || hdl_if_p->bready.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, taken, [] {}, sampled);
+            const bool certain = m_clock.waitTakenIdle(beat, taken, [] {}, [](uint64_t) {},
+                                                       hdl_if_p->bready.value_changed_event(), sampled);
             if_p->receiveRespCycle(b_data);
-            if (certain && !m_clock.waitTakenEdge(beat, taken, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, taken, sampled, m_lowered, hdl_if_p->bready.value_changed_event())) {
                 do {
                     beat.heldEdge();
                 } while (!taken());
@@ -263,6 +270,8 @@ private:
     sc_event m_bOffer;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
+    bfmContractCheck m_awWithdrawn;
+    bfmContractCheck m_wWithdrawn;
     std::mutex m_pending_mutex;
     // The burst of the last AW: W beats still to come, and its ID.
     int m_pending_w_beats = 0;
@@ -285,13 +294,15 @@ public:
 
     SC_HAS_PROCESS (axi_write_dst_bfm);
 
-    axi_write_dst_bfm(sc_module_name modulename) : m_lowered(name()) {
+    axi_write_dst_bfm(sc_module_name modulename) :
+        m_lowered(name()),
+        m_bWithdrawn(name(), "HDL lowered BVALID or changed the B between an edge with BREADY low and the next edge", "clock edges", false, true) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_aw_thread);
         SC_THREAD(bfm_driver_w_thread);
         SC_THREAD(bfm_driver_b_thread);
         bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
-        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
+        bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -301,12 +312,14 @@ public:
         m_aw = dynamic_cast<rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW>> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_aw != nullptr, name(), "axi_write channel does not carry AW on a rdy_vld_channel");
         m_aw->setExternalEvent(&m_awOffer);
+        m_aw->setBfmWatched();
         m_w = dynamic_cast<rdy_vld_channel<axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>> *>(m_chnl->m_data_in.get_interface());
         Q_ASSERT_CTX(m_w != nullptr, name(), "axi_write channel does not carry W on a rdy_vld_channel");
         m_w->setExternalEvent(&m_wOffer);
+        m_w->setBfmWatched();
         m_b = dynamic_cast<rdy_vld_channel<bT> *>(m_chnl->m_resp_in.get_interface());
         Q_ASSERT_CTX(m_b != nullptr, name(), "axi_write channel does not carry B on a rdy_vld_channel");
-        m_bDriver.emplace(*m_b, clk, rst_n, hdl_if_p->bvalid, hdl_if_p->bready, m_clock, [this](bT &b_data) {
+        m_bDriver.emplace(*m_b, clk, rst_n, hdl_if_p->bvalid, hdl_if_p->bready, m_clock, m_bWithdrawn, [this](bT &b_data) {
             b_data.bid = (ID) hdl_if_p->bid.read().to_uint();
             b_data.bresp = (_axiResponseT) hdl_if_p->bresp.read().to_uint();
             if constexpr (hasOptionalPayload<BU>) { b_data.user.sc_unpack(hdl_if_p->buser); }
@@ -315,28 +328,36 @@ public:
 
     virtual void end_of_simulation() {
         m_lowered.report();
+        m_bWithdrawn.report();
     }
 
     // A reset takes the AW off the pins until the first edge out of it
     // (bfmDrivenBeat).
     void bfm_driver_aw_thread() {
         axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
-        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
+        const VL_ID_T zeroId(0);
+        const VL_ADDR_T zeroAddr(0);
+        VL_ADDR_T packAddr(0);
+        const VL_AWUSER_T zeroAwuser(0);
+        VL_AWUSER_T packAwuser(0);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this, &zeroId, &zeroAddr, &zeroAwuser] {
+            (void)zeroAwuser;
             hdl_if_p->awvalid = 0;
-            hdl_if_p->awid = VL_ID_T(0);
-            hdl_if_p->awaddr = VL_ADDR_T(0);
+            hdl_if_p->awid = zeroId;
+            hdl_if_p->awaddr = zeroAddr;
             hdl_if_p->awlen = 0;
             hdl_if_p->awsize = 0;
             hdl_if_p->awburst = 0;
-            if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = VL_AWUSER_T(0); }
-        }, [this, &aw_data] {
+            if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = zeroAwuser; }
+        }, [this, &aw_data, &packAddr, &packAwuser] {
+            (void)packAwuser;
             hdl_if_p->awvalid = 1;
             hdl_if_p->awid = aw_data.awid;
-            hdl_if_p->awaddr = aw_data.awaddr.sc_pack();
+            bfmPackToSig(hdl_if_p->awaddr, packAddr, aw_data.awaddr);
             hdl_if_p->awlen = aw_data.awlen;
             hdl_if_p->awsize = aw_data.awsize;
             hdl_if_p->awburst = aw_data.awburst;
-            if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = aw_data.user.sc_pack(); }
+            if constexpr (hasOptionalPayload<AWU>) { bfmPackToSig(hdl_if_p->awuser, packAwuser, aw_data.user); }
         });
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -350,9 +371,10 @@ public:
             beat.raise();
             auto awready = [this] { return hdl_if_p->awready.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, awready, [] {}, sampled);
+            const bool certain = m_clock.waitTakenIdle(beat, awready, [] {}, [](uint64_t) {},
+                                                       hdl_if_p->awready.value_changed_event(), sampled);
             if_p->receiveAddr(aw_data);
-            if (certain && !m_clock.waitTakenEdge(beat, awready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, awready, sampled, m_lowered, hdl_if_p->awready.value_changed_event())) {
                 do {
                     beat.heldEdge();
                 } while (!awready());
@@ -364,20 +386,29 @@ public:
     // (bfmDrivenBeat).
     void bfm_driver_w_thread() {
         axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW> w_data;
-        bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
+        const VL_ID_T zeroId(0);
+        const VL_DATA_T zeroData(0);
+        VL_DATA_T packData(0);
+        const VL_STRB_T zeroStrb(0);
+        VL_STRB_T packStrb(0);
+        const VL_WUSER_T zeroWuser(0);
+        VL_WUSER_T packWuser(0);
+        bfmDrivenBeat beat(m_clock, clk, rst_n, [this, &zeroId, &zeroData, &zeroStrb, &zeroWuser] {
+            (void)zeroWuser;
             hdl_if_p->wvalid = 0;
-            hdl_if_p->wid = VL_ID_T(0);
-            hdl_if_p->wdata = VL_DATA_T(0);
-            hdl_if_p->wstrb = VL_STRB_T(0);
+            hdl_if_p->wid = zeroId;
+            hdl_if_p->wdata = zeroData;
+            hdl_if_p->wstrb = zeroStrb;
             hdl_if_p->wlast = 0;
-            if constexpr (hasOptionalPayload<WU>) { hdl_if_p->wuser = VL_WUSER_T(0); }
-        }, [this, &w_data] {
+            if constexpr (hasOptionalPayload<WU>) { hdl_if_p->wuser = zeroWuser; }
+        }, [this, &w_data, &packData, &packStrb, &packWuser] {
+            (void)packWuser;
             hdl_if_p->wvalid = 1;
             hdl_if_p->wid = w_data.wid;
-            hdl_if_p->wdata = w_data.wdata.sc_pack();
-            hdl_if_p->wstrb = w_data.wstrb.sc_pack();
+            bfmPackToSig(hdl_if_p->wdata, packData, w_data.wdata);
+            bfmPackToSig(hdl_if_p->wstrb, packStrb, w_data.wstrb);
             hdl_if_p->wlast = w_data.wlast;
-            if constexpr (hasOptionalPayload<WU>) { hdl_if_p->wuser = w_data.user.sc_pack(); }
+            if constexpr (hasOptionalPayload<WU>) { bfmPackToSig(hdl_if_p->wuser, packWuser, w_data.user); }
         });
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -402,9 +433,10 @@ public:
             }
             auto wready = [this] { return hdl_if_p->wready.read(); };
             sc_time sampled;
-            const bool certain = m_clock.waitTaken(beat, wready, [] {}, sampled);
+            const bool certain = m_clock.waitTakenIdle(beat, wready, [] {}, [](uint64_t) {},
+                                                       hdl_if_p->wready.value_changed_event(), sampled);
             if_p->receiveDataCycle(w_data);
-            if (certain && !m_clock.waitTakenEdge(beat, wready, sampled, m_lowered)) {
+            if (certain && !m_clock.waitTakenEdge(beat, wready, sampled, m_lowered, hdl_if_p->wready.value_changed_event())) {
                 do {
                     beat.heldEdge();
                 } while (!wready());
@@ -414,7 +446,7 @@ public:
 
     void bfm_driver_b_thread() {
         wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_bDriver->waitLiveEdge();
         m_bDriver->run([this](bT &b_data) { if_p->sendRespCycle(b_data); }, nullptr);
     }
 
@@ -440,6 +472,7 @@ private:
     sc_event m_wOffer;
     bfmSameClockAnswer m_clock;
     bfmReadyLowered m_lowered;
+    bfmContractCheck m_bWithdrawn;
 
 };
 

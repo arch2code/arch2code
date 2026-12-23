@@ -24,9 +24,12 @@ The probe checks both paths a model port can have:
   BFM withdraws the offer at the next offer point, so the port is not
   active at 36 ns, and the next peek() waits for the 9 the RTL drives from
   40 ns. read() takes 9, not the 7 peeked first.
-- delay: the channel has a 15 ns delay. peek() returns the offered beat at
-  once. The delayed send holds rdy low, so the RTL holds 8 across the 40 ns
-  edge, and the BFM offers it one step after the send returns.
+- delay: the channel has a 15 ns delay, which a src BFM's channel spends in
+  read() with rdy low. peek() returns the offered beat at once. read() at
+  22.5 ns ends its delay at 37.5 ns, in the low phase, so rdy rises one step
+  after the 40 ns edge and the RTL hands 7 over on the 50 ns edge, where
+  read() returns. The RTL then holds 8, which peek() sees at the 52.5 ns
+  offer point, and a read() made there takes it on the 80 ns edge.
 """
 
 import os
@@ -60,6 +63,7 @@ struct wordSt {
     sc_bv<64> sc_pack() const { sc_bv<64> p; p = w; return p; }
     void sc_unpack( sc_bv<64> p ) { w = p.to_uint64(); }
     std::string prt( bool = false ) const { return std::format( "0x{:x}", w ); }
+    bool operator==( const wordSt& o ) const { return w == o.w; }
 };
 
 unsigned long long nowPs() { return sc_time_stamp().value(); }
@@ -239,11 +243,11 @@ EXPECTED = {
     'delay': {
         'b': ['b peek 7 at 22500',
               'b peek 7 at 22500',
-              'b read 7 at 45000',
-              'b peek 8 at 45001',
-              'b read 8 at 65000'],
-        'rtl': ['rtl hs 7 at 30000',
-                'rtl hs 8 at 50000'],
+              'b read 7 at 50000',
+              'b peek 8 at 52500',
+              'b read 8 at 80000'],
+        'rtl': ['rtl hs 7 at 50000',
+                'rtl hs 8 at 80000'],
     },
 }
 NAMES = {
@@ -254,9 +258,10 @@ NAMES = {
                     "BFM has written any beat, and readClocked() takes the four beats",
     ('withdraw', 'b'): "src BFM: a beat the RTL drops with no handshake is withdrawn, peek() then waits for the next "
                        "beat, and read() takes that one",
-    ('delay', 'b'): "src BFM, 15 ns delay: peek() sees the offered beat at once, and the beat the RTL holds while a "
-                    "delayed send blocks is offered one step after the send returns",
-    ('delay', 'rtl'): "src BFM, 15 ns delay: the RTL hands each beat over on the edge after the model's read()",
+    ('delay', 'b'): "src BFM, 15 ns delay: peek() sees the offered beat at once, read() returns at the handshake "
+                    "after its delay, and the next beat is offered at the next offer point",
+    ('delay', 'rtl'): "src BFM, 15 ns delay: the RTL hands each beat over on the first edge after rdy rises, once "
+                      "the read's delay has ended",
 }
 
 FAILURES = []

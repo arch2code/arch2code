@@ -426,6 +426,8 @@ def oneStruct(args, prj, data, struct, value):
         if args.mode == 'fw':
             out.append(f"\n{indent}{declStructName}() {{ memset(this, 0, sizeof({ declStructName })); }}\n")
         else:
+            # A user-provided ctor, so value-initialisation leaves the fields uninitialised,
+            # as hardware does. Never "= default", which zeroes them and hides bad reads.
             out.append(f"\n{indent}{declStructName}() {{}}\n")
         # consts
         bitWidthExpr = structBitWidthExpression_cpp(value, prj, isParam)
@@ -455,6 +457,8 @@ def oneStruct(args, prj, data, struct, value):
         if isParam and not packedStIsArray(value):
             retType = 'uint64_t _packedSt'
         out.append(f"{indent}typedef {retType};")
+        if args.mode != 'fw' and value['hasDatapath']:
+            out.append(f"{indent}static constexpr bool _hasDatapath = true;")
 
     # handle all optional components based on config table
     featureMapping = codeMapping[args.mode].copy()
@@ -506,7 +510,7 @@ def oneStruct(args, prj, data, struct, value):
             case 'constructor_packed':
                 out.extend(constructor_packed(structName, value, indent)) if not isCpp else None
             case 'assignFrom':
-                if not isCpp and not prj.structureHasDatapath(value['structureKey']):
+                if not isCpp and not value['hasDatapath']:
                     out.extend(assignFrom(structName, value, indent, prj, isParam))
             # Internal-consistency guard: a codeMapping feature with no arm above has
             # no renderer, so it cannot be emitted. Must abort NON-ZERO - exiting here
@@ -891,7 +895,7 @@ def sc_pack(handle, args, vars, indent, prj=None):
     if structType == 'bool':
         for _, data in reversed(vars['vars'].items()):
             out.append(f"{indent}packed_data = (bool) {data['variable']};")
-    elif prj.structureHasDatapath(vars['structureKey']):
+    elif vars['hasDatapath']:
         out.extend(_scPackDatapathLines(vars, indent, prj))
     else:
         # sc_bv stores 32-bit sc_digit words, two per _packedSt word.
@@ -927,7 +931,7 @@ def sc_unpack(handle, args, structType, vars, indent, prj=None, useConfig=False)
         out.append(f"{indent}void {decl}{vars['structure']}::sc_unpack({param})")
     else:
         return out
-    if structType != 'bool' and prj.structureHasDatapath(vars['structureKey']):
+    if structType != 'bool' and vars['hasDatapath']:
         out.extend(_scUnpackDatapathLines(vars, indent, prj, useConfig))
         out.append(f'{indent}}}')
         return out
@@ -1786,7 +1790,7 @@ def _referenceLines(args, prj, data):
         isParam = value['isParameterizable']
         if isParam and not useConfig:
             continue
-        if prj.structureHasDatapath(value['structureKey']):
+        if value['hasDatapath']:
             continue
         structName = value['structure']
         if isParam:
@@ -1975,7 +1979,7 @@ def structTest(args, prj, data):
         isParam = value['isParameterizable']
         if isParam and not useConfig:
             continue
-        if prj.structureHasDatapath(value['structureKey']):
+        if value['hasDatapath']:
             # A datapath field is a host pointer, so unpacking a bit pattern
             # into it and comparing layouts has no meaning.
             continue

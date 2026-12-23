@@ -35,6 +35,7 @@ def _writeBuildManifestMk(rootDir, manifest):
         f"A2C_CPP_MODULE_FILES := {asList(manifest['cppModuleFiles'])}",
         f"A2C_CPP_CONTEXT_MODULE_FILES := {asList(manifest['cppContextModuleFiles'])}",
         f"A2C_CPP_BLOCK_MODULE_FILES := {asList(manifest['cppBlockModuleFiles'])}",
+        f"A2C_CPP_CONTAINER_BLOCK_MODULE_FILES := {asList(manifest['cppContainerBlockModuleFiles'])}",
         f"A2C_CPP_CONTEXT_SRC_FILES := {asList(manifest['cppContextSrcFiles'])}",
         f"A2C_SV_FILES := {asList(manifest['svFiles'])}",
         f"A2C_SV_PACKAGE_FILES := {asList(manifest['svPackageFiles'])}",
@@ -119,8 +120,10 @@ def create(prj):
     moduleFiles = set()
     # The context types modules, which every other module unit is ordered after.
     contextModuleFiles = set()
-    # The user's block implementation units, which the build keeps at -O0 for debugging.
+    # The user's block implementation units. The containers among them build at
+    # -O3 and the leaves at MODEL_CXX_OPT.
     blockModuleFiles = set()
+    containerBlockModuleFiles = set()
     # The context .cpp sources, which the rundir scaffold builds at -O3.
     contextSrcFiles = set()
     svModuleFiles = set()
@@ -140,6 +143,10 @@ def create(prj):
     blockByKey = {row['blockKey']: row for row in prj.flatData['blocks'].values()}
     blocksParams = {row['blockKey'] for row in prj.flatData['blocksparams'].values()}
     blockCondData = {k: artifactPaths.blockCondRow(r, blocksParams) for k, r in blockByKey.items()}
+    # A block whose only children are register handlers is a leaf.
+    containerBlockKeys = {inst['containerKey'] for inst in prj.flatData['instances'].values()
+                          if inst['containerKey'] in blockByKey
+                          and not blockByKey[inst['instanceTypeKey']]['isRegHandler']}
     rows = artifactPaths.artifactRows(prj, blockCondData, prj.flatData['instances'],
                                       artifactPaths.projectFileMaps(prj))
 
@@ -213,6 +220,8 @@ def create(prj):
                svCompile=row['blockKey'] in reachableBlockKeys)
         if row['fileType'] == 'blockModule':
             blockModuleFiles.add(row['files']['cppm'])
+            if row['blockKey'] in containerBlockKeys:
+                containerBlockModuleFiles.add(row['files']['cppm'])
 
     # registrar mode: trampolines and Config modules are gen targets; the SV
     # wrapper tops (pairVlTop, owner-qualified variant) are recorded by the
@@ -482,6 +491,7 @@ def create(prj):
         'cppModuleFiles':sorted(moduleFiles),
         'cppContextModuleFiles': sorted(contextModuleFiles),
         'cppBlockModuleFiles': sorted(blockModuleFiles),
+        'cppContainerBlockModuleFiles': sorted(containerBlockModuleFiles),
         'cppContextSrcFiles': sorted(contextSrcFiles),
         'svFiles':       sorted(svModuleFiles),
         'svPackageFiles': svPackageFiles,

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """BFMs keep the HDL from transferring while a delayed model call blocks.
 
-Under --delay N a model call first waits N ns, so it keeps the BFM thread away
-for several edges after a handshake. req_ack_dst_bfm must drop req before
-ack(). axi_read_src_bfm, axi_read_dst_bfm and axi_write_dst_bfm must hold
-arready, rready and bready low around sendAddr, sendDataCycle and sendRespCycle.
-fixtures/bfm-delayed-call runs one probe per BFM, with no delay and with
-setTimed(10).
+Under --delay N the model's read of a lane the RTL drives waits N ns before
+ready rises, so axi_read_src_bfm, axi_read_dst_bfm and axi_write_dst_bfm hold
+arready, rready and bready low through it, and each HDL transfer reaches the
+model once. req_ack_dst_bfm's ack() takes no delay, because the HDL has
+already acked, and the BFM drops req before it. fixtures/bfm-delayed-call
+runs one probe per BFM, with no delay and with setTimed(10).
 """
 
 import os

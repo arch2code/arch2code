@@ -271,4 +271,15 @@ inline void copyPayload(To& out, const From& in)
         out.unpack( outPacked );
     }
 }
+
+// pack()/unpack() move every field of T through _packedSt. A struct with a
+// datapath field has them too, but its packed form holds a host pointer, so
+// sc_pack()/sc_unpack() move it instead.
+template <typename T>
+concept packsThroughPackedSt = !requires { T::_hasDatapath; } &&
+    requires(const T &cs, T &ms, typename T::_packedSt &p) {
+        cs.pack(p);
+        ms.unpack(p);
+    };
+
 #endif //BITTWIDDLING_H

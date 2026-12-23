@@ -47,7 +47,9 @@ def sec_clock_threads(args, prj, data, lockstep=True):
     # the free-running method otherwise. projectCreate
     # (validateHdlWrapperMemberNames) checks that no two members share a name.
     if lockstep:
-        return '\n'.join(f"if (clock_gen_gatable()) {{ SC_THREAD(clock_gen_{row['clock']}); }} "
+        return '\n'.join(f"clock_gen_{row['clock']}_fall_->gatable = clock_gen_gatable();\n"
+                         f"clock_gen_{row['clock']}_fall_->sharedTiming = !clock_gen_{row['clock']}_fall_->gatable;\n"
+                         f"if (clock_gen_gatable()) {{ SC_THREAD(clock_gen_{row['clock']}); }} "
                          f"else {{ SC_METHOD(clock_gen_{row['clock']}__m); }}"
                          for row in data['wrapperClocks'] if row['direction'] == 'input')
     return '\n'.join(f"SC_METHOD(clock_gen_{row['clock']}__m);"
@@ -520,11 +522,23 @@ private:
     // edge, so the clock returns to free-running.
     // The free-running clock_gen() as a method, one timed trigger per half
     // period and no thread switch, for a run in which gating cannot start
-    // (clock_gen_gatable()). The first call, at initialization, only arms it,
-    // as clock_gen() first waits.
-    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {
+    // (clock_gen_gatable()). The first call, at initialization, arms it, as
+    // clock_gen() first waits, and records time 0 as the first rise of a clock
+    // that starts high.
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
+        if (!started && fall && A2C_HDL_CLOCK_START) {
+            fall->onRise(half);
+        }
         if (started) {
-            toggle_clock(sig, fall);
+            const bool rising = !sig.read();
+            sig.write(rising);
+            if (fall) {
+                if (rising) {
+                    fall->onRise(half);
+                } else {
+                    fall->onFall();
+                }
+            }
         }
         started = true;
         if (socketSyncTimeGated()) {

@@ -32,7 +32,7 @@ import raw_package::*;
 
     logic [RW_LANES-1:0] finished, pass;
 
-    levelRcvLane #(`BENCH_NAME(BENCH) .STREAM(RW_LANE_A), .W($bits(pay37St))) uLaneA (
+    levelRcvLane #(`BENCH_NAME(BENCH) .STREAM(RW_LANE_A), .W($bits(pay37St)), .MID(1'b1)) uLaneA (
         .data(inA.data), .cyc, .finished(finished[RW_LANE_A]), .pass(pass[RW_LANE_A]), .clk, .rst_n);
     levelRcvLane #(`BENCH_NAME(BENCH) .STREAM(RW_LANE_B), .W($bits(pay1St))) uLaneB (
         .data(inB.data), .cyc, .finished(finished[RW_LANE_B]), .pass(pass[RW_LANE_B]), .clk, .rst_n);

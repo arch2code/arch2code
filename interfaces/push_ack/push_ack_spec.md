@@ -124,7 +124,7 @@ Destination side, `push_ack_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `pushReceive(v)`, `pushReceive()` | a push is pending | Copies the value. The source stays blocked until `ack()`. |
-| `ack()` | only a `--delay`, if one is set | Completes the push. Under `--delay` it waits out the delay first. |
+| `ack()` | only a `--delay`, if one is set | Completes the push. Under `--delay` it waits out the delay first, except when a dst BFM calls it for the RTL, which has already acked. |
 | `isActive()`, `isNotActive()` | does not block | Whether a push waits for its `ack()`. |
 | `setExternalEvent(&ev)` | does not block | Replaces the channel's own event with `ev`, so one thread can service several ports. Each push notifies `ev`, and `pushReceive()` waits until this port has a push. |
 
@@ -182,7 +182,7 @@ Timing class and delays:
 
 - `timing: elastic`. A handshake paces each transfer.
 - Backpressure is always on (`backpressure: { default: true, overridable: false }`). The channel takes no backpressure argument.
-- `--delay` delays both `push()`, before the request, and `ack()`, before the acknowledge. Against RTL the model's `push()` then returns later than the sample point.
+- `--delay` delays `push()`, before the request, and `ack()`, before the acknowledge, each with a delay of its own. Behind a dst BFM the RTL acks before the BFM calls `ack()`, so that call ignores the delay and the run logs `setTimed(...) ignored: the RTL completes before this call` once for the channel. The model's `push()` still returns at the sample point.
 - A model that acks in zero time against a src BFM completes one transfer per clock. The ack BFMs log no clock-paced notice.
 
 One thread pushes at a time. A second concurrent `push()` fails `multiple threads driving interface, did you set multiwrite?`. `setMultiDriver()` on the port gives the channel a mutex lock that serialises several pushing threads.
@@ -245,7 +245,7 @@ Rules the RTL follows:
 
 - In reset `push` is low.
 - `push_ack_src_bfm` takes no request while `rst_n` is low. A reset during the model's call abandons the request: the call completes, the BFM drives no `ack` for it, and it takes the HDL's next request afresh. So `ack` is never high without `push`, provided the HDL holds `push` until its ack.
-- `push_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `push` and `data` to 0 in the same timestep. It keeps the outstanding request and drives it again one step after the first rising edge out of reset, the same way it drives a `push()` the model makes in reset. The HDL acks that request once, in order.
+- `push_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `push` and `data` to 0 in the same timestep. It keeps the outstanding request and drives it again one step after the first rising edge out of reset, the same way it drives a `push()` the model makes in reset. The HDL acks that request once, in order. A `push()` that completed at the sample point just before the reset asserted has already returned, so the HDL acks its request only after the reset. This holds with and without `--delay`, because the completion takes no delay once the HDL has acked. `unittest/test_bfm_handover.py` keeps the case as an expected failure of its dst return rule at both of its delays.
 - The model and its channels have no mid-run reset. The model sees the abandoned request and then each request the HDL raises after the reset.
 - The UVM `A2C_SRC` driver drops `push` until reset release.
 - `unittest/test_push_ack_reset_probe.py` covers a request stalled behind the dst BFM, a request the model makes in reset, and a reset inside a model call on the src BFM with the receiver away or polling. After that reset the HDL raises the same request, no request, or a request with other data. See P7 and G9 in the [test plan](push_ack_testplan.md).
@@ -265,7 +265,7 @@ Not applicable: [push_ack_if.yaml](push_ack_if.yaml) lists `multicycle_types: []
 
 ## Limits and known issues
 
-- An HDL that drops or changes a request inside the model's call is only logged, as `HDL dropped or changed a request between the edge the BFM took it and the edge it completed`, and the run passes. Under UVM the first such break fails the run as an `A2C_BFM_CONTRACT` `UVM_ERROR` (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See P3 in the [test plan](push_ack_testplan.md).
+- An HDL that drops or changes a request inside the model's call fails the run, with `HDL dropped or changed a request between the edge the BFM took it and the edge it completed` at the first such break. Under UVM it is an `A2C_BFM_CONTRACT` `UVM_ERROR` instead, and UVM decides the run (`common/systemc/bfmContractCheck.h`, `bfmHeldRequest`). See P3 in the [test plan](push_ack_testplan.md).
 - The src BFM's offer-point path is untested on a second clock. G12 is not built for push_ack. See "Departures from the proposal" in the [test plan](push_ack_testplan.md).
 - No UVM row runs in `both`. The bench's model relay acks its input only after its output is acked, so paired mode raises `A2C_MODEL_THROTTLE`. See "Departures from the proposal" in the [test plan](push_ack_testplan.md).
 - `rt_fire` does not run on the model DUT, whose lag of 0 never meets the test's lag bound. See "Rows not built" in the [test plan](push_ack_testplan.md).

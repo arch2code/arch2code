@@ -460,9 +460,10 @@ public:
     uint64_t addrTaken() const { return m_addr_taken; }
     const sc_time &addrTakenTime() const { return m_addr_taken_time; }
     const sc_event &addrTakenEvent() const { return m_addr_taken_event; }
-    // A manager cannot refuse or slow a response, so once a BFM sends the
-    // responses, --delay no longer applies to them.
-    void setRespHdlWriter() { m_resp_channel.setNoBackpressure(); }
+    // A BFM sends each response only after the RTL has ended its data phase,
+    // and a manager cannot refuse or slow one, so --delay no longer applies
+    // to the responses.
+    void setRespHdlWriter() { m_resp_channel.setHdlCompletes(); }
 
     // other methods
     void trace( sc_trace_file* tf ) const override;

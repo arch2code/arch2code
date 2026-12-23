@@ -10,6 +10,11 @@ sweep of the function rows:
 
     ../../../regrLauncher.py -j8 regr_bfmBench.json --attr run.seed=random --count 20
 
+Each run passes its seed twice: +seed= seeds the bench's traffic and
+--seed seeds the --delay random streams (randFactory), so a seed gives the
+same delay draws every run and another seed gives other draws. The rows that
+pin lines run on seed 1, so their delay seed is 1 too.
+
 Each row gets one --scTimeLimit sized from its transfer count, so a lost beat
 or a missing done report ends the run with "Premature end of test detected"
 instead of the launcher's timeout. Plans: interfaces/<type>/<type>_testplan.md
@@ -43,7 +48,9 @@ def line(regex, count):
     return {"regex": regex, "count": count}
 
 
-EXIT1 = line("^exit code : 1", 1)
+# main.cpp ends a failing run with "exit code : <n> ", one space after the
+# code; the anchors match code 1 only, not 10 to 19.
+EXIT1 = line("^exit code : 1 $", 1)
 PREMATURE = line(q("Premature end of test detected"), 3)
 
 # Order-agnostic pins. A failing run logs each error once where it happens,
@@ -197,6 +204,15 @@ def t4_mismatch(got):
             EXIT1]
 
 
+def withdrawn(path, valid, beat, ready):
+    """RV10, AS7 and the axi_read and axi_write R3 misuse rows: an RTL source
+    lowers valid, or changes the beat, in the clock after an edge where ready
+    was low. --delay makes the model refuse beats, and the src BFM's hold
+    check fails the run."""
+    what = f"HDL lowered {valid} or changed {beat} between an edge with {ready} low and the next edge"
+    return [line(q(f"{path}:{what} at "), 3), line(q(f"{path}:{what}, 1 clock edges in total"), 1), EXIT1]
+
+
 def done_line(port, passed, ran, count):
     return line(q(f"DONE {VOTER}.{port} pass {passed} ran {ran}"), count)
 
@@ -218,6 +234,9 @@ T1 = {
         line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at "), 1),
         line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 3 clock edges in total"), 1),
         line(q(f"BENCH_ERROR tb.{RV}.uRcv.inN transfer 8 is d:0x0000000200, expected d:0x0000000040"), 1),
+        # Lane N has no backpressure, so its RTL changes the beat with rdy
+        # low, which is no withdraw break; rv9_drop drops vld instead.
+        line(q("HDL lowered vld"), 0),
         PREMATURE, EXIT1], kind="misuse"),
     "g17_corrupt_model": oracle("+bad_corrupt", [
         line(q(f"BENCH_ERROR tb.{RV}.uRcv.inB transfer 128 is d:0x0889338699, expected d:0x0889338698"), 1),
@@ -225,6 +244,33 @@ T1 = {
         EXIT1]),
     "g17_extra": oracle("+bad_extra", model_extra("uEnds.uEndRcv", "uRcv")),
     "g17_drop": oracle("+bad_drop", model_drop()),
+    "r3_withdraw": oracle("+bad_r3 --delay 10 +delayed", withdrawn(f"{RV}.uSnd.outB_bfm_inst", "vld", "the beat", "rdy"),
+                          kind="misuse"),
+    # RV10: vld held and the beat changed while rdy is low. A 25 ns delay
+    # makes the model refuse two edges in a row, so the changed beat is
+    # refused too and never transfers.
+    "r3_change": oracle("+bad_change --delay 25 +delayed", [
+        line(q(f"{RV}.uSnd.outB_bfm_inst:HDL lowered vld or changed the beat between an edge with rdy low and the "
+               f"next edge at ") + r"\d+ ns" + q(", with another beat"), 3),
+        line(q(f"{RV}.uSnd.outB_bfm_inst:HDL lowered vld or changed the beat between an edge with rdy low and the "
+               f"next edge, 2 clock edges in total"), 1),
+        line(q("BENCH_ERROR"), 0), EXIT1], kind="misuse"),
+    # RV10's valid drop: under +gap=alt lane N lowers vld on every other
+    # clock, also while the paused model holds rdy low, which a
+    # backpressure: false lane may do, so no withdraw break is logged.
+    "rv9_drop": oracle("+sc_pause +gap=alt", [
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at 210 ns"), 1),
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 1 clock edges in total"), 1),
+        line(q(f"BENCH_ERROR tb.{RV}.uRcv.inN transfer 8 is d:0x0000000080, expected d:0x0000000040"), 1),
+        line(q("HDL lowered vld"), 0),
+        PREMATURE, EXIT1], kind="misuse"),
+    # RV11: lane N's RTL holds each payload until rdy, so the model's pause
+    # loses nothing, and the stall check alone fails the run.
+    "rv11_honour": oracle("+sc_pause +honour_rdy +no_rate", [
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer at "), 3),
+        line(q(f"{RV}.uSnd.outN_bfm_inst:SystemC stalled a backpressure: false producer, 3 clock edges in total"), 1),
+        line(q("BENCH_ERROR"), 0),
+        EXIT1], kind="misuse"),
 }
 
 T2 = {
@@ -253,8 +299,8 @@ def r13(port):
         EXIT1], kind="misuse")
 
 
-def g14(bfm):
-    return oracle("+sc_paced +no_rate", [
+def g14(bfm, args=""):
+    return oracle(f"+sc_paced +no_rate{args}", [
         line(q(f"{RV}.{bfm}_bfm_inst:") + ".*" + q("the model came back exactly one clock after each of 32 transfers"), 1)],
         exit_nonzero=False, kind="misuse")
 
@@ -268,6 +314,9 @@ T3 = {
     **delays(),
     "r13_comb": r13("uRelay"),
     "g14_paced": g14("uRelay.outA"),
+    # A model that waits on the clock between writes, whose delayed write
+    # returns before the clock edge of the timestep.
+    "g14_paced_delay": g14("uRelay.outA", " --delay 10 +delayed"),
     "g17_extra": oracle("+bad_extra", [
         line(q(f"BENCH_ERROR {HDL['T3']}.uLaneB in: transfer 256 beyond the 256 expected, at clock 257: 1b68526812"), 1),
         *model_extra("uEnds.uEndRcv", "uRcv")]),
@@ -381,11 +430,14 @@ def lowered_once(path, total):
 def dropped(path, fault):
     """PA6 and its notify_ack twin: the RTL sender drops (+bad_drop) or
     changes (+bad_change) lane B's request n/2 in the clock after the src BFM
-    took it. The check only logs, so the run passes."""
+    took it. The check fails the run, and nothing else does."""
     return oracle(f"+{fault} +sc_ack_wait +no_rate", [
-        bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed at ", 1),
+        # The break is the run's only failure, so its message is also the exit
+        # message, and the line is printed three times.
+        bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed at ", 3),
         bfm_line(path, "HDL dropped or changed a request between the edge the BFM took it and the edge it completed, "
-                 "1 clock edges in total", 1)], exit_nonzero=False, kind="misuse")
+                 "1 clock edges in total", 1),
+        EXIT1], kind="misuse")
 
 
 # axi4_stream. Beat k of lane B at seed 1 printed by the model; the RTL lanes
@@ -459,13 +511,23 @@ AS_T1 = {
             f"BENCH_ERROR tb.{AS}.uRcv.inN transfer 8 is tdata:d:0x0000000000000200 tstrb:00000000 tkeep:00000000 "
             "tid:id:0x0 tlast:false tdest:dest:0x0, expected tdata:d:0x0000000000000040 tstrb:00000000 "
             "tkeep:00000000 tid:id:0x0 tlast:false tdest:dest:0x0"), 1),
+        line(q("HDL lowered TVALID"), 0),
         PREMATURE, EXIT1], kind="misuse"),
+    # RV11 for axi4_stream: lane N's RTL holds each beat until TREADY, so the
+    # stall check alone fails the run.
+    "rv11_honour": oracle("+sc_pause +honour_rdy +no_rate", [
+        bfm_line(f"tb.{AS}.uSnd.outN_bfm_inst", "SystemC stalled a backpressure: false producer at ", 3),
+        bfm_line(f"tb.{AS}.uSnd.outN_bfm_inst", "SystemC stalled a backpressure: false producer, 3 clock edges in total", 1),
+        line(q("BENCH_ERROR"), 0),
+        EXIT1], kind="misuse"),
     "g17_corrupt_model": oracle("+bad_corrupt", [
         model_rcv(AS, "uRcv", f"transfer 128 is {AS_B128.replace('8698', '8699')}, expected {AS_B128}", 1),
         line(q(f"BENCH_ERROR {VOTER}.axi4StreamRcvDone reported a failed check"), 3),
         EXIT1]),
     "g17_extra": oracle("+bad_extra", as_extra("uEnds.uEndRcv", "uRcv")),
     "g17_drop": oracle("+bad_drop", as_drop()),
+    "r3_withdraw": oracle("+bad_r3 --delay 10 +delayed",
+                          withdrawn(f"tb.{AS}.uSnd.outB_bfm_inst", "TVALID", "the beat", "TREADY"), kind="misuse"),
 }
 
 AS_T2 = {
@@ -1045,9 +1107,13 @@ ME_T1["g17_corrupt"] = oracle("+bad_corrupt", [
     fixed_err(f"tb.{ME}.uRcv.inA", "access 128 is read 6, expected read 7"),
     fixed_err(fixed_lane(ME, "memory", "Snd"), "read 128 of word 7 at clock 130 is 08a5003be5, expected 0fd40e38c3"),
     voter_failed("memory", "Snd", 3), voter_failed("memory", "Rcv", 1), EXIT1])
+ME_LATE = ("SystemC completed a read after the time step of the edge that sampled it; request() must not consume "
+           "simulated time")
 # ME6: the model receiver takes a clock over read 128, and the src BFM
-# reports the access the RTL made meanwhile.
+# reports the late read and the access the RTL made meanwhile.
 ME_T1["me6_wait"] = oracle("+sc_mem_wait", [
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE} at 1330 ns, 10 ns late", 1),
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE}, 1 reads in total", 1),
     bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
              "one, so the BFM did not take it at 1340 ns", 1),
     bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
@@ -1055,6 +1121,26 @@ ME_T1["me6_wait"] = oracle("+sc_mem_wait", [
     fixed_err(f"tb.{ME}.uRcv.inA", "access 129 is read 5, expected read 7"),
     fixed_err(fixed_lane(ME, "memory", "Snd"), "read 128 of word 7 at clock 130 is 0010000000, expected 0fd40e38c3"),
     voter_failed("memory", "Snd", 1), PREMATURE, EXIT1], kind="misuse")
+# ME11: the model receiver waits four falling edges before the first of
+# three writes in a row from access 128 on, so the src BFM does not take the
+# third write. No read is late.
+ME_T1["me11_wskip"] = oracle("+sc_mem_wwait", [
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
+             "one, so the BFM did not take it at 1540 ns", 1),
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", "HDL made a memory access while SystemC was still serving the previous "
+             "one, so the BFM did not take it, 1 accesses in total", 1),
+    # The access the BFM did not take is missing from the receiver's
+    # sequence, so its sequence check fires too.
+    line(q(f"BENCH_ERROR tb.{ME}.uRcv.inA access 149 is read 14, expected write 12 d:0x094b28829c"), 1),
+    line(q(ME_LATE), 0),
+    PREMATURE, EXIT1], kind="misuse")
+# ME10: the model receiver completes read 128 one time-resolution step late.
+# The read data still reaches the RTL sender before the falling edge, so its
+# R6 check passes and only the src BFM's late-read check fails the run.
+ME_T1["me10_late"] = oracle("+sc_mem_late", [
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE} at 1330 ns, 1 ps late", 3),
+    bfm_line(f"tb.{ME}.uSnd.outA_bfm_inst", f"{ME_LATE}, 1 reads in total", 1),
+    EXIT1], kind="misuse")
 ME_T2.update({
     "g17_extra": oracle("+bad_extra", [
         fixed_err(fixed_lane(ME, "memory", "Rcv"), "access 256 beyond the 256 expected, at clock 257"),
@@ -1130,7 +1216,10 @@ ER_T1.update({
 })
 ER_T2.update({
     "g17_extra": oracle("+bad_extra", [
-        fixed_err(fixed_lane(ER, "externalReg", "Rcv"), "write 256 beyond the 256 expected, at clock 256: 1eba5761f5"),
+        # The dst BFM drives a write made in reset one step after the first
+        # rising edge out of it, as a handshake dst BFM does, so the writes
+        # reach the RTL on the clocks the RTL sender of T4 gives them.
+        fixed_err(fixed_lane(ER, "externalReg", "Rcv"), "write 256 beyond the 256 expected, at clock 257: 1eba5761f5"),
         PREMATURE, EXIT1]),
     # ER6 control: the RTL owner shows no marker, so the model sender waits
     # for it until the time limit and then says what it waited for.
@@ -1241,12 +1330,21 @@ ST_T0, ST_T1, ST_T2, ST_T4 = level_tables(ST, "status")
 # ST6: a 1000-clock hold before value 128 wakes no model reader.
 ST_T1["st6_hold"] = row("+long_hold=1000", limit=time_limit(N_DEFAULT) + 10)
 # ST3 and ST5: two writes in one delta, and a write in the low phase, reach
-# the RTL receiver on the clock it expects.
+# the RTL receiver on the clock it expects. ST5's low-phase write goes on the
+# pin one step after the next rising edge, where a handshake dst BFM drives a
+# low-phase answer, so lane A's receiver expects the first value at clock
+# +rcv_first plus 1.
 ST_T2["st3_double"] = row("+sc_double")
 ST_T2["st5_mid"] = row("+sc_mid")
 
 RW_T0, RW_T1, RW_T2, RW_T4 = level_tables(RW, "raw")
 RW_T4["first_late"] = RW_T4.pop("st1_late")
+# RW5: as ST5, a raw write in the low phase goes on the pin one step after
+# the next rising edge, so lane A's receiver expects the first value at clock
+# +rcv_first plus 1. A raw write returns once the BFM takes the word, at that
+# edge, so the sender holds each value two clocks (+gap=alt) to make its next
+# write in time.
+RW_T2["rw5_mid"] = row("+gap=alt +sc_mid")
 RW_SRC = f"tb.{RW}.uSnd.outA_bfm_inst"
 # RW1: a reader that keeps up loses no edge.
 RW_T1["rw1_keeps_up"] = oracle("", [bfm_line(RW_SRC, LOST, 0)], exit_nonzero=False, kind="function")
@@ -1341,6 +1439,8 @@ AP_T1 = {
             line(q(f"BENCH_ERROR {VOTER}.apbSndDone reported a failed check"), 3),
             EXIT1]),
     "ap10_drop": dropped(f"tb.{AP}.uSnd.outB_bfm_inst", "bad_drop"),
+    # AP10: the same with PENABLE alone lowered and PSEL held high.
+    "ap10_penable": dropped(f"tb.{AP}.uSnd.outB_bfm_inst", "bad_penable"),
     "g11_poll": row("+sc_poll"),
 }
 AP_T2 = {
@@ -2009,6 +2109,22 @@ AW_T5 = {
 # relays add a wait state to each transfer, so T4's RTL managers expect one.
 # At seed 1 the first beat of lane B's burst 128 writes 64ba7f70222b1f61,
 # and burst 129 reads it back. Plan: interfaces/ahb/ahb_testplan.md.
+# The axi_read and axi_write R3 misuse rows, on each AXI channel the RTL drives
+# into a src driver: AR and W from the RTL manager (T1), R and B from the RTL
+# subordinate (T2). The model write relay reads AW in a thread of its own,
+# so --delay never makes AW wait; +sc_aw_stall stalls that thread instead.
+for table, fault, path, valid, beat, ready in (
+        (AR_T1, "ar", f"tb.{AR}.uSnd.outB_bfm_inst", "ARVALID", "the AR", "ARREADY"),
+        (AR_T2, "r", f"tb.{AR}.uRcv.inB_bfm_inst", "RVALID", "the R beat", "RREADY"),
+        (AW_T1, "w", f"tb.{AW}.uSnd.outB_bfm_inst", "WVALID", "the W beat", "WREADY"),
+        (AW_T2, "b", f"tb.{AW}.uRcv.inB_bfm_inst", "BVALID", "the B", "BREADY")):
+    table[f"r3_drop_{fault}"] = oracle(f"+bad_drop={fault} --delay 10 +delayed", withdrawn(path, valid, beat, ready),
+                                       kind="misuse", limit=axi_time_limit(N_DEFAULT))
+AW_T1["r3_drop_aw"] = oracle("+bad_drop=aw +sc_aw_stall",
+                             withdrawn(f"tb.{AW}.uSnd.outB_bfm_inst", "AWVALID", "the AW", "AWREADY")
+                             + [line(q("BENCH_ERROR"), 0)],
+                             kind="misuse", limit=axi_time_limit(N_DEFAULT))
+
 AH = "bfmBench.uAhb"
 AH_H1 = f"tb.{AH}.uSnd.dut_hdl.ahbSnd_hdl_sv_wrapper.dut"
 AH_H2 = f"tb.{AH}.uRcv.dut_hdl.ahbRcv_hdl_sv_wrapper.dut"
@@ -2082,6 +2198,7 @@ AH_T0 = {
             line(q(f"BENCH_ERROR {VOTER}.ahbSndDone reported a failed check"), 3),
             EXIT1]),
 }
+AH_HREADY = "HDL drove hready unlike hreadyout at a rising edge, so the manager and the BFM disagree on whether the edge ends a cycle"
 AH_T1 = {
     "g1": ahb_row(),
     **ahb_patterns("gap", "g4_gap"),
@@ -2093,6 +2210,12 @@ AH_T1 = {
     "h3_cancel": ahb_row("+err_cancel"),
     # G11: the model relay waits for isActive() on lane A.
     "g11_poll": ahb_row("+sc_poll"),
+    # H6: the RTL manager lowers HREADY for a clock while HREADYOUT is high,
+    # and holds its address phase there, so only the src BFM's check fires.
+    "h6_hready": ahb_oracle("+bad_hready +gap=alt +no_rate", [
+            bfm_line(f"tb.{AH}.uSnd.outB_bfm_inst", f"{AH_HREADY} at ", 3),
+            bfm_line(f"tb.{AH}.uSnd.outB_bfm_inst", f"{AH_HREADY}, 1 clock edges in total", 1),
+            EXIT1], kind="misuse"),
     "g17_extra": ahb_oracle("+bad_extra", [
             *ahb_beyond(f"tb.{AH}.uRcv.inB", last=3),
             *ahb_beyond(f"tb.{AH}.uEnds.uEndRcv.inB"),
@@ -2473,6 +2596,171 @@ MC_T5 = {
         line(q("BENCH_ERROR"), 0), EXIT1]),
 }
 
+# Delay rows: --delay 25 on a 10 ns clock. A delay the pins can show holds
+# valid or ready low, or adds idle cycles or wait states, before the
+# handshake; the RATE line counts the clocks it costs. A call whose pins have
+# no such form ignores the delay and logs the reason once, and its lane's
+# RATE line equals the run without the delay. Both rows pin every lane's RATE
+# line, the randFull row at seed 1 as every oracle row runs: a delay spent
+# after the handshake instead moves those clocks. The order between ports
+# under --delay is checked in unittest/test_bfm_delay_legal.py.
+NO_BACKPRESSURE = "no backpressure"
+FIXED_TIMING = "fixed timing"
+HDL_COMPLETES = "the RTL completes before this call"
+
+
+def ignored(channel, reason):
+    return line(q(f"{channel}:setTimed(25ns) ignored: {reason}"), 1)
+
+
+def rate(lane, text):
+    """The RATE line of the RTL lane whose path ends in lane."""
+    return line(q("RATE tb.bfmBench.") + r"\S*" + q(f".{lane} {text}") + r"\b", 1)
+
+
+# The randFull texts are the values of seed 1, the delay seed (--seed) of
+# every row that pins lines. They follow each channel's
+# delay-object random stream (timedDelay, seeded from the seed and the channel name), so a
+# change to which delay object a call draws from changes them while the
+# placement stays. On a mismatch, check the row's fixed twin first: if it
+# still passes, the placement holds and only the stream moved, so re-pin the
+# randFull values; if it fails, the placement changed.
+def delay_rows(fixed, rand, limit=None):
+    clean = [line(q("BENCH_ERROR"), 0)]
+    return {
+        "delay_legal": row("--delay 25 +delayed", limit=limit, kind="oracle", labels=["delay"],
+                           expect_lines=fixed + clean),
+        "delay_legal_rand": row("--delay 25 --delayMode randFull +delayed", limit=limit, kind="oracle",
+                                labels=["delay"], expect_lines=rand + clean),
+    }
+
+
+def xfer(lane, clock, k):
+    """The XFER line of transfer k on the RTL lane whose path ends in lane."""
+    return line(q("XFER tb.bfmBench.") + r"\S*" + q(f".{lane} {clock} {k}") + r"\b", 1)
+
+
+def lanes(names, text):
+    return [rate(n, text) for n in names]
+
+
+def each(names, texts):
+    """One RATE line per lane, each with its own text."""
+    return [rate(n, t) for n, t in zip(names, texts, strict=True)]
+
+
+# rdy_vld and axi4_stream: the model reader holds ready low for the delay
+# (T1, 3 stall clocks a beat), the model writer holds valid low (T2, 2 idle
+# clocks a beat), and lane N, with backpressure off, takes no delay.
+RV_ABC = ("uLaneA", "uLaneB", "uLaneC")
+AS_AB = ("uLaneA.uLane", "uLaneB.uLane")
+# The last clocks of rdy_vld T1 lanes A, B and C under --delay 25 at delay
+# seeds 1 and 2: randFull draws per call, randInit once per channel.
+RV_T1_RAND = {1: (588, 582, 566), 2: (576, 571, 586)}
+RV_T1_INIT = {1: (511, 511, 256), 2: (511, 511, 511)}
+for table, chan, abc, n, fixed, rand in (
+        (T1, "rdyVldSnd.rdyVldRelay_sndRelayN", RV_ABC, "uLaneN", 1021, RV_T1_RAND[1]),
+        (AS_T1, "axi4StreamSnd.axi4StreamRelay_sndRelayNtx", AS_AB, "uLaneN.uLane", 1021, (593, 600)),
+        (T2, "rdyVldRelay.rdyVldRcv_relayRcvN", RV_ABC, "uLaneN", 766, (406, 412, 395)),
+        (AS_T2, "axi4StreamRelay.axi4StreamRcv_relayRcvNtx", AS_AB, "uLaneN.uLane", 766, (430, 408))):
+    nobp = [ignored(chan, NO_BACKPRESSURE), rate(n, "transfers 256 first 1 last 256")]
+    table.update(delay_rows(nobp + lanes(abc, f"transfers 256 first 1 last {fixed}"),
+                            nobp + each(abc, [f"transfers 256 first 1 last {r}" for r in rand])))
+
+# The delay seed is the run's seed (--seed). delay_seed1 runs seed 1 twice
+# and both runs must give delay_legal_rand's clocks; delay_seed2 gives other
+# clocks on seed 2. Under randInit a channel keeps one draw, so every beat of
+# a lane costs the same clocks and its last transfer lands at clock 1 + 255
+# times the clocks a beat takes; under randFull it draws per call, and the
+# lanes are off that grid. The rows have no gap or stall pattern, so the
+# traffic seed (+seed=) moves no clock. unittest/test_timed_delay_seed.py
+# checks the same on timedDelay itself.
+def seed_row(mode, seed, lasts, count=1):
+    nobp = [ignored("rdyVldSnd.rdyVldRelay_sndRelayN", NO_BACKPRESSURE), rate("uLaneN", "transfers 256 first 1 last 256")]
+    return row(f"--delay 25 --delayMode {mode} +delayed", kind="oracle", labels=["delay", "delay_seed"],
+               expect_lines=nobp + each(RV_ABC, [f"transfers 256 first 1 last {x}" for x in lasts])
+               + [line(q("BENCH_ERROR"), 0)], seed=[seed] * count if count > 1 else seed, count=count)
+
+
+assert RV_T1_RAND[1] != RV_T1_RAND[2] and RV_T1_INIT[1] != RV_T1_INIT[2], "seeds 1 and 2 must differ"
+assert all((x - 1) % 255 == 0 for v in RV_T1_INIT.values() for x in v), "randInit keeps one draw"
+assert all(any((x - 1) % 255 for x in v) for v in RV_T1_RAND.values()), "randFull draws per call"
+T1.update(delay_seed1=seed_row("randFull", 1, RV_T1_RAND[1], count=2),
+          delay_seed2=seed_row("randFull", 2, RV_T1_RAND[2]),
+          delay_init=seed_row("randInit", 1, RV_T1_INIT[1]),
+          delay_init2=seed_row("randInit", 2, RV_T1_INIT[2]))
+
+# Ack families: the model's ack behind the src BFM holds ack low (T1). The
+# model's request into the dst BFM waits idle clocks (T2), and the RTL acks
+# before the BFM calls ack(), so that call ignores the delay. The randFull
+# texts are (first, last) per lane A, B and C.
+ABC = ("uLaneA", "uLaneB", "uLaneC")
+for prefix, t1, t2, r1, r2 in (
+        ("pushAck", PA_T1, PA_T2, ((2, 939), (5, 936), (4, 938)), (659, 679, 675)),
+        ("notifyAck", NA_T1, NA_T2, ((4, 980), (5, 982), (2, 906)), (664, 657, 655)),
+        ("reqAck", RA_T1, RA_T2, ((3, 928), (5, 952), (3, 969)), (658, 660, 665)),
+        ("popAck", PO_T1, PO_T2, ((3, 978), (4, 976), (3, 946)), (689, 672, 660))):
+    acks = [ignored(f"{prefix}Relay.{prefix}Rcv_relayRcv{x}_ack", HDL_COMPLETES) for x in "ABC"]
+    t1.update(delay_rows(lanes(ABC, "transfers 256 first 6 last 1536"),
+                         each(ABC, [f"transfers 256 first {f} last {l}" for f, l in r1])))
+    t2.update(delay_rows(acks + lanes(ABC, "transfers 256 first 2 last 1022"),
+                         acks + each(ABC, [f"transfers 256 first 2 last {l}" for l in r2])))
+
+# apb: the model completer's answer shows as wait states (T1). The model
+# requester's delay shows as idle clocks before psel (T2), and the completion
+# the RTL has made ignores it.
+AB = ("uLaneA", "uLaneB")
+apb_done = [ignored(f"apbRelay.apbRcv_relayRcv{x}_data", HDL_COMPLETES) for x in "AB"]
+AP_T1.update(delay_rows(lanes(AB, "transfers 256 first 7 last 1792"),
+                        each(AB, ("transfers 256 first 4 last 1168", "transfers 256 first 4 last 1162"))))
+AP_T2.update(delay_rows(apb_done + lanes(AB, "transfers 256 first 2 last 1022"),
+                        apb_done + each(AB, ("transfers 256 first 2 last 677", "transfers 256 first 2 last 686"))))
+
+# ahb: the model subordinate's sendResp() shows as wait states (T1). The
+# model manager's sendAddr() shows as idle clocks before the address phase
+# (T2), where the RTL subordinate's lane counts the clock of the last data
+# phase, and behind ahb_dst_bfm the response sub-channel ignores the delay.
+ahb_resp = [ignored(f"ahbRelay.ahbRcv_relayRcv{x}resp", HDL_COMPLETES) for x in "AB"]
+AH_T1.update(delay_rows(lanes(AB, "transfers 1680 first 7 last 10144"),
+                        each(AB, ("transfers 1680 first 6 last 6373", "transfers 1680 first 5 last 6358")),
+                        limit=ahb_time_limit(N_DEFAULT)))
+AH_T2.update(delay_rows(ahb_resp + lanes(AB, "transfers 1680 last 6742"),
+                        ahb_resp + each(AB, ("transfers 1680 last 4609", "transfers 1680 last 4585")),
+                        limit=ahb_time_limit(N_DEFAULT)))
+
+# AXI: the model's receive calls hold ready low and its sends hold valid low,
+# in both roles. In axi_write T2 the RTL completer's lane counts the clock of
+# the last B the model takes. Under randFull its last B keeps the clock that a
+# delay after the handshake gives, so the row also pins two B transfers that
+# the model's ready, held low for the delay, moves one clock later.
+AXI_D25 = 2 * axi_time_limit(N_DEFAULT)
+AR_T1.update(delay_rows(lanes(AB, "beats 6950 first 5 last 20853"),
+                        each(AB, ("beats 6950 first 3 last 11440", "beats 6950 first 3 last 11358")), limit=AXI_D25))
+AR_T2.update(delay_rows(lanes(("uLaneA.ar", "uLaneB.ar"), "transfers 256 first 1 last 26696"),
+                        each(("uLaneA.ar", "uLaneB.ar"),
+                             ("transfers 256 first 1 last 15035", "transfers 256 first 1 last 15099")), limit=AXI_D25))
+AW_T1.update(delay_rows(lanes(("uLaneA.b", "uLaneB.b"), "transfers 256 first 5 last 27801"),
+                        each(("uLaneA.b", "uLaneB.b"),
+                             ("transfers 256 first 4 last 15849", "transfers 256 first 2 last 15814")), limit=AXI_D25))
+AW_T2.update(delay_rows(lanes(("uLaneA.b", "uLaneB.b"), "transfers 256 last 20850"),
+                        each(("uLaneA.b", "uLaneB.b"), ("transfers 256 last 11357", "transfers 256 last 11358"))
+                        + [xfer("uLaneA.b", 32, 3), xfer("uLaneB.b", 1094, 25)],
+                        limit=AXI_D25))
+
+# Fixed timing: every channel ignores the delay, and each lane keeps the
+# clocks of the run without it.
+for table, chans, names, text in (
+        (ME_T1, [f"memorySnd.memoryRcv_sndRcv{x}_req" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ME_T2, [f"memorySnd.memoryRcv_sndRcv{x}_req" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ER_T1, [f"externalRegSnd.externalRegRcv_sndRcv{x}" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ER_T2, [f"externalRegSnd.externalRegRcv_sndRcv{x}" for x in "AB"], AB, "transfers 256 first 1 last 256"),
+        (ST_T1, [f"statusSnd.statusRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 1 last 256"),
+        (ST_T2, [f"statusSnd.statusRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 2 last 257"),
+        (RW_T1, [f"rawSnd.rawRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 1 last 256"),
+        (RW_T2, [f"rawSnd.rawRcv_sndRcv{x}" for x in "ABC"], ABC, "transfers 256 first 2 last 257")):
+    pinned = [ignored(c, FIXED_TIMING) for c in chans] + lanes(names, text)
+    table.update(delay_rows(pinned, pinned))
+
 SELECTOR = {
     "no_bench": oracle("", [
         line(q("BENCH_ERROR no endpoint ran: +bench= names no bench"), 3), EXIT1]),
@@ -2495,7 +2783,7 @@ regr = {
     "build": {"command": "make -j8 all VL_DUT=1", "timeout": 600},
     "run": {
         "command": "build/run bfmBench",
-        "args": "+seed=${RL_SEED}",
+        "args": "+seed=${RL_SEED} --seed ${RL_SEED}",
         "timeout": 120,
         "rules": ["default.json"],
         "count": len(SEEDS),
@@ -2580,12 +2868,12 @@ regr = {
                 "T2": (f"--vlInst {ME}.uRcv", ME_T2),
                 "T4": (f"--vlInst {ME}", ME_T4),
             }),
-            # The RTL owner in T2 takes its first write in clock 0: the model
-            # issues it in reset, and the dst BFM strobes it on the first edge
-            # out of reset.
+            # The RTL owner in T2 takes its first write at clock 1: the model
+            # issues it in reset, and the dst BFM drives it one step after the
+            # first edge out of reset, clock 0.
             "external_reg": bench("external_reg", {
                 "T1": (f"--vlInst {ER}.uSnd", ER_T1),
-                "T2": (f"--vlInst {ER}.uRcv +rcv_first=0", ER_T2),
+                "T2": (f"--vlInst {ER}.uRcv +rcv_first=1", ER_T2),
                 "T4": (f"--vlInst {ER}", ER_T4),
             }),
             # An RTL receiver sees the first value at clock 2, from a model
@@ -2659,8 +2947,10 @@ def vl_insts(node, found):
 
 
 # Xcelium and VCS build one snapshot per --vlInst path, and dutRun.py picks
-# the snapshot from each row's arguments. Four runs at once is the licence
-# count. Simulator start-up and a four-state kernel make a run slower than
+# the snapshot from each row's arguments. Neither builds run_model: the
+# selector and model_tests rows, which name no --vlInst, run on the native
+# build only (regr_bfmBench.json), so the simulator files leave them out.
+# Four runs at once is the licence count. Simulator start-up and a four-state kernel make a run slower than
 # Verilator's, so the run timeout is longer; --scTimeLimit still ends a hung
 # row first. A VCS run that finds no free runtime licence queues for one
 # inside the run (SNPSLMD_QUEUE), and a queue has outlasted 900 s, so VCS rows
@@ -2676,6 +2966,9 @@ VENDOR = {
 # module's level: tb.<path>.dut_hdl.<block>_hdl_sv_wrapper.dut is
 # sc_main.tb.<path>.dut_hdl.dut there.
 HDL_PATH = re.compile(r"tb\\\.((?:\w+\\\.)*?)dut_hdl\\\.\w+_hdl_sv_wrapper\\\.")
+# rate() and xfer() match an RTL lane's %m with a wildcard from tb.bfmBench.
+# on, which also spans the wrapper level, so only the sc_main prefix differs.
+RTL_WILD = re.compile(r"^((?:RATE|XFER)\\ )tb\\\.")
 # The voter takes the done reports of an endpoint and its Ends twin in one
 # delta, in the kernel's process order, and the run's last two lines repeat
 # whichever failed last. Their BENCH_ERROR lines are counted together, except
@@ -2691,6 +2984,7 @@ def vendor_lines(lines):
     out = {}
     for e in lines:
         rx = HDL_PATH.sub(r"sc_main\\.tb\\.\1dut_hdl\\.", e["regex"])
+        rx = RTL_WILD.sub(r"\1sc_main\\.tb\\.", rx)
         rx = AT_TIME.sub(lambda m: f"at\\ {int(m[1]) - (5 if m[2] == 'ns' else 5000)}\\ {m[2]}", rx)
         key = ENDS.sub("", rx) if "BENCH_ERROR" in rx and "uVoter" in rx and q(TRAILER) not in rx else rx
         if key in out:
@@ -2722,6 +3016,7 @@ def vendor(sim):
     build, binary, timeout = VENDOR[sim]
     # A JSON copy, so a row the tables share is rewritten once per use.
     v = json.loads(json.dumps(regr))
+    del v["run"]["selector"], v["run"]["model_tests"]
     vendor_rows(v["run"], sim)
     v["session"].update(name=f"regr_bfmBench_{sim}", jobs=4)
     v["build"] = {"command": build,

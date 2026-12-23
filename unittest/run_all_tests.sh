@@ -810,6 +810,14 @@ echo ""
 echo "Test Suite ${idx}: ahb BFMs abandon a transfer a reset cuts and take the next afresh"
 echo "------------------------------------------------------------------------"
 python3 test_ahb_reset_probe.py || FAILED=1
+python3 test_ahb_short_reset.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: BFM reset sweeps, every pin invariant at each reset assertion time (G9)"
+echo "------------------------------------------------------------------------"
+python3 test_ahb_reset_sweep.py || FAILED=1
+python3 test_bfm_reset_sweep.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -867,6 +875,18 @@ python3 test_bfm_handshake_contract.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: --delay keeps every model/RTL order legal and logs each delay it ignores"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_delay_legal.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: --seed sets the --delay random streams; randInit holds one draw, randFull draws per call"
+echo "------------------------------------------------------------------------"
+python3 test_timed_delay_seed.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: memory BFMs return the right read word and count the accesses they skip"
 echo "------------------------------------------------------------------------"
 python3 test_memory_bfms.py || FAILED=1
@@ -879,6 +899,12 @@ python3 test_sc_pack_word_path.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: generated struct constructors leave the fields uninitialised"
+echo "------------------------------------------------------------------------"
+python3 test_struct_ctor_no_zero.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: dst BFM pins change only in the high phase; a ready lowered after the sample point fails the run"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_pin_timing.py || FAILED=1
@@ -888,6 +914,7 @@ echo ""
 echo "Test Suite ${idx}: a src BFM whose request a reset abandoned is not named in a precondition break"
 echo "------------------------------------------------------------------------"
 python3 test_bfm_abandoned_drive.py || FAILED=1
+python3 test_bfm_short_reset.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1109,7 +1136,7 @@ idx=$((idx+1))
 echo ""
 echo "Test Suite ${idx}: axi_write src BFM holds awready/wready low while a delayed send blocks"
 echo "------------------------------------------------------------------------"
-python3 test_axi_write_src_bfm_delayed_send.py || FAILED=1
+python3 test_axi_write_src_bfm_delayed_read.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1407,6 +1434,18 @@ python3 test_xcelium_boost_libs.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: the xrun snapshot names its HDL tops, so a unit nothing instantiates is not elaborated"
+echo "------------------------------------------------------------------------"
+python3 test_xrun_top_list.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: no simulator flow builds run_model; model tests run on the native build"
+echo "------------------------------------------------------------------------"
+python3 test_sim_no_run_model.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: USE_QUESTA builds the Questa flow: vlog, sccom, vopt per topology, vsim script"
 echo "------------------------------------------------------------------------"
 python3 test_questa_flow.py || FAILED=1
@@ -1575,9 +1614,27 @@ python3 test_vl_ico_gate_findings.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: fast eval refuses latches, unparsed writes and unknown calls, tracks assertion control and keeps \$printtimescale"
+echo "------------------------------------------------------------------------"
+python3 test_vl_ico_gate_safety.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: BFM idle wakes return where the polling loop returns, and a direct rdy_vld rendezvous reads the same in either process order"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_idle_rendezvous.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: fall skip is exact on RTL whose clock feeds a gated clock, a latch, a mux, an output level or a falling-edge flop"
 echo "------------------------------------------------------------------------"
 python3 test_vl_fall_skip_rtl.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: co-simulation: a status set with a beat reaches the peek"
+echo "------------------------------------------------------------------------"
+python3 test_vl_cosim_gaps.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
@@ -1764,6 +1821,18 @@ echo ""
 echo "Test Suite ${idx}: scaffolded makefiles find a project nested below the git top level"
 echo "------------------------------------------------------------------------"
 python3 test_scaffold_git_subdir.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: vl_ico_gate V1-V4 fast-eval, quiescence, atomicity, and a2c_vl_pins bounds"
+echo "------------------------------------------------------------------------"
+python3 test_vl_ico_gate_fast.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: SystemC runtime performance invariants (shared clock timing, pack, delay, rdy_vld)"
+echo "------------------------------------------------------------------------"
+python3 test_perf_invariants.py || FAILED=1
 idx=$((idx+1))
 
 echo ""

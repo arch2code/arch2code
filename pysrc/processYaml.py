@@ -2103,7 +2103,7 @@ class projectOpen:
                     'backpressure': portData['effectiveBackpressure'],
                     # The agent config carries a no_backpressure knob when a
                     # port may lower the default.
-                    'backpressureOverridable': elastic and intfDef['backpressure']['overridable'],
+                    'backpressureOverridable': self.backpressureOverridable(intfDef),
                     # A DUT data output with a handshake delivers a countable
                     # number of transactions, so the env counts them.
                     'counter': f"{portData['name']}_counter"
@@ -2175,6 +2175,13 @@ class projectOpen:
                       'internalMonitors': internalMonitors, 'unmonitored': unmonitored,
                       'failTest': failTest, 'rtFireTest': rtFireTest, 'modelMismatchTest': modelMismatchTest}
 
+    @staticmethod
+    def backpressureOverridable(intfDef):
+        """True when a port or connection of this interface type may lower the
+        default backpressure, so its UVM agent config carries a
+        no_backpressure knob."""
+        return intfDef['timing'] == 'elastic' and intfDef['backpressure']['overridable']
+
     def isRegisterBusPort(self, blockKey, portName):
         """A port of an address-bus type can carry data as well as registers.
         It carries the register bus when its block is a router, every port
@@ -2245,6 +2252,11 @@ class projectOpen:
                 'name': name, 'agent': f"{name}_agent", 'interfaceType': intfType,
                 'clockVif': clockVifs[clock], 'digest': f"{name}_digest",
                 'paramBindings': paramBindings,
+                # As on a boundary port, the agent config carries a
+                # no_backpressure knob when the connection may lower the
+                # default, so the monitor checks the rule the channel has.
+                'backpressure': connVal['effectiveBackpressure'],
+                'backpressureOverridable': self.backpressureOverridable(intfDef),
             })
         return monitors, unmonitored
 

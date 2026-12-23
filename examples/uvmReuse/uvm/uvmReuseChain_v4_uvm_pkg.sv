@@ -259,6 +259,7 @@ package uvmReuseChain_v4_uvm_pkg;
                     mid_cfg.is_active = UVM_PASSIVE;
                     mid_cfg.port_name = "mid";
                     mid_cfg.joint_watch = 0;
+                    mid_cfg.no_backpressure = 0;
                     uvm_config_db#(mid_config_t)::set(this, "mid_agent", "cfg", mid_cfg);
                     mid_agent = mid_agent_t::type_id::create("mid_agent", this);
                     mid_digest = a2c_uvm_pkg::a2c_txn_digest#(mid_item_t)::type_id::create("mid_digest", this);
