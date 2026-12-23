@@ -34,6 +34,7 @@ XIF_DIR = examples/xif
 
 TWO_CLK_DIR = examples/twoClk
 CLK_GEN_DIR = examples/clkGen
+CLK_GATE_DIR = examples/clkGate
 UVM_MEM_DIR = examples/uvmMem
 UVM_REGS_DIR = examples/uvmRegs
 UVM_REUSE_DIR = examples/uvmReuse
@@ -176,6 +177,14 @@ clk-gen:
 	$(RUN_LIMIT) make -C $(CLK_GEN_DIR)/rundir -j run-vl
 	make -C $(CLK_GEN_DIR)/rtl lint VERILATOR_USER_OPTS=+define+A2C_RESET_NONE
 	make -C $(CLK_GEN_DIR)/rtl lint VERILATOR_USER_OPTS=+define+A2C_RESET_ASYNC
+
+.PHONY : clk-gate
+# Gated output clocks (spec-clock-reset-requirements.md R27), model only: the
+# gate record reaches each consumer through a local net, a passed-down input
+# and an exported output, and a free-running consumer reaches none.
+clk-gate:
+	make -C $(CLK_GATE_DIR) gen
+	$(RUN_LIMIT) make -C $(CLK_GATE_DIR)/rundir -j run
 
 .PHONY : uvm-mem
 # The SystemC and Verilator runs of the UVM memory credit bench; its UVM runs
@@ -739,7 +748,7 @@ PIPELINE_JOBS ?= 8
 # then leave the simulation running.
 PIPELINE_RUN_TIMEOUT ?=
 RUN_LIMIT = $(if $(PIPELINE_RUN_TIMEOUT),timeout -k 30s $(PIPELINE_RUN_TIMEOUT))
-PIPELINE_TARGETS = diagram-and-doc nested hello-world mixed pySocket axiSocketMaster axiSocketSlave in-and-out lint-axi lint-hier apbDecode ahbDecode axiDemo axi4sDemo hierVlDemo ip-test simple simple-ip xproj-param xproj-matrix xproj-reuse xproj-const xproj-depth xproj-twoctx xproj-inherit xproj-container-layout xproj-inherit-layout xproj-inferred-port xproj-nested-router xproj-variant-unique xproj-socket xif two-clk clk-gen uvm-mem uvm-regs uvm-reuse
+PIPELINE_TARGETS = diagram-and-doc nested hello-world mixed pySocket axiSocketMaster axiSocketSlave in-and-out lint-axi lint-hier apbDecode ahbDecode axiDemo axi4sDemo hierVlDemo ip-test simple simple-ip xproj-param xproj-matrix xproj-reuse xproj-const xproj-depth xproj-twoctx xproj-inherit xproj-container-layout xproj-inherit-layout xproj-inferred-port xproj-nested-router xproj-variant-unique xproj-socket xif two-clk clk-gen clk-gate uvm-mem uvm-regs uvm-reuse
 pipeline-test:
 	$(MAKE) -j$(PIPELINE_JOBS) $(PIPELINE_TARGETS)
 push-test: clean unittest pipeline-test

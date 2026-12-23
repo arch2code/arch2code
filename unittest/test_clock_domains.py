@@ -5681,7 +5681,7 @@ def run_clock_tree_shape_cases():
     """
     def clockDecl(default=False):
         return clockTree.ClockDecl(desc='', direction='input', default=default,
-                                   period='', timeUnit='ns')
+                                   period='', timeUnit='ns', gated=False)
 
     def resetDecl(clock='', default=False, isAsync=False):
         return clockTree.ResetDecl(desc='', direction='input', default=default,

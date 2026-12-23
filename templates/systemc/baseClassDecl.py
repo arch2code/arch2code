@@ -152,6 +152,15 @@ def renderClass(args, prj, data, blockName, ifMapping, isParameterizable=False):
 
     out.append(textwrap.indent(gen_sc_ports_decl(args, prj, data), indent))
 
+    # The model side of each block clock that can reach a gate record
+    # (spec R27); the Base class holds it so a container binds it through
+    # its child pointer. A gated output owns its record.
+    if ifMapping['classNamePostfix'] == 'Base':
+        for clock in data['clocks']:
+            if clock['gateLink']:
+                owns = 'true' if clock['gated'] else 'false'
+                out.append(indent + f'a2cClock {clock["clock"]}_clock{{ {owns} }};')
+
     out.append('')
     # Param constants are static constexpr (see above), so they carry no
     # mem-initialiser; only ports are constructed here.

@@ -779,6 +779,8 @@ def sc_base_dependency_includes(prj, data):
         out.append(('include', '#include "blockBase.h"'))
     for line in sc_channel_header_includes(block_intf_set, data):
         out.append(('include', line))
+    if any(clock['gateLink'] for clock in data['clocks']):
+        out.append(('include', '#include "a2cClockGate.h"'))
     for context in data['includeContext']:
         # INCLUDEFILES carries no include_cppm key at all for a project whose
         # every context is smartInclude-empty, so the file type is optional here.
@@ -813,6 +815,9 @@ def sc_class_dependency_includes(prj, data):
     # header for every interface the block uses, matching sc_base_dependency_includes.
     for line in sc_channel_header_includes(get_set_intf_types(data['interfaceTypes'], data), data):
         out.append(('include', line))
+    # A model reads its clocks' gate records (spec R27) through these types.
+    if any(clock['gateLink'] for clock in data['clocks']):
+        out.append(('include', '#include "a2cClockGate.h"'))
     if len(data['registers']) > 0 or len(data["memories"]) > 0:
         out.append(('include', '#include "addressMap.h"'))
     if len(data['registers']) > 0:

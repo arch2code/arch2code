@@ -1890,10 +1890,13 @@ class projectOpen:
             ret['busResetPort'] = row['busResetPort']
             if row['kind'] == 'clock':
                 # period/timeUnit are the resolved standalone values.
+                # gated: a gated output (spec R27); gateLink: the block's
+                # model holds an a2cClock for it, since it can reach a gate.
                 entry = {'clock': row['itemKey'], 'desc': row['desc'],
                          'direction': row['direction'], 'default': bool(row['isDefault']),
                          'period': row['period'], 'timeUnit': row['timeUnit'],
-                         'selectedReset': row['selectedReset']}
+                         'selectedReset': row['selectedReset'],
+                         'gated': bool(row['gated']), 'gateLink': bool(row['gateLink'])}
                 ret['clocks'].append(entry)
                 if entry['default']:
                     ret['defaultClock'] = entry['clock']
@@ -1943,6 +1946,23 @@ class projectOpen:
         # list reads position for position against the child's port list.
         return [{'port': row['childPort'], 'signal': row['parentSignal']}
                 for row in self.data['instanceClockResetBinds'].get(instanceKey, [])]
+
+    def getBDInstanceClockGateBinds(self, instanceKey):
+        # The model-side gate binds (spec R27) a container emits for one
+        # child instance: each child clock that reaches a gate record through
+        # the container's clock maps. 'port' is the child's clock. An input
+        # takes its record from 'srcInstance' (a sibling's instance name) and
+        # 'srcPort', or from the container's own clock 'srcPort' when
+        # 'srcInstance' is empty. An output with an empty 'srcPort' exports
+        # its record to the container's own clock 'signal'.
+        binds = list()
+        for row in self.data['instanceClockResetBinds'].get(instanceKey, []):
+            if not row['gateBind']:
+                continue
+            srcInstance = self.data['instances'][row['gateSrcInstance']]['instance'] if row['gateSrcInstance'] else ''
+            binds.append({'port': row['childPort'], 'signal': row['parentSignal'],
+                          'srcInstance': srcInstance, 'srcPort': row['gateSrcPort']})
+        return binds
 
     def getBDMemoryClock(self, memoryBlockKey):
         # The clock of the memory's block-side port, from the memoryClocks
@@ -2874,6 +2894,7 @@ class projectOpen:
             instInfo['svInstanceParams'] = self._resolveSvInstanceParams(
                 instInfo, parentParamNames, ret['temp']['consts'])
             instInfo['clockResetBinds'] = self.getBDInstanceClockResetBinds(inst)
+            instInfo['clockGateBinds'] = self.getBDInstanceClockGateBinds(inst)
             if childTypeKey not in ret['subBlockTypes']:
                 bundle = self.getBlockConfigView(childTypeKey)
                 ret['subBlockTypes'][childTypeKey] = {
@@ -9174,20 +9195,23 @@ class projectCreate:
                       "timeUnit TEXT, clock TEXT, async INTEGER, selectedReset TEXT, "
                       "registerClock TEXT, registerReset TEXT, "
                       "busClockPort TEXT, busResetPort TEXT, releaseCycles INTEGER, "
-                      "registerBusPort TEXT)")
+                      "registerBusPort TEXT, gated INTEGER, gateLink INTEGER)")
         g.cur.executemany("INSERT INTO blockClocksResets (blockKey, kind, itemKey, "
                           "orderIndex, desc, direction, isDefault, period, timeUnit, "
                           "clock, async, selectedReset, registerClock, registerReset, "
-                          "busClockPort, busResetPort, releaseCycles, registerBusPort) "
-                          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", blockClocksResetsRows)
+                          "busClockPort, busResetPort, releaseCycles, registerBusPort, "
+                          "gated, gateLink) "
+                          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", blockClocksResetsRows)
 
         g.cur.execute("DROP TABLE IF EXISTS instanceClockResetBinds")
         g.cur.execute("CREATE TABLE instanceClockResetBinds "
                       "(instanceKey TEXT, childPort TEXT, parentSignal TEXT, "
-                      "orderIndex INTEGER)")
+                      "orderIndex INTEGER, gateBind INTEGER, gateSrcInstance TEXT, "
+                      "gateSrcPort TEXT)")
         g.cur.executemany("INSERT INTO instanceClockResetBinds "
-                          "(instanceKey, childPort, parentSignal, orderIndex) "
-                          "VALUES (?, ?, ?, ?)", instanceClockResetBindsRows)
+                          "(instanceKey, childPort, parentSignal, orderIndex, "
+                          "gateBind, gateSrcInstance, gateSrcPort) "
+                          "VALUES (?, ?, ?, ?, ?, ?, ?)", instanceClockResetBindsRows)
 
         g.cur.execute("DROP TABLE IF EXISTS memoryClocks")
         g.cur.execute("CREATE TABLE memoryClocks (memoryBlockKey TEXT, clock TEXT)")

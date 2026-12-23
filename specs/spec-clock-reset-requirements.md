@@ -3,7 +3,8 @@
 - **Scope:** functional requirements and YAML specification. The clock and
   reset model is built by `pysrc/clockTree.py`; the co-simulation wrapper's
   clock generation and end-of-run report are in
-  `templates/systemc/module_hdl_wrapper.py`.
+  `templates/systemc/module_hdl_wrapper.py`. The model side of a gated clock
+  is `common/systemc/a2cClockGate.h`.
 - **Audience:** designers authoring arch2code YAML, and IP integrators
   composing projects.
 
@@ -69,6 +70,8 @@ PLL wrapper takes in from no domain of its own.
 | Resolved clock | The net a block clock reaches by following bindings upward through `input` ports until a net whose driver is a child output; where that output is an export, following the exporting container's own binding upward again; stopping at a testbench clock, a local net, a top-block `output`, or `~`. Two block clocks with one resolved net are one clock. Used for simulation attributes and for the supply graph; never authored. |
 | Asynchronous reset input | A block reset declared `async: true`. It is sampled by no block clock, so it belongs to no domain of the block; a synchroniser's or PLL wrapper's input. |
 | Domain | Within a container, a container clock together with the container resets that belong to it. |
+| Gated clock | An `output` block clock declared `gated: true`: a free-running clock the block passes through a gate, such as an integrated clock-gating cell. |
+| Gate record | The model-side record of which edges of a gated clock pass (R27). It holds no time and is not a port. |
 | Top-down port | A port defined by the connection that reaches it, the ordinary port of top-down design. Its domain is authored on the connection's `clock:` (§4.3). |
 | Declared port | A port listed in a block's `ports:` or `registerPorts:`, used for reusable IP and parameterised blocks. Its domain is authored on the declaration (§4.3). |
 | Child project | A project named in an assembling project's `projectFiles:`. |
@@ -82,7 +85,8 @@ Two scope statements bound the vocabulary:
 - Every pair of distinct container clocks is treated as mutually asynchronous.
   A divided or gated clock is in fact synchronous to its parent, but nothing
   here records that, so a connection between the two is a crossing (R16) like
-  any other. A relationship declaration is Q4.
+  any other. A relationship declaration is Q4. `gated: true` records that a
+  clock is gated, not what it is gated from, so it changes no crossing.
 - A clock carried as a signal inside an interface, such as the serial clock of
   an SPI interface or a source-synchronous pixel clock in a video interface, is
   data to this specification, not a clock, unless the block also declares it as
@@ -205,6 +209,7 @@ blocks:
 | `default` | both | On a clock, `true` marks the block default clock. Required on exactly one `input` clock when the block declares more than one; forbidden on an `output`; implied when the block has exactly one `input` clock. On a reset, `true` marks the **selected reset** of the clock it belongs to. Required on exactly one of several declared resets on the block default clock, and on one of several candidates on any clock hosting generated logic, unless the consuming entry names `reset:` itself; implied when the clock has exactly one candidate, declared or local net. |
 | `clock` | resets | The block clock this reset belongs to. Unstated means the block default clock. An `input` reset names an `input` clock. An `output` reset names either: a synchroniser's output reset belongs to its input clock, a PLL wrapper's output reset to its output clock. Not permitted together with `async`. |
 | `async` | resets | `true` marks an asynchronous reset input: one the block does not sample in any of its clocks, as a synchroniser or PLL wrapper takes in. It belongs to no domain of the block, so the clock-membership part of V1 and the rule V6 do not apply to it, and it may be bound to any container reset. Only an `input` reset may be `async`. |
+| `gated` | clocks | Optional, `output` only (V27), default `false`. `true` marks a gated clock: the block passes a free-running clock through a gate, and its model owns the clock's gate record (§4.5, R27). |
 | `period`, `timeUnit` | clocks | Optional, `input` only (V18). The period a **standalone** simulation of this block uses for the clock when the design does not determine one (§4.8). Never used in an assembled design. |
 
 Period rules, for a `period` in a project file or on a block clock:
@@ -658,6 +663,19 @@ Rules:
   asynchronous reset input may consume the net it drives.
 - A clock mux is a supplier like any other. Switching sources under a live
   domain, glitch-free, is its implementation; its consumers see one clock.
+- **A gated clock's supplier owns its gate record.** A clock gate in RTL is
+  the supplier's implementation, an integrated clock-gating cell, and nothing
+  about it is generated. A model has no clock (§4.11), so a model whose
+  behaviour depends on which edges of its clock pass, such as a cycle model
+  beside the pins, reads them from the gate record (R27). The supplier's model
+  records each change of the gate's enable as the first edge it applies to,
+  counting the edges of the free-running clock the gate passes from 0 at time
+  zero; the supplier and the clock's consumers agree on that clock's period,
+  which a supplied clock does not carry (Q4). A latch-based gate passes edge
+  k when the enable its latch holds in the low phase before edge k is 1. The
+  record reaches every block clock bound to the gated net through the clock
+  maps, through any number of containers, the way the net does in RTL. A block
+  clock that reaches no gated output has no record and always runs.
 - An `output` bound to `~` is left unconnected, as an unused output port is.
   There is no other way to leave one unconnected: outputs are never bound by
   name match and never omitted (§4.4).
@@ -862,7 +880,11 @@ Block clocks and resets are RTL boundary facts. The SystemC model carries no
 clock or reset ports and is untimed with respect to block clocks; the
 SystemC simulation kernel's own notion of time is not a clock in this
 specification (§2). An `output` block clock or reset has no SystemC-model
-counterpart: nothing in model space produces or observes one. The
+counterpart: nothing in model space produces or observes one, except the gate
+record of a gated clock (R27). The record holds edge numbers, not time, and
+is not a port: a generated `a2cClock` member of the block's Base class for each
+block clock that can reach one, bound by the generated container code along
+the clock maps. The
 co-simulation wrapper drives every clock and reset to the RTL side of the DUT
 it wraps and compares data ports only; no clock or reset is compared between
 the SystemC model and the RTL (R26).
@@ -1029,7 +1051,17 @@ the emitted design rather than by a diagnostic.
   port (V26). A `registerPorts:` entry naming `clock:` or `reset:` stays
   authoritative and must agree with the bound bus clock and reset (V14).
 - **R26.** The SystemC model carries no clock or reset ports. Co-simulation
-  drives clocks and resets to the RTL side only and compares data ports.
+  drives clocks and resets to the RTL side only and compares data ports. The
+  gate record of R27 is not a port and is not compared.
+- **R27.** The model of a block with a gated clock owns one gate record for
+  it, which says, for each edge of the free-running clock the gate passes,
+  counted from 0, whether the edge passes. Every block clock bound through the
+  clock maps to the gated net, directly, through a container's `input` clock,
+  or through a container's exported `output` clock, reaches that record in
+  its model. A block clock bound to no gated net reaches none, and its clock
+  runs at every edge. The RTL is generated as without `gated:`.
+- **R28.** A project that declares no gated clock generates the same files as
+  it would without R27.
 
 ## 6. Validation requirements
 
@@ -1179,6 +1211,8 @@ line of the offending entry.
 - **V26.** Two instances of a top-down leaf whose `clocks:` or `resets:`
   maps resolve the register port (R25) to a different clock port or a
   different reset port is an error naming the disagreeing instances.
+- **V27.** `gated: true` appears only on an `output` clock; on an `input`
+  clock it is an error naming the clock.
 
 ## 7. Deferred features
 
@@ -1191,11 +1225,15 @@ line of the offending entry.
 - **Q4. Supplied clock relationships.** A supplied clock carries no `period`
   or relationship attribute. A consumer's standalone period comes from its
   own declaration (V21). A `derivedFrom:` relationship with a ratio is added
-  when a design needs one.
+  when a design needs one. `gated:` (R27) records no source and no ratio.
 - **Q7. Testbench clock phase.** The environment starts every testbench
   clock at time zero with the same phase; no phase relationship is
   guaranteed to the design (§4.8). Seeded, reproducible phase randomisation
   is added on request.
+- **Q8. Gate record of a Verilated supplier.** When a gated clock's supplier
+  runs as RTL in place of its model, its RTL gates the clock and nothing
+  writes the record, so a model on that clock sees every edge run. The
+  co-simulation wrapper observing the gate is added when a design needs it.
 
 ## 8. Worked examples
 
@@ -1394,3 +1432,33 @@ default `clk`, because `clkCap` is the port `uSampler`'s map binds to
 `rstCap_n`, bound to `clkCapture`'s selected reset (V19). Because `sampler`
 is generated once, every instance of it must resolve to the same clock and
 reset port (V26).
+
+### 8.5 A gated clock and its consumers
+
+```yaml
+blocks:
+    clkGateCell:
+        desc: "clk through an integrated clock-gating cell; its enable comes on en"
+        clocks:
+            clk:  { }
+            gclk: { direction: output, gated: true }
+        ports:
+            en: { interface: gateEnIf, direction: dst }
+    uart:
+        desc: "a cycle model beside the pins, on the clock it is handed"
+
+instances:
+    uCg:   { container: soc, instanceType: clkGateCell,
+             clocks: { clk: clkPll, gclk: clkUart } }
+    uUart: { container: soc, instanceType: uart, clocks: { clk: clkUart } }
+```
+
+The RTL of `clkGateCell` instantiates the gating cell; `soc`'s RTL carries the
+local net `clkUart` as for any supplied clock. In the model, `clkGateCell`
+owns `gclk_clock`, whose `record()` it updates on each enable message, and
+`soc`'s generated constructor binds `uUart->clk_clock` to `uCg->gclk_clock`.
+`uart` reads `clk_clock.gate()`: `runsAt(k)` for an edge, `runsIn(a, b)` for
+the edges that pass in a range, and `changedEvent()` to wake when the gate
+changes. Instantiated on a free-running clock, the same `uart` model gets
+`nullptr` from `gate()` and runs every edge. `examples/clkGate` builds this
+shape with a pass-down and an export as well.
