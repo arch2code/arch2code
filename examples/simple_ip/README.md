@@ -64,6 +64,7 @@ make -C examples/simple_ip/rundir -j run
 make -C examples/simple_ip/rundir run-vl  # clean, rebuild with VL_DUT=1, run
 ```
 
-`run-vl` replaces only the reused leaf with its RTL:
-`--vlInst tb.simple_ip.uIp`. The testbench roots its hierarchy at `tb`, so the
-DUT is `tb.simple_ip`. From the builder root, `make simple-ip` runs all three.
+`run-vl` runs twice on one verilated build: once with the whole DUT as RTL,
+`--vlInst tb.simple_ip` (target `run-vl-dut`), and once with only the reused
+leaf as RTL, `--vlInst tb.simple_ip.uIp` (target `run-vl-ip`). The testbench
+roots its hierarchy at `tb`, so the DUT is `tb.simple_ip`. From the builder root, `make simple-ip` runs all three.
