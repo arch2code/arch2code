@@ -34,7 +34,8 @@
 // id_t is optional, so its payload type ID and its bit width IDW sit last in
 // the template argument list, after the USER sidebands (AWU, WU, BU): ID
 // defaults to _axiIdT and IDW to 4, the width the companion SV interface and
-// C++ templates already default an unbound id_t to.
+// C++ templates already default an unbound id_t to. AWQ, the AWQOS payload
+// (awqos_t), follows IDW in the port and channel templates.
 template <typename D, typename S, typename U = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
 struct axiWriteDataSt
 {
@@ -146,7 +147,8 @@ struct axiWriteDataSt
 
 };
 
-template <typename A, typename U = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
+// Q is the AWQOS payload (awqos_t), absent unless the interface binds it.
+template <typename A, typename U = std::monostate, typename ID = _axiIdT, unsigned IDW = 4, typename Q = std::monostate>
 struct axiWriteAddressSt
 {
     ID          awid;    // Write address ID. This signal is the identification tag for the write address group of signals
@@ -158,6 +160,9 @@ struct axiWriteAddressSt
     // Declared last so that an empty U occupies tail padding and leaves the
     // offsets of every other member untouched.
     [[no_unique_address]] U user;
+    // AWQOS, qualified by the write address channel handshake. Declared after
+    // user for the same reason.
+    [[no_unique_address]] Q qos;
 
     static constexpr unsigned int idWidth = IDW; // number of bits in awid
     static constexpr unsigned int addrWidth = A::_bitWidth; // number of bits in awaddr
@@ -165,8 +170,10 @@ struct axiWriteAddressSt
     static constexpr unsigned int sizeWidth = 3; // number of bits in awsize
     static constexpr unsigned int burstWidth = 2; // number of bits in awburst
     static constexpr unsigned int userWidth = optionalPayloadBitWidth<U>(); // number of bits in user
+    static constexpr unsigned int qosWidth = optionalPayloadBitWidth<Q>(); // number of bits in qos
+    static_assert(!hasOptionalPayload<Q> || qosWidth == 4, "AWQOS is 4 bits (AMBA AXI IHI 0022 Issue L A4.8.1, Table A4.17): bind awqos_t to a 4-bit structure");
 
-    static constexpr unsigned int _bitWidth = idWidth + addrWidth + lenWidth + sizeWidth + burstWidth + userWidth;
+    static constexpr unsigned int _bitWidth = idWidth + addrWidth + lenWidth + sizeWidth + burstWidth + userWidth + qosWidth;
     static constexpr unsigned int _byteWidth = (_bitWidth + 7)>>3;
     static constexpr unsigned int _packedSize = (_byteWidth + 7)>>3;
 
@@ -174,9 +181,12 @@ struct axiWriteAddressSt
 
     axiWriteAddressSt() {};
 
-    inline bool operator == (const axiWriteAddressSt< A, U, ID, IDW > & rhs) const {
+    inline bool operator == (const axiWriteAddressSt< A, U, ID, IDW, Q > & rhs) const {
         if constexpr (hasOptionalPayload<U>) {
             if (!(rhs.user == user)) { return false; }
+        }
+        if constexpr (hasOptionalPayload<Q>) {
+            if (!(rhs.qos == qos)) { return false; }
         }
         return (
             rhs.awid == awid &&
@@ -186,15 +196,16 @@ struct axiWriteAddressSt
             rhs.awburst == awburst
         );
     }
-    inline friend void sc_trace(sc_trace_file *tf, const axiWriteAddressSt< A, U, ID, IDW > & v, const std::string & NAME ) {
+    inline friend void sc_trace(sc_trace_file *tf, const axiWriteAddressSt< A, U, ID, IDW, Q > & v, const std::string & NAME ) {
         sc_trace(tf,v.awid, NAME + ".awid");
         sc_trace(tf,v.awaddr, NAME + ".awaddr");
         sc_trace(tf,v.awlen, NAME + ".awlen");
         sc_trace(tf,v.awsize, NAME + ".awsize");
         sc_trace(tf,v.awburst, NAME + ".awburst");
         if constexpr (hasOptionalPayload<U>) { sc_trace(tf,v.user, NAME + ".awuser"); }
+        if constexpr (hasOptionalPayload<Q>) { sc_trace(tf,v.qos, NAME + ".awqos"); }
     }
-    inline friend ostream& operator << ( ostream& os, axiWriteAddressSt< A, U, ID, IDW > const & v ) {
+    inline friend ostream& operator << ( ostream& os, axiWriteAddressSt< A, U, ID, IDW, Q > const & v ) {
         os << "("
            << (int)v.awid << ", "
            << v.awaddr.prt() << ", "
@@ -211,6 +222,7 @@ struct axiWriteAddressSt
            << " awlen:0x" << std::hex << std::setw(2) << std::setfill('0') << (int)awlen
            << " awsize:0x" << std::hex << std::setw(1) << (int)awsize
            << " awburst:" << _axiBurstT_prt(awburst);
+        if constexpr (hasOptionalPayload<Q>) { ss << " awqos:" << qos.prt(); }
         return(ss.str());
     }
     static const char * getValueType(void)
@@ -239,6 +251,10 @@ struct axiWriteAddressSt
             pack_payload_bits((uint64_t *)&_ret, _pos, user, userWidth);
             _pos += userWidth;
         }
+        if constexpr (hasOptionalPayload<Q>) {
+            pack_payload_bits((uint64_t *)&_ret, _pos, qos, qosWidth);
+            _pos += qosWidth;
+        }
     }
     inline void unpack(_packedSt &_src)
     {
@@ -256,6 +272,10 @@ struct axiWriteAddressSt
         if constexpr (hasOptionalPayload<U>) {
             unpack_payload_bits(user, _src, _pos, userWidth);
             _pos += userWidth;
+        }
+        if constexpr (hasOptionalPayload<Q>) {
+            unpack_payload_bits(qos, _src, _pos, qosWidth);
+            _pos += qosWidth;
         }
     }
 
@@ -353,14 +373,14 @@ static_assert(axiWriteRespSt<>::_bitWidth == axiWriteRespSt<>::idWidth + axiWrit
               "axiWriteRespSt<> packed width changed");
 static_assert(sizeof(axiWriteRespSt<>) == 8, "axiWriteRespSt<> storage size changed");
 
-template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
+template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class AWQ = std::monostate>
 class axi_write_in_if
 : virtual public sc_interface, virtual public portBase
 {
 public:
 
     // receiver interfaces
-    virtual void receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW>& ) = 0;
+    virtual void receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW, AWQ>& ) = 0;
     virtual void receiveData( axiWriteDataSt<D, S, WU, ID, IDW>& ) = 0;
     virtual void receiveDataCycle(  axiWriteDataSt<D, S, WU, ID, IDW>& ) = 0;  // for multi cycle channels, gets one burst
     virtual void sendResp( const axiWriteRespSt<BU, ID, IDW>& ) = 0;
@@ -382,18 +402,18 @@ protected:
 
 private:
     // disabled
-    axi_write_in_if( const axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW>& );
-    axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW>& operator = ( const axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW>& );
+    axi_write_in_if( const axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& );
+    axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& operator = ( const axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& );
 };
 
 
-template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
+template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class AWQ = std::monostate>
 class axi_write_out_if
 : virtual public sc_interface, virtual public portBase
 {
 public:
     // sender interfaces
-    virtual void sendAddr( const axiWriteAddressSt<A, AWU, ID, IDW>&, std::optional<std::string> str=std::nullopt ) = 0;
+    virtual void sendAddr( const axiWriteAddressSt<A, AWU, ID, IDW, AWQ>&, std::optional<std::string> str=std::nullopt ) = 0;
     virtual void sendData( const axiWriteDataSt<D, S, WU, ID, IDW>& ) = 0;
     virtual void sendData( const axiWriteDataSt<D, S, WU, ID, IDW>&, int burstCount ) = 0;
     virtual void sendDataCycle( const axiWriteDataSt<D, S, WU, ID, IDW>& ) = 0;
@@ -411,8 +431,8 @@ protected:
 
 private:
     // disabled
-    axi_write_out_if( const axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW>& );
-    axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW>& operator = ( const axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW>& );
+    axi_write_out_if( const axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& );
+    axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& operator = ( const axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& );
 };
 
 class axi_write_transaction_counter {
@@ -421,10 +441,10 @@ public:
 };
 
 
-template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
+template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class AWQ = std::monostate>
 class axi_write_channel
-: public axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW>,
-  public axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW>,
+: public axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>,
+  public axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ>,
   public sc_prim_channel,
   public axi_write_transaction_counter
 {
@@ -502,7 +522,7 @@ public:
     virtual void register_port( sc_port_base&, const char* ) override;
 
     // out interfaces
-    virtual void sendAddr( const axiWriteAddressSt<A, AWU, ID, IDW>&, std::optional<std::string> str ) override;
+    virtual void sendAddr( const axiWriteAddressSt<A, AWU, ID, IDW, AWQ>&, std::optional<std::string> str ) override;
     virtual void sendData( const axiWriteDataSt<D, S, WU, ID, IDW>& ) override;
     virtual void sendData( const axiWriteDataSt<D, S, WU, ID, IDW>&, int burstCount ) override;
     virtual void sendDataCycle( const axiWriteDataSt<D, S, WU, ID, IDW>& ) override;
@@ -515,7 +535,7 @@ public:
     }
 
     // in interfaces
-    virtual void receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW>& ) override;
+    virtual void receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW, AWQ>& ) override;
     virtual void receiveData( axiWriteDataSt<D, S, WU, ID, IDW>& ) override;
     virtual void receiveDataCycle( axiWriteDataSt<D, S, WU, ID, IDW>& ) override;
     virtual void sendResp( const axiWriteRespSt<BU, ID, IDW>& ) override;
@@ -585,14 +605,14 @@ public:
          }
     }
 protected:
-    rdy_vld_channel<axiWriteAddressSt<A, AWU, ID, IDW>> m_addr_channel;
+    rdy_vld_channel<axiWriteAddressSt<A, AWU, ID, IDW, AWQ>> m_addr_channel;
     rdy_vld_channel<axiWriteDataSt<D, S, WU, ID, IDW>> m_data_channel;
     rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> m_resp_channel;
 public: // make these public for the tees/verif
-    rdy_vld_out <axiWriteAddressSt<A, AWU, ID, IDW>> m_addr_out; // for sending address (axi_out)
+    rdy_vld_out <axiWriteAddressSt<A, AWU, ID, IDW, AWQ>> m_addr_out; // for sending address (axi_out)
     rdy_vld_out <axiWriteDataSt<D, S, WU, ID, IDW>> m_data_out; // for sending data (axi_out)
     rdy_vld_out <axiWriteRespSt<BU, ID, IDW>> m_resp_out; // for sending response (axi_in)
-    rdy_vld_in <axiWriteAddressSt<A, AWU, ID, IDW>> m_addr_in; // for receiving address (axi_in)
+    rdy_vld_in <axiWriteAddressSt<A, AWU, ID, IDW, AWQ>> m_addr_in; // for receiving address (axi_in)
     rdy_vld_in <axiWriteDataSt<D, S, WU, ID, IDW>> m_data_in; // for receiving data (axi_in)
     rdy_vld_in <axiWriteRespSt<BU, ID, IDW>> m_resp_in; // for receiving response (axi_out)
 
@@ -611,8 +631,8 @@ private:
     bool m_receiver_cycle_transaction = false;
     bool m_data_sender_new_transaction = true;
     // disabled
-    axi_write_channel( const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>& );
-    axi_write_channel& operator = ( const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>& );
+    axi_write_channel( const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& );
+    axi_write_channel& operator = ( const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& );
     std::shared_ptr<stringPingPong> m_logQueueAddr;
     std::shared_ptr<stringPingPong> m_logQueueData;
     std::shared_ptr<stringPingPong> m_logQueueResp;
@@ -622,12 +642,12 @@ private:
     void handleSendRespTransactionLog(void);
 };
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::register_port( sc_port_base& port_,
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::register_port( sc_port_base& port_,
                 const char* if_typename_ )
 {
     std::string nm( if_typename_ );
-    if( nm == typeid( axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW> ).name() )
+    if( nm == typeid( axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ> ).name() )
     {
         // only one reader can be connected
         if( m_reader != 0 ) {
@@ -635,7 +655,7 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::register_port( sc_
             // may continue, if suppressed
         }
         m_reader = &port_;
-    } else if( nm == typeid( axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW> ).name() )
+    } else if( nm == typeid( axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ> ).name() )
     {
         // only one writer can be connected
         if( m_writer != 0 ) {
@@ -651,8 +671,8 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::register_port( sc_
         // may continue, if suppressed
     }
 }
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendDataTransaction(const axiWriteDataSt<D, S, WU, ID, IDW> & data_)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::manageSendDataTransaction(const axiWriteDataSt<D, S, WU, ID, IDW> & data_)
 {
     if (m_send_transactions.empty() || !m_send_transaction_are_addr) {
         // if there are no transactions in the queue, then data is first so create a new transaction
@@ -667,8 +687,8 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendDataTran
         m_resp_transactions[m_current_send_data_transaction.id].emplace(m_current_send_data_transaction);
     }
 }
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::handleSendTransactionLog(void)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::handleSendTransactionLog(void)
 {
     if (m_data_channel.log_.isMatch(LOG_NORMAL)) {
         if (m_current_send_data_transaction.transactionStr) {
@@ -679,8 +699,8 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::handleSendTransact
     }
 
 }
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendRespTransaction(const axiWriteRespSt<BU, ID, IDW> & resp_)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::manageSendRespTransaction(const axiWriteRespSt<BU, ID, IDW> & resp_)
 {
     if (m_resp_transactions[resp_.bid].empty()) {
         m_resp_channel.log_.logPrint(std::format("transaction id not valid: {}", resp_.prt()));
@@ -689,8 +709,8 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendRespTran
     m_current_send_resp_transaction = m_resp_transactions[resp_.bid].front();
     m_resp_transactions[resp_.bid].pop();
 }
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::handleSendRespTransactionLog(void)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::handleSendRespTransactionLog(void)
 {
     if (m_resp_channel.log_.isMatch(LOG_NORMAL)) {
         if (m_current_send_resp_transaction.transactionStr) {
@@ -702,27 +722,27 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::handleSendRespTran
 }
 
 // blocking transactional read
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW> &addr_ )
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::receiveAddr( axiWriteAddressSt<A, AWU, ID, IDW, AWQ> &addr_ )
 {
     m_addr_in->read(addr_);
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::receiveData( axiWriteDataSt<D, S, WU, ID, IDW> &data_ )
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::receiveData( axiWriteDataSt<D, S, WU, ID, IDW> &data_ )
 {
     m_data_in->read(data_);
 }
 
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::receiveDataCycle(  axiWriteDataSt<D, S, WU, ID, IDW> & data_)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::receiveDataCycle(  axiWriteDataSt<D, S, WU, ID, IDW> & data_)
 {
     m_data_in->readClocked(data_);
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendAddr( const axiWriteAddressSt<A, AWU, ID, IDW>& addr_, std::optional<std::string> str )
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::sendAddr( const axiWriteAddressSt<A, AWU, ID, IDW, AWQ>& addr_, std::optional<std::string> str )
 {
     uint64_t txn;
     if (m_send_transactions.empty() || m_send_transaction_are_addr) {
@@ -751,15 +771,15 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendAddr( const ax
     m_addr_out->write(addr_);
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendData( const axiWriteDataSt<D, S, WU, ID, IDW>& data_ )
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::sendData( const axiWriteDataSt<D, S, WU, ID, IDW>& data_ )
 {
     manageSendDataTransaction(data_);
     handleSendTransactionLog();
     m_data_out->write(data_);
 }
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendData( const axiWriteDataSt<D, S, WU, ID, IDW>& data_, int burstCount )
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::sendData( const axiWriteDataSt<D, S, WU, ID, IDW>& data_, int burstCount )
 {
     manageSendDataTransaction(data_);
     handleSendTransactionLog();
@@ -767,8 +787,8 @@ void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendData( const axiWriteD
 }
 
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendDataCycle( const axiWriteDataSt<D, S, WU, ID, IDW>& data_)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::sendDataCycle( const axiWriteDataSt<D, S, WU, ID, IDW>& data_)
 {
     if (sendDataCycleWaitsForAddr()) {
         // A transactional receiver takes its size context from the address.
@@ -788,8 +808,8 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendDataCycle( con
     m_data_out->writeClocked(data_);
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendResp( const axiWriteRespSt<BU, ID, IDW>& resp_ )
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::sendResp( const axiWriteRespSt<BU, ID, IDW>& resp_ )
 {
     manageSendRespTransaction(resp_);
     handleSendRespTransactionLog();
@@ -797,62 +817,62 @@ void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendResp( const axiWriteR
 }
 
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendRespCycle( const axiWriteRespSt<BU, ID, IDW>& resp_)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::sendRespCycle( const axiWriteRespSt<BU, ID, IDW>& resp_)
 {
     sendResp(resp_);
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::receiveResp( axiWriteRespSt<BU, ID, IDW>& resp_)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::receiveResp( axiWriteRespSt<BU, ID, IDW>& resp_)
 {
     m_resp_in->read(resp_);
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::receiveRespCycle( axiWriteRespSt<BU, ID, IDW>& resp_)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::receiveRespCycle( axiWriteRespSt<BU, ID, IDW>& resp_)
 {
     receiveResp(resp_);
 }
 
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::status(void)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::status(void)
 {
     // nothing useful yet, as internal interfaces will give their own status
     //teeStatus();
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::trace( sc_trace_file* tf ) const
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::trace( sc_trace_file* tf ) const
 {
     (void) tf; /* ignore potentially unused parameter */
 }
 
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::print( ::std::ostream& os ) const
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::print( ::std::ostream& os ) const
 {
     m_addr_channel.print(os);
     m_data_channel.print(os);
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::dump( ::std::ostream& os ) const
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>::dump( ::std::ostream& os ) const
 {
 
 }
 
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-inline ::std::ostream& operator << ( ::std::ostream& os, const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>& a )
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+inline ::std::ostream& operator << ( ::std::ostream& os, const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW, AWQ>& a )
 {
     a.print( os );
     return os;
 }
 
-template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
-using axi_write_out = sc_port<axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW> >;
-template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
-using axi_write_in = sc_port<axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW> >;
+template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class AWQ = std::monostate>
+using axi_write_out = sc_port<axi_write_out_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ> >;
+template <class A, class D, class S, class AWU = std::monostate, class WU = std::monostate, class BU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class AWQ = std::monostate>
+using axi_write_in = sc_port<axi_write_in_if<A, D, S, AWU, WU, BU, ID, IDW, AWQ> >;
 
 #endif // AXI_WRITE_CHANNEL_H

@@ -166,6 +166,7 @@ types:
   userT: {width: USER_WIDTH, desc: "User sideband"}
   idT: {width: ID_WIDTH, desc: "Stream id"}
   idType9: {width: 9, desc: "A 9-bit datatype: type payload"}
+  qosT: {width: 4, desc: "AXI4 QoS identifier"}
 
 variables:
   addr: {type: addrT, desc: "Address"}
@@ -173,6 +174,7 @@ variables:
   strb: {type: strbT, desc: "Strobe"}
   user: {type: userT, desc: "User sideband"}
   id: {type: idT, desc: "Stream id"}
+  qos: {type: qosT, desc: "QoS identifier"}
 
 structures:
   awAddrSt: {addr: {}}
@@ -180,6 +182,7 @@ structures:
   awStrbSt: {strb: {}}
   userSt: {user: {}}
   idSt: {id: {}}
+  qosSt: {qos: {}}
 
 interfaces:
   awNone:
@@ -205,6 +208,19 @@ interfaces:
       - {structure: awDataSt, structureType: data_t}
       - {structure: awStrbSt, structureType: strb_t}
       - {structure: userSt, structureType: awuser_t}
+  arNone:
+    interfaceType: axi_read
+    desc: "axi_read binding no optional payload"
+    structures:
+      - {structure: awAddrSt, structureType: addr_t}
+      - {structure: awDataSt, structureType: data_t}
+  arQos:
+    interfaceType: axi_read
+    desc: "axi_read binding only arqos_t, so id_t is a gap"
+    structures:
+      - {structure: awAddrSt, structureType: addr_t}
+      - {structure: awDataSt, structureType: data_t}
+      - {structure: qosSt, structureType: arqos_t}
   streamPlain:
     interfaceType: axi4_stream
     desc: "axi4_stream leaving tuser unbound"
@@ -271,6 +287,8 @@ blocks:
       inAwGap: {interface: awGap, direction: dst}
       inAwHead: {interface: awHead, direction: dst}
       inAwNone: {interface: awNone, direction: dst}
+      inArNone: {interface: arNone, direction: dst}
+      inArQos: {interface: arQos, direction: dst}
       inStreamPlain: {interface: streamPlain, direction: dst}
       inStreamUser: {interface: streamUser, direction: dst}
       inAwCross: {interface: awNone, direction: dst}
@@ -291,6 +309,8 @@ connections:
   - {interface: awGap, src: uProducer, srcport: outAwGap, dst: uConsumer, dstport: inAwGap}
   - {interface: awHead, src: uProducer, srcport: outAwHead, dst: uConsumer, dstport: inAwHead}
   - {interface: awNone, src: uProducer, srcport: outAwNone, dst: uConsumer, dstport: inAwNone}
+  - {interface: arNone, src: uProducer, srcport: outArNone, dst: uConsumer, dstport: inArNone}
+  - {interface: arQos, src: uProducer, srcport: outArQos, dst: uConsumer, dstport: inArQos}
   - {interface: streamPlain, src: uProducer, srcport: outStreamPlain, dst: uConsumer, dstport: inStreamPlain}
   - {interface: streamUser, src: uProducer, srcport: outStreamUser, dst: uConsumer, dstport: inStreamUser}
   - {interface: awGap, src: uProducer, srcport: outAwCross, dst: uConsumer, dstport: inAwCross}
@@ -446,7 +466,8 @@ def test_binding_list_shape(proj):
          ('awuser_t', '', True, True),
          ('wuser_t', '', True, True),
          ('buser_t', 'userSt', True, False),
-         ('id_t', '', True, True)],
+         ('id_t', '', True, True),
+         ('awqos_t', '', True, True)],
         "awGap bindings keep the two unbound optionals ahead of the bound one")
 
     check_equal(
@@ -457,7 +478,8 @@ def test_binding_list_shape(proj):
          ('awuser_t', '', True, True),
          ('wuser_t', '', True, True),
          ('buser_t', '', True, True),
-         ('id_t', '', True, True)],
+         ('id_t', '', True, True),
+         ('awqos_t', '', True, True)],
         "awNone bindings still carry all three unbound optionals")
 
     check_equal(
@@ -755,11 +777,11 @@ def test_thunker_split_and_gap(proj, top):
         [('parent', 'addr_t', False, False), ('parent', 'data_t', False, False),
          ('parent', 'strb_t', False, False), ('parent', 'awuser_t', True, True),
          ('parent', 'wuser_t', True, True), ('parent', 'buser_t', True, False),
-         ('parent', 'id_t', True, True),
+         ('parent', 'id_t', True, True), ('parent', 'awqos_t', True, True),
          ('child', 'addr_t', False, False), ('child', 'data_t', False, False),
          ('child', 'strb_t', False, False), ('child', 'awuser_t', True, True),
          ('child', 'wuser_t', True, True), ('child', 'buser_t', True, True),
-         ('child', 'id_t', True, True)],
+         ('child', 'id_t', True, True), ('child', 'awqos_t', True, True)],
         "thunker view carries each side's full binding list in declared order")
     check_equal([pair['directCopy'] for pair in flagged['thunker']['payloadPairs']],
                 [True, True, True],
@@ -1663,6 +1685,47 @@ projectFiles:
               "the message is user-facing, not the internal-error fallback")
 
 
+def test_present_when_bound_qos(proj, consumer):
+    """arqos_t is presentWhenBound (AXI4 QOS_Present). Unbound, the port is
+    spelled exactly as before the parameter existed and has no arqos pin.
+    Bound, the payload and its bridge type follow every other argument, the
+    unbound id_t ahead of it is spelled with its defaultType, and the 4-bit
+    pin is on the boundary."""
+    print("\n[presentWhenBound] AXI4 QoS is on the boundary only when bound")
+    none = sc_mp(proj, consumer, 'inArNone')
+    check_equal(none['port_decl'], 'axi_read_in<awAddrSt, awDataSt> inArNone;',
+                "an axi_read port binding no optional is spelled as before arqos_t existed")
+    check_equal(none['hdl_if_decl'], 'axi_read_hdl_if<sc_bv<32>, sc_bv<32>> inArNone_hdl_inst;',
+                "its Verilated bridge has no arqos type")
+    check_equal(none['bfm_decl'],
+                'axi_read_dst_bfm<awAddrSt, awDataSt, sc_bv<32>, sc_bv<32>, bool, bool, sc_bv<4>> '
+                'inArNone_bfm_inst;',
+                "its BFM keeps the pre-arqos argument list")
+    noneSv = sv_mp(proj, consumer, 'inArNone')
+    check('arqos' not in noneSv['ports'] and not any('arqos' in a for a in noneSv['assign']),
+          "an unbound arqos_t has no boundary pin and no assign")
+    check(not any('arqos' in line for line in none['dut_ports_decl']),
+          "an unbound arqos_t has no Verilated port binding")
+
+    qos = sc_mp(proj, consumer, 'inArQos')
+    check_equal(qos['port_decl'],
+                'axi_read_in<awAddrSt, awDataSt, std::monostate, std::monostate, _axiIdT, 4, qosSt> inArQos;',
+                "a bound arqos_t follows id_t, whose gap is spelled with its defaultType")
+    check_equal(qos['hdl_if_decl'],
+                'axi_read_hdl_if<sc_bv<32>, sc_bv<32>, bool, bool, sc_bv<4>, sc_bv<4>> inArQos_hdl_inst;',
+                "the bridge carries arqos's 4-bit type last")
+    check_equal(qos['bfm_decl'],
+                'axi_read_dst_bfm<awAddrSt, awDataSt, sc_bv<32>, sc_bv<32>, bool, bool, sc_bv<4>, '
+                'std::monostate, std::monostate, _axiIdT, 4, sc_bv<4>, qosSt> inArQos_bfm_inst;',
+                "the BFM takes arqos's bridge type and payload after every other argument")
+    qosSv = sv_mp(proj, consumer, 'inArQos')
+    check('input bit [3:0] inArQos_arqos' in qosSv['ports'],
+          "a bound arqos_t is a 4-bit input pin of the dst boundary")
+    check_equal(qosSv['intf_decl'],
+                'axi_read_if #(.addr_t(awAddrSt), .data_t(awDataSt), .arqos_t(qosSt)) inArQos();',
+                "the SV interface instance associates arqos_t by name")
+
+
 def test_sv_omits_unbound_by_name(proj, consumer):
     """SystemVerilog associates by name, so it omits every unbound optional."""
     print("\n[sv] unbound optionals produce no named parameter association")
@@ -1714,6 +1777,7 @@ def main():
         test_type_datatype_optional_payload(proj, consumer)
         test_typestruct_datatype_arity_follows_datatype_not_kind(proj, consumer)
         test_sv_omits_unbound_by_name(proj, consumer)
+        test_present_when_bound_qos(proj, consumer)
     finally:
         cleanup((db_path, project_path, arch_path))
 

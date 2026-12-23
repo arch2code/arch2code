@@ -1,6 +1,7 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 #ifndef OPTIONAL_PAYLOAD_H
 #define OPTIONAL_PAYLOAD_H
+#include "systemc.h"
 #include <type_traits>
 #include <variant>
 
@@ -28,5 +29,11 @@ constexpr unsigned int optionalPayloadBitWidth()
         return 0;
     }
 }
+
+// The Verilated bridge signal of a payload that is on the HDL boundary only
+// while bound (interface_defs presentWhenBound): an sc_signal of the bridge
+// type, or nothing when the bridge type is the sentinel.
+template <typename VL_T>
+using optionalSignal = std::conditional_t<hasOptionalPayload<VL_T>, sc_core::sc_signal<VL_T>, std::monostate>;
 
 #endif //OPTIONAL_PAYLOAD_H

@@ -12,6 +12,7 @@
 | `arsize` | src | `_axiSizeT`, 3 bits | Bytes per beat as log2: 0 is 1 byte, 2 is 4 bytes |
 | `arburst` | src | `_axiBurstT`, 2 bits | `AXIBURST_FIXED` 0, `AXIBURST_INCR` 1, `AXIBURST_WRAP` 2 |
 | `aruser` | src | `aruser_t`, 1 bit when unbound | Optional AR sideband |
+| `arqos` | src | `arqos_t`, 4 bits, absent when unbound | QoS identifier (AMBA AXI IHI 0022 Issue L A4.8.1, Table A4.17). On a port's boundary only when the port binds `arqos_t` (QOS_Present, Table A4.18) |
 | `arvalid` | src | 1 | An AR beat is on the bus |
 | `arready` | dst | 1 | The subordinate takes the AR beat |
 | `rid` | dst | `id_t` | ID of the burst the beat belongs to |
@@ -26,7 +27,7 @@
 
 `axi_read_if.sv` declares two modports:
 
-- `src`: outputs `arid`, `araddr`, `arlen`, `arsize`, `arburst`, `aruser`, `arvalid`, `rready`; inputs `arready`, `rid`, `rdata`, `rresp`, `rlast`, `ruser`, `rvalid`.
+- `src`: outputs `arid`, `araddr`, `arlen`, `arsize`, `arburst`, `aruser`, `arqos`, `arvalid`, `rready`; inputs `arready`, `rid`, `rdata`, `rresp`, `rlast`, `ruser`, `rvalid`.
 - `dst`: the same signals with the directions reversed.
 
 ## Block diagram
@@ -139,12 +140,13 @@ R                                ^     ^
 
 ## Declaring it in YAML
 
-`axi_read_if.yaml` declares five parameters:
+`axi_read_if.yaml` declares six parameters:
 
 - `addr_t`, required, `datatype: struct`, types `araddr`.
 - `data_t`, required, `datatype: struct`, types `rdata`.
 - `aruser_t` and `ruser_t`, optional structs for the sidebands. Unbound, each signal is one undriven bit.
-- `id_t`, optional, `datatype: type`. Unbound, `arid` and `rid` are 4 bits and the C++ side uses `_axiIdT`.
+- `id_t`, optional, `datatype: type`. Unbound, `arid` and `rid` are 4 bits and the C++ side uses `_axiIdT`, which `defaultType` names for the generator.
+- `arqos_t`, optional, `datatype: struct`, `presentWhenBound: true`. Bound, it is a 4-bit structure: `axiReadAddressSt` stops compilation with a `static_assert` otherwise, and the X/Z checker stops elaboration. Unbound, the port has no `arqos` pin, no Verilated bridge argument and no X/Z check, and every C++ and SystemVerilog spelling is the one the port had before `arqos_t` existed. Bound, the payload `ARQ` and its bridge type follow every other template argument. A subordinate whose manager binds no `arqos_t` is connected by an interface that binds none, so it sees no `arqos`; AXI's default for an absent ARQOS is 0x0 (Table A4.17).
 
 A real `interfaces:` entry with every parameter bound, from `verif/bfmBench/yaml/axiRead.yaml`:
 
@@ -187,7 +189,7 @@ Per-type options:
 
 ## SystemC model API
 
-The src port is `axi_read_out<A, D, ARU, RU, ID, IDW>` and the dst port `axi_read_in<A, D, ARU, RU, ID, IDW>`. The generator fills in the template arguments from the bound parameters. `axiReadAddressSt` carries `arid`, `araddr`, `arlen`, `arsize`, `arburst` and `user`. `axiReadRespSt` carries `rid`, `rdata`, `rresp`, `rlast` and `user`. AR and R each run on a `rdy_vld` sub-channel. The channel matches each R burst to an AR by ID and stops the run with `transaction id not valid` when an R carries an ID with no AR outstanding.
+The src port is `axi_read_out<A, D, ARU, RU, ID, IDW, ARQ>` and the dst port `axi_read_in<A, D, ARU, RU, ID, IDW, ARQ>`. The generator fills in the template arguments from the bound parameters. `axiReadAddressSt` carries `arid`, `araddr`, `arlen`, `arsize`, `arburst`, `user` and, with `arqos_t` bound, `qos`; `prt()` then adds `arqos:`. `axiReadRespSt` carries `rid`, `rdata`, `rresp`, `rlast` and `user`. AR and R each run on a `rdy_vld` sub-channel. The channel matches each R burst to an AR by ID and stops the run with `transaction id not valid` when an R carries an ID with no AR outstanding.
 
 Manager side, `axi_read_out`:
 
@@ -351,13 +353,15 @@ The multicycle bench lanes AF and AL in [the test plan's Multicycle lanes](axi_r
 ## Verification support
 
 - UVM agent: yes, `axi_read_uvm_pkg.sv`. One item is one burst. The `A2C_SRC` role is `axi_read_master_driver`, the AMBA 5 Manager. It keeps up to `cfg.max_outstanding` bursts in flight and returns each through `put_response()`, so a sequence extends `axi_read_base_seq` and waits in `wait_for_reads()`. The `A2C_DST` role is `axi_read_slave_driver`, the Subordinate, served from `cfg.mem` in AR order, or reordered across IDs with `cfg.reorder`. It never interleaves beats. `max_transfer_bytes` caps an item's bytes, and `id_unbound` makes the master send ID 0 on a port that leaves `id_t` unbound. In paired mode `axi_read_comparator` compares each burst's AR fields and every beat's `rdata`, `rresp` and `ruser`, in order per ID.
-- X/Z checker: `axi_read_xcheck`. It always checks `arvalid`, `arready`, `rvalid` and `rready`, the AR signals while `arvalid` is high and the R signals while `rvalid` is high. It checks `arid`, `aruser`, `rid` and `ruser` only under their `CHECK_` parameters, which the wrapper sets for a port that binds the payload.
+- X/Z checker: `axi_read_xcheck`. It always checks `arvalid`, `arready`, `rvalid` and `rready`, the AR signals while `arvalid` is high and the R signals while `rvalid` is high. It checks `arid`, `aruser`, `arqos`, `rid` and `ruser` only under their `CHECK_` parameters, which the wrapper sets for a port that binds the payload; a port that leaves `arqos_t` unbound gets no `CHECK_ARQOS` at all.
 - bfmBench: [test plan](axi_read_testplan.md). Lane A has 32-bit address and data with ID and USER unbound. Lane B has a 40-bit address, 128-bit data, a 2-bit ID, ARUSER and RUSER, and carries the faults. Rows are under `/hdl_tests/axi_read/` and `/model_tests/axi_read/` in `verif/bfmBench/rundir/regr_bfmBench.json`.
 - Topologies: T0 to T5, as the test plan's topology table lists.
 - UVM rows: `axiReadRelay` is the DUT of a generated UVM bench, with `smoke`, `random`, `fail`, `sb_fault`, `model_mismatch` and `seed_repro` rows on Xcelium ([test plan, UVM rows](axi_read_testplan.md#uvm-rows)).
 - UVM loopback: `common/systemVerilog/uvm/loopback/axi_read_lb_tests.svh` and `axi_paired_lb_tests.svh`.
 
 ## Limits and known issues
+
+- The UVM agent carries no `arqos`, so `make db` rejects a `hasUvm` block whose port binds `arqos_t`. The socket transport carries none either, and a socket port that binds it stops compilation with a `static_assert`. A cross-interface bind copies `qos` only when both ends bind it, as it does `user`.
 
 - On a multicycle port of a `hasUvm` block the one `maxTransferSize` value is read in two units. The channel counts beats, and the generated UVM env sets it as `max_transfer_bytes` in bytes (`templates/systemVerilog/uvmPkg.py`, `max_transfer_bytes`).
 - `IDW`, the ID width, is at most 16. The channel keeps vectors of 2^`IDW` entries and stops compilation with a `static_assert` above that (`axi_read_channel.h`).

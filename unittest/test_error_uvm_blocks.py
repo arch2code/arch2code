@@ -233,6 +233,24 @@ REJECTED = [
               ('{ structure: ubSt, structureType: data_t }', '{ structure: ubSt, structureType: rdata_t }')])],
      [WHERE, "its port 'in' has interface 'ubStream' of type 'ub_no_agent'",
       "does not declare uvmAgent: true"]),
+    ('a port binding a presentWhenBound parameter the agent does not carry', ROOT_PROJECT,
+     [(ARCH, [('    ubDataT: { width: 8, desc: "Stream payload" }\n',
+               '    ubDataT: { width: 8, desc: "Stream payload" }\n'
+               '    ubQosT: { width: 4, desc: "AXI4 QoS identifier" }\n'),
+              ('    ubAddrSt:\n',
+               '    ubQosSt:\n'
+               '        qos: { varType: ubQosT, desc: "AXI4 QoS identifier" }\n'
+               '    ubAddrSt:\n'),
+              ('        interfaceType: rdy_vld\n'
+               '        structures:\n'
+               '            - { structure: ubSt, structureType: data_t }\n',
+               '        interfaceType: axi_read\n'
+               '        structures:\n'
+               '            - { structure: ubWordSt, structureType: addr_t }\n'
+               '            - { structure: ubSt, structureType: data_t }\n'
+               '            - { structure: ubQosSt, structureType: arqos_t }\n')])],
+     [WHERE, "its port 'in' has interface 'ubStream', which binds arqos_t",
+      "carries no signal of a presentWhenBound parameter"]),
     ('output clock', ROOT_PROJECT,
      [(ARCH, [('        hasUvm: true\n',
        '        hasUvm: true\n'

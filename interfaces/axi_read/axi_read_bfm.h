@@ -21,9 +21,13 @@
 // samples it. id_t is optional too, so the ARID/RID bridge type VL_ID_T sits
 // after the USER bridge types, defaulting to the 4-bit vector the SystemVerilog
 // interface declares when id_t is left unbound; the ID payload type and its
-// bit width sit last, defaulting to _axiIdT and 4.
+// bit width sit last, defaulting to _axiIdT and 4. ARQOS is on the boundary
+// only when arqos_t is bound, so its bridge type VL_ARQOS_T and its payload
+// type ARQ come after everything else, both std::monostate when it is not:
+// then the bridge has no arqos signal and nothing drives or samples it.
 template<typename VL_ADDR_T, typename VL_DATA_T,
-typename VL_ARUSER_T = bool, typename VL_RUSER_T = bool, typename VL_ID_T = sc_bv<4>>
+typename VL_ARUSER_T = bool, typename VL_RUSER_T = bool, typename VL_ID_T = sc_bv<4>,
+typename VL_ARQOS_T = std::monostate>
 struct axi_read_hdl_if: public sc_interface {
 
     static constexpr unsigned int lenWidth   = 8;
@@ -37,6 +41,7 @@ struct axi_read_hdl_if: public sc_interface {
     sc_signal<sc_bv<sizeWidth>> arsize;
     sc_signal<sc_bv<burstWidth>> arburst;
     sc_signal<VL_ARUSER_T> aruser;
+    [[no_unique_address]] optionalSignal<VL_ARQOS_T> arqos;
     sc_signal<bool> arvalid;
     sc_signal<bool> arready;
 
@@ -66,13 +71,15 @@ struct axi_read_hdl_if: public sc_interface {
 // when the burst's first beat goes on the pins.
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T,
          typename VL_ARUSER_T = bool, typename VL_RUSER_T = bool, typename VL_ID_T = sc_bv<4>,
-         typename ARU = std::monostate, typename RU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
+         typename ARU = std::monostate, typename RU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4,
+         typename VL_ARQOS_T = std::monostate, typename ARQ = std::monostate>
 class axi_read_src_bfm: public sc_module {
 
 public:
 
-    axi_read_out<ADDR_T, DATA_T, ARU, RU, ID, IDW> if_p;
-    sc_port<axi_read_hdl_if<VL_ADDR_T, VL_DATA_T, VL_ARUSER_T, VL_RUSER_T, VL_ID_T>> hdl_if_p;
+    static_assert(hasOptionalPayload<ARQ> == hasOptionalPayload<VL_ARQOS_T>, "arqos_t and its bridge type are bound together");
+    axi_read_out<ADDR_T, DATA_T, ARU, RU, ID, IDW, ARQ> if_p;
+    sc_port<axi_read_hdl_if<VL_ADDR_T, VL_DATA_T, VL_ARUSER_T, VL_RUSER_T, VL_ID_T, VL_ARQOS_T>> hdl_if_p;
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
@@ -92,7 +99,7 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW, ARQ> *>(if_p.get_interface());
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi_read_channel");
         if_p->setCycleTransaction(PORTTYPE_OUT);
         m_r = dynamic_cast<rdy_vld_channel<axiReadRespSt<DATA_T, RU, ID, IDW>> *>(m_chnl->m_data_in.get_interface());
@@ -107,6 +114,7 @@ public:
             ar_data.arsize = (_axiSizeT) hdl_if_p->arsize.read().to_uint();
             ar_data.arburst = (_axiBurstT) hdl_if_p->arburst.read().to_uint();
             if constexpr (hasOptionalPayload<ARU>) { ar_data.user.sc_unpack(hdl_if_p->aruser); }
+            if constexpr (hasOptionalPayload<ARQ>) { ar_data.qos.sc_unpack(hdl_if_p->arqos); }
         });
     }
 
@@ -195,9 +203,9 @@ public:
 
 private:
 
-    using arT = axiReadAddressSt<ADDR_T, ARU, ID, IDW>;
+    using arT = axiReadAddressSt<ADDR_T, ARU, ID, IDW, ARQ>;
 
-    axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW> * m_chnl = nullptr;
+    axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW, ARQ> * m_chnl = nullptr;
     rdy_vld_channel<axiReadRespSt<DATA_T, RU, ID, IDW>> * m_r = nullptr;
     rdy_vld_channel<arT> * m_ar = nullptr;
     std::optional<rdyVldSrcDriver<arT>> m_arDriver;
@@ -209,13 +217,15 @@ private:
 
 template<typename ADDR_T, typename DATA_T, typename VL_ADDR_T, typename VL_DATA_T,
          typename VL_ARUSER_T = bool, typename VL_RUSER_T = bool, typename VL_ID_T = sc_bv<4>,
-         typename ARU = std::monostate, typename RU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
+         typename ARU = std::monostate, typename RU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4,
+         typename VL_ARQOS_T = std::monostate, typename ARQ = std::monostate>
 class axi_read_dst_bfm: public sc_module {
 
 public:
 
-    axi_read_in<ADDR_T, DATA_T, ARU, RU, ID, IDW> if_p;
-    sc_port<axi_read_hdl_if<VL_ADDR_T, VL_DATA_T, VL_ARUSER_T, VL_RUSER_T, VL_ID_T>> hdl_if_p;
+    static_assert(hasOptionalPayload<ARQ> == hasOptionalPayload<VL_ARQOS_T>, "arqos_t and its bridge type are bound together");
+    axi_read_in<ADDR_T, DATA_T, ARU, RU, ID, IDW, ARQ> if_p;
+    sc_port<axi_read_hdl_if<VL_ADDR_T, VL_DATA_T, VL_ARUSER_T, VL_RUSER_T, VL_ID_T, VL_ARQOS_T>> hdl_if_p;
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
@@ -235,10 +245,10 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW, ARQ> *>(if_p.get_interface());
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi_read_channel");
         if_p->setCycleTransaction(PORTTYPE_IN);
-        m_ar = dynamic_cast<rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW>> *>(m_chnl->m_addr_in.get_interface());
+        m_ar = dynamic_cast<rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW, ARQ>> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_ar != nullptr, name(), "axi_read channel does not carry AR on a rdy_vld_channel");
         m_ar->setExternalEvent(&m_arOffer);
         m_r = dynamic_cast<rdy_vld_channel<rT> *>(m_chnl->m_data_in.get_interface());
@@ -259,7 +269,7 @@ public:
     // A reset takes the AR off the pins until the first edge out of it
     // (bfmDrivenBeat).
     void bfm_driver_ar_thread() {
-        axiReadAddressSt<ADDR_T, ARU, ID, IDW> ar_data;
+        axiReadAddressSt<ADDR_T, ARU, ID, IDW, ARQ> ar_data;
         bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->arvalid = 0;
             hdl_if_p->arid = VL_ID_T(0);
@@ -268,6 +278,7 @@ public:
             hdl_if_p->arsize = 0;
             hdl_if_p->arburst = 0;
             if constexpr (hasOptionalPayload<ARU>) { hdl_if_p->aruser = VL_ARUSER_T(0); }
+            if constexpr (hasOptionalPayload<ARQ>) { hdl_if_p->arqos = VL_ARQOS_T(0); }
         }, [this, &ar_data] {
             hdl_if_p->arvalid = 1;
             hdl_if_p->arid = ar_data.arid;
@@ -276,6 +287,7 @@ public:
             hdl_if_p->arsize = ar_data.arsize;
             hdl_if_p->arburst = ar_data.arburst;
             if constexpr (hasOptionalPayload<ARU>) { hdl_if_p->aruser = ar_data.user.sc_pack(); }
+            if constexpr (hasOptionalPayload<ARQ>) { hdl_if_p->arqos = ar_data.qos.sc_pack(); }
         });
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -318,8 +330,8 @@ private:
 
     using rT = axiReadRespSt<DATA_T, RU, ID, IDW>;
 
-    axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW> * m_chnl = nullptr;
-    rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW>> * m_ar = nullptr;
+    axi_read_channel<ADDR_T, DATA_T, ARU, RU, ID, IDW, ARQ> * m_chnl = nullptr;
+    rdy_vld_channel<axiReadAddressSt<ADDR_T, ARU, ID, IDW, ARQ>> * m_ar = nullptr;
     rdy_vld_channel<rT> * m_r = nullptr;
     std::optional<rdyVldSrcDriver<rT>> m_rDriver;
     sc_event m_arOffer;
