@@ -32,6 +32,7 @@ _SIDE_EFFECT_NAMES = (
     r'VL_STOP_MT|VL_FINISH_MT|VL_FATAL_MT|VL_PRINTTIMESCALE|\w+____Vdpiimwrap_\w+'
 )
 _SIDE_EFFECT_RE = re.compile(r'\b(?:' + _SIDE_EFFECT_NAMES + r')\s*\(')
+_SIDE_EFFECT_NAME_RE = re.compile(r'^(?:' + _SIDE_EFFECT_NAMES + r')$')
 _SIDE_EFFECT_STMT_RE = re.compile(r'^([ \t]+)((?:' + _SIDE_EFFECT_NAMES + r')\()', re.M)
 _NON_IDEMPOTENT_RE = re.compile(
     r'\b(?:VL_TIME\w*|sc_time_stamp|VL_RAND\w*|VL_URAND\w*|VL_SRAND\w*|VL_SCOPED_RAND\w*|vl_rand\w*|timeInc|'
@@ -591,11 +592,18 @@ def _build_sliced_fn(V, new_name, prolog, info, needed_idx, instrument_se=False)
     )
     return 'void %s___024root__%s(%s___024root* vlSelf) {%s%s}\n' % (V, new_name, V, p_txt, body), se_ok
 
+def _is_quiesce_safe_call(name, V):
+    """A call quiescence may skip on an unchanged edge: one of the design's own functions (walked
+    in turn), a recorded side effect, or a Verilator helper known to touch only its arguments."""
+    return (name.startswith(V) or bool(_SIDE_EFFECT_NAME_RE.match(name)) or bool(_PURE_VL_RE.match(name))
+            or any(pat.match(name) for pat, _ in _MUTATE_ARG_IDX))
+
 def _check_quiesce_purity(V, texts, nba_call_names):
     """Transitively walk every function reachable from _eval_nba.
     Returns (ok, root_fn_names_with_se, sub_fn_entries_with_se, combined_bodies).
-    Rejects quiescence if any reachable function is missing or contains non-idempotent
-    time/random queries outside VL_WRITEF_NX/VL_SFORMAT_NX messages."""
+    Rejects quiescence if any reachable function is missing, contains non-idempotent
+    time/random queries outside VL_WRITEF_NX/VL_SFORMAT_NX messages, or calls anything
+    _is_quiesce_safe_call() does not know, such as VL_PRINTF_MT or a C function from $c."""
     visited = set()
     work = list(nba_call_names)
     v_call_re = re.compile(r'\b(' + re.escape(V) + r'\w+)\s*\(')
@@ -617,6 +625,8 @@ def _check_quiesce_purity(V, texts, nba_call_names):
         # Check for non-idempotent time/random sources outside format/writef strings
         stripped = _strip_writef_sformat_calls(body)
         if _NON_IDEMPOTENT_RE.search(stripped):
+            return False, [], ''
+        if not all(_is_quiesce_safe_call(name, V) for name, _ in _iter_func_calls(_strip_debug_and_comments(body))):
             return False, [], ''
         if _SIDE_EFFECT_RE.search(body):
             is_root = fn.startswith(V + '___024root__')
