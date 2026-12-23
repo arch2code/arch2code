@@ -345,7 +345,7 @@ Rules:
 - `maxTransferSize` counts beats. The channel sizes its burst buffer as `maxTransferSize` times the size of one `axiWriteDataSt`.
 - `fixed_size`: every burst has `maxTransferSize` beats. The manager fills `getSendDataPtr()` and calls `sendData(first)`.
 - `api_list_size`: bursts vary in length. The manager fills `getSendDataPtr()` and calls `sendData(first, beats)`. The subordinate calls `receiveData(first)`, then reads `getReceiveDataPtr()` and `getReceiveBeatCount()`.
-- A per-beat sender is a BFM or a model with `setCycleTransaction(PORTTYPE_OUT)`. When the sender is per beat and the receiver is transactional, the channel's `sendAddr()` queues each burst's count from `awlen + 1`. No model calls `push_burst()`.
+- A per-beat sender is a BFM or a model with `setCycleTransaction(PORTTYPE_OUT)`. Call it before the run starts, in the module's `end_of_elaboration()` (the axi4_stream_spec.md rule): the call can create or drop the channel's burst buffer, which a thread blocked on the channel may be using, so a call once the run has started stops it with a `Q_ASSERT` that names the channel. When the sender is per beat and the receiver is transactional, the channel's `sendAddr()` queues each burst's count from `awlen + 1`. No model calls `push_burst()`.
 - `axi_write_dst_bfm` reads a burst from the channel when its first beat goes on the pins, then drives its beats. `wlast` on the pins is the model's.
 
 The multicycle bench lanes WF and WL in [the test plan's Multicycle lanes](axi_write_testplan.md#multicycle-lanes) run both modes in every topology.

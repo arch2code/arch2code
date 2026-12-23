@@ -5,12 +5,35 @@
 #include "log.h"
 #include "blockBase.h"
 #include "stringPingPong.h"
+#include "sysc/kernel/sc_simcontext.h"
+#include <string>
 
 namespace sc_core {
 class sc_prim_channel;
 }
 
 enum portType { PORTTYPE_IN, PORTTYPE_OUT, PORTTYPE_ANY };
+
+// setCycleTransaction() can create or drop a channel's multicycle buffer, which
+// a thread already blocked on the channel may be using, so a port declares it in
+// its module's end_of_elaboration(). In the constructor the port is not bound yet
+// (SC_ID_GET_IF_), and in before_end_of_elaboration() port-to-port bindings are
+// not complete. Each channel's setCycleTransaction() asserts that the run has not
+// started.
+inline bool cycleTransactionDeclOpen()
+{
+    const sc_core::sc_status s = sc_core::sc_get_status();
+    return s == sc_core::SC_ELABORATION || s == sc_core::SC_BEFORE_END_OF_ELABORATION ||
+           s == sc_core::SC_END_OF_ELABORATION;
+}
+inline std::string cycleTransactionLateMsg(portType type_)
+{
+    const char *side = type_ == PORTTYPE_IN ? "PORTTYPE_IN" : type_ == PORTTYPE_OUT ? "PORTTYPE_OUT" : "PORTTYPE_ANY";
+    return std::string("setCycleTransaction(") + side + ") called after elaboration, at " +
+           sc_core::sc_time_stamp().to_string() +
+           ". It can create or drop the channel's multicycle buffer, so declare it before the run starts, "
+           "in end_of_elaboration() (axi4_stream_spec.md, rdy_vld_spec.md, axi_read_spec.md, axi_write_spec.md)";
+}
 // common functions to be overridden in the implementation
 struct portBase  
 {

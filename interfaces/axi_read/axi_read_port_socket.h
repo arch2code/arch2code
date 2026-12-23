@@ -47,6 +47,17 @@ static_assert(sizeof(socket_axi_rd_resp_st) == 6148, "socket_axi_rd_resp_st wire
 // 16 bits; widen them (and their Python ctypes mirrors) before binding an
 // id_t wider than 16 bits.
 
+// Called from the shell's end_of_elaboration(): port_socket() moves beats one
+// at a time, so the port declares it before the run starts, as the channel
+// asserts. A name with no connection leaves the port as it is.
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
+void port_socket_declare(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
+{
+    if (socketFactory::getFd(interface_name) >= 0) {
+        port->setCycleTransaction(PORTTYPE_IN);
+    }
+}
+
 // axi_read_in: Python is AXI read slave; shell forwards DMA read bursts to Python memory.
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 void port_socket(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
@@ -59,8 +70,6 @@ void port_socket(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &i
     if (fd < 0) {
         return;
     }
-
-    port->setCycleTransaction(PORTTYPE_IN);
 
     auto resp_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_rd_resp").c_str());
     auto boundary_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_rd_boundary").c_str());
@@ -268,6 +277,17 @@ void port_socket(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &i
     }
 }
 
+// Called from the shell's end_of_elaboration(): port_socket() moves beats one
+// at a time, so the port declares it before the run starts, as the channel
+// asserts. A name with no connection leaves the port as it is.
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
+void port_socket_declare(axi_read_out<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
+{
+    if (socketFactory::getFd(interface_name) >= 0) {
+        port->setCycleTransaction(PORTTYPE_OUT);
+    }
+}
+
 // axi_read_out: Python is AXI read master; shell drives SC AR/R toward the model slave.
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 void port_socket(axi_read_out<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
@@ -280,8 +300,6 @@ void port_socket(axi_read_out<A, D, ARU, RU, ID, IDW> &port, const std::string &
     if (fd < 0) {
         return;
     }
-
-    port->setCycleTransaction(PORTTYPE_OUT);
 
     auto req_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_rd_req").c_str());
     auto boundary_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_rd_boundary").c_str());

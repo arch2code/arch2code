@@ -567,6 +567,11 @@ public:
     virtual sc_prim_channel* getChannel(void) override { return this; }
     virtual void setCycleTransaction(portType type_) override
     {
+        // A late call fails the run and leaves the buffer as it is.
+        if (!cycleTransactionDeclOpen()) {
+            Q_ASSERT(false, cycleTransactionLateMsg(type_));
+            return;
+        }
         Q_ASSERT(type_ != PORTTYPE_ANY, "For AXI read, PORTTYPE_IN or PORTTYPE_OUT must be specified");
         // axi in = axi_resp = data out
         if (type_ == PORTTYPE_IN) {

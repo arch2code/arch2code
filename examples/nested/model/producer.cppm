@@ -30,6 +30,7 @@ public:
 
     // GENERATED_CODE_END
     // block implementation members
+    void end_of_elaboration() override;
 
     void producerOutRdyVldSizeTransactional1(void);
     void producerOutRdyVldSizeTransactional2(void);
@@ -129,10 +130,16 @@ void producer::producerOutRdyVldSizeTransactional(rdy_vld_out< testDataSt > &out
     }
 }
 
+// The per-beat ports declare it before the run starts, as the channel asserts.
+void producer::end_of_elaboration()
+{
+    src_clock_dest_trans_rv_size->setCycleTransaction();
+    src_clock_dest_trans_rv_tracker->setCycleTransaction();
+}
+
 // in non-transactional test case we do not provide any size information to the write function
 void producer::producerOutRdyVldSizeNonTransactional(void)
 {
-    src_clock_dest_trans_rv_size->setCycleTransaction();
     std::string test_name = "src_clock_dest_trans_rv_size";
 
     testController &controller = testController::GetInstance();
@@ -201,7 +208,6 @@ void producer::producerOutRdyVldTrackerTransactional(rdy_vld_out< testDataSt > &
 // in non-transactional test case we do not provide any size information to the write function
 void producer::producerOutRdyVldTrackerNonTransactional(void)
 {
-    src_clock_dest_trans_rv_tracker->setCycleTransaction();
     std::string test_name = "src_clock_dest_trans_rv_tracker";
 
     testController &controller = testController::GetInstance();

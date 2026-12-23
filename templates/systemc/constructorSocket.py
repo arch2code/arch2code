@@ -92,6 +92,16 @@ def constructorInitSocket(args, prj, data):
         out.append('} // namespace\n')
         out.append(f'// === End socket shell factory registration ===\n\n')
 
+    decl_rows = [row for row in rows if row['cycleDecl']]
+    if decl_rows:
+        if hasOwnParams:
+            out.append(templateDecl + '\n')
+        out.append(f'void {qualClassName}::end_of_elaboration(void) {{\n')
+        for row in decl_rows:
+            out.append(f'    port_socket_declare({_port_ref(row["port"], hasOwnParams)}, '
+                       f'{_name_expr(blockName, row["port"])});\n')
+        out.append('}\n\n')
+
     for row in rows:
         method = _method_name(row)
         port_ref = _port_ref(row['port'], hasOwnParams)

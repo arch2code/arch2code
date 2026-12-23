@@ -35,6 +35,7 @@ public:
     ~axiSocketSocket() override = default;
 
 private:
+    void end_of_elaboration() override;
     void axiRd0Socket(void);
     void axiWr0Socket(void);
 
@@ -55,6 +56,11 @@ namespace {
 [[maybe_unused]] A2C_REGISTRATION_RETAIN int _axiSocketSocket_registered = (register_axiSocketSocket(), 0);
 } // namespace
 // === End socket shell factory registration ===
+
+void axiSocketSocket::end_of_elaboration(void) {
+    port_socket_declare(axiRd0, axiSocketSocketCatalog::name_axiRd0(this->name()));
+    port_socket_declare(axiWr0, axiSocketSocketCatalog::name_axiWr0(this->name()));
+}
 
 void axiSocketSocket::axiRd0Socket(void) {
     Q_ASSERT(socketFactory::getPort(axiSocketSocketCatalog::name_axiRd0(this->name())) != 0,

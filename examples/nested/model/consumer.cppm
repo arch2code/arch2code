@@ -30,6 +30,7 @@ public:
 
     // GENERATED_CODE_END
     // block implementation members
+    void end_of_elaboration() override;
 
     void consumerInRdyVldSizeTransactional1(void);
     void consumerInRdyVldSizeTransactional2(void);
@@ -122,9 +123,15 @@ void consumer::consumerInRdyVldSizeTransactional(rdy_vld_in< testDataSt > &inPor
     }
 }
 
-void consumer::consumerInRdyVldSizeNonTransactional(void)
+// The per-beat ports declare it before the run starts, as the channel asserts.
+void consumer::end_of_elaboration()
 {
     src_trans_dest_clock_rv_size->setCycleTransaction();
+    src_trans_dest_clock_rv_tracker->setCycleTransaction();
+}
+
+void consumer::consumerInRdyVldSizeNonTransactional(void)
+{
     testDataSt test;
     std::string test_name = "src_trans_dest_clock_rv_size";
     testController &controller = testController::GetInstance();
@@ -210,7 +217,6 @@ void consumer::consumerInRdyVldTrackerTransactional(rdy_vld_in< testDataSt > &in
 
 void consumer::consumerInRdyVldTrackerNonTransactional(void)
 {
-    src_trans_dest_clock_rv_tracker->setCycleTransaction();
     testDataSt test;
     std::string test_name = "src_trans_dest_clock_rv_tracker";
     testController &controller = testController::GetInstance();

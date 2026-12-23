@@ -29,6 +29,7 @@ public:
     ~producer() override = default;
 
     // GENERATED_CODE_END
+    void end_of_elaboration() override;
     void outAXI0Rd(void);
     void outAXI0Wr(void);
     void outRespHandlerAXI0Wr(void);
@@ -65,9 +66,15 @@ producer::producer(sc_module_name blockName, const char * variant, blockBaseMode
 #define LOOPCOUNT 4
 #define BURST_LEN 3
 
-void producer::outAXI0Rd(void)
+// The per-beat ports declare it before the run starts, as the channel asserts.
+void producer::end_of_elaboration()
 {
     axiRd0->setCycleTransaction(PORTTYPE_OUT);
+    axiWr0->setCycleTransaction(PORTTYPE_OUT);
+}
+
+void producer::outAXI0Rd(void)
+{
     std::string test_name = "test_axird0";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);
@@ -98,7 +105,6 @@ void producer::outAXI0Rd(void)
 
 void producer::outAXI0Wr(void)
 {
-    axiWr0->setCycleTransaction(PORTTYPE_OUT);
     std::string test_name = "test_axiwr0";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);

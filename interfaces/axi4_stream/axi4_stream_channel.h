@@ -311,7 +311,15 @@ public:
         const uint32_t context = m_tx_in->get_context();
         return m_context_is_tag ? context : context / sizeof(infoT);
     }
-    virtual void setCycleTransaction(portType type_) override { m_tx_channel.setCycleTransaction(type_); }
+    virtual void setCycleTransaction(portType type_) override
+    {
+        // A late call fails the run and leaves the buffer as it is.
+        if (!cycleTransactionDeclOpen()) {
+            Q_ASSERT(false, cycleTransactionLateMsg(type_));
+            return;
+        }
+        m_tx_channel.setCycleTransaction(type_);
+    }
     virtual bool isActive() override { return m_tx_in->isActive(); }
     virtual bool isNotActive() override { return m_tx_in->isNotActive(); }
     virtual void setExternalEvent( sc_event *event ) override { m_tx_in->setExternalEvent(event); }

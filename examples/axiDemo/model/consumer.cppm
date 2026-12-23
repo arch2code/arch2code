@@ -31,6 +31,7 @@ public:
 
     // GENERATED_CODE_END
     // block implementation members
+    void end_of_elaboration() override;
 
     void inAXI0Rd(void);
     void inAXI1Rd(void);
@@ -96,10 +97,17 @@ void consumer::inAXI0Rd(void)
     }
     controller.test_complete(test_name);
 }
+// The per-beat ports declare it before the run starts, as the channel asserts.
+void consumer::end_of_elaboration()
+{
+    axiRd1->setCycleTransaction(PORTTYPE_IN);
+    axiWr1->setCycleTransaction(PORTTYPE_IN);
+    axiWr3->setCycleTransaction(PORTTYPE_IN);
+}
+
 // send and recieve single cycle transactions
 void consumer::inAXI1Rd(void)
 {
-    axiRd1->setCycleTransaction(PORTTYPE_IN);
     std::string test_name = "test_axird1";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);
@@ -208,7 +216,6 @@ void consumer::inAXI0Wr(void)
 // send multicycle transaction and recieve single cycle transaction
 void consumer::inAXI1Wr(void)
 {
-    axiWr1->setCycleTransaction(PORTTYPE_IN);
     std::string test_name = "test_axiwr1";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);
@@ -276,7 +283,6 @@ void consumer::inAXI2Wr(void)
 // send and recieve single cycle transactions
 void consumer::inAXI3Wr(void)
 {
-    axiWr3->setCycleTransaction(PORTTYPE_IN);
     std::string test_name = "test_axiwr3";
     testController &controller = testController::GetInstance();
     controller.register_test_name(test_name);

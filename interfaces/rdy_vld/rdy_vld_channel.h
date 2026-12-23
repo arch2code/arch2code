@@ -276,6 +276,11 @@ public:
     virtual sc_prim_channel* getChannel(void) override { return this; }
     virtual void setCycleTransaction(portType type_) override
     {
+        // A late call fails the run and leaves the buffer as it is.
+        if (!cycleTransactionDeclOpen()) {
+            Q_ASSERT(false, cycleTransactionLateMsg(type_));
+            return;
+        }
         cycleTransactionCount++;
         if (cycleTransactionCount > 1) {
             m_multicycle = nullptr;
