@@ -4,7 +4,6 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
-#include "bfmClockEdge.h"
 #include "bfmContractCheck.h"
 #include "a2cEnv.h"
 #include "status_channel.h"
@@ -71,37 +70,52 @@ public:
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
-    bfmClockEdge m_edge{"clk_edge"};
 
     SC_HAS_PROCESS (status_dst_bfm);
 
     status_dst_bfm(sc_module_name modulename) {
-        m_edge.clk(clk);
-        bfmClocks::add(if_p, clk, nullptr, true);
+        bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
+        bfmEdgeHub::onClockOnly(clk, true, [this] { m_clock.rose(); });
+    }
+
+    // The channel's initial value, such as a register's defaultValue, taken
+    // before any process runs.
+    virtual void end_of_elaboration() {
+        if_p->readNonBlocking(m_initial);
     }
 
     // No wait after the drive: the thread must be waiting on the channel when
     // the model writes, or a second change in one clock never reaches the pin.
     void bfm_driver_thread() {
         bfmClockActive _clkAct(clk);
-        // The channel's initial value, such as a register's defaultValue,
-        // reaches the pin at time 0, before any write.
+        // The initial value is on the pin at time 0. A model write at time 0
+        // that ran before this thread goes on the pin at the drive point, as
+        // every other write does.
+        hdl_if_p->data = m_initial.sc_pack();
         DATA_T data;
         if_p->readNonBlocking(data);
-        hdl_if_p->data = data.sc_pack();
+        bool written = !(data.sc_pack() == m_initial.sc_pack());
         while (true) {
-            {
+            if (!written) {
                 bfmClockIdle _idle(clk);
                 if_p->read(data);
             }
-            // A change in an edge's timestep reaches the RTL at the next edge.
-            // Take the value after the wait, in case it changed again.
-            m_edge.settle();
+            written = false;
+            // A change goes on the pin at the drive point of a handshake
+            // BFM's answer: at once while the clock is high, one step after
+            // the next rising edge while it is low. Take the value after the
+            // wait, in case it changed again.
+            m_clock.waitDrivePoint(clk);
             if_p->readNonBlocking(data);
             hdl_if_p->data = data.sc_pack();
         }
     }
+
+private:
+
+    bfmSameClockAnswer m_clock;
+    DATA_T m_initial;
 
 };
 

@@ -11,29 +11,32 @@
 // do this, because a clock can change in any delta of its timestep: sc_clock
 // changes in the first, and the lockstep clock_gen a delta or more later.
 //
-// The ahb, status, raw and external_reg BFMs, and memory_src_bfm's read
-// data, use it. The other handshake BFMs drive only between a rising edge and
-// the sample point (bfmSameClockAnswer in bfmContractCheck.h).
+// The ahb BFMs, external_reg_src_bfm and memory_src_bfm use bfmClockEdge.
+// The other BFMs, the status, raw and external_reg dst BFMs included, drive
+// only between a rising edge and the sample point (bfmSameClockAnswer in
+// bfmContractCheck.h).
 //
 // bfmClockEdge records the times of the clock's last three changes and from
-// them predicts the next one. settle() waits for a change due in this
-// timestep that has not happened yet. Then, if the timestep is a rising
-// edge's, it waits one time-resolution step, so a pin written next changes
-// after the edge. It returns at once otherwise, and returns true if it waited.
+// them predicts the next one. waitChange() waits for a change due in this
+// timestep that has not happened yet, so a thread that samples pins returns in
+// the delta where the RTL samples them. inRise() is true in the timestep of a
+// rising edge once the clock has risen, and leaveRise() then waits one
+// time-resolution step, so a pin written next changes after the edge.
 //
-// This assumes the clock keeps a steady period from its fourth change.
-// sc_clock and the wrapper's free-running clock are always steady.
+// The prediction assumes the clock keeps a steady period from its fourth
+// change. sc_clock and the wrapper's free-running clock are always steady.
 // The gated lockstep clock is steady only between gating changes. When gating
 // starts after the clock has free-run, its first gated change comes one
 // lockstep step early, and when the sync link is lost the clock free-runs
 // from that moment. Within the first three changes after such a step,
-// settle() mispredicts twice. It can miss a change due in this timestep, so
-// the RTL sees a pin at that edge, or wait for a change that is not due, which
-// holds the pin to the next change. Reset is released when gating starts, so
-// the first calls out of reset can fall in this window. A model stays out of
-// it by making its first pin-driving call no earlier than two full clocks
-// after reset release. After link loss the partner is gone, so only the local
-// run is affected.
+// waitChange() mispredicts twice. It can miss a change due in this timestep,
+// so the RTL sees a pin at that edge, or wait for a change that is not due,
+// which holds the pin to the next change. Reset is released when gating
+// starts, so the first calls out of reset can fall in this window. A model
+// stays out of it by making its first pin-driving call no earlier than two
+// full clocks after reset release. After link loss the partner is gone, so
+// only the local run is affected.
+//
 // No BFM writes a pin in the timestep of a rising edge: an HDL simulator may
 // run the RTL's edge processes before or after the SystemC write in that
 // timestep, so a raise could be sampled a clock early and a drop at the
@@ -62,18 +65,6 @@ public:
     explicit bfmClockEdge(sc_module_name name) : sc_module(name) {}
 
     void end_of_elaboration() override;
-
-    // Waits out a clock change due in this timestep that has not happened
-    // yet, and then the timestep of a rising edge, so a pin written next
-    // changes one step after the edge. Returns true if it waited.
-    bool settle() {
-        bool waited = waitChange();
-        if (inRise()) {
-            sc_core::wait(sc_get_time_resolution());
-            waited = true;
-        }
-        return waited;
-    }
 
     // Waits for a clock change due in this timestep that has not happened
     // yet, and returns in the delta where the RTL samples it. Returns true if

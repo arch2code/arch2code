@@ -132,12 +132,10 @@ public:
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
-    bfmClockEdge m_edge{"clk_edge"};
 
     SC_HAS_PROCESS (external_reg_dst_bfm);
 
     external_reg_dst_bfm(sc_module_name modulename) {
-        m_edge.clk(clk);
         bfmClocks::add(if_p, clk);
         SC_THREAD(write_driver_thread);
         SC_THREAD(rdata_monitor_thread);
@@ -163,19 +161,18 @@ public:
         while (true) {
             DATA_T data;
             if_p->read(data);
-            m_edge.settle();
-            // The BFM drives no strobe in reset, so a write issued then
-            // reaches the RTL once reset releases.
-            while (!rst_n) {
-                wait(clk.posedge_event());
-                m_edge.settle();
-            }
+            // The strobe goes on the pins at the drive point of a handshake
+            // BFM's answer. The BFM drives no strobe in reset, so a write
+            // issued then goes on them one step after the first rising edge
+            // out of reset.
+            m_clock.waitDrivePoint(clk);
+            bfmDriveOutOfReset(m_clock, clk, rst_n);
 
             hdl_if_p->wdata = data.sc_pack();
             hdl_if_p->write = 1; // non-zero strobe; RTL uses |write
             wait(clk.posedge_event());
             m_clock.rose();
-            m_edge.leaveRise();
+            m_clock.leaveRise(clk);
             hdl_if_p->write = 0;
             m_clock.waitOfferPointInClock(clk);
 

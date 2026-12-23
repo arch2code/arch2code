@@ -17,7 +17,7 @@ This plan lists what the `external_reg` BFMs (`external_reg_src_bfm`, `external_
 - `yaml/externalReg.yaml` declares two lanes, each a sender `uSnd` that plays the register handler and an owner `uRcv`. Lane A carries a 37-bit register and the faults, lane B a 130-bit struct register. There is no relay, so T3 and T5 are n/a.
 - Write k carries payload k, and the owner shows the written value inverted. One clock after the last write the owner shows a marker, payload n of ID 1, with no write (ER6). A model owner shows it only on a port a src BFM serves, since a model sender has no clock to order the marker after its last read-back.
 - The RTL sender (`rtl/externalRegLanes.sv`) cycles the strobe code through 2'b01, 2'b10 and 2'b11, and drives other values on `wdata` between strobes. It checks `rdata` at every edge: 0 out of reset, each write's value from the clock after its strobe, and the marker two clocks after the last write. Write k waits `benchGap(k)` idle clocks, with no gap after the last write.
-- The RTL owner checks each write against the sequence and on its exact clock, R1 on the strobe and `wdata`, and R8 (no strobe in reset). In T2 its first write lands on clock 0, from the command the model issued in reset, so T2 runs with `+rcv_first=0`.
+- The RTL owner checks each write against the sequence and on its exact clock, R1 on the strobe and `wdata`, and R8 (no strobe in reset). It checks the first write against its clock on its own, `+rcv_first` plus the first gap, and logs `first write at clock N, expected clock M` when it differs. In T2 the model issues its first command in reset, and the dst BFM drives it one step after the first edge out of reset, clock 0, so the owner takes it at clock 1 and T2 runs with `+rcv_first=1`.
 - The model sender (`model/externalRegLanes.h`) checks the value it reads back after each write and, on a port a dst BFM serves, waits for the marker. The model owner checks each write and publishes its inverse before it returns to `read()`.
 
 ## Topologies
@@ -26,7 +26,7 @@ This plan lists what the `external_reg` BFMs (`external_reg_src_bfm`, `external_
 | --- | --- | --- |
 | T0 | none | none |
 | T1 | `bfmBench.uExternalReg.uSnd` | none |
-| T2 | `bfmBench.uExternalReg.uRcv` | `+rcv_first=0` |
+| T2 | `bfmBench.uExternalReg.uRcv` | `+rcv_first=1` |
 | T3 | n/a | no relay |
 | T4 | `bfmBench.uExternalReg` | none |
 | T5 | n/a | no relay |

@@ -181,13 +181,16 @@ package rdy_vld_uvm_pkg;
                 n_valid     += (vld === 1'b1);
                 n_ready     += (rdy === 1'b1);
                 n_transfers += (vld === 1'b1 && rdy === 1'b1);
-                // A stalled source must hold vld and data until the beat transfers.
+                // On a port with backpressure a stalled source must hold vld and
+                // data until the beat transfers. A backpressure: false source
+                // ignores rdy and may drop vld, as the SystemC BFM allows, so
+                // only A2C_STALL applies there.
                 if (stalled && (vld !== 1'b1 || data !== held)) begin
                     string what = a2c_select_str(vld !== 1'b1, "vld dropped", "data changed");
                     `uvm_error("A2C_HOLD", $sformatf("%s: %s before the stalled beat %h transferred", cfg.port_name,
                                                      what, held))
                 end
-                stalled = (vld === 1'b1 && rdy !== 1'b1);
+                stalled = (!cfg.no_backpressure && vld === 1'b1 && rdy !== 1'b1);
                 held    = data;
                 // X/Z checks only fire on a 4-state boundary. Across a 2-state
                 // SystemC boundary an X or Z from the DUT arrives as 0.

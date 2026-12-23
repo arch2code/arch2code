@@ -134,7 +134,7 @@ sequenceDiagram
     participant P as pins
     M->>C: write v
     C-->>B: event wakes read
-    B->>B: settle past a rising edge in this timestep
+    B->>B: wait for the drive point, now while the clock is high or one step after the next rising edge while it is low
     B->>C: readNonBlocking
     B->>P: drive data with v
     Note over P: RTL samples data at the next rising edge
@@ -172,7 +172,7 @@ Rules:
 The protocol has no reset behaviour of its own. The source drives a value in reset like on any other clock.
 
 - `status_src_bfm` copies the pins into the channel at every rising edge, in reset too.
-- `status_dst_bfm` drives the channel's initial value at time 0, before any write, and then drives the pins whenever the channel's value changes, in reset too.
+- `status_dst_bfm` drives the channel's initial value at time 0, as the channel held it before any process ran, and then drives the pins whenever the channel's value changes, in reset too. A write at time 0 follows the rules below, whichever process runs first. A change made while the clock is high goes on the pins at once, one step later in the timestep of a rising edge, and one made while the clock is low goes on them one step after the next rising edge, as a handshake dst BFM drives a call.
 - Neither BFM holds anything across an edge, so a reset in the middle of a run has nothing to drop or repeat. The pins and the channel agree again at the next edge. The [test plan](status_testplan.md) ("Reset probe") records that no reset case applies.
 
 ## Multicycle transfers

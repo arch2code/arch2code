@@ -109,7 +109,9 @@ def check_internal_monitors():
     for name, conn in conns.items():
         conn['name'] = name
         conn['clock'] = 'clk'
-    defs = {'ahb': {'uvmAgent': True, 'addressBus': True}, 'apb': {'uvmAgent': True, 'addressBus': True}}
+        conn['effectiveBackpressure'] = True
+    bp = {'timing': 'elastic', 'backpressure': {'default': True, 'overridable': False}}
+    defs = {'ahb': {'uvmAgent': True, 'addressBus': True, **bp}, 'apb': {'uvmAgent': True, 'addressBus': True, **bp}}
     saved = (intf_gen_utils.get_intf_data, intf_gen_utils.get_intf_type, intf_gen_utils.get_channel_name)
     intf_gen_utils.get_intf_data = lambda conn, prj: {'interfaceType': conn['type'], 'structures': conn}
     intf_gen_utils.get_intf_type = lambda intfType, ret: intfType

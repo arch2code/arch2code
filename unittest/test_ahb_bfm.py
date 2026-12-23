@@ -122,8 +122,9 @@ The scenarios:
   hmastUnlock() between the beats of a burst` in both.
 
 Every contract break goes to the UVM queue, so the fixture counts them and no
-other scenario may raise one. The unwaited-response break also fails the run,
-so the fixture expects `errorCode` to hold exit code 1 and that break's text.
+other scenario may raise one. Under UVM no break fails the run by itself, so
+`errorCode` stays unset until `failUntaken()` fails the run on the five
+breaks the fixture never took, with exit code 1.
 
 Before the scenarios run, the fixture builds an `ahbRespSt` in storage full of
 0xff and checks `hrdata` packs to zero, for generated-style payloads with an
@@ -152,7 +153,7 @@ FIXTURE = os.path.join(test_dir, 'fixtures', 'ahb-bfm', 'ahb_bfm_runtime.cpp')
 
 # The fixture's own accounting, pinned so a scenario or check that stopped
 # running fails here instead of shrinking the evidence silently.
-EXPECTED_CHECKS = 2367
+EXPECTED_CHECKS = 2368
 EXPECTED_SCENARIOS = [
     'scenario loopback transfers:23 pipelined:22 waitCycles:12 errors:2 violations:0',
     'scenario srcBfm transfers:23 pipelined:18 waitCycles:12 errors:2 busy:2 violations:0',

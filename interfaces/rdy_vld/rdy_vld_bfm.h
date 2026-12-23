@@ -32,7 +32,8 @@ public:
 
     rdy_vld_src_bfm(sc_module_name modulename) :
         m_lostBeats(name(), "HDL transferred a beat the BFM did not sample", "beats"),
-        m_scStalls(name(), "SystemC stalled a backpressure: false producer", "clock edges"),
+        m_scStalls(name(), "SystemC stalled a backpressure: false producer", "clock edges", false, true),
+        m_withdrawn(name(), "HDL lowered vld or changed the beat between an edge with rdy low and the next edge", "clock edges", false, true),
         m_paced(name()) {
         bfmClocks::add(if_p, clk, &m_clock, true);
         SC_THREAD(bfm_driver_thread);
@@ -49,7 +50,7 @@ public:
         m_vldPtr = &hdl_if_p->vld.read();
         m_rdyPtr = &hdl_if_p->rdy.read();
         m_rstPtr = &rst_n.read();
-        m_driver.emplace(*m_chnl, clk, rst_n, hdl_if_p->vld, hdl_if_p->rdy, m_clock,
+        m_driver.emplace(*m_chnl, clk, rst_n, hdl_if_p->vld, hdl_if_p->rdy, m_clock, m_withdrawn,
                          [this](DATA_T &data) { bfmUnpackFromSig(hdl_if_p->data, data); });
     }
 
@@ -57,12 +58,13 @@ public:
         checkLostBeats(m_sampledBeats);
         m_lostBeats.report();
         m_scStalls.report();
+        m_withdrawn.report();
     }
 
     void bfm_driver_thread() {
         bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
-        do { wait(clk.posedge_event()); } while (!rst_n);
+        m_driver->waitLiveEdge();
         m_driver->run([this](DATA_T &data) {
             m_paced.transfer(sc_time_stamp(), m_chnl->readEnteredTime(), m_chnl->readEnteredDelta(),
                              m_chnl->readEnteredProcess());
@@ -120,6 +122,7 @@ private:
     sc_time m_lastEdge;
     bfmContractCheck m_lostBeats;
     bfmContractCheck m_scStalls;
+    bfmContractCheck m_withdrawn;
     bfmClockPaced m_paced;
 
 };

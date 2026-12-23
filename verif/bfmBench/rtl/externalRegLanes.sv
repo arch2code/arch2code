@@ -184,9 +184,11 @@ endmodule: erSndLane
 //
 // Exact clocks: write k is due one clock after write k-1 plus gap(k), the
 // first on +rcv_first plus gap(0), and must come on its due clock, never
-// before or after (ER5, ER7). A dst BFM holds a write the model issued in
-// reset and strobes it on the first edge out of reset, clock 0, so T2 runs
-// with +rcv_first=0. It also checks R1 (no change of the strobe, or
+// before or after (ER5, ER7). The first write is checked against its clock
+// on its own, since the due clock is not known before the first edge out of
+// reset. A dst BFM drives a write the model issued in reset one step after
+// the first edge out of reset, clock 0, so the owner takes it at clock 1,
+// as from an RTL sender, and T2 runs with +rcv_first=1. It also checks R1 (no change of the strobe, or
 // of wdata under it, between the falling and the rising edge) and R8 on the
 // pins its peer drives.
 //
@@ -286,20 +288,23 @@ module erRcvLane
     end
 
     logic [W-1:0] expected;
-    logic errR1, errData, errExtra, errEarly, errMissed;
+    logic errR1, errData, errExtra, errFirst, errEarly, errMissed;
+    benchCountT firstDue;
 
     always_comb begin
         expected  = W'(benchPayload(cfg.seed, STREAM, 0, W, 64'(idx)));
         errR1     = fellLive && (write != writeAtFall || (write != '0 && wdata != wdataAtFall));
         errExtra  = acc && idx >= cfg.n;
         errData   = acc && idx < cfg.n && wdata != expected;
+        firstDue  = cfg.rcvFirst + benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
+        errFirst  = clockExact && acc && idx == '0 && cyc != firstDue;
         errEarly  = clockExact && acc && idx < cfg.n && cyc < due;
         errMissed = clockExact && rst_n && started && write == '0 && idx < cfg.n && cyc >= due;
     end
 
     `DFF_INST(logic, bad)
     `DFF_INST(benchCountT, first)
-    assign n_bad = bad || errR1 || errExtra || errData || errEarly || errMissed;
+    assign n_bad = bad || errR1 || errExtra || errData || errFirst || errEarly || errMissed;
     assign n_first = (acc && idx == '0) ? cyc : first;
     assign pass = !bad;
 
@@ -313,6 +318,9 @@ module erRcvLane
         end
         if (errData && !bad) begin
             $display("BENCH_ERROR %s write %0d is %h, expected %h", label, idx, wdata, expected);
+        end
+        if (errFirst && !bad) begin
+            $display("BENCH_ERROR %s first write at clock %0d, expected clock %0d", label, cyc, firstDue);
         end
         if (errEarly && !bad) begin
             $display("BENCH_ERROR %s write %0d at clock %0d, before its due clock %0d", label, idx, cyc, due);

@@ -23,6 +23,9 @@
 //              thread, B first; the write sender sends each burst's AW and
 //              then its W beats from one thread; the relays forward the same
 //              way (G18, R13)
+//   +sc_aw_stall  the write relay does not read lane B's AW n/2 until the
+//              BFM offers it, so the BFM refuses that AW at an edge (R3
+//              misuse)
 // Include after bfmBenchShared.h.
 
 namespace bfmBench {
@@ -510,11 +513,18 @@ bool axiWrSendLane(logBlock &log, const config &cfg, axi_write_out<A, D, S, AWU,
 
 // Forwards the lane for ever: B in a thread of its own, and W in another, or
 // under +sc_pair each burst's AW and then its W beats from one thread.
-// pollLane marks the lane +sc_poll reads.
+// pollLane marks the lane +sc_poll reads; stallCfg, the lane +sc_aw_stall
+// stalls.
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
 void axiWrRelayLane(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &out,
-                    bool pollLane)
+                    bool pollLane, const config *stallCfg = nullptr)
 {
+    // The clock is looked up only for a +sc_aw_stall run: bfmClocks::of()
+    // marks the clock as watched outside the BFMs, which keeps it from
+    // sleeping.
+    const bool awStallRun = stallCfg != nullptr && plusargSet("sc_aw_stall");
+    const sc_in<bool> *clk = awStallRun ? bfmClocks::of(in.get_interface()) : nullptr;
+    const bool awStall = awStallRun && clk != nullptr;
     const bool pair = plusargSet("sc_pair");
     auto forwardW = [&in, &out]() {
         axiWriteDataSt<D, S, WU, ID, IDW> w;
@@ -537,9 +547,16 @@ void axiWrRelayLane(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, axi_write_o
         }
     });
     benchPoll poll(in, pollLane);
-    while (true) {
+    for (uint64_t k = 0;; k++) {
         axiWriteAddressSt<A, AWU, ID, IDW> a;
         poll.wait();
+        // The relay stays out of receiveAddr() until the BFM offers AW k,
+        // which it does only after an edge refused it.
+        if (awStall && k == stallCfg->faultAt) {
+            while (!in->isActive()) {
+                wait(clk->posedge_event());
+            }
+        }
         in->receiveAddr(a);
         out->sendAddr(a);
         while (pair && !forwardW()) {

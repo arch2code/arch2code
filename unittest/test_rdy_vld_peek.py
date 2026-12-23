@@ -60,6 +60,7 @@ struct wordSt {
     sc_bv<64> sc_pack() const { sc_bv<64> p; p = w; return p; }
     void sc_unpack( sc_bv<64> p ) { w = p.to_uint64(); }
     std::string prt( bool = false ) const { return std::format( "0x{:x}", w ); }
+    bool operator==( const wordSt& o ) const { return w == o.w; }
 };
 
 unsigned long long nowPs() { return sc_time_stamp().value(); }

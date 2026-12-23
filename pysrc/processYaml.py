@@ -2245,6 +2245,11 @@ class projectOpen:
                 'name': name, 'agent': f"{name}_agent", 'interfaceType': intfType,
                 'clockVif': clockVifs[clock], 'digest': f"{name}_digest",
                 'paramBindings': paramBindings,
+                # As on a boundary port, the agent config carries a
+                # no_backpressure knob when the connection may lower the
+                # default, so the monitor checks the rule the channel has.
+                'backpressure': connVal['effectiveBackpressure'],
+                'backpressureOverridable': intfDef['timing'] == 'elastic' and intfDef['backpressure']['overridable'],
             })
         return monitors, unmonitored
 

@@ -22,7 +22,8 @@ which a variant top reaches through u_wrapper. It samples on the connection's
 clock: clock:, else the clock the source instance binds to its source port's
 domain. A payload local to the module, a clock that is not a clock port of
 the block, or a boundary port's name keeps a connection unwatched, with the
-reason. Its transfers are not progress for the joint stall rule.
+reason. Its transfers are not progress for the joint stall rule. Its config's
+no_backpressure follows the connection's effective backpressure.
 
 The end-to-end part copies examples/uvmReuse, whose chain holds the child
 project's leaf twice: uLeafA at w8, and uLeafB bound to the chain's width, so
@@ -170,7 +171,10 @@ def check_register_tree():
 def check_internal_monitors():
     """Seven connections: mid watched on clk, ticks on clkAux through uTick's
     clock binding, bus into a router's register bus, raw a type without an
-    agent, and three unwatched with their reasons."""
+    agent, and three unwatched with their reasons. mid is a backpressure:
+    false rdy_vld connection, so its agent's config sets no_backpressure to 1,
+    and to 0 with backpressure; ticks is of a type whose backpressure no port
+    may lower, so its config has no such line."""
     conns = {
         'mid': {'clock': None, 'srcKey': 'uA', 'srcport': 'out', 'type': 'rdy_vld', 'param': False},
         'ticks': {'clock': None, 'srcKey': 'uTick', 'srcport': 'out', 'type': 'push_ack', 'param': False},
@@ -182,12 +186,17 @@ def check_internal_monitors():
     }
     for name, conn in conns.items():
         conn['name'] = name
+        conn['effectiveBackpressure'] = name != 'mid'
         conn.setdefault('srcKey', 'uA')
         conn.setdefault('srcport', 'out')
         conn.setdefault('dstKey', 'uA')
         conn.setdefault('dstport', 'in')
-    defs = {'rdy_vld': {'uvmAgent': True, 'addressBus': False}, 'push_ack': {'uvmAgent': True, 'addressBus': False},
-            'apb': {'uvmAgent': True, 'addressBus': True}, 'raw': {'uvmAgent': False, 'addressBus': False}}
+    defs = {'rdy_vld': {'uvmAgent': True, 'addressBus': False, 'timing': 'elastic',
+                        'backpressure': {'overridable': True}},
+            'push_ack': {'uvmAgent': True, 'addressBus': False, 'timing': 'elastic',
+                         'backpressure': {'overridable': False}},
+            'apb': {'uvmAgent': True, 'addressBus': True, 'timing': 'elastic', 'backpressure': {'overridable': False}},
+            'raw': {'uvmAgent': False, 'addressBus': False, 'timing': 'fixed', 'backpressure': {'overridable': False}}}
     saved = (intf_gen_utils.get_intf_data, intf_gen_utils.get_intf_type, intf_gen_utils.get_channel_name)
     intf_gen_utils.get_intf_data = lambda conn, prj: {'interfaceType': conn['type'], 'structures': conn}
     intf_gen_utils.get_intf_type = lambda intfType, ret: intfType
@@ -225,6 +234,15 @@ def check_internal_monitors():
                      'ticks_cfg.joint_watch = 0;'):
             if want not in lines:
                 problems.append(f"the env's build of the ticks agent lacks {want!r}")
+        if any('no_backpressure' in line for line in lines):
+            problems.append(f"the env's build of the ticks agent sets no_backpressure, but push_ack cannot lower it: "
+                            f"{lines}")
+        lines = uvmPkg.internal_monitor_build(monitors[0])
+        if 'mid_cfg.no_backpressure = 1;' not in lines:
+            problems.append(f"the env's build of the backpressure: false mid agent lacks no_backpressure = 1: {lines}")
+        lines = uvmPkg.internal_monitor_build(dict(monitors[0], backpressure=True))
+        if 'mid_cfg.no_backpressure = 0;' not in lines:
+            problems.append(f"the env's build of a mid agent with backpressure lacks no_backpressure = 0: {lines}")
     return problems
 
 
@@ -317,6 +335,7 @@ def run_all_tests():
     print("  PASS: a reused register node emits no class, keeps its offset, and a memory below it needs a2c_reg_map")
     print("  PASS: internal monitors on fixed types, on the source instance's clock, with each skip reason")
     print("  PASS: internal agents do not count toward the joint stall rule")
+    print("  PASS: an internal agent's config carries the connection's effective backpressure")
     print("  PASS: examples/uvmReuse: union reuse lists, wrapper RTL scope, register reuse dropped where variants "
           "differ, A2C_UVM_REUSED_SV_<top>, and an error for a child package not generated")
     print("\nPASS: a composed root reuses its children's UVM packages as section 9.15 says")

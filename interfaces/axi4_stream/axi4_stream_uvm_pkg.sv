@@ -226,13 +226,16 @@ package axi4_stream_uvm_pkg;
                     item.tstrb = vif.tstrb;
                     item.tkeep = vif.tkeep;
                 end
-                // A stalled source must hold tvalid and the payload until the beat transfers.
+                // On a port with backpressure a stalled source must hold tvalid
+                // and the payload until the beat transfers. A backpressure:
+                // false source ignores tready and may drop tvalid, as the
+                // SystemC BFM allows, so only A2C_STALL applies there.
                 if (held != null && (item == null || !item.compare(held))) begin
                     string what = a2c_select_str(item == null, "tvalid dropped", "payload changed");
                     `uvm_error("A2C_HOLD", $sformatf("%s: %s before the stalled beat %s transferred", cfg.port_name,
                                                      what, held.convert2string()))
                 end
-                held = (item != null && vif.tready !== 1'b1) ? item : null;
+                held = (!cfg.no_backpressure && item != null && vif.tready !== 1'b1) ? item : null;
                 if (item == null) continue;
                 if (vif.tready !== 1'b1) begin
                     if (cfg.no_backpressure) begin

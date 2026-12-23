@@ -645,6 +645,75 @@ package rdyVldRelay_uvm_test_pkg;
         endfunction
     endclass : rdyVldRelay_sb_fault_test
 
+    // An a2c_expected_error that demotes every report it matches while the
+    // run lasts, and at check_phase expects as many as the clocks on which
+    // lane N's relay refused an offered input beat, on each lane the run
+    // holds.
+    class rdyVldRelay_stall_count extends a2c_expected_error;
+        rdyVldRelay_tb_env env;
+
+        `uvm_component_utils(rdyVldRelay_stall_count)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+            count = 32'hffff_ffff;
+        endfunction
+
+        virtual function void check_phase(uvm_phase phase);
+            count = int'(env.laneN.input_refusals(A2C_DUT_LANE));
+            if (env.dual_dut) count += int'(env.laneN.input_refusals(A2C_MODEL_LANE));
+            super.check_phase(phase);
+        endfunction
+    endclass : rdyVldRelay_stall_count
+
+    // The smoke test, run with +systemc_args++sc_pause, where the model relay
+    // stops reading lane N once, for 25 ns, at its transfer 8. Lane N has
+    // backpressure: false, so the agent's next beat meets rdy low: one fault
+    // with two reports (spec section 10.2), the input monitor's A2C_STALL on
+    // each edge of the stall and one A2C_BFM_CONTRACT break from the SystemC
+    // src BFM. bfm_break expects the break where the model runs;
+    // +rvr_uncaught_bfm=1 leaves bfm_break out, so the break alone fails the
+    // run. mon_stall demotes every A2C_STALL and at check_phase expects as
+    // many as the clocks on which lane N refused an offered beat. The agent
+    // holds a refused beat until it transfers, so no beat is lost and the
+    // scoreboards pass.
+    class rdyVldRelay_nbp_stall_test extends rdyVldRelay_smoke_test;
+        a2c_expected_error      bfm_break;
+        rdyVldRelay_stall_count mon_stall;
+        bit                     uncaught_bfm;
+
+        `uvm_component_utils(rdyVldRelay_nbp_stall_test)
+
+        function new(string name, uvm_component parent);
+            super.new(name, parent);
+        endfunction
+
+        virtual function void build_phase(uvm_phase phase);
+            super.build_phase(phase);
+            void'($value$plusargs("rvr_uncaught_bfm=%d", uncaught_bfm));
+            if (!uncaught_bfm) begin
+                bfm_break      = a2c_expected_error::type_id::create("bfm_break", this);
+                bfm_break.id   = "A2C_BFM_CONTRACT";
+                bfm_break.text = "SystemC stalled a backpressure: false producer";
+            end
+            mon_stall      = rdyVldRelay_stall_count::type_id::create("mon_stall", this);
+            mon_stall.id   = "A2C_STALL";
+            mon_stall.text = "on a backpressure: false interface";
+        endfunction
+
+        virtual function void connect_phase(uvm_phase phase);
+            bit model_dut;
+            super.connect_phase(phase);
+            mon_stall.env = env;
+            if (bfm_break != null) begin
+                if (!uvm_config_db#(bit)::get(env, "", "a2c_model_dut", model_dut)) begin
+                    `uvm_error("A2C_CFG", "no a2c_model_dut config key")
+                end
+                bfm_break.count = (model_dut || env.dual_dut) ? 1 : 0;
+            end
+        endfunction
+    endclass : rdyVldRelay_nbp_stall_test
+
     // Draws one sink's timing for rdyVldRelay_random_test: ready on 30 to 75
     // percent of its level runs, each run 1 to burst_max clocks, burst_max 6
     // to 16. A low run of 6 clocks or more fills the two-entry relay while

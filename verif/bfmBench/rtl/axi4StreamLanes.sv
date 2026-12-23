@@ -19,6 +19,8 @@
 //                   transfer n/2 (AS_MC_FIXED)
 //   +bad_tlast_run  clears TLAST on transfers n/2 to n/2+7, so the burst
 //                   runs past MC_AS_BEATS beats (AS_MC_CYCLE)
+// On a NO_BACKPRESSURE lane, +honour_rdy makes the rdy_vld lane hold each
+// beat until TREADY, so the transfer count follows TREADY too (RV11).
 
 `include "bfmBenchName.svh"
 
@@ -77,9 +79,10 @@ module axi4StreamSndLane
 
 `ifndef SYNTHESIS
     benchCfgT cfg;
-    bit badTlast, badTlastEnd, badTlastRun;
+    bit badTlast, badTlastEnd, badTlastRun, honourRdy;
     initial begin
         cfg = benchConfig(BENCH);
+        honourRdy   = cfg.selected && NO_BACKPRESSURE && $test$plusargs("honour_rdy");
         // $test$plusargs matches a prefix, so +bad_tlast excludes the longer names.
         badTlast    = cfg.selected && TLAST_FAULT && MC == AS_MC_FIXED && $test$plusargs("bad_tlast")
                       && !$test$plusargs("bad_tlast_end") && !$test$plusargs("bad_tlast_run");
@@ -91,11 +94,12 @@ module axi4StreamSndLane
     localparam bit badTlast = 1'b0;
     localparam bit badTlastEnd = 1'b0;
     localparam bit badTlastRun = 1'b0;
+    localparam bit honourRdy = 1'b0;
 `endif
 
     // Transfers so far, for TLAST.
     `DFF_INST(benchCountT, k)
-    assign n_k = k + benchCountT'(rst_n && out.tvalid && (out.tready || NO_BACKPRESSURE));
+    assign n_k = k + benchCountT'(rst_n && out.tvalid && (out.tready || (NO_BACKPRESSURE && !honourRdy)));
 
     logic payloadLast, tlast;
     always_comb begin

@@ -4,7 +4,6 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
-#include "bfmClockEdge.h"
 #include "raw_channel.h"
 #include "bfmContractCheck.h"
 
@@ -91,25 +90,37 @@ public:
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
-    bfmClockEdge m_edge{"clk_edge"};
 
     SC_HAS_PROCESS (raw_dst_bfm);
 
     raw_dst_bfm(sc_module_name modulename) {
-        m_edge.clk(clk);
         bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
+        SC_METHOD(clock_rise);
+        sensitive << clk.pos();
+        dont_initialize();
     }
 
+    // A word goes on the pins at the drive point of a handshake BFM's answer:
+    // at once while the clock is high, one step after the next rising edge
+    // while it is low.
     void bfm_driver_thread() {
         DATA_T data;
         while (true) {
             if_p->read(data);
-            m_edge.settle();
+            m_clock.waitDrivePoint(clk);
             hdl_if_p->data = data.sc_pack();
             wait(clk.posedge_event());
         }
     }
+
+    void clock_rise() {
+        m_clock.rose();
+    }
+
+private:
+
+    bfmSameClockAnswer m_clock;
 
 };
 

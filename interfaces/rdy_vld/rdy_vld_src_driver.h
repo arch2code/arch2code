@@ -24,7 +24,18 @@
 // in time for the next rising edge. A send that blocks across an edge, as
 // under --delay, offers the beat that edge left with the RTL as soon as it
 // returns. An offer is withdrawn when the RTL lowers vld with no handshake,
-// at the offer point or the next rising edge, and on a rising edge in reset.
+// at the offer point or the next rising edge, and when reset asserts, also
+// between edges.
+//
+// An RTL source on a lane with backpressure holds vld and the beat from an
+// edge out of reset with ready low to the edge that transfers it. The model
+// may already hold an offer of that beat, so an edge out of reset that shows
+// vld low or another beat is a break that fails the run (withdrawn). On a
+// backpressure: false lane the RTL ignores ready and may drop vld, and
+// ready follows the model's read() through reset and up to the first rising
+// edge, so a beat the RTL offers at the first edge out of reset reaches a
+// waiting model. Once a rising edge has passed and reset is released,
+// ready follows the drive deadlines above.
 template <class T>
 class rdyVldSrcDriver {
 
@@ -36,10 +47,11 @@ public:
     // false while no read() waits on the channel, so the lane may still wait
     // idle until a read() starts.
     rdyVldSrcDriver(rdy_vld_channel<T> &ch, sc_in<bool> &clk, sc_in<bool> &rst_n, sc_signal<bool> &vld,
-                    sc_signal<bool> &rdy, bfmSameClockAnswer &clock, std::function<void(T &)> unpack,
-                    std::function<bool()> ready = nullptr, bool readyNeedsReader = false,
-                    const sc_event *readyFell = nullptr) :
-        m_ch(ch), m_clk(clk), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_clock(clock), m_unpack(unpack),
+                    sc_signal<bool> &rdy, bfmSameClockAnswer &clock, bfmContractCheck &withdrawn,
+                    std::function<void(T &)> unpack, std::function<bool()> ready = nullptr,
+                    bool readyNeedsReader = false, const sc_event *readyFell = nullptr) :
+        m_ch(ch), m_clk(clk), m_rst_n(rst_n), m_vld(vld), m_rdy(rdy), m_clock(clock), m_withdrawn(withdrawn),
+        m_holdRule(ch.getTimedDelayRule() != TIMED_DELAY_NO_BACKPRESSURE), m_unpack(unpack),
         m_ready(ready ? ready : std::function<bool()>([this] { return m_ch.get_rdy(); })),
         m_everyEdge(bool(ready)), m_readyNeedsReader(readyNeedsReader),
         m_readyFell(ready ? readyFell : &ch.readyFellEvent()),
@@ -56,13 +68,28 @@ public:
         // Xcelium does not see sc_gen_unique_name's default argument in a
         // registrar unit that imports a module before this header.
         }, sc_core::sc_gen_unique_name("drive_rdy", true), &opts);
+        sc_spawn_options resetOpts;
+        resetOpts.spawn_method();
+        resetOpts.set_sensitivity(&m_rst_n.negedge_event());
+        resetOpts.dont_initialize();
+        sc_spawn([this] { resetAsserted(); }, sc_core::sc_gen_unique_name("reset_held", true), &resetOpts);
     }
 
     // The BFM calls this from a method on the rising edge. An edge out of
-    // reset with vld high and ready low leaves the beat with the RTL. It only
-    // reads the wires, so a second call in the same delta changes nothing.
+    // reset with vld high and ready low leaves the beat with the RTL, and the
+    // next edge out of reset must still show it. A reset that starts between
+    // the two edges clears the beat, so the RTL may drop it. A second call in
+    // the same delta finds the beat it has just sampled and changes nothing.
     void sampleEdge() {
-        m_held = (*m_vldPtr) && !(*m_rdyPtr) && (*m_rstPtr);
+        const bool live = *m_rstPtr;
+        if (m_held && live && m_holdRule) {
+            T now;
+            m_unpack(now);
+            if (!(*m_vldPtr) || !bfmSameBeat(now, m_heldBeat)) {
+                m_withdrawn.fail(sc_time_stamp(), (*m_vldPtr) ? ", with another beat" : ", with valid low");
+            }
+        }
+        m_held = live && (*m_vldPtr) && !(*m_rdyPtr);
         if (m_held) {
             m_unpack(m_heldBeat);
         }
@@ -73,16 +100,49 @@ public:
         setRdy(false);
     }
 
-    void waitOutReset() {
-        setRdy(false);
-        while (!m_rst_n.read()) {
-            wait(m_clk.posedge_event());
+    // Returns at the next rising edge out of reset. On a backpressure: false
+    // lane the RTL ignores ready, so while reset is asserted, and before the
+    // first rising edge, ready follows ready() and is already high at that
+    // edge when the model waits in read(). Out of reset after a rising edge,
+    // a read() that starts in the high phase, up to the last sample point or,
+    // in the first high phase, up to its falling edge, raises ready then, as in
+    // any clock; one that starts later leaves it low until that edge. On a lane with backpressure ready stays as it is until
+    // that edge.
+    void waitLiveEdge() {
+        while (true) {
+            if (m_holdRule) {
+                wait(m_clk.posedge_event());
+            } else {
+                if (!m_rst_n.read() || !m_seenEdge) {
+                    setRdy(m_ready());
+                } else if (raiseInClock()) {
+                    setRdy(true);
+                }
+                wait(m_clk.posedge_event() | m_ch.readEnteredEvent());
+                if (!m_clk.posedge()) {
+                    continue;
+                }
+            }
+            m_seenEdge = true;
+            if (m_rst_n.read()) {
+                return;
+            }
         }
     }
 
-    // Starts out of reset. take() sends a beat the RTL handed over to the
-    // model. inReset() runs on a rising edge in reset; empty, the driver goes
-    // on with the edge, where only a handshake moves a beat.
+    // Lowers ready and returns at the first rising edge out of reset. On a
+    // backpressure: false lane ready may rise again before that edge, as
+    // waitLiveEdge() describes.
+    void waitOutReset() {
+        setRdy(false);
+        waitLiveEdge();
+    }
+
+    // Starts at a rising edge out of reset, from waitLiveEdge(), and handles
+    // that edge first. take() sends a beat the RTL handed over to the model.
+    // inReset() runs on a rising edge in reset and returns at the first edge
+    // out of reset, which the driver then handles; empty, the driver goes on
+    // with the edge in reset, where only a handshake moves a beat.
     void run(std::function<void(T &)> take, std::function<void()> inReset) {
         T data;
         bool sample = true;
@@ -95,12 +155,15 @@ public:
         }
         const sc_event_or_list idleEv =
             m_vld.value_changed_event() | m_ch.readEnteredEvent() | m_rst_n.value_changed_event();
+        bool atEdge = true;
         while (true) {
             // Set when an idle wait ends in the delta of a rising edge: the
             // edge is handled at once, as the polling loop would.
-            bool edgeNow = false;
-            bool doStep = sample || m_everyEdge;
-            if (!taken && canIdleHigh()) {
+            // The first pass starts at the edge out of reset that
+            // waitLiveEdge() returned at.
+            bool edgeNow = atEdge;
+            bool doStep = !atEdge && (sample || m_everyEdge);
+            if (!atEdge && !taken && canIdleHigh()) {
                 // Ready is high and vld low: a clock of polling changes
                 // nothing until vld or reset changes or ready() falls. In a
                 // rising edge's timestep the lane resumes where the polling
@@ -157,18 +220,16 @@ public:
                     }
                 }
             }
+            atEdge = false;
             taken = false;
             if (!edgeNow) {
                 wait(m_clk.posedge_event());
             }
-            const bool live = m_rst_n.read();
-            if (m_offered && (!live || !m_vld.read())) {
+            if (m_offered && (!m_rst_n.read() || !m_vld.read())) {
                 withdraw();
             }
-            if (!live && inReset) {
+            if (!m_rst_n.read() && inReset) {
                 inReset();
-                sample = true;
-                continue;
             }
             if (!(m_vld.read() && m_rdy.read())) {
                 sample = !m_rdy.read();
@@ -195,6 +256,15 @@ public:
     }
 
 private:
+
+    // A reset abandons the beat the RTL held and the offer the model may
+    // have seen, so neither peek() nor the hold check sees it afterwards.
+    void resetAsserted() {
+        m_held = false;
+        if (m_offered) {
+            withdraw();
+        }
+    }
 
     // A lane is idle when a clock of polling would change nothing: no beat
     // offered or held, ready low and staying low, vld low, out of reset.
@@ -246,9 +316,18 @@ private:
     // point a beat the RTL holds is offered, or an offer it dropped is
     // withdrawn. offerChecked: an idle wait resumes here in the offer point's
     // timestep after the polling loop would have checked the offer, so the
-    // first pass skips it.
+    // first pass skips it. In the first high phase, before its falling edge
+    // has measured it, the clock has no sample points, and ready() may hold up
+    // to that edge.
     bool raiseInClock(bool offerChecked = false) {
         if (!m_clock.measured()) {
+            while (m_clk.read() && !pastFirstFall()) {
+                if (m_ready()) {
+                    m_clock.driving();
+                    return true;
+                }
+                waitFirstFall();
+            }
             return false;
         }
         const sc_time offerAt = m_clock.offerPoint();
@@ -274,6 +353,24 @@ private:
         return false;
     }
 
+    // On a clock with shared timing the time of the first falling edge is
+    // known from its rising edge and half period, and the wait ends there by
+    // time. A wait on the falling edge itself would mark the clock as watched
+    // by a process outside the BFMs and keep it from sleeping for the rest of
+    // the run. A clock without shared timing never sleeps.
+    bool pastFirstFall() const {
+        const bfmDirectFallRec *r = m_clock.shared();
+        return r != nullptr && r->hasTiming && sc_time_stamp() >= m_clock.rise() + r->half;
+    }
+    void waitFirstFall() {
+        const bfmDirectFallRec *r = m_clock.shared();
+        if (r != nullptr && r->hasTiming) {
+            wait(m_clock.rise() + r->half - sc_time_stamp(), m_ch.readEnteredEvent());
+        } else {
+            wait(m_clk.negedge_event() | m_ch.readEnteredEvent());
+        }
+    }
+
     void offer(const T &beat) {
         m_ch.offer(beat);
         m_offered = true;
@@ -290,6 +387,8 @@ private:
     sc_signal<bool> &m_vld;
     sc_signal<bool> &m_rdy;
     bfmSameClockAnswer &m_clock;
+    bfmContractCheck &m_withdrawn;
+    const bool m_holdRule;
     std::function<void(T &)> m_unpack;
     std::function<bool()> m_ready;
     const bool m_everyEdge;
@@ -300,6 +399,7 @@ private:
     const bool *m_rstPtr = nullptr;
     bool m_offered = false;
     bool m_held = false;
+    bool m_seenEdge = false;
     T m_heldBeat;
     sc_event m_driveRdy;
     bool m_rdyValue = false;

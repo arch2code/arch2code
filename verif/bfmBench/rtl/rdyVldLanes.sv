@@ -50,8 +50,13 @@ endfunction
 // n+1, +bad_dup repeats one, +bad_corrupt flips bit 0, +bad_reorder swaps
 // two, +bad_idle adds an idle clock its pattern does not have (G17);
 // +bad_r1 flips data bit 0 on the falling edge for one clock, +bad_r3
-// lowers vld for one clock after the first refusal from n/2 on. +bad_r2
-// raises vld only while rdy is high, for the whole run (S4 controls).
+// lowers vld for one clock after the first refusal from n/2 on, and
+// +bad_change, from n/2 on, flips data bit 0 with vld held for the clock
+// after the first refusal, once; data depends on flops only, so a relay
+// whose rdy follows data bit 0 forms no combinational loop. +bad_r2
+// raises vld only while rdy is high, for the whole run (S4 controls). On lane
+// N, +honour_rdy holds each payload until rdy is high, which a
+// backpressure: false producer may do (RV11).
 module rdyVldSndLane
     import bfmBenchTypes_package::*;
     import rdyVld_package::*;
@@ -77,7 +82,8 @@ module rdyVldSndLane
 `ifndef SYNTHESIS
     benchCfgT cfg;
     bit clockExact;
-    bit badResetVld, badDrop, badExtra, badDup, badCorrupt, badReorder, badIdle, badR1, badR2, badR3;
+    bit badResetVld, badDrop, badExtra, badDup, badCorrupt, badReorder, badIdle, badR1, badR2, badR3, badChange;
+    bit honourRdy;
     benchCountT nSend;
     string label;
 
@@ -95,6 +101,8 @@ module rdyVldSndLane
         badR1       = cfg.selected && FAULTS && $test$plusargs("bad_r1");
         badR2       = cfg.selected && FAULTS && $test$plusargs("bad_r2");
         badR3       = cfg.selected && FAULTS && $test$plusargs("bad_r3");
+        badChange   = cfg.selected && FAULTS && $test$plusargs("bad_change");
+        honourRdy   = cfg.selected && NO_BACKPRESSURE && $test$plusargs("honour_rdy");
         nSend = cfg.n + (badExtra ? 32'd1 : 32'd0) - (badDrop ? 32'd1 : 32'd0);
         label = $sformatf("%m");
     end
@@ -102,7 +110,8 @@ module rdyVldSndLane
     localparam benchCfgT cfg = BENCH_CFG_SYNTH;
     localparam bit clockExact = 1'b1;
     localparam bit badResetVld = 1'b0, badDrop = 1'b0, badExtra = 1'b0, badDup = 1'b0, badCorrupt = 1'b0,
-                   badReorder = 1'b0, badIdle = 1'b0, badR1 = 1'b0, badR2 = 1'b0, badR3 = 1'b0;
+                   badReorder = 1'b0, badIdle = 1'b0, badR1 = 1'b0, badR2 = 1'b0, badR3 = 1'b0, badChange = 1'b0;
+    localparam bit honourRdy = 1'b0;
     localparam benchCountT nSend = BENCH_CFG_SYNTH.n;
 `endif
 
@@ -112,6 +121,8 @@ module rdyVldSndLane
     `DFF_INST(benchCountT, expClock)
     `DFF_INST(logic, withdraw)
     `DFF_INST(logic, withdrawn)
+    `DFF_INST(logic, change)
+    `DFF_INST(logic, changed)
 
     logic xfer;
     logic [191:0] word;
@@ -140,7 +151,7 @@ module rdyVldSndLane
         if (badCorrupt && idx == cfg.faultAt) begin
             word[0] = !word[0];
         end
-        word[0] = word[0] ^ r1Flip;
+        word[0] = word[0] ^ r1Flip ^ change;
         out.data = W'(word);
     end
 
@@ -148,7 +159,7 @@ module rdyVldSndLane
     // under +rdy_mode=data, so +bad_r2's vld from rdy makes no loop.
     always_comb begin
         out.vld = (started && gapLeft == '0 && idx < nSend && !withdraw && (out.rdy || !badR2)) || (badResetVld && !rst_n);
-        xfer = rst_n && out.vld && (out.rdy || NO_BACKPRESSURE);
+        xfer = rst_n && out.vld && (out.rdy || (NO_BACKPRESSURE && !honourRdy));
         finished = !cfg.selected || (started && idx == nSend);
     end
 
@@ -159,6 +170,8 @@ module rdyVldSndLane
         n_expClock  = expClock;
         n_withdraw  = badR3 && !withdrawn && idx >= cfg.faultAt && out.vld && !out.rdy;
         n_withdrawn = withdrawn || n_withdraw;
+        n_changed   = changed || change;
+        n_change    = badChange && !n_changed && idx >= cfg.faultAt && out.vld && !out.rdy;
         if (!started) begin
             n_gapLeft  = benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
             n_expClock = benchCountT'(BENCH_FIRST_CLOCK) + benchGap(cfg.gap, cfg.seed, STREAM, '0, cfg.n);
