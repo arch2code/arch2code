@@ -83,7 +83,7 @@ public:
     axi_read_src_bfm(sc_module_name modulename) :
         m_lowered(name()),
         m_arWithdrawn(name(), "HDL lowered ARVALID or changed the AR between an edge with ARREADY low and the next edge", "clock edges", false, true) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_ar_thread);
         SC_THREAD(bfm_driver_r_thread);
         bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
@@ -116,7 +116,6 @@ public:
     }
 
     void bfm_driver_ar_thread() {
-        bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
         m_arDriver->waitLiveEdge();
         m_arDriver->run([this](arT &ar_data) { if_p->sendAddr(ar_data); }, [this] { m_arDriver->waitOutReset(); });
@@ -129,7 +128,6 @@ public:
     // leaves the pins in the delta after rst_n falls (bfmDrivenBeat), and
     // the next edge takes it.
     void bfm_driver_r_thread() {
-        bfmClockActive _clkAct(clk);
         axiReadRespSt<DATA_T, RU, ID, IDW> r_data;
         const VL_ID_T zeroId(0);
         const VL_DATA_T zeroData(0);
@@ -153,11 +151,9 @@ public:
             // goes on the pins.
             const bool bursts = m_r->isMultiCycle();
             if (bursts) {
-                bfmClockIdle _idle(m_clock.shared());
                 if_p->receiveDataCycle(r_data);
             } else {
                 while (!m_r->offered(r_data)) {
-                    bfmClockIdle _idle(m_clock.shared());
                     wait(m_rOffer);
                 }
             }
@@ -238,7 +234,7 @@ public:
     axi_read_dst_bfm(sc_module_name modulename) :
         m_lowered(name()),
         m_rWithdrawn(name(), "HDL lowered RVALID or changed the R beat between an edge with RREADY low and the next edge", "clock edges", false, true) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_ar_thread);
         SC_THREAD(bfm_driver_r_thread);
         bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
@@ -272,7 +268,6 @@ public:
     // A reset takes the AR off the pins until the first edge out of it
     // (bfmDrivenBeat).
     void bfm_driver_ar_thread() {
-        bfmClockActive _clkAct(clk);
         axiReadAddressSt<ADDR_T, ARU, ID, IDW> ar_data;
         const VL_ID_T zeroId(0);
         const VL_ADDR_T zeroAddr(0);
@@ -305,7 +300,6 @@ public:
             // The beat just taken leaves the pins one step after its edge.
             beat.lower();
             while (!m_ar->offered(ar_data)) {
-                bfmClockIdle _idle(m_clock.shared());
                 wait(m_arOffer);
             }
             beat.raise();
@@ -323,7 +317,6 @@ public:
     }
 
     void bfm_driver_r_thread() {
-        bfmClockActive _clkAct(clk);
         wait(SC_ZERO_TIME);
         m_rDriver->waitLiveEdge();
         m_rDriver->run([this](rT &r_data) { if_p->sendDataCycle(r_data); }, nullptr);

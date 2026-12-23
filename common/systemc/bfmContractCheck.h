@@ -83,8 +83,6 @@ struct bfmClocks {
         sc_port_base *port;
         const sc_in<bool> *clk;
         bfmSameClockAnswer *answer;
-        bool sleepAware;
-        bool observed;
     };
     // A function-local static for the same clang 18.1.8 crash as hdlWokeMap().
     static std::vector<entry> &all() {
@@ -95,9 +93,8 @@ struct bfmClocks {
         static bool pending = false;
         return pending;
     }
-    static void add(sc_port_base &port, const sc_in<bool> &clk, bfmSameClockAnswer *answer = nullptr,
-                    bool sleepAware = false) {
-        all().push_back({&port, &clk, answer, sleepAware, false});
+    static void add(sc_port_base &port, const sc_in<bool> &clk, bfmSameClockAnswer *answer = nullptr) {
+        all().push_back({&port, &clk, answer});
         if (!hookPending()) {
             hookPending() = true;
             bfmEdgeHub::onBind([] {
@@ -107,21 +104,9 @@ struct bfmClocks {
         }
     }
     static void bindShared();
-    // Mark a BFM clock as externally observed (non-BFM consumer waiting on
-    // posedge/negedge/value_changed): disables clock sleep.
-    static void observe(const sc_in<bool> *clk) {
-        if (clk == nullptr) {
-            return;
-        }
-        if (const auto *sig = dynamic_cast<const sc_core::sc_interface *>(clk->get_interface())) {
-            bfmDirectFall::blockExternalObserver(sig);
-        }
-    }
     static const sc_in<bool> *of(sc_interface *chnl) {
-        for (entry &e : all()) {
+        for (const entry &e : all()) {
             if (e.port->get_interface() == chnl) {
-                e.observed = true;
-                observe(e.clk);
                 return e.clk;
             }
         }
@@ -415,9 +400,6 @@ public:
     const sc_time &rise() const { return shared_ ? shared_->rise : rise_; }
     const sc_time &high() const { return shared_ ? shared_->high : high_; }
     uint64_t rises() const { return shared_ ? shared_->rises : rises_; }
-    bool isHigh(const sc_in<bool> &clk) const {
-        return clk.read() || (shared_ && sc_time_stamp() < shared_->virtualHighUntil);
-    }
     bool inRise(const sc_in<bool> &clk) const {
         return clk.posedge() || (clk.read() && sc_time_stamp() == rise());
     }
@@ -479,7 +461,7 @@ public:
     // edge, after the clock rose, also goes on them one step later
     // (bfmLeaveRise() in bfmClockEdge.h).
     void waitDrivePoint(const sc_in<bool> &clk) {
-        if (!isHigh(clk)) {
+        if (!clk.read()) {
             wait(clk.posedge_event());
             if (shared_) {
                 shared_->waitLeaveRise();
@@ -571,19 +553,16 @@ public:
         if (poll || req.read() || !rst_n.read()) {
             return 0;
         }
-        {
-            bfmClockIdle _idle(shared_);
-            const sc_event &reqEv = req.value_changed_event();
-            if (idleReqPinEv_ != &reqEv) {
-                idleReqEv_ = reqEv | rst_n.value_changed_event();
-                idleReqPinEv_ = &reqEv;
-            }
-            wait(idleReqEv_);
+        const sc_event &reqEv = req.value_changed_event();
+        if (idleReqPinEv_ != &reqEv) {
+            idleReqEv_ = reqEv | rst_n.value_changed_event();
+            idleReqPinEv_ = &reqEv;
         }
+        wait(idleReqEv_);
         if (inRise(clk)) {
             return 2;
         }
-        if (isHigh(clk) && measured() && sc_time_stamp() < offerPoint()) {
+        if (clk.read() && measured() && sc_time_stamp() < offerPoint()) {
             return 0;
         }
         return 1;
@@ -591,7 +570,7 @@ public:
 private:
     bool waitInClock(const sc_in<bool> &clk, const sc_time &at) {
         const sc_time now = sc_time_stamp();
-        if (!isHigh(clk) || now > at) {
+        if (!clk.read() || now > at) {
             return false;
         }
         if (now < at) {
@@ -602,7 +581,7 @@ private:
                 wait(at - now);
             }
         }
-        return isHigh(clk);
+        return clk.read();
     }
     // As waitInClock(), with the beat on the pins. Sets redrove, and returns
     // false, when a reset drove the beat again.
@@ -799,14 +778,14 @@ private:
 };
 
 inline bool bfmSameClockAnswer::waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove) {
-    if (!isHigh(beat.clk()) || sc_time_stamp() > at) {
+    if (!beat.clk().read() || sc_time_stamp() > at) {
         return false;
     }
     if (beat.waitUntil(at)) {
         redrove = true;
         return false;
     }
-    return isHigh(beat.clk());
+    return beat.clk().read();
 }
 
 template <typename READY, typename EDGE>
@@ -839,12 +818,15 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
                                        const sc_event &change, sc_time &sampled) {
     static const bool poll = a2cEnvOn("A2C_BFM_POLL");
     sc_time drove = sc_time_stamp();
+    // Sample points up to here are behind the thread: the polling loop read
+    // ready there before a change in a later delta of that timestep.
+    sc_time sampledTo = drove;
     while (true) {
         bool redrove = false;
         if (measured()) {
             const sc_time first = std::max(drove + sc_get_time_resolution(), offerPoint());
             const sc_time last = lastSamplePoint();
-            if ((first <= last && waitInClock(beat, first, redrove) && ready()) ||
+            if ((first > sampledTo && first <= last && waitInClock(beat, first, redrove) && ready()) ||
                 (!redrove && sc_time_stamp() < last && waitInClock(beat, last, redrove) && ready())) {
                 sampled = sc_time_stamp();
                 return true;
@@ -854,10 +836,7 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
         // low out of reset, wait for ready or reset to change instead.
         if (!redrove && !poll && !ready() && beat.rst_n().read()) {
             const uint64_t r0 = rises();
-            {
-                bfmClockIdle _idle(shared_);
-                sc_core::wait(beat.resetOrChange(change));
-            }
+            sc_core::wait(beat.resetOrChange(change));
             const bool atEdge = beat.clk().posedge();
             uint64_t n = rises() - r0;
             // The edge of this delta is handled below, as waitTaken() would.
@@ -875,12 +854,14 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
                         return false;
                     }
                     drove = sc_time_stamp();
+                    sampledTo = drove;
                     continue;
                 }
                 if (n > 0) {
                     // waitTaken() saw ready low at the last edge and is in
                     // that edge's clock, looking for its sample points.
                     drove = rise();
+                    sampledTo = sc_time_stamp();
                     continue;
                 }
             }
@@ -895,6 +876,7 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
             }
         }
         drove = sc_time_stamp();
+        sampledTo = drove;
     }
 }
 
@@ -904,7 +886,7 @@ bool bfmSameClockAnswer::waitTakenEdge(bfmDrivenBeat &beat, READY ready, const s
     const sc_time last = lastSamplePoint();
     bool lowAtLast = false;
     bool edgeSeen = false;
-    if (isHigh(beat.clk()) && sampled < last && sc_time_stamp() <= last) {
+    if (beat.clk().read() && sampled < last && sc_time_stamp() <= last) {
         if (beat.waitUntilOrEdge(last)) {
             return false;
         }
@@ -933,7 +915,7 @@ bool bfmSameClockAnswer::waitTakenEdge(bfmDrivenBeat &beat, READY ready, const s
                                        bfmReadyLowered &lowered, const sc_event &change) {
     static const bool poll = a2cEnvOn("A2C_BFM_POLL");
     const sc_time last = lastSamplePoint();
-    if (!poll && isHigh(beat.clk()) && sampled < last && sc_time_stamp() <= last) {
+    if (!poll && beat.clk().read() && sampled < last && sc_time_stamp() <= last) {
         if (beat.waitEdgeOrChange(change)) {
             return false;
         }
@@ -1081,11 +1063,6 @@ inline void bfmClocks::bindShared() {
         bfmDirectFall::rec *r = bfmDirectFall::find(sig);
         if (r == nullptr) {
             continue;
-        }
-        if (e.observed) {
-            r->sleepBlocked = true;
-        } else if (!e.sleepAware) {
-            r->sleepBlocked = true;
         }
         if (!poll && r->sharedTiming && !r->gatable && e.answer != nullptr && e.answer->shared_ == nullptr) {
             e.answer->shared_ = r;

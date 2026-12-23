@@ -29,9 +29,10 @@ _SIDE_EFFECT_NAMES = (
     r'VL_FOPEN\w*|VL_FCLOSE\w*|VL_FFLUSH\w*|VL_FGET\w*|VL_FSCAN\w*|'
     r'VL_FREAD\w*|VL_FERROR\w*|VL_FEOF\w*|VL_FTELL\w*|VL_FSEEK\w*|'
     r'VL_READMEM\w*|VL_WRITEMEM\w*|VL_DUMP\w*|VL_SYSTEM\w*|'
-    r'VL_STOP_MT|VL_FINISH_MT|VL_FATAL_MT|\w+____Vdpiimwrap_\w+'
+    r'VL_STOP_MT|VL_FINISH_MT|VL_FATAL_MT|VL_PRINTTIMESCALE|\w+____Vdpiimwrap_\w+'
 )
 _SIDE_EFFECT_RE = re.compile(r'\b(?:' + _SIDE_EFFECT_NAMES + r')\s*\(')
+_SIDE_EFFECT_NAME_RE = re.compile(r'^(?:' + _SIDE_EFFECT_NAMES + r')$')
 _SIDE_EFFECT_STMT_RE = re.compile(r'^([ \t]+)((?:' + _SIDE_EFFECT_NAMES + r')\()', re.M)
 _NON_IDEMPOTENT_RE = re.compile(
     r'\b(?:VL_TIME\w*|sc_time_stamp|VL_RAND\w*|VL_URAND\w*|VL_SRAND\w*|VL_SCOPED_RAND\w*|vl_rand\w*|timeInc|'
@@ -171,7 +172,8 @@ def _transform_root_cpp_micro(text, V):
                     hoist_lines = []
                     for idx, ex in enumerate(uniq):
                         var = '_a2c_actl_%d' % idx
-                        hoist_lines.append('    const bool %s = %s;\n' % (var, ex))
+                        # assertCtlGet returns uint32_t: ASSERT_CTL_KILL is a generation count, not a flag.
+                        hoist_lines.append('    const uint32_t %s = %s;\n' % (var, ex))
                         body = body.replace(ex, var)
                     body = ''.join(hoist_lines) + body
                     hoist_total += len(exprs) - len(uniq)
@@ -471,9 +473,14 @@ def _extract_var_from_expr(expr, locals_set):
             out.add(lv)
     return out
 
+_ASSIGN_OP_RE = re.compile(r'(?<![<>!=])(?:<<|>>|[+\-*/%&|^])?=(?!=)')
+_LITERAL_OR_COMMENT_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*.*?\*/|//[^\n]*', re.S)
+
 def _analyze_stmts(stmts, locals_set, V):
     """Analyze top-level statements for read/write sets, outputs, side effects, and slice safety.
-    Fails closed (safe=False) if any unrecognized function/helper call appears."""
+    Fails closed (safe=False) if any unrecognized function/helper call appears, or if an
+    assignment's destination is not one the write patterns below capture (a subscript that
+    holds a subscript, say), because its write set would be missing from the slice."""
     info = []
     v_call_re = re.compile(r'\b' + re.escape(V) + r'\w*\s*\(')
     assign_op = r'(?:[+\-*/%&|^]|<<|>>)?=(?!=)'
@@ -484,8 +491,10 @@ def _analyze_stmts(stmts, locals_set, V):
         is_out = bool(re.search(r'\bVL_ASSIGN_S[IWQ]', s))
         is_se = bool(_SIDE_EFFECT_RE.search(s))
         w = set()
+        captured = set()
         for m in re.finditer(r'(?:vlSelfRef\.|vlSymsp->)(\w+)(?:\.\w+)?(?:\[[^\]]*\])*\s*' + assign_op, s):
             w.add(m.group(1))
+            captured.add(m.end())
         for m in re.finditer(r'(?:\+\+|--)\s*(?:vlSelfRef\.|vlSymsp->)(\w+)|(?:vlSelfRef\.|vlSymsp->)(\w+)(?:\.\w+)?(?:\[[^\]]*\])*\s*(?:\+\+|--)', s):
             w.add(m.group(1) or m.group(2))
         for m in re.finditer(r'(?:vlSelfRef\.|vlSymsp->)(\w+)\.data\(\)', s):
@@ -495,6 +504,10 @@ def _analyze_stmts(stmts, locals_set, V):
         for m in re.finditer(r'\b(__V\w+|_a2c_actl_\d+|_a2c_s_\d+)(?:\[[^\]]*\])*\s*' + assign_op, s):
             if m.group(1) in locals_set:
                 w.add(m.group(1))
+                captured.add(m.end())
+        masked = _LITERAL_OR_COMMENT_RE.sub(lambda mm: ' ' * len(mm.group(0)), s)
+        if any(m.end() not in captured for m in _ASSIGN_OP_RE.finditer(masked)):
+            return None, False
         # Validate EVERY function/macro call explicitly: check mutating helpers FIRST, then pure allowlist, else fail closed.
         for fn_name, args in _iter_func_calls(s):
             matched_mut = False
@@ -579,11 +592,18 @@ def _build_sliced_fn(V, new_name, prolog, info, needed_idx, instrument_se=False)
     )
     return 'void %s___024root__%s(%s___024root* vlSelf) {%s%s}\n' % (V, new_name, V, p_txt, body), se_ok
 
+def _is_quiesce_safe_call(name, V):
+    """A call quiescence may skip on an unchanged edge: one of the design's own functions (walked
+    in turn), a recorded side effect, or a Verilator helper known to touch only its arguments."""
+    return (name.startswith(V) or bool(_SIDE_EFFECT_NAME_RE.match(name)) or bool(_PURE_VL_RE.match(name))
+            or any(pat.match(name) for pat, _ in _MUTATE_ARG_IDX))
+
 def _check_quiesce_purity(V, texts, nba_call_names):
     """Transitively walk every function reachable from _eval_nba.
     Returns (ok, root_fn_names_with_se, sub_fn_entries_with_se, combined_bodies).
-    Rejects quiescence if any reachable function is missing or contains non-idempotent
-    time/random queries outside VL_WRITEF_NX/VL_SFORMAT_NX messages."""
+    Rejects quiescence if any reachable function is missing, contains non-idempotent
+    time/random queries outside VL_WRITEF_NX/VL_SFORMAT_NX messages, or calls anything
+    _is_quiesce_safe_call() does not know, such as VL_PRINTF_MT or a C function from $c."""
     visited = set()
     work = list(nba_call_names)
     v_call_re = re.compile(r'\b(' + re.escape(V) + r'\w+)\s*\(')
@@ -605,6 +625,8 @@ def _check_quiesce_purity(V, texts, nba_call_names):
         # Check for non-idempotent time/random sources outside format/writef strings
         stripped = _strip_writef_sformat_calls(body)
         if _NON_IDEMPOTENT_RE.search(stripped):
+            return False, [], ''
+        if not all(_is_quiesce_safe_call(name, V) for name, _ in _iter_func_calls(_strip_debug_and_comments(body))):
             return False, [], ''
         if _SIDE_EFFECT_RE.search(body):
             is_root = fn.startswith(V + '___024root__')
@@ -901,6 +923,31 @@ def _uncond_top_level_outs(fn_body):
         if mm:
             outs.add(mm.group(1))
     return outs
+
+def _ico_held_members(info, locals_set):
+    """Members whose value carries from one ico pass to the next, as a latch's does: read before
+    their first write, read by their own first write, or written under a condition that does not
+    assign them on every path. Deferring such a write to the clock edge replays it with the last
+    input values only, so a value stored by an earlier input change is lost."""
+    written = set()
+    for x in info:
+        written |= x[3] - locals_set
+    touched = set()
+    held = set()
+    for s, _, _, w, r, _ in info:
+        ctrl = re.match(r'(?:if|for|while|switch|do|\{)\b', s.lstrip())
+        for var in sorted((r & written) - touched - held):
+            vpat = r'(?:vlSelfRef\.|vlSymsp->)' + re.escape(var) + r'\b'
+            if var not in w:
+                held.add(var)
+            elif ctrl:
+                ok, mdef = _must_def_before_use([s], var, vpat)
+                if not (ok and mdef):
+                    held.add(var)
+            elif len(re.findall(vpat, s)) > 1:
+                held.add(var)
+        touched |= w
+    return held
 
 _PURE_SE_STMT_RE = re.compile(
     r'^([ \t]+)((?:VL_WRITEF_NX|VL_FWRITEF_NX|VL_STOP_MT|VL_FINISH_MT|VL_FATAL_MT)\()',
@@ -1500,6 +1547,32 @@ def _build_fast_nba_prep(V, prolog, info, ext_used, rh_txt, overwritten_outs):
     fn_code = 'static void %s___024root___a2c_ico_prep_core(%s___024root* vlSelf, bool _a2cInChg) {\n    (void)_a2cInChg;%s%s}\n' % (V, V, p_txt, body)
     return fn_code, len(all_loc), stripped_outs
 
+_ASSERT_CTL_READ_RE = re.compile(r'vlSymsp->_vm_contextp__->assert(?:CtlGet|OnGet)\([^()]*\)')
+
+def _quiesce_assert_ctls(bodies):
+    """Assertion-control reads in the NBA functions. A quiescent DUT skips its NBA, so a new value
+    of any of them (Verilated::assertOn(true), say) has to end quiescence. None when a read has a
+    form the pattern does not match."""
+    exprs = _ASSERT_CTL_READ_RE.findall(bodies)
+    if len(exprs) != len(re.findall(r'\bassert(?:CtlGet|OnGet)\s*\(', bodies)):
+        return None
+    return sorted(set(exprs))
+
+def _emit_ctl_def(V, ctls):
+    if not ctls:
+        return ''
+    save = ''.join('    a2cQuiesceCtl[%d] = %s;\n' % (i, e) for i, e in enumerate(ctls))
+    same = ' &&\n           '.join('a2cQuiesceCtl[%d] == %s' % (i, e) for i, e in enumerate(ctls))
+    return ('void %s::a2cCtlSave() {\n%s}\n'
+            'bool %s::a2cCtlSame() const {\n    return %s;\n}\n') % (V, save, V, same)
+
+def _ctl_members(ctls):
+    if not ctls:
+        return []
+    return ['    uint32_t a2cQuiesceCtl[%d] = {};' % len(ctls),
+            '    void a2cCtlSave();',
+            '    bool a2cCtlSame() const;']
+
 def _emit_snap_def(V, state_subs):
     """Emit UB-free snapshot/compare helpers using uintptr_t for TOP and offsetof + static_assert for POD subcells."""
     copy_lines = [
@@ -1551,6 +1624,9 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
     can_quiesce, rh_patch, state_subs = _check_pod_root_and_subcells(mdir, V, combined_bodies, nba_calls)
     if not can_quiesce:
         return h_in, c_in, texts_in, None, 'no fast-eval (non-POD state)'
+    ctls = _quiesce_assert_ctls(combined_bodies)
+    if ctls is None:
+        return h_in, c_in, texts_in, None, 'no fast-eval (unparsed assertion-control read)'
 
     ok_se, texts_new = _instrument_side_effects(texts_in, se_fns)
     if not ok_se:
@@ -1578,7 +1654,7 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
     texts_new[r0_path] = r0_new + '\n// a2c quiesce-only helper (vl_ico_gate.py)\n' + nba_direct_fn
 
     c = c_in.replace(anchor, anchor + 'void %s___024root___a2c_nba_direct(%s___024root* vlSelf);\n' % (V, V), 1)
-    snap_def = _emit_snap_def(V, state_subs)
+    snap_def = _emit_snap_def(V, state_subs) + _emit_ctl_def(V, ctls)
     new_step = snap_def + (
         'void %s::eval_step() {\n'
         '    VL_DEBUG_IF(VL_DBG_MSGF("+++++TOP Evaluate %s::eval_step\\n"); );\n'
@@ -1595,13 +1671,15 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
         '            a2cQuiescent = false;\n'
         '            %s___024root___eval_ico(&(vlSymsp->TOP), 1U);\n'
         '        } else if (a2cQuiescent) {\n'
-        '            return;\n'
+        + ('            if (a2cCtlSame()) return;\n'
+           '            a2cQuiescent = false;\n' if ctls else '            return;\n') +
         '        }\n'
         '        if (!inChg && a2cCanQuiesce) {\n'
         '            a2cSnapshotState();\n'
         '            %s___024root___a2c_nba_direct(&(vlSymsp->TOP));\n'
         '            if (!vlSymsp->TOP.__a2cSideEffect && a2cStateUnchanged()) {\n'
         '                a2cQuiescent = true;\n'
+        + ('                a2cCtlSave();\n' if ctls else '') +
         '                return;\n'
         '            }\n'
         '        } else {\n'
@@ -1618,22 +1696,17 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
         '        if (a2cIcoFirst) (void)a2cInputsChanged();\n'
         '        {\n'
         '            const auto *_clkIf = %s.get_interface();\n'
-        '            if (_clkIf && (typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>) || typeid(*_clkIf) == typeid(a2c_clock_signal))) {\n'
+        '            if (_clkIf && typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>)) {\n'
         '                a2cClkVal = &(%s.read());\n'
         '            }\n'
         '        }\n'
         '        a2cInitStampArrays();\n'
         '        a2cFastActive = a2cGated && !a2cFallOn && !a2cNoFastEval;\n'
-        '        if (a2cFastActive && a2cCanQuiesce) {\n'
-        '            bfmDirectFall::registerDut(dynamic_cast<const sc_core::sc_interface*>(%s.get_interface()), &a2cQuiescent, &a2cFallOn);\n'
-        '        } else {\n'
-        '            bfmDirectFall::blockSleep(dynamic_cast<const sc_core::sc_interface*>(%s.get_interface()));\n'
-        '        }\n'
         '    }\n'
         '}\n'
-    ) % (V, V, clk_port, clk_port, V, V, V, V, clk_port, clk_port, clk_port, clk_port)
+    ) % (V, V, clk_port, clk_port, V, V, V, V, clk_port, clk_port)
     c = c.replace(old_step, new_step, 1)
-    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n', '#include "bfmClockEdge.h"\n'):
+    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n'):
         if inc not in c:
             c = c.replace('#include <cstdio>\n', '#include <cstdio>\n' + inc, 1)
 
@@ -1666,7 +1739,7 @@ def _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others
         '    std::vector<unsigned char> a2cSnap;',
         '    void a2cSnapshotState();',
         '    bool a2cStateUnchanged() const;',
-    ])
+    ] + _ctl_members(ctls))
     beo_add = (
         '        a2cNoFastEval = a2cEnvOn("A2C_VL_NO_FAST_EVAL");\n'
         '        if (a2cEnvOn("A2C_VL_NO_QUIESCE")) a2cCanQuiesce = false;\n'
@@ -1756,6 +1829,22 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
     i0, safe0 = _analyze_stmts(s0, l0, V)
     if not safe0:
         return _patch_quiesce_only(mdir, V, h_in, c_in, r0_path, texts_in, clk_port, others)
+    ico_info, ico_locals = list(i0), set(l0)
+    for fn_name in ico_fn_names[1:]:
+        fres = _find_fn_in_texts(texts_in, fn_name)[1]
+        bk = fres[3].find('// Body\n')
+        if bk < 0:
+            return h_in, c_in, texts_in, None, 'no fast-eval (no body marker in %s)' % fn_name
+        pk, sk_txt = fres[3][:bk], fres[3][bk + len('// Body\n'):]
+        lk = set(re.findall(r'\b(__V\w+)\b', pk)) | set(re.findall(r'\b(_a2c_(?:actl|s)_\d+)\b', sk_txt))
+        ik, safek = _analyze_stmts(_split_top_stmts(sk_txt), lk, V)
+        if not safek:
+            return h_in, c_in, texts_in, None, 'no fast-eval (unanalyzable %s)' % fn_name
+        ico_info += ik
+        ico_locals |= lk
+    held = _ico_held_members(ico_info, ico_locals)
+    if held:
+        return h_in, c_in, texts_in, None, 'no fast-eval (ico holds state in %d members, first %s)' % (len(held), min(held))
     # Slice pure outputs into _a2c_ico_out (keep_se=False so unrelated next-state if/else trees
     # containing assertions do NOT bloat _a2c_ico_out), and build a separate pruned _a2c_ico_se
     # for combinational side effects so mid-cycle transient pulses fire at their exact timestamp
@@ -1789,6 +1878,9 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
     can_quiesce, rh_patch, state_subs = (
         _check_pod_root_and_subcells(mdir, V, combined_bodies, nba_calls) if pure_ok else (False, None, [])
     )
+    ctls = _quiesce_assert_ctls(combined_bodies) if can_quiesce else []
+    if ctls is None:
+        can_quiesce, rh_patch, state_subs, ctls = False, None, [], []
     texts_new = dict(texts_in)
     if can_quiesce:
         # Instrument side effects in nba_flop_names (nba1 side effects are instrumented inside _a2c_nba_out)
@@ -1951,7 +2043,7 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
             '    void a2cSnapshotState();\n'
             '    bool a2cStateUnchanged() const;\n'
         )
-        snap_def = _emit_snap_def(V, state_subs)
+        snap_def = _emit_snap_def(V, state_subs) + _emit_ctl_def(V, ctls)
 
     ico_out_call = (
         '            if (a2cOutInputsChanged(now)) {\n'
@@ -1993,6 +2085,7 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
             '%s'
             '            if (!vlSymsp->TOP.__a2cSideEffect && a2cStateUnchanged()) {\n'
             '                a2cQuiescent = true;\n'
+            + ('                a2cCtlSave();\n' if ctls else '') +
             '                return;\n'
             '            }\n'
             '            a2cNbaCombDirty = true;\n'
@@ -2070,7 +2163,8 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
         '        if (inChg) {\n'
         '            a2cQuiescent = false;\n'
         '        } else if (a2cQuiescent && !a2cNbaCombDirty) {\n'
-        '            return;\n'
+        + ('            if (a2cCtlSame()) return;\n'
+           '            a2cQuiescent = false;\n' if ctls else '            return;\n') +
         '        }\n'
         '        if (a2cNbaCombDirty || inChg) {\n'
         '            %s___024root___a2c_nba_prep(&(vlSymsp->TOP), %s);\n'
@@ -2087,24 +2181,19 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
         '        if (a2cIcoFirst) (void)a2cInputsChanged();\n'
         '        {\n'
         '            const auto *_clkIf = %s.get_interface();\n'
-        '            if (_clkIf && (typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>) || typeid(*_clkIf) == typeid(a2c_clock_signal))) {\n'
+        '            if (_clkIf && typeid(*_clkIf) == typeid(sc_core::sc_signal<bool>)) {\n'
         '                a2cClkVal = &(%s.read());\n'
         '            }\n'
         '        }\n'
         '        a2cInitStampArrays();\n'
         '%s'
         '        a2cFastActive = a2cGated && !a2cFallOn && !a2cNoFastEval;\n'
-        '        if (a2cFastActive && a2cCanQuiesce) {\n'
-        '            bfmDirectFall::registerDut(dynamic_cast<const sc_core::sc_interface*>(%s.get_interface()), &a2cQuiescent, &a2cFallOn);\n'
-        '        } else {\n'
-        '            bfmDirectFall::blockSleep(dynamic_cast<const sc_core::sc_interface*>(%s.get_interface()));\n'
-        '        }\n'
         '    }\n'
         '}\n'
-    ) % (V, V, clk_port, clk_port, ico_out_call, edge_decl, V, prep_arg, quiesce_block, end_eval_call, clk_port, clk_port, init_se_state, clk_port, clk_port)
+    ) % (V, V, clk_port, clk_port, ico_out_call, edge_decl, V, prep_arg, quiesce_block, end_eval_call, clk_port, clk_port, init_se_state)
 
     c = c.replace(old_step, new_step, 1)
-    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n', '#include "bfmClockEdge.h"\n'):
+    for inc in ('#include <cstddef>\n', '#include <cstdint>\n', '#include <cstring>\n', '#include <type_traits>\n', '#include <typeinfo>\n'):
         if inc not in c:
             c = c.replace('#include <cstdio>\n', '#include <cstdio>\n' + inc, 1)
 
@@ -2191,6 +2280,7 @@ def _patch_fast_eval(mdir, V, h_in, c_in, r0_path, files, texts_in, clk_port, ot
         ])
     if snap_decl:
         fast_mem.append(snap_decl.rstrip())
+    fast_mem.extend(_ctl_members(ctls))
 
     beo_add = (
         '        a2cNoFastEval = a2cEnvOn("A2C_VL_NO_FAST_EVAL");\n'

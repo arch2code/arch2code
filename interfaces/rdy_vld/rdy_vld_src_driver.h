@@ -175,10 +175,7 @@ public:
                 // rising edge's timestep the lane resumes where the polling
                 // loop would be; elsewhere it waits for the next edge, where
                 // the polling loop reads the wires.
-                {
-                    bfmClockIdle _idle(m_clock.shared());
-                    wait(idleHighEv);
-                }
+                wait(idleHighEv);
                 if (m_clk.posedge()) {
                     edgeNow = true;
                     doStep = false;
@@ -193,10 +190,7 @@ public:
                     // the model enters read() or reset changes. The lane
                     // waits for one of them instead of polling each clock,
                     // then resumes where the polling loop would be.
-                    {
-                        bfmClockIdle _idle(m_clock.shared());
-                        wait(idleEv);
-                    }
+                    wait(idleEv);
                     if (m_clk.posedge()) {
                         atStep = false;
                         edgeNow = true;
@@ -293,7 +287,7 @@ private:
     // True where the polling loop would be inside raiseInClock(): in the high
     // phase up to the last sample point.
     bool inSampleWindow() const {
-        if (!m_clock.isHigh(m_clk) || !m_clock.measured()) {
+        if (!m_clk.read() || !m_clock.measured()) {
             return false;
         }
         return sc_time_stamp() <= m_clock.lastSamplePoint();
@@ -338,7 +332,7 @@ private:
         }
         const sc_time offerAt = m_clock.offerPoint();
         const sc_time last = m_clock.lastSamplePoint();
-        while (m_clock.isHigh(m_clk) && sc_time_stamp() <= last) {
+        while (m_clk.read() && sc_time_stamp() <= last) {
             if (m_ready()) {
                 m_clock.driving();
                 return true;
@@ -361,9 +355,7 @@ private:
 
     // On a clock with shared timing the time of the first falling edge is
     // known from its rising edge and half period, and the wait ends there by
-    // time. A wait on the falling edge itself would mark the clock as watched
-    // by a process outside the BFMs and keep it from sleeping for the rest of
-    // the run. A clock without shared timing never sleeps.
+    // time.
     bool pastFirstFall() const {
         const bfmDirectFallRec *r = m_clock.shared();
         return r != nullptr && r->hasTiming && sc_time_stamp() >= m_clock.rise() + r->half;

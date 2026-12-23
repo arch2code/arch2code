@@ -519,9 +519,6 @@ template <class A, class D, class S, class AWU, class WU, class BU, class ID, un
 void axiWrRelayLane(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &in, axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &out,
                     bool pollLane, const config *stallCfg = nullptr)
 {
-    // The clock is looked up only for a +sc_aw_stall run: bfmClocks::of()
-    // marks the clock as watched outside the BFMs, which keeps it from
-    // sleeping.
     const bool awStallRun = stallCfg != nullptr && plusargSet("sc_aw_stall");
     const sc_in<bool> *clk = awStallRun ? bfmClocks::of(in.get_interface()) : nullptr;
     const bool awStall = awStallRun && clk != nullptr;

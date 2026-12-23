@@ -42,7 +42,7 @@ public:
     SC_HAS_PROCESS (apb_src_bfm);
 
     apb_src_bfm(sc_module_name modulename) : m_held(name(), rst_n) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
     }
@@ -58,7 +58,6 @@ public:
     // model's complete(), so PREADY carries the model's PSLVERR and the BFM
     // holds no write of its own.
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         hdl_if_p->pslverr = false;
         hdl_if_p->pready = false;
         hdl_if_p->prdata = m_zeroData;
@@ -78,10 +77,7 @@ public:
                 // read at once. A2C_BFM_POLL=1 keeps the polling loop.
                 static const bool poll = a2cEnvOn("A2C_BFM_POLL");
                 if (!poll) {
-                    {
-                        bfmClockIdle _idle(m_clock.shared());
-                        wait(idleEv);
-                    }
+                    wait(idleEv);
                     if (clk.posedge()) {
                         continue;
                     }
@@ -201,7 +197,7 @@ public:
         m_lowered(name()),
         m_responseChanged(name(), "HDL changed read data or PSLVERR after the sample point where the model received it"),
         m_complete([this] { complete(); }) {
-        bfmClocks::add(if_p, clk, &m_clock, true);
+        bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
         bfmEdgeHub::onClockOnly(clk, true, [this] { edge_monitor(); });
         bfmEdgeHub::onClockOnly(clk, false, [this] { clock_fall(); });
@@ -228,14 +224,12 @@ public:
     // the BFM starts it again from its setup phase one step after the first
     // edge out of the reset (bfmDrivenBeat).
     void bfm_driver_thread() {
-        bfmClockActive _clkAct(clk);
         do { wait(clk.posedge_event()); } while (!rst_n);
         m_clock.rose();
         bfmDrivenBeat beat(m_clock, clk, rst_n, [this] { idle(); }, [this] { setupAccess(); });
         auto ready = [this] { return hdl_if_p->pready.read(); };
         while (true) {
             while (!m_chnl->offered(m_isWrite, m_addr, m_data)) {
-                bfmClockIdle _idle(m_clock.shared());
                 wait(m_offer);
             }
             beat.raise();

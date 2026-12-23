@@ -54,7 +54,7 @@ public:
     VpushAckRelay_hdl_sv_wrapper *dut_hdl;
 #endif
 
-    a2c_clock_signal clk;
+    sc_signal<bool> clk;
 
     push_ack_dst_bfm<pay1St, bool> inA_bfm_inst;
     push_ack_dst_bfm<pay37St, sc_bv<37>> inB_bfm_inst;
@@ -150,7 +150,6 @@ public:
 
 #ifdef VERILATOR
     void vl_trace(VerilatedVcdC* tfp, int levels, int options = 0) override {
-        clock_gen_clk_fall_->sleepBlocked = true;
         dut_hdl->trace(tfp, levels, options);
     }
 #endif
@@ -178,31 +177,21 @@ private:
     // edge, so the clock returns to free-running.
     // The free-running clock_gen() as a method, one timed trigger per half
     // period and no thread switch, for a run in which gating cannot start
-    // (clock_gen_gatable()). The first call, at initialization, only arms it,
-    // as clock_gen() first waits.
+    // (clock_gen_gatable()). The first call, at initialization, arms it, as
+    // clock_gen() first waits, and records time 0 as the first rise of a clock
+    // that starts high.
     void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, bfmDirectFall::rec *fall) {
-        if (fall && fall->resuming) {
-            fall->resuming = false;
-            const sc_time now = sc_time_stamp();
-            if (now < fall->nextEdgeAt) {
-                next_trigger(fall->nextEdgeAt - now);
-                return;
-            }
+        if (!started && fall && A2C_HDL_CLOCK_START) {
+            fall->onRise(half);
         }
         if (started) {
             const bool rising = !sig.read();
             sig.write(rising);
-            if (rising) {
-                if (fall) {
+            if (fall) {
+                if (rising) {
                     fall->onRise(half);
-                }
-            } else {
-                if (fall) {
+                } else {
                     fall->onFall();
-                    if (fall->trySleep()) {
-                        next_trigger(fall->wakeEvent);
-                        return;
-                    }
                 }
             }
         }
@@ -266,7 +255,6 @@ private:
     // own default clock is literally named clk declares a same-named member,
     // which a parameter named clk would otherwise shadow (-Wshadow).
     void reset_driver(sc_signal<bool> &rst, sc_signal<bool> &reset_driver_clk, int cycles) {
-        bfmClockActive _rstAct(reset_driver_clk);
         if (socketSyncLockstepActive()) {
             rst.write(socketSyncRstN());
             while (true) {

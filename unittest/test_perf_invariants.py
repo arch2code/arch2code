@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for SystemC runtime performance invariants:
-- H5/H6: bfmClocks::of() blocks clock sleep so external observers
-  (registeredFifo, benchClock, user code) keep 50%-duty falling edges and never deadlock;
 - H10: sharedTiming defaults to false so legacy/UVM wrappers keep local edge tracking;
 - H11: wrapper clock_step() keeps real 50%-duty falling edges at every picosecond;
-- L18: bfmClockActive removes terminated processes from bfmDirectFallRec::knownProcs;
 - M1: bfmDirectFallRec::onFall() enforces the 4-resolution-step minimum high-phase assert;
 - H7/H8: _hasDatapath structs stay off the _packedSt fast path, and upper-bit
   overflow Q_ASSERT_CTX in hwRegister::cpu_write and bfmPackToSig;
@@ -19,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 
+from _hdl_clock_gen import clock_module
 from test_watchdog_no_terminator import buildProbe
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +31,7 @@ PROBE_SRC = r'''
 #include "hwMemory.h"
 #include "timedDelay.h"
 #include "rdy_vld_channel.h"
+#include "gen_clocks.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -110,9 +109,8 @@ struct DummyIntf : sc_prim_channel, virtual sc_interface {
 
 // Scenario: main (all non-aborting positive & negative checks)
 static int runMain() {
-    // --- H5/H6 & H10: clock sleep, bfmClocks::of(), sharedTiming ---
-    sc_signal<bool> clkShared("clkShared"), clkLegacy("clkLegacy"), l18Clk("l18Clk");
-    bfmDirectFall::rec *rL18 = bfmDirectFall::add(&l18Clk);
+    // --- H10: sharedTiming ---
+    sc_signal<bool> clkShared("clkShared"), clkLegacy("clkLegacy");
     DummyIntf ch1("ch1"), ch2("ch2");
     DummyPortMod mShared("mShared"), mLegacy("mLegacy");
     mShared.p(ch1); mShared.clk(clkShared);
@@ -120,15 +118,11 @@ static int runMain() {
 
     bfmDirectFall::rec *rShared = bfmDirectFall::add(&clkShared);
     rShared->sharedTiming = true;
-    bfmDirectFall::rec *rLegacy = bfmDirectFall::add(&clkLegacy);
-    // rLegacy intentionally keeps sharedTiming == false (legacy/UVM wrapper)
+    bfmDirectFall::add(&clkLegacy);
+    // The legacy record keeps sharedTiming == false (legacy/UVM wrapper)
 
-    bool qTrue = true, fFalse = false;
-    bfmDirectFall::registerDut(&clkShared, &qTrue, &fFalse);
-    bfmDirectFall::registerDut(&clkLegacy, &qTrue, &fFalse);
-
-    bfmClocks::add(mShared.p, mShared.clk, &mShared.ans, /*sleepAware=*/true);
-    bfmClocks::add(mLegacy.p, mLegacy.clk, &mLegacy.ans, /*sleepAware=*/true);
+    bfmClocks::add(mShared.p, mShared.clk, &mShared.ans);
+    bfmClocks::add(mLegacy.p, mLegacy.clk, &mLegacy.ans);
 
     // --- H7: _hasDatapath exclusion ---
     hwRegister<CustomPackSt, 4> customReg;
@@ -154,49 +148,13 @@ static int runMain() {
     sc_event extEv, lateEv;
     rvExt.setExternalEvent(&extEv);
 
-    int fallCount = 0;
+    int sharedDone = 0;
     int fastDone = 0, extDone = 0, peekDone = 0, lateDone = 0;
     sc_spawn([&]() {
-        // Check H10: legacy wrapper never binds shared_
         expect(mShared.ans.shared() == rShared, "H10: sharedTiming=true wrapper binds bfmSameClockAnswer::shared_");
         expect(mLegacy.ans.shared() == nullptr, "H10: legacy wrapper (sharedTiming=false) keeps local edge tracking");
-
-        // Simulate 1st rise + fall on rShared so timing is measured
-        rShared->onRise(sc_time(5, SC_NS));
-        wait(5, SC_NS);
-        rShared->onFall();
-        expect(rShared->trySleep(), "H5/H6: trySleep() succeeds when quiescent & sleepAware");
-        rShared->wake();
-        expect(!rShared->sleeping, "H5/H6: wake() clears sleeping");
-
-        // Legacy wrapper must never sleep even if measured
-        rLegacy->onRise(sc_time(5, SC_NS));
-        wait(5, SC_NS);
-        rLegacy->onFall();
-        expect(!rLegacy->trySleep(),
-               "H10: legacy wrapper never enables clock sleep");
-
-        // Now an external observer calls bfmClocks::of() (registeredFifo / benchClock pattern)
-        const sc_in<bool> *obsClk = bfmClocks::of(&ch1);
-        expect(obsClk == &mShared.clk, "H5/H6: bfmClocks::of() returns clock port");
-        expect(!rShared->trySleep(), "H5: bfmClocks::of() disables clock sleep for external observer");
-
-        // L18: bfmClockActive registers a spawned process into knownProcs and removes it on exit
-        {
-            sc_event procDone;
-            bool seenDuring = false;
-            sc_spawn([&]() {
-                bfmClockActive act(l18Clk);
-                seenDuring = !rL18->knownProcs.empty() && rL18->isKnownProc(sc_get_current_process_handle());
-                wait(1, SC_PS);
-                procDone.notify();
-            });
-            wait(procDone);
-            wait(SC_ZERO_TIME);
-            expect(seenDuring && rL18->knownProcs.empty() && rL18->lastKnownProc == nullptr,
-                   "L18: bfmClockActive removes terminated process from knownProcs and clears lastKnownProc");
-        }
-        ++fallCount;
+        expect(bfmClocks::of(&ch1) == &mShared.clk, "bfmClocks::of() returns the BFM's clock port");
+        ++sharedDone;
     });
 
     // H9/M16/M23 test 1: reader-first AND writer-first fast path; prove destination val_
@@ -289,102 +247,27 @@ static int runMain() {
         ++lateDone;
     });
 
-    // Dynamic sc_find_object() observers on real SC_METHOD clock_step() modules:
-    // 1) dynPosClk: enters clock sleep; observer wakes it at an EXACT nominal rise timestamp (5.5 ns)
-    //    via cached posedge_event() and verifies ZERO missed rising edge + permanently awake exact period.
-    // 2) dynFallClk: active 50%-duty clock; observer attaches negedge_event() mid-high-phase (2700 ps)
-    //    and verifies sig->read()==true AND exact current-cycle falling edge at 3000 ps (H11).
-    struct ClockStepMod : sc_module {
-        SC_HAS_PROCESS(ClockStepMod);
-        a2c_clock_signal sig;
-        bfmDirectFall::rec *fall;
-        sc_time half{500, SC_PS};
-        bool started = false;
-        int rises = 0;
-        int maxRises = 20;
-        void step() {
-            if (rises >= maxRises) return;
-            if (fall && fall->resuming) {
-                fall->resuming = false;
-                const sc_time now = sc_time_stamp();
-                if (now < fall->nextEdgeAt) {
-                    next_trigger(fall->nextEdgeAt - now);
-                    return;
-                }
-            }
-            if (started) {
-                const bool rising = !sig.read();
-                sig.write(rising);
-                if (rising) {
-                    ++rises;
-                    if (fall) {
-                        fall->onRise(half);
-                    }
-                } else {
-                    if (fall) {
-                        fall->onFall();
-                        if (fall->trySleep()) {
-                            next_trigger(fall->wakeEvent);
-                            return;
-                        }
-                    }
-                }
-            }
-            started = true;
-            next_trigger(half);
-        }
-        ClockStepMod(sc_module_name nm, const char *sigName, bool *qPtr, bool *fPtr)
-            : sc_module(nm), sig(sigName) {
-            fall = bfmDirectFall::add(&sig);
-            fall->sharedTiming = true;
-            bfmDirectFall::registerDut(&sig, qPtr, fPtr);
-            SC_METHOD(step);
-        }
-    };
-
-    ClockStepMod posMod("posMod", "dynPosClk", &qTrue, &fFalse);
-    bool qFalse = false;
-    ClockStepMod fallMod("fallMod", "dynFallClk", &qFalse, &fFalse);
-
-    bool dynPosDone = false;
+    // H11: an observer found through sc_find_object() on the generated wrapper's clock_step()
+    // (FallClock, from _hdl_clock_gen.py) attaches negedge_event() mid-high-phase. The clock
+    // starts high, rising at 0, 1, 2 ... ns.
+    FallClock fallMod("fallMod");
     bool dynFallDone = false;
-
-    // Observer 1: wake sleeping dynPosClk on an exact nominal rise timestamp (5.5 ns: firstRise=0.5 ns, period=1 ns)
     sc_spawn([&]() {
-        wait(sc_time(5500, SC_PS)); // exact nominal rise while dynPosClk is sleeping!
-        auto *sig = dynamic_cast<sc_signal_in_if<bool> *>(sc_find_object("posMod.dynPosClk"));
-        expect(sig != nullptr && posMod.fall->sleeping,
-               "H4/H5: dynPosClk found via sc_find_object and confirmed sleeping before wake");
-        const sc_event &cachedPos = sig->posedge_event();
-        wait(cachedPos);
-        const sc_time t0 = sc_time_stamp();
-        wait(cachedPos);
-        const sc_time t1 = sc_time_stamp();
-        wait(cachedPos);
-        const sc_time t2 = sc_time_stamp();
-        expect(t0 == sc_time(5500, SC_PS) && (t1 - t0) == sc_time(1, SC_NS) && (t2 - t1) == sc_time(1, SC_NS),
-               "H4: waking sleeping clock on exact nominal rise delivers that rise & stays permanently awake");
-        dynPosDone = true;
-    });
-
-    // Observer 2 (H11): attach negedge_event() mid-high-phase (2700 ps, cycle 3: rise=2500 ps, fall=3000 ps)
-    sc_spawn([&]() {
-        wait(sc_time(2700, SC_PS));
+        wait(sc_time(2200, SC_PS));
         auto *sig = dynamic_cast<sc_signal_in_if<bool> *>(sc_find_object("fallMod.dynFallClk"));
         expect(sig != nullptr && sig->read() == true,
-               "H11: dynFallClk is genuinely HIGH at 2700 ps (mid-high-phase of cycle 3)");
+               "H11: dynFallClk is HIGH at 2200 ps (mid-high-phase of cycle 3)");
         wait(sig->negedge_event());
-        const sc_time fallAt = sc_time_stamp();
-        expect(fallMod.fall->sleepBlocked && fallAt == sc_time(3000, SC_PS),
-               "H11: negedge_event() delivers exact current-cycle falling edge at 3000 ps & blocks sleep");
+        expect(sc_time_stamp() == sc_time(2500, SC_PS),
+               "H11: negedge_event() delivers the current cycle's falling edge at 2500 ps");
         dynFallDone = true;
     });
 
-    sc_start();
-    expect(fallCount == 1, "clock observer test completed");
+    sc_start(sc_time(100, SC_NS)); // the generated clocks run on, so the run ends at a time
+    expect(sharedDone == 1, "shared timing checks completed");
     expect(fastDone == 1 && extDone == 1 && peekDone == 1 && lateDone == 1,
            "all rdy_vld_channel sub-tests (fast, ext, peek, late) ran to completion");
-    expect(dynPosDone && dynFallDone, "a2c_clock_signal SC_METHOD posedge-wake and exact 50%-duty negedge tests completed");
+    expect(dynFallDone, "generated clock 50%-duty negedge test completed");
     return failures ? 1 : 0;
 }
 
@@ -472,6 +355,8 @@ def check(ok, msg, detail=''):
 def main():
     sc_lib = os.environ.get('SYSTEMC_LIBDIR', '')
     with tempfile.TemporaryDirectory(prefix='perf_invariants_') as td:
+        with open(os.path.join(td, 'gen_clocks.h'), 'w') as f:
+            f.write(clock_module('FallClock', [('dynFallClk', 1000, 'ps')]))
         probe = buildProbe(td, probeSrc=PROBE_SRC)
         if not os.path.isfile(probe):
             check(False, 'build perf_invariants probe', probe)
@@ -481,7 +366,7 @@ def main():
         # 1. Main positive & negative checks
         r = subprocess.run([probe, 'main'], capture_output=True, text=True, timeout=60, env=env)
         check(r.returncode == 0 and 'FAIL:' not in r.stdout,
-              'main probe (H5/H6/H7/H9/H10)', r.stdout + r.stderr)
+              'main probe (H7/H9/H10/H11)', r.stdout + r.stderr)
 
         # 2. Coarse time resolution (M9) in standalone binary (no static sc_time from simController)
         coarse_cpp = os.path.join(td, 'coarse.cpp')

@@ -89,7 +89,7 @@ def test_v1_v2_micro_transforms():
         '}\n'
     )
     out2, _, nh2 = gate._transform_root_cpp_micro(v2_pos, 'Vfoo')
-    check(nh2 == 1 and 'const bool _a2c_actl_0 =' in out2,
+    check(nh2 == 1 and 'const uint32_t _a2c_actl_0 =' in out2,
           'V2 positive: hoists repeated assertCtlGet in pure function', out2)
 
     # V2 negative: function with DPI, V* helper call, or Verilator assertCtl()/assertOnSet() mutator must NOT hoist
