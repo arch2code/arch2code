@@ -881,6 +881,12 @@ python3 test_bfm_delay_legal.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: --seed sets the --delay random streams; randInit holds one draw, randFull draws per call"
+echo "------------------------------------------------------------------------"
+python3 test_timed_delay_seed.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: memory BFMs return the right read word and count the accesses they skip"
 echo "------------------------------------------------------------------------"
 python3 test_memory_bfms.py || FAILED=1

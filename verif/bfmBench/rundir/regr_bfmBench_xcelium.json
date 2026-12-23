@@ -83,7 +83,7 @@
   },
   "run": {
     "command": "../../../dutRun.py build_xrun/run bfmBench --unbufferedLogs",
-    "args": "+seed=${RL_SEED} +systemc_args++seed=${RL_SEED}",
+    "args": "+seed=${RL_SEED} +systemc_args++seed=${RL_SEED} --seed ${RL_SEED}",
     "timeout": 900,
     "rules": [
       "default.json",
@@ -448,15 +448,162 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 570\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 588\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 563\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 582\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 565\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 566\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_seed1": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay",
+                "delay_seed"
+              ],
+              "seed": [
+                1,
+                1
+              ],
+              "count": 2,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldSnd\\.rdyVldRelay_sndRelayN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 588\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 582\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 566\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_seed2": {
+              "args+": "--delay 25 --delayMode randFull +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay",
+                "delay_seed"
+              ],
+              "seed": 2,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldSnd\\.rdyVldRelay_sndRelayN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 576\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 571\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 586\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_init": {
+              "args+": "--delay 25 --delayMode randInit +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay",
+                "delay_seed"
+              ],
+              "seed": 1,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldSnd\\.rdyVldRelay_sndRelayN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 511\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 511\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "BENCH_ERROR",
+                  "count": 0
+                }
+              ]
+            },
+            "delay_init2": {
+              "args+": "--delay 25 --delayMode randInit +delayed +systemc_args++delayed --scTimeLimit 25",
+              "labels+": [
+                "oracle",
+                "delay",
+                "delay_seed"
+              ],
+              "seed": 2,
+              "count": 1,
+              "expect_lines": [
+                {
+                  "regex": "rdyVldSnd\\.rdyVldRelay_sndRelayN:setTimed\\(25ns\\)\\ ignored:\\ no\\ backpressure",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneN\\ transfers\\ 256\\ first\\ 1\\ last\\ 256\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 511\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 511\\b",
+                  "count": 1
+                },
+                {
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 511\\b",
                   "count": 1
                 },
                 {
@@ -624,15 +771,15 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 438\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 1\\ last\\ 406\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 401\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 1\\ last\\ 412\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 415\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 1\\ last\\ 395\\b",
                   "count": 1
                 },
                 {
@@ -1761,11 +1908,11 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 555\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 593\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 567\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 600\\b",
                   "count": 1
                 },
                 {
@@ -1929,11 +2076,11 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 417\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 430\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 412\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.uLane\\ transfers\\ 256\\ first\\ 1\\ last\\ 408\\b",
                   "count": 1
                 },
                 {
@@ -2810,15 +2957,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 938\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 939\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 968\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 936\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 4\\ last\\ 961\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 4\\ last\\ 938\\b",
                   "count": 1
                 },
                 {
@@ -3093,15 +3240,15 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 665\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 659\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 662\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 679\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 660\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 675\\b",
                   "count": 1
                 },
                 {
@@ -4262,15 +4409,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 4\\ last\\ 963\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 4\\ last\\ 980\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 944\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 982\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 952\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 906\\b",
                   "count": 1
                 },
                 {
@@ -4545,15 +4692,15 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 662\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 664\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 658\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 657\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 682\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 655\\b",
                   "count": 1
                 },
                 {
@@ -5679,15 +5826,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 965\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 928\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 963\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 5\\ last\\ 952\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 3\\ last\\ 985\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 3\\ last\\ 969\\b",
                   "count": 1
                 },
                 {
@@ -6016,15 +6163,15 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 672\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 658\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 686\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 660\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 664\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 665\\b",
                   "count": 1
                 },
                 {
@@ -7292,15 +7439,15 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 961\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 3\\ last\\ 978\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 4\\ last\\ 942\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 4\\ last\\ 976\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 3\\ last\\ 954\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 3\\ last\\ 946\\b",
                   "count": 1
                 },
                 {
@@ -7625,15 +7772,15 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 684\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 689\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 667\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 672\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 662\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneC\\ transfers\\ 256\\ first\\ 2\\ last\\ 660\\b",
                   "count": 1
                 },
                 {
@@ -11505,11 +11652,11 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 7\\ last\\ 1143\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 4\\ last\\ 1168\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 4\\ last\\ 1127\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 4\\ last\\ 1162\\b",
                   "count": 1
                 },
                 {
@@ -11817,11 +11964,11 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 686\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 256\\ first\\ 2\\ last\\ 677\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 659\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 256\\ first\\ 2\\ last\\ 686\\b",
                   "count": 1
                 },
                 {
@@ -12960,11 +13107,11 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ beats\\ 6950\\ first\\ 3\\ last\\ 11298\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ beats\\ 6950\\ first\\ 3\\ last\\ 11440\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ beats\\ 6950\\ first\\ 3\\ last\\ 11382\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ beats\\ 6950\\ first\\ 3\\ last\\ 11358\\b",
                   "count": 1
                 },
                 {
@@ -13304,11 +13451,11 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 15106\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 15035\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 15217\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.ar\\ transfers\\ 256\\ first\\ 1\\ last\\ 15099\\b",
                   "count": 1
                 },
                 {
@@ -14703,11 +14850,11 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ first\\ 4\\ last\\ 15855\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ first\\ 4\\ last\\ 15849\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ first\\ 2\\ last\\ 15640\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ first\\ 2\\ last\\ 15814\\b",
                   "count": 1
                 },
                 {
@@ -15052,19 +15199,19 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ last\\ 11395\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ transfers\\ 256\\ last\\ 11357\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ last\\ 11396\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ transfers\\ 256\\ last\\ 11358\\b",
                   "count": 1
                 },
                 {
-                  "regex": "XFER\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ 36\\ 3\\b",
+                  "regex": "XFER\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\.b\\ 32\\ 3\\b",
                   "count": 1
                 },
                 {
-                  "regex": "XFER\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ 1065\\ 25\\b",
+                  "regex": "XFER\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\.b\\ 1094\\ 25\\b",
                   "count": 1
                 },
                 {
@@ -16574,11 +16721,11 @@
               "count": 1,
               "expect_lines": [
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ first\\ 6\\ last\\ 6366\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ first\\ 6\\ last\\ 6373\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ first\\ 5\\ last\\ 6304\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ first\\ 5\\ last\\ 6358\\b",
                   "count": 1
                 },
                 {
@@ -16982,11 +17129,11 @@
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ last\\ 4640\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneA\\ transfers\\ 1680\\ last\\ 4609\\b",
                   "count": 1
                 },
                 {
-                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ last\\ 4669\\b",
+                  "regex": "RATE\\ sc_main\\.tb\\.bfmBench\\.\\S*\\.uLaneB\\ transfers\\ 1680\\ last\\ 4585\\b",
                   "count": 1
                 },
                 {
