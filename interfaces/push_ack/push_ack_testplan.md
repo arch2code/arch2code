@@ -54,6 +54,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1. Rows na
 | G13 | Function | P1 | Relay input withholds ack with the same three patterns | T3, T4 | `g13_relay_stall_alt`, `g13_relay_stall_long`, `g13_relay_stall_rand` |
 | G5 | Function | P1 | 10,000 requests per lane, random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 requests alone | T0 to T5 | `g5_long` |
 | G6, PA4 | Function | P6 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
+| G6L | Oracle | P6 | `--delay 25`, fixed and randFull. T1: the model's `ack()` holds `ack` low, 6 clocks a transfer at fixed. T2: the model's request waits idle clocks, 4 clocks a transfer at fixed, and each channel logs `setTimed(25ns) ignored: the RTL completes before this call` once for its `ack()`. The RATE lines are pinned at fixed; at randFull a delayed lane takes longer than without the delay | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G7 | Function | P4 | Each model send into a dst BFM returns at a Q6 point, in a clock the RTL peer acks | T2, T3, T5 | every function row without `--delay` or `+no_rate` |
 | G7 | Oracle | P4 | Lane B receiver acks in the request's first clock under a registered `+ack_mode` (`+bad_same`): the model relay's return check and the receiver's exact-clock check fire | T2 | `g7_early_return` |
 | G11 | Function | P3 | Lane A receiver polls `isActive()` | T1, T3 | `g11_poll` |

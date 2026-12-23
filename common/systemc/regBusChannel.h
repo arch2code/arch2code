@@ -70,6 +70,11 @@ public:
         m_external_event_ptr = event;
         m_external_arb = true;
     }
+    // The completer's side of a transfer, a write's reqReceive() and a read's
+    // complete(), runs data_interfaceBase's timed delay. A dst BFM makes those
+    // calls once the RTL has completed the transfer, so --delay does not apply
+    // to them. Set at elaboration.
+    void setHdlCompleter() { data_interfaceBase.setHdlCompletes(); }
 
     void trace( sc_trace_file* tf ) const override;
 
@@ -186,7 +191,7 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req
         if (data_interfaceBase.log_.isMatch(LOG_NORMAL)) {
             data_interfaceBase.interfaceLog(std::string("write " ) + data.prt(data_interfaceBase.isDebugLog), data.getStructValue());
         }
-        req_interfaceBase.delay();
+        data_interfaceBase.delay();
 
         m_value_written = false;
         m_received_wants_response = m_req_wait_response;

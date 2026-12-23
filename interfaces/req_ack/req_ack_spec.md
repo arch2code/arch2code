@@ -129,7 +129,7 @@ Destination side, `req_ack_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `reqReceive(r)` | a request is pending | Copies the request. The source stays blocked until `ack()`. |
-| `ack(a)` | only a `--delay`, if one is set | Sends the answer and completes the request. Under `--delay` it waits out the delay first. |
+| `ack(a)` | only a `--delay`, if one is set | Sends the answer and completes the request. Under `--delay` it waits out the delay first, except when a dst BFM calls it for the RTL, which has already acked. |
 | `isActive()`, `isNotActive()` | does not block | Whether a request waits for its `ack()`. |
 | `setExternalEvent(&ev)` | does not block | Replaces the channel's own event with `ev`, so one thread can service several ports. Each request notifies `ev`. |
 
@@ -185,7 +185,7 @@ Timing class and delays:
 
 - `timing: elastic`. A handshake paces each request.
 - Backpressure is always on (`backpressure: { default: true, overridable: false }`). The channel takes no backpressure argument.
-- `--delay` delays both `req()`, before the request, and `ack()`, before the answer.
+- `--delay` delays `req()`, before the request, and `ack()`, before the answer, each with a delay of its own. Behind a dst BFM the RTL acks before the BFM calls `ack()`, so that call ignores the delay and the run logs `setTimed(...) ignored: the RTL completes before this call` once for the channel. The model's `req()` still returns at the sample point.
 - A model that answers in zero time against a src BFM completes one request per clock. `req_ack_dst_bfm` drives the model's next request in the clock after the previous handshake edge, so it also moves one request per clock against a same-cycle `ack`. The ack BFMs log no clock-paced notice.
 
 One thread sends requests at a time. A second concurrent `req()` fails `multiple threads driving interface`. `setMultiDriver()` on the port gives the channel a mutex lock that serialises several requesting threads.

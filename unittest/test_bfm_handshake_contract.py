@@ -25,8 +25,9 @@ for the RTL, with bfmContractCheck::toUvm set as in a UVM run, and expects:
   write;
 - a push_ack, notify_ack, req_ack or pop_ack dst BFM completes the model's
   call at a sample point before the edge the HDL takes the request, with
-  the rdata of its ack, one request per clock. A timed delay on the
-  completion that outlasts the edge still drops the request there, and an
+  the rdata of its ack, one request per clock. A timed delay runs on the
+  model's request, before req rises; ack() takes none, because the BFM makes
+  it once the HDL has acked, and setTimed logs that once. An
   ack that falls after that sample point logs and queues `HDL lowered
   ready`, which under UVM leaves the exit status to UVM, and keeps the
   request on the pins until the HDL takes it, or under a reset asserted
@@ -1514,10 +1515,17 @@ def test_bfm_handshake_contract():
             r = rec.get(scenario, {})
             returns, take = [int(v) for v in r.get('returns', [])], [int(v) for v in r.get('take', [])]
             check(len(take) == 4 and r.get('vals') == ['0', '1', '2', '3'] and len(returns) == 4
-                  and all(m > t for m, t in zip(returns, take)),
-                  f"{scenario}: a timed delay on the completion that outlasts the transfer edge still drops the "
-                  f"request at that edge, so the HDL takes each request once (returns={returns} take={take} "
-                  f"vals={r.get('vals')})")
+                  and all(t - 10 < m < t for m, t in zip(returns, take)),
+                  f"{scenario}: ack() takes no delay, so each call returns at a sample point of the clock whose "
+                  f"edge takes its request, once per request (returns={returns} take={take} vals={r.get('vals')})")
+            check(sorted({b - a for a, b in zip(take, take[1:])}) == [30],
+                  f"{scenario}: the 25 ns delay runs on the request, so requests transfer one per 3 clocks "
+                  f"(take={take})")
+        # Every channel logs as tb.ch_ack, and only these two scenarios set a delay.
+        ignored = [line for line in output.splitlines()
+                   if line.endswith('ch_ack:setTimed(25ns) ignored: the RTL completes before this call')]
+        check(len(ignored) == 2,
+              f"pushDstDelay, reqDstDelay: setTimed logs once per channel that ack() takes no delay (got {ignored})")
         r = rec.get('pushDstLowered', {})
         check(r.get('vals') == ['0', '1', '2', '3'],
               f"pushDstLowered: the push whose ack fell after its call completed stays on the pins and transfers "

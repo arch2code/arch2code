@@ -13,8 +13,8 @@ a second from 115 ns. At every point:
   steps after the reset asserts until it releases; no edge out of reset has
   the answer up while the HDL has no request up; the HDL's first request is
   answered exactly when the edge that answers it with no reset comes before
-  the reset; the model takes no request from the reset's assertion until the
-  second request; the second request is answered once, with the read data of
+  the reset; the model takes no request the BFM sampled from the reset's
+  assertion until the second request; the second request is answered once, with the read data of
   the model's last take.
 - dst BFMs: the request and its data are 0 from two steps after the reset
   asserts until it releases; the HDL completes each model call once and in
@@ -23,6 +23,17 @@ a second from 115 ns. At every point:
 - rdy_vld_src_bfm: the model reads exactly the beats the HDL handed over at
   edges out of reset, in order, the second one included.
 - No BFM logs anything, and the exit status stays unset.
+
+Every point also runs with the channel under setTimed(10) at a fixed delay,
+judged against the run with the same delay and no swept reset. The delay
+moves the model's calls into the window: behind a src BFM the model's answer
+waits out the delay and rdy_vld_src_bfm's read holds ready low for it, and
+behind a dst BFM the model's call waits it out before the request reaches the
+pins. So the reset also lands while a delayed call is pending. The BFM's
+own call into the channel waits out the delay too, so a take comes the delay
+after the offer point that sampled the request, and a request the BFM took
+before the reset reaches the model after it, as an abandoned request does
+(SIMULATOR_INTEGRATION.md section 9.11).
 """
 
 import os
@@ -65,6 +76,8 @@ struct wordSt {
 using bv = sc_bv<64>;
 sc_bv<64> bvOf( std::uint64_t v ) { sc_bv<64> b; b = v; return b; }
 std::uint64_t resp( std::uint64_t v ) { return v + 1000; }
+// The fixed setTimed delay on the probe's channel, 0 for none.
+int delayNs = 0;
 
 // Per family: the model's take and answer behind a src BFM (the HDL's
 // request k carries k where the family has request data), the model's call
@@ -221,6 +234,7 @@ SC_MODULE( probe )
         : sc_module( n ), base( "base", t, d, w ), ch( "ch", "tb", BACKPRESSURE_ALLOWED ), in( "in" ), bfm( "bfm" )
     {
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( base.clk ); bfm.rst_n( base.rst_n );
+        ch.setTimed( delayNs, TIMED_DELAY_FIXED_INIT );
         SC_THREAD( model ); SC_THREAD( producer );
     }
     void model()
@@ -288,6 +302,7 @@ SC_MODULE( probe )
             SC_THREAD( dstModel ); SC_THREAD( completer );
             SC_METHOD( dstInReset ); sensitive << reqSig() << base.pinCheck; dont_initialize();
         }
+        ch.setTimed( delayNs, TIMED_DELAY_FIXED_INIT );
     }
 #if defined(APB)
     sc_signal<bool> &answerSig() { return hdl.pready; }
@@ -464,7 +479,8 @@ SC_MODULE( top )
 int sc_main( int argc, char *argv[] )
 {
     logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
-    if (argc < 5) { return 2; }
+    if (argc < 6) { return 2; }
+    delayNs = std::atoi( argv[5] );
     top t( "t", argv[1], std::atof( argv[2] ), std::atoi( argv[3] ), std::atof( argv[4] ) );
     sc_start();
     std::printf( "errorCode %d %s\n", errorCode::getExitCode(), errorCode::getErrorString().c_str() );
@@ -477,6 +493,7 @@ FAMILIES = {'push': 'PUSH', 'pop': 'POP', 'req': 'REQ', 'notify': 'NOTIFY', 'apb
 EDGES = [50, 60, 70, 80]
 POINTS = [(t, 0) for t in range(50, 81)] + [(t, 1) for t in EDGES]
 WIDTHS = [1, 5]
+DELAYS = [0, 10]
 FAILURES = []
 
 
@@ -484,9 +501,9 @@ def ints(s):
     return [int(v) for v in s.split(',') if v]
 
 
-def run(binPath, role, t, d, w):
+def run(binPath, role, t, d, w, delay):
     try:
-        out = subprocess.run([binPath, role, str(t), str(d), str(w)], capture_output=True, text=True, timeout=60,
+        out = subprocess.run([binPath, role, str(t), str(d), str(w), str(delay)], capture_output=True, text=True, timeout=60,
                              env=dict(os.environ, LD_LIBRARY_PATH=os.environ.get('SYSTEMC_LIBDIR', '')))
     except subprocess.TimeoutExpired:
         return None, ["does not finish within 60 s"]
@@ -509,7 +526,7 @@ def run(binPath, role, t, d, w):
     return fields, why
 
 
-def judge(family, role, t, d, rec, base):
+def judge(family, role, t, d, delay, rec, base):
     why = []
     if family == 'rdyvld':
         recv, hs = ints(rec['recv']), ints(rec['hs'])
@@ -535,9 +552,10 @@ def judge(family, role, t, d, rec, base):
         why.append(f"request 1 answered {len(r1)} times, want {int(r1Want)} (answer edge {e1} ps with no reset)")
     if len(r2) != 1 or not answers or r2[0] != answers[-1]:
         why.append(f"request 2 answers {r2}, want one with {answers[-1] if answers else None}")
-    late = [a for a in takeAt if a < 115000 and (a > tPs or (a == tPs and d == 0))]
+    sampled = [a - delay * 1000 for a in takeAt]
+    late = [a for a in sampled if a < 115000 and (a > tPs or (a == tPs and d == 0))]
     if late:
-        why.append(f"model took a request at {late} ps, after the reset asserted")
+        why.append(f"model took a request the BFM sampled at {late} ps, after the reset asserted")
     return why
 
 
@@ -553,19 +571,19 @@ def test_bfm_reset_sweep():
             if not os.path.isfile(binPath):
                 failing.append(f"{family}: probe must build and link: {binPath}")
                 continue
-            for role in (['src'] if family == 'rdyvld' else ['src', 'dst']):
-                base, why = run(binPath, role, 0, 0, 0)
+            for role, delay in [(r, dl) for r in (['src'] if family == 'rdyvld' else ['src', 'dst']) for dl in DELAYS]:
+                base, why = run(binPath, role, 0, 0, 0, delay)
                 if why or base is None:
-                    failing.append(f"{family} {role} with no swept reset: {'; '.join(why)}")
+                    failing.append(f"{family} {role} delay={delay}ns with no swept reset: {'; '.join(why)}")
                     continue
                 for t, d in POINTS:
                     for w in WIDTHS:
                         total += 1
-                        rec, why = run(binPath, role, t, d, w)
+                        rec, why = run(binPath, role, t, d, w, delay)
                         if rec is not None:
-                            why += judge(family, role, t, d, rec, base)
+                            why += judge(family, role, t, d, delay, rec, base)
                         if why:
-                            failing.append(f"{family} {role} t={t}ns d={d} w={w}ns: {'; '.join(why)}")
+                            failing.append(f"{family} {role} delay={delay}ns t={t}ns d={d} w={w}ns: {'; '.join(why)}")
         for f in failing:
             print(f"  FAIL: {f}")
         print(f"  {total - len(failing)} of {total} sweep points pass")

@@ -683,6 +683,9 @@ module ahbRcvLane
         if (take) begin
             $display("XFER %s %0d %s %h", label, cyc, benchStr(hwrite, "w", "r"), haddr);
         end
+        if (complete && k == total) begin
+            $display("RATE %s transfers %0d last %0d", label, total, cyc);
+        end
     end
 `else
     assign lowerNow = 1'b0;

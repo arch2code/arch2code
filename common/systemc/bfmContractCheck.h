@@ -236,14 +236,24 @@ struct bfmReadDataChanged : bfmContractCheck {
 // later and is not counted. Nor is a call from a model thread that a memory
 // BFM woke in that delta, whose channel notifies immediately: the HDL paces
 // that model, not a wait of its own. Nor is one from a thread whose read took
-// a beat that a timed delay held until that edge. The report is logged once
-// per port and never fails a run, UVM included: the model still runs, at the
-// rate its own waits allow.
+// a beat that a timed delay held until that edge, or one from a thread whose
+// delayed write returned in that timestep, unless the edge came after the
+// return. The count is a heuristic: a call in the edge's delta looks the
+// same whether a wait on the clock or something else brought the thread
+// there. With a gated clock under --delay, a thread whose next call follows
+// its delayed write in that delta, after a delta wait or an untimed channel
+// handshake, is counted though it never waits on the clock; telling the two
+// apart needs the kernel's record of which event woke the thread, which
+// SystemC does not publish. So on a channel with an active delay the report
+// says the model may be clock-paced and claims no rate. The report is logged
+// once per port and never fails a run, UVM included: the model still runs,
+// at the rate its own waits allow.
 struct bfmClockPaced {
     static constexpr int threshold = 32;
     struct wake {
         sc_time time;
         sc_dt::uint64 delta;
+        bool beforeEdge;
     };
     // A function-local static: an inline data member with a dynamic initializer in this header
     // crashes clang 18.1.8 when it compiles a generated Base module's PCM to an object.
@@ -253,6 +263,8 @@ struct bfmClockPaced {
     }
     logBlock log_;
     std::string port_;
+    // The channel whose timed delay the report reads, set at elaboration.
+    const interfaceBase *timed_ = nullptr;
     sc_time transfer_;
     sc_time prevEdge_;
     sc_time edgeAfter_;
@@ -266,8 +278,20 @@ struct bfmClockPaced {
     // with an immediate notification, or that a rdy_vld channel's read()
     // returned to with a beat whose write's timed delay ended in this
     // timestep.
-    static void hdlWokeModel(void) {
-        hdlWokeMap()[sc_get_current_process_handle().get_process_object()] = {sc_time_stamp(), sc_delta_count()};
+    static void hdlWokeModel(void) { markWoke(false); }
+    // Called in a model thread that a rdy_vld channel's write() returned to in
+    // the timestep where the write's own timed delay ended. With a clock that
+    // changes a delta after the timed wake, that can be before the clock edge
+    // of the timestep. A call the thread makes at or after an edge that came
+    // after this return may follow a wait on that edge, so it is counted.
+    static void delayedWriteReturned(void) { markWoke(true); }
+    // Only a BFM's check reads the map, so a run with no BFM leaves it empty.
+    static void markWoke(bool beforeEdge) {
+        if (bfmClocks::all().empty()) {
+            return;
+        }
+        hdlWokeMap()[sc_get_current_process_handle().get_process_object()] = {sc_time_stamp(), sc_delta_count(),
+                                                                               beforeEdge};
     }
     // The method and the driver wake on the same edge in either order. The
     // driver records a transfer at its own edge, so the method's previous edge
@@ -285,15 +309,25 @@ struct bfmClockPaced {
             return;
         }
         const auto woke = hdlWokeMap().find(caller);
-        const bool hdlWoke = woke != hdlWokeMap().end() && woke->second.time == callTime && callDelta >= woke->second.delta;
+        const bool hdlWoke = woke != hdlWokeMap().end() && woke->second.time == callTime && callDelta >= woke->second.delta
+                             && !(woke->second.beforeEdge && woke->second.delta < edgeAfterDelta_
+                                  && callDelta >= edgeAfterDelta_);
         const bool paced = edgeAfterKnown_ && callTime == edgeAfter_ && callDelta <= edgeAfterDelta_ && !hdlWoke;
         run_ = paced ? run_ + 1 : 0;
         if (run_ == threshold) {
             told_ = true;
-            const std::string msg = std::format("port {}: the model came back exactly one clock after each of {} "
-                                                "transfers in a row, so it waits on the clock between port calls and "
-                                                "the port moves one beat per two clocks. A transactional model must "
-                                                "not wait on clock edges: remove the wait from the model", port_, threshold);
+            const std::string msg =
+                timed_ && timed_->timedDelayActive()
+                    ? std::format("port {}: the model came back exactly one clock after each of {} transfers in a "
+                                  "row, with each call in the clock edge's delta, so the model may wait on the clock "
+                                  "between port calls. Under --delay this can also be a model whose next call follows "
+                                  "its delayed write in the same delta, and the delay may set the port's rate. A "
+                                  "transactional model must not wait on clock edges: check the model for one",
+                                  port_, threshold)
+                    : std::format("port {}: the model came back exactly one clock after each of {} transfers in a "
+                                  "row, so it waits on the clock between port calls and the port moves one beat per "
+                                  "two clocks. A transactional model must not wait on clock edges: remove the wait "
+                                  "from the model", port_, threshold);
             log_.logPrint(msg, LOG_IMPORTANT);
         }
         transfer_ = now;
@@ -1092,7 +1126,7 @@ inline sc_interface *bfmChannel(sc_interface *intf) {
 inline bool bfmNoBackpressure(sc_interface *intf, const std::string &bfm) {
     auto *chnl = dynamic_cast<interfaceBase *>(bfmChannel(intf));
     Q_ASSERT_CTX(chnl != nullptr, bfm, "BFM is bound to an interface that is not an interfaceBase channel");
-    return chnl->getTimedDelayRule() == TIMED_DELAY_NO_BACKPRESSURE;
+    return chnl->noBackpressure();
 }
 
 #endif /* BFMCONTRACTCHECK_H */

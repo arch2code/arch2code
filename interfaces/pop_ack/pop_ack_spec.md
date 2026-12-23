@@ -123,7 +123,7 @@ Destination side, `pop_ack_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `popReceive()` | a pop is pending | Returns no value. The source stays blocked until `ack()`. |
-| `ack(a)` | only a `--delay`, if one is set | Gives the item and completes the pop. Under `--delay` it waits out the delay first. |
+| `ack(a)` | only a `--delay`, if one is set | Gives the item and completes the pop. Under `--delay` it waits out the delay first, except when a dst BFM calls it for the RTL, which has already acked. |
 | `isActive()`, `isNotActive()` | does not block | Whether a pop waits for its `ack()`. |
 | `setExternalEvent(&ev)` | does not block | Replaces the channel's own event with `ev`, so one thread can service several ports. Each pop notifies `ev`. |
 
@@ -178,7 +178,7 @@ Timing class and delays:
 
 - `timing: elastic`. A handshake paces each pop.
 - Backpressure is always on (`backpressure: { default: true, overridable: false }`). The channel takes no backpressure argument.
-- `--delay` delays both `pop()`, before the pop, and `ack()`, before the item.
+- `--delay` delays `pop()`, before the pop, and `ack()`, before the item, each with a delay of its own. Behind a dst BFM the RTL acks before the BFM calls `ack()`, so that call ignores the delay and the run logs `setTimed(...) ignored: the RTL completes before this call` once for the channel. The model's `pop()` still returns at the sample point.
 - A model that answers in zero time against a src BFM gives one item per clock. `pop_ack_dst_bfm` drives the model's next pop in the clock after the previous handshake edge, so it also moves one item per clock against a same-cycle `ack`. The ack BFMs log no clock-paced notice.
 
 One thread pops a port. A second concurrent `pop()` fails `multiple threads driving interface, did you set multiwrite?`, and `setMultiDriver()` fails `multiple drivers on <name> pop_ack interface is invalid`.

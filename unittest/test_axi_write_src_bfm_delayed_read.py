@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The axi_write src BFM delivers every AW and W transfer an HDL master makes
-while the channel's send blocks across clock edges.
+while the model's reads wait out a delay across clock edges.
 
-Under --delay N every rdy_vld_channel write first waits N ns
-(interfaceBase::delay), and when both ends of the channel are cycle based
-writeClocked writes every beat. sendAddr and sendDataCycle end in that write,
-so the BFM thread is away for several edges after it samples a transfer. A
-transfer happens on every edge where VALID && READY, so the BFM must hold
-awready / wready low while it is away, as rdy_vld_src_bfm does with rdy.
-With ready left high the HDL hands over AWs and W beats the BFM never samples,
-and the model waits forever for the rest of the burst.
+Under --delay N the model's read of a channel a src BFM writes first waits
+N ns with ready low (rdy_vld_channel::setDelayBeforeReady()), and when both
+ends of the channel are cycle based writeClocked writes every beat. The model
+is then away from its port for several edges after a transfer. A transfer
+happens on every edge where VALID && READY, so the BFM must keep awready /
+wready low until the model reads again, as rdy_vld_src_bfm does with rdy.
+With ready high the HDL would hand over AWs and W beats the model never
+receives, and the model would wait forever for the rest of the burst.
 
 The probe drives the BFM's hdl_if signals from a SystemC thread standing in for
 the RTL master, which honours only the handshake rule, on a 2.5 ns clock. The
@@ -323,9 +323,9 @@ def runCase(binPath, master, mode, delay, scLibdir):
         print(output)
 
 
-def test_axi_write_src_bfm_delayed_send():
+def test_axi_write_src_bfm_delayed_read():
     scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
-    tmpdir = tempfile.mkdtemp(prefix='a2c_axi_write_delayed_send_')
+    tmpdir = tempfile.mkdtemp(prefix='a2c_axi_write_delayed_read_')
     try:
         binPath = buildProbe(tmpdir, PROBE_SRC)
         if not os.path.isfile(binPath):
@@ -338,7 +338,7 @@ def test_axi_write_src_bfm_delayed_send():
 
 
 if __name__ == '__main__':
-    test_axi_write_src_bfm_delayed_send()
+    test_axi_write_src_bfm_delayed_read()
     if FAILURES:
         print(f"\n  SOME TESTS FAILED ({len(FAILURES)})")
         sys.exit(1)

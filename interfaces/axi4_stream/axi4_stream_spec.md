@@ -195,7 +195,7 @@ sequenceDiagram
     P->>P: edge transfers beat
 ```
 
-Timing class: `elastic`. Backpressure: on by default and overridable. `--delay` applies to a channel with backpressure on. A channel with it off logs `setTimed(...) ignored: no backpressure` and is never delayed, so gaps between beats must come from the source.
+Timing class: `elastic`. Backpressure: on by default and overridable. `--delay` applies to a channel with backpressure on, as on rdy_vld: on the channel of a src BFM the model's read holds `tready` low for the delay, and the BFM's write takes none. A channel with it off logs `setTimed(...) ignored: no backpressure` and is never delayed, so gaps between beats must come from the source.
 
 The BFMs time each beat as the `rdy_vld` BFMs do ([SIMULATOR_INTEGRATION section 9.11](../../specs/SIMULATOR_INTEGRATION.md)):
 

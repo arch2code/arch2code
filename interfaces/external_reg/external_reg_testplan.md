@@ -48,7 +48,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | ER6 | Oracle | E2 | The RTL owner shows no marker (`+bad_marker`). In T4 the RTL sender's `rdata` check fires. In T2 the model sender does no clock check: it waits for the marker to the time limit and, at the end of simulation, logs that it still waits for it and what `rdata` shows | T4; T2 | `er6_marker` |
 | ER7 | Function | E4 | Each `reg_write_cmd()` becomes exactly one strobe, on its exact clock, back to back | T2 | `g1`, `g5_long` |
 | ER8 | Misuse | E3 | The model owner waits a clock inside write n/2 (`+sc_reg_wait`): the src BFM asserts with the fixed-timing message and the RTL sender reads a stale value | T1 | `er8_wait` |
-| G6 | n/a | E5 | The channel ignores `--delay`, so the bench has no delay rows | none | none |
+| G6 | Oracle | E5 | `--delay 25`, fixed and randFull: each channel logs `setTimed(25ns) ignored: fixed timing` once, and every lane keeps the clocks of the run without the delay on its RATE line | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G15 | Oracle | E1 | Lane A sender strobes in reset; the owner's R8 assertion stops the run | T4 | `r8_reset_vld` |
 | S4 | Oracle | E1 | The RTL sender lowers the strobe from the falling edge (`+bad_r1`): the owner's R1 and exact-clock checks fire | T4 | `r1_write` |
 | G17 | Oracle | E1 | Lane A: an extra write, a corrupt one, one idle clock, one idle clock too few (`+bad_early` with `+gap=alt`), a withheld done report | extra in T0, T1, T2, T4; corrupt in T1, T4; the rest in T4 | `g17_extra`, `g17_corrupt`, `g17_idle`, `g17_early`, `g17_nodone` |
@@ -77,4 +77,4 @@ No UVM row is built yet. The bench has no external_reg relay, so a UVM bench wou
 - ER2, ER3 and ER6 run in T4 as well as T1, since the RTL sender's checks hold there too. ER2 and ER3 do not run in T2: the model sender cannot see `wdata` between strobes or `rdata` before its first write.
 - `+bad_level` runs in T4 only. In T2 the model sender reads back after the strobe's edge, where a combinational `rdata` already shows the value, so the fault is not visible.
 - The dst BFM reset fixes are checked in `unittest/test_external_reg_dst_bfm.py`, not in a new probe; `test_external_reg_reset_probe.py` covers the src BFM.
-- The bench has no delay rows, since the channel ignores `--delay`.
+- The delay rows check only that the channel ignores `--delay`.

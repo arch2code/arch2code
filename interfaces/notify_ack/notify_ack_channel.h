@@ -66,13 +66,15 @@ class notify_ack_channel
 : public notify_ack_in_if<T>,
   public notify_ack_out_if<T>,
   public sc_prim_channel,
-  public interfaceBase
+  public interfaceBase,
+  public hdlAckerChannel
 {
 public:
     // constructor const char * module, std::string block
     explicit notify_ack_channel( const char* name_, std::string block_, INTERFACE_AUTO_MODE autoMode=INTERFACE_AUTO_OFF)
       : sc_prim_channel( name_ ),
         interfaceBase(name_, block_, autoMode, TIMED_DELAY_APPLIES),
+        ack_interfaceBase((std::string(name_) + "_ack").c_str(), block_, INTERFACE_AUTO_OFF, TIMED_DELAY_APPLIES),
         m_channel_notify_event( (std::string(name_) + "m_channel_notify_event").c_str() ),
         m_channel_notify_event_ptr(&m_channel_notify_event),
         m_channel_ack_event( (std::string(name_) + "m_channel_ack_event").c_str() ),
@@ -125,11 +127,15 @@ public:
     std::shared_ptr<trackerBase> getTracker(void) override { return (nullptr);}
     virtual void setTeeBusy(bool busy) override { teeBusy_ = busy; }
     virtual void setTandem(void) override { interfaceBase::setTandem(); }
-    virtual void setLogging(verbosity_e verbosity) override { interfaceBase::setLogging(verbosity); }
-    virtual void setTimed(int nsec, timedDelayMode mode) override { interfaceBase::setTimed(nsec, mode); }
+    virtual void setLogging(verbosity_e verbosity) override { interfaceBase::setLogging(verbosity); ack_interfaceBase.setLogging(verbosity); }
+    virtual void setTimed(int nsec, timedDelayMode mode) override { interfaceBase::setTimed(nsec, mode); ack_interfaceBase.setTimed(nsec, mode); }
+    // A dst BFM calls ack() once the RTL has acked, so --delay does not apply
+    // to it. Set at elaboration.
+    void setHdlAcker() override { ack_interfaceBase.setHdlCompletes(); }
     virtual sc_prim_channel* getChannel(void) override { return this; }
 
 protected:
+    interfaceBase ack_interfaceBase; // the timed delay of ack()
     sc_event m_channel_notify_event;
     sc_event* m_channel_notify_event_ptr;
     sc_event m_channel_ack_event;
@@ -198,7 +204,7 @@ inline void notify_ack_channel<T>::waitNotify( void )
 template <class T>
 inline void notify_ack_channel<T>::ack( )
 {
-    interfaceBase::delay(false);
+    ack_interfaceBase.delay(false);
     m_done = true;
     m_active = false;
     m_channel_ack_event.notify(SC_ZERO_TIME);

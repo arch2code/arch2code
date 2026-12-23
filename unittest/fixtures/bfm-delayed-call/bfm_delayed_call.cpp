@@ -507,16 +507,15 @@ void runProbe( int delayNs, const std::string &mode )
 //           and ahead of the clock), edgegated (edge, on a clock that
 //           changes a delta after its timed wake, as the gated lockstep
 //           clock_gen does), reset (high, with reset asserted
-//           again from 45 to 65 ns after the lane's start; 65 to 85 ns in
-//           delayed rv, axis
-//           and ar src runs; 55 to 75 ns in delayed aw and w src runs; 25 to
-//           45 ns for memory). Against
+//           again from 45 to 65 ns after the lane's start; in a delayed
+//           src run on an edge where vld and ready are high (resetAfterNs);
+//           25 to 45 ns for memory). Against
 //           always the src model first reads half a clock after vld rises;
 //           src only:
 //           waiting (vld rises only after the model is in read()),
 //           parked (the model first reads 15 ns after vld rises, so beat 0
 //           sits on the wire across an edge), resetlate (reset, with the
-//           reset an edge later, from 65 to 85 ns) and arb (always, with a
+//           reset a handshake later) and arb (always, with a
 //           model that waits on setExternalEvent() and calls read() only
 //           while isActive(); rv, axis, ar, r, aw, w and b), arbreset (arb
 //           with a busy model and a reset that meets a beat offered to it;
@@ -2287,26 +2286,25 @@ struct chainProbe : handoverBase
 };
 
 // The mid-run reset starts 45 ns after the lane's start. A delayed src run
-// moves a beat every other edge. For rv, axis and ar the reset starts 65 ns
-// after, on an edge where vld and ready are high. For aw and w it starts
-// 55 ns after, so it lands while a delayed model call blocks, and their
-// resetlate runs cover the edge after. The memory runs finish their four
+// moves a beat every third edge, so its reset starts on an edge where vld and
+// ready are high: 55 ns after for rv, axis, ar and aw, 45 ns for w, whose
+// beats start 40 ns after aw's, and 65 ns for r and b. A resetlate run's
+// reset starts on the next such edge, 30 ns later. The memory runs finish their four
 // operations by 45 ns, so their reset starts at 25 ns, with operations 2 and
 // 3 still to go. An arbreset run's reset meets a beat offered to the busy
 // model: 57 ns after with no delay, 37 ns with a delay, clear of a clock
-// edge's timestep. The delayed w model first reads in the clock's low
-// phase, which raises wready a clock later than in the aw run, so its
-// resetlate reset starts 75 ns after.
+// edge's timestep.
 int resetAfterNs( const runCfg &c )
 {
     if (c.family == "mem") { return 25; }
     if (c.rtl == "arbreset") { return c.delayNs > 0 ? 37 : 57; }
     bool delayedSrc = c.dir == "src" && c.delayNs > 0;
-    if (delayedSrc && c.family == "w" && c.rtl == "resetlate") { return 75; }
-    if (delayedSrc && (c.family == "rv" || c.family == "axis" || c.family == "ar" || c.rtl == "resetlate")) {
-        return 65;
+    if (delayedSrc && c.family == "w") { return c.rtl == "resetlate" ? 75 : 45; }
+    if (delayedSrc && (c.family == "r" || c.family == "b")) { return 65; }
+    if (delayedSrc && (c.family == "rv" || c.family == "axis" || c.family == "ar" || c.family == "aw")) {
+        return c.rtl == "resetlate" ? 85 : 55;
     }
-    return delayedSrc && (c.family == "aw" || c.family == "w") ? 55 : 45;
+    return 45;
 }
 
 // The pins each BFM writes. The probe logs "pinedge <pin> <ps>" when one

@@ -58,6 +58,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 | G4 | Function | P1 | Sender gaps: every other transfer, 16 clocks and random | T1, T4, T5 | `g4_gap_*` |
 | G5 | Function | P1 | 10,000 transfers under random gaps and stalls. The T0 row has no RTL to pace, so it runs the 10,000 transfers alone | T0 to T5 | `g5_long` |
 | G6 | Function | P5 | G1 under `--delay 10` and `--delay 7`, G5 under `--delay 10 --delayMode randFull` | T1, T2, T3, T5 | `delay10`, `delay7`, `delay_rand` |
+| G6L | Oracle | P5 | `--delay 25`, fixed and randFull. T1: the model's answer shows as wait states, 7 clocks a transfer at fixed. T2: the model's request waits idle clocks before `psel`, 4 clocks a transfer at fixed, and each channel logs `setTimed(25ns) ignored: the RTL completes before this call` once for its completion. The RATE lines are pinned at fixed; at randFull a delayed lane takes longer than without the delay | T1, T2 | `delay_legal`, `delay_legal_rand` |
 | G7 | Function | P4 | The model sender's call returns at a Q6 return point of the rdy_vld plan | T2, T3, T5 | every function row without `--delay` |
 | G13 | Oracle | P1 | One transfer per lane meets no clock a 16-clock relay stall refuses; the relays' check folds into the receivers' done reports | T4 | `g13_relay_stall_unseen` |
 | G15 | Oracle | P6 | Lane A's RTL sender raises `psel` in reset; the relays' R8 assertion stops the run. The relay holds its output's `psel` low in reset, so the completers do not see it | T4 | `r8_reset_vld` |

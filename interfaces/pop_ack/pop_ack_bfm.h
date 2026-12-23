@@ -122,6 +122,13 @@ public:
         bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
+    virtual void end_of_elaboration() {
+        // getChannel() reaches the model's channel through a port thunker's adapter.
+        auto *chnl = dynamic_cast<hdlAckerChannel *>(if_p->getChannel());
+        Q_ASSERT_CTX(chnl != nullptr, name(), "BFM is bound to an interface that is not a pop_ack_channel");
+        chnl->setHdlAcker();
+    }
+
     virtual void end_of_simulation() {
         m_lowered.report();
         m_rdataChanged.report();

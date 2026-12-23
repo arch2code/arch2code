@@ -50,6 +50,7 @@ public:
         m_vldPtr = &hdl_if_p->vld.read();
         m_rdyPtr = &hdl_if_p->rdy.read();
         m_rstPtr = &rst_n.read();
+        m_paced.timed_ = m_chnl;
         m_driver.emplace(*m_chnl, clk, rst_n, hdl_if_p->vld, hdl_if_p->rdy, m_clock, m_withdrawn,
                          [this](DATA_T &data) { bfmUnpackFromSig(hdl_if_p->data, data); });
     }
@@ -156,6 +157,7 @@ public:
         m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not a rdy_vld_channel");
         m_paced.port_ = m_chnl->name();
+        m_paced.timed_ = m_chnl;
         if_p->setExternalEvent(&m_offer);
         m_chnl->setBfmWatched();
     }

@@ -193,7 +193,7 @@ Timing class and delays:
 
 - `timing: elastic`. A handshake paces each beat, so idle cycles change only timing.
 - Backpressure defaults to on and is overridable (`backpressure: { default: true, overridable: true }`). The generator passes `BACKPRESSURE_ALLOWED` or `BACKPRESSURE_NONE` to every channel it builds. A channel built by hand in user code must pass one: `rdy_vld_channel<data_st> ch("ch", "blk", BACKPRESSURE_NONE);`.
-- `--delay` delays `write()`: the call waits out the delay before it offers the beat. `read()` takes no delay. A channel with backpressure off ignores `setTimed` and logs it once, for example `setTimed(10ns) ignored: no backpressure`.
+- `--delay` delays `write()`: the call waits out the delay before it offers the beat. `read()` takes no delay, except on the channel of a src BFM, where the BFM writes only a beat the RTL hands over at a handshake. There `read()` waits out the delay before it raises ready, so the RTL sees ready held low, and the BFM's `write()` takes no delay. A channel with backpressure off ignores `setTimed` and logs it once, for example `setTimed(10ns) ignored: no backpressure`.
 
 Pacing against RTL:
 

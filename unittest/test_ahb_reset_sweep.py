@@ -27,6 +27,15 @@ case. At every point:
   with its own data and response; the read after the reset, T2, completes
   with 1012 and OKAY.
 - The BFM logs nothing and the exit status stays unset.
+
+Every case also runs with the channel under setTimed(10) at a fixed delay,
+which delays the BFM's sendAddr() and the model's sendResp(), so the reset
+also lands inside a delayed call. Those points are judged against the run
+with the same delay and no swept reset: the pin checks and T2 hold
+as above; T1 completes, with the data and response of that run, only when
+the reset asserts after the edge where T1 completed there; the model gets
+that run's calls, less T1 when the reset abandons T1 before the BFM's call
+takes it, and gets T1 whenever T1 completes.
 """
 
 import os
@@ -102,16 +111,18 @@ SC_MODULE( probe )
     const bool behind, write, locked;
     bool lockHold = false;
     std::string recv, bad, t1 = "0", t2 = "0";
+    std::uint64_t doneAt = 0, t1At = 0;
     bool dpIdle = true;
     sc_time assertAt = sc_max_time();
     sc_event pinCheck;
     SC_HAS_PROCESS( probe );
-    probe( sc_module_name n, const std::string &k, double t, int d, double w )
+    probe( sc_module_name n, const std::string &k, double t, int d, double w, int delayNs )
         : sc_module( n ), clk( "clk", 10, SC_NS ), ch( "ch", "tb" ), bfm( "bfm" ), kase( k ), tAssert( t ), deltas( d ),
           width( w ), behind( k.starts_with( "behind" ) ), write( k == "write" || k == "behindWrite" || k == "lockWrite" ),
           locked( k.starts_with( "lock" ) )
     {
         bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
+        ch.setTimed( delayNs, TIMED_DELAY_FIXED_INIT );
         SC_THREAD( resetter ); SC_THREAD( manager ); SC_THREAD( subordinate ); SC_THREAD( run );
         SC_METHOD( followReady ); sensitive << hdl.hreadyout;
         SC_METHOD( inReset ); sensitive << hdl.hreadyout << hdl.hresp << hdl.hrdata << pinCheck; dont_initialize();
@@ -153,10 +164,11 @@ SC_MODULE( probe )
     void dropLock() { lockHold = false; }
     // The manager holds the lock from T1 through the locked IDLE until the
     // swept reset or 101 ns, and every point resets before then, so the lock
-    // is not released before the reset asserts.
+    // is not released before the reset asserts. With tAssert 0 there is no
+    // swept reset, and the BFM releases the lock at the 110 ns edge.
     void unlocked()
     {
-        if (sc_time_stamp() < assertAt) { bad += std::format( "earlyUnlock@{},", sc_time_stamp().value() ); }
+        if (tAssert > 0 && sc_time_stamp() < assertAt) { bad += std::format( "earlyUnlock@{},", sc_time_stamp().value() ); }
     }
     void assertReset()
     {
@@ -175,6 +187,7 @@ SC_MODULE( probe )
             at( 37 );
             rst_n = 1;
         }
+        if (tAssert <= 0) { return; }
         at( tAssert );
         for (int i = 0; i < deltas; i++) { wait( SC_ZERO_TIME ); }
         assertReset();
@@ -206,6 +219,7 @@ SC_MODULE( probe )
             if (!rst_n) { break; }
             if (clk.posedge() && hdl.hready.read()) {
                 done = std::format( "1:{}:{}", hdl.hrdata.read().to_uint64(), (int)hdl.hresp.read() );
+                doneAt = sc_time_stamp().value();
                 break;
             }
         }
@@ -223,6 +237,7 @@ SC_MODULE( probe )
         at( 45 );
         lockHold = locked;
         t1 = transfer( 4, write, 0x44 );
+        t1At = doneAt;
         if (lockHold && rst_n) { wait( sc_time( 101, SC_NS ) - sc_time_stamp(), rst_n.negedge_event() ); }
         lockHold = false;
         hdl.hmastlock = false;
@@ -251,7 +266,8 @@ SC_MODULE( probe )
     {
         at( 300 );
         if (ch.hmastLocked()) { bad += "lockAtEnd,"; }
-        std::printf( "rec recv=%s t1=%s t2=%s bad=%s\n", recv.c_str(), t1.c_str(), t2.c_str(), bad.c_str() );
+        std::printf( "rec recv=%s t1=%s t1At=%llu t2=%s bad=%s\n", recv.c_str(), t1.c_str(), (unsigned long long)t1At, t2.c_str(),
+                     bad.c_str() );
         sc_stop();
     }
 };
@@ -259,8 +275,8 @@ SC_MODULE( probe )
 int sc_main( int argc, char *argv[] )
 {
     logging::GetInstance().setDefaultVerbosity( VERBOSITY_MEDIUM );
-    if (argc < 5) { return 2; }
-    probe p( "p", argv[1], std::atof( argv[2] ), std::atoi( argv[3] ), std::atof( argv[4] ) );
+    if (argc < 6) { return 2; }
+    probe p( "p", argv[1], std::atof( argv[2] ), std::atoi( argv[3] ), std::atof( argv[4] ), std::atoi( argv[5] ) );
     sc_start();
     std::printf( "errorCode %d %s\n", errorCode::getExitCode(), errorCode::getErrorString().c_str() );
     std::printf( "probe done\n" );
@@ -276,6 +292,9 @@ FRACTIONAL = [52.5, 54.999, 62.5, 63.5, 64.999, 66.5, 72.5, 74.5, 74.999]
 POINTS = ([(t, 0) for t in range(50, 91)] + [(t, d) for t in EDGES for d in (1, 3)] +
           [(t, d) for t in FRACTIONAL for d in (0, 1)])
 WIDTHS = [1, 5, 12]
+DELAY = 10
+# The reference run under the delay has no swept reset.
+NO_RESET = 0
 FAILURES = []
 
 
@@ -306,8 +325,53 @@ def expected(case, t, d):
     return recv, t1
 
 
+def runPoint(binPath, case, t, d, w, delay):
+    """Runs one point. Returns the record fields, or None, and the reasons the
+    run itself fails: status, BFM logs, exit status and the pin checks."""
+    try:
+        run = subprocess.run([binPath, case, str(t), str(d), str(w), str(delay)], capture_output=True, text=True,
+                             timeout=60, env=dict(os.environ, LD_LIBRARY_PATH=os.environ.get('SYSTEMC_LIBDIR', '')))
+    except subprocess.TimeoutExpired:
+        return None, ["does not finish within 60 s"]
+    output = run.stdout + run.stderr
+    why = []
+    if run.returncode != 0 or 'probe done' not in output:
+        why.append(f"status {run.returncode}")
+    bfm = [line for line in output.splitlines() if line.startswith('p.bfm:')]
+    if bfm:
+        why.append(f"BFM logs {bfm}")
+    code = re.search(r'^errorCode (-?\d+) (.*)$', output, re.M)
+    if code is None or code.group(1) != '-1':
+        why.append(f"exit status {code.group(0) if code else None}")
+    rec = re.search(r'^rec recv=(?P<recv>\S*) t1=(?P<t1>\S+) t1At=(?P<t1At>\d+) t2=(?P<t2>\S+) bad=(?P<bad>\S*)$',
+                    output, re.M)
+    if rec is None:
+        return None, why + ["no record"]
+    if rec['bad']:
+        why.append(f"pins {rec['bad']}")
+    if rec['t2'] != '1:1012:0':
+        why.append(f"T2 {rec['t2']}, want 1:1012:0")
+    return rec.groupdict(), why
+
+
+def judgeDelayed(t, d, rec, ref):
+    """A point under the delay, against the reference run with the same delay."""
+    why = []
+    end = int(ref['t1At'])
+    tPs = round(t * 1000)
+    done = tPs > end or (tPs == end and d > 0)
+    if rec['t1'] != (ref['t1'] if done else '0'):
+        why.append(f"T1 {rec['t1']}, want {ref['t1'] if done else '0'} (T1 completes at {end} ps with no reset)")
+    calls = [c for c in ref['recv'].split(',') if c]
+    t1Call = [c for c in calls if c.startswith('4:')]
+    without = ''.join(c + ',' for c in calls if not c.startswith('4:'))
+    allowed = [ref['recv']] if done else [ref['recv'], without]
+    if rec['recv'] not in allowed or len(t1Call) != 1:
+        why.append(f"model got {rec['recv']}, want one of {allowed}")
+    return why
+
+
 def test_ahb_reset_sweep():
-    scLibdir = os.environ.get('SYSTEMC_LIBDIR', '')
     tmpdir = tempfile.mkdtemp(prefix='a2c_ahb_reset_sweep_')
     failing = []
     try:
@@ -318,41 +382,28 @@ def test_ahb_reset_sweep():
             return
         total = 0
         for case in CASES:
-            for t, d in POINTS:
-                for w in WIDTHS:
-                    total += 1
-                    point = f"{case} t={t}ns d={d} w={w}ns"
-                    try:
-                        run = subprocess.run([binPath, case, str(t), str(d), str(w)], capture_output=True, text=True,
-                                             timeout=60, env=dict(os.environ, LD_LIBRARY_PATH=scLibdir))
-                    except subprocess.TimeoutExpired:
-                        failing.append(f"{point}: does not finish within 60 s")
-                        continue
-                    output = run.stdout + run.stderr
-                    why = []
-                    if run.returncode != 0 or 'probe done' not in output:
-                        why.append(f"status {run.returncode}")
-                    rec = re.search(r'^rec recv=(\S*) t1=(\S+) t2=(\S+) bad=(\S*)$', output, re.M)
-                    recvWant, t1Want = expected(case, t, d)
-                    if rec is None:
-                        why.append("no record")
-                    else:
-                        if rec.group(4):
-                            why.append(f"pins {rec.group(4)}")
-                        if rec.group(1) != recvWant:
-                            why.append(f"model got {rec.group(1)}, want {recvWant}")
-                        if rec.group(2) != t1Want:
-                            why.append(f"T1 {rec.group(2)}, want {t1Want}")
-                        if rec.group(3) != '1:1012:0':
-                            why.append(f"T2 {rec.group(3)}, want 1:1012:0")
-                    bfm = [line for line in output.splitlines() if line.startswith('p.bfm:')]
-                    if bfm:
-                        why.append(f"BFM logs {bfm}")
-                    code = re.search(r'^errorCode (-?\d+) (.*)$', output, re.M)
-                    if code is None or code.group(1) != '-1':
-                        why.append(f"exit status {code.group(0) if code else None}")
-                    if why:
-                        failing.append(f"{point}: {'; '.join(why)}")
+            ref, why = runPoint(binPath, case, NO_RESET, 0, 0, DELAY)
+            if ref is None or why or ref['t1'] == '0':
+                failing.append(f"{case} delay={DELAY}ns reference run: {'; '.join(why) or 'T1 does not complete'}")
+                ref = None
+            for delay in (0, DELAY):
+                if delay and ref is None:
+                    continue
+                for t, d in POINTS:
+                    for w in WIDTHS:
+                        total += 1
+                        point = f"{case} delay={delay}ns t={t}ns d={d} w={w}ns"
+                        rec, why = runPoint(binPath, case, t, d, w, delay)
+                        if rec is not None and delay:
+                            why += judgeDelayed(t, d, rec, ref)
+                        elif rec is not None:
+                            recvWant, t1Want = expected(case, t, d)
+                            if rec['recv'] != recvWant:
+                                why.append(f"model got {rec['recv']}, want {recvWant}")
+                            if rec['t1'] != t1Want:
+                                why.append(f"T1 {rec['t1']}, want {t1Want}")
+                        if why:
+                            failing.append(f"{point}: {'; '.join(why)}")
         for f in failing:
             print(f"  FAIL: {f}")
         print(f"  {total - len(failing)} of {total} sweep points pass")
@@ -360,7 +411,6 @@ def test_ahb_reset_sweep():
             FAILURES.append(f"{len(failing)} failing sweep points")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
-
 
 if __name__ == '__main__':
     test_ahb_reset_sweep()

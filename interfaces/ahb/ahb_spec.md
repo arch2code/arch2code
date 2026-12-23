@@ -241,7 +241,7 @@ sequenceDiagram
     C->>M: receiveResp returns
 ```
 
-Timing class: `elastic`. Backpressure: on and not overridable. `--delay` delays the manager's `sendAddr()`, which `ahb_dst_bfm` shows on the pins as IDLE, or BUSY inside a burst. Behind `ahb_dst_bfm` it never delays a response, because an AHB manager cannot stall one, so the response sub-channel logs `setTimed(...) ignored: no backpressure`. Between two models both sub-channels take the delay. Behind `ahb_src_bfm` the delay falls on the subordinate's `sendResp()`, which the pins show as wait states.
+Timing class: `elastic`. Backpressure: on and not overridable. `--delay` delays the manager's `sendAddr()`, which `ahb_dst_bfm` shows on the pins as IDLE, or BUSY inside a burst. Behind `ahb_dst_bfm` it never delays a response, because an AHB manager cannot stall one, so the response sub-channel logs `setTimed(...) ignored: the RTL completes before this call`. Between two models both sub-channels take the delay. Behind `ahb_src_bfm` the delay runs twice, in the BFM's own `sendAddr()` on the channel and in the subordinate's `sendResp()`, and the pins show both as wait states.
 
 The BFMs time each transfer this way:
 

@@ -124,7 +124,7 @@ Destination side, `push_ack_in`:
 | Call | Blocks until | Notes |
 | :--- | :--- | :--- |
 | `pushReceive(v)`, `pushReceive()` | a push is pending | Copies the value. The source stays blocked until `ack()`. |
-| `ack()` | only a `--delay`, if one is set | Completes the push. Under `--delay` it waits out the delay first. |
+| `ack()` | only a `--delay`, if one is set | Completes the push. Under `--delay` it waits out the delay first, except when a dst BFM calls it for the RTL, which has already acked. |
 | `isActive()`, `isNotActive()` | does not block | Whether a push waits for its `ack()`. |
 | `setExternalEvent(&ev)` | does not block | Replaces the channel's own event with `ev`, so one thread can service several ports. Each push notifies `ev`, and `pushReceive()` waits until this port has a push. |
 
@@ -182,7 +182,7 @@ Timing class and delays:
 
 - `timing: elastic`. A handshake paces each transfer.
 - Backpressure is always on (`backpressure: { default: true, overridable: false }`). The channel takes no backpressure argument.
-- `--delay` delays both `push()`, before the request, and `ack()`, before the acknowledge. Against RTL the model's `push()` then returns later than the sample point.
+- `--delay` delays `push()`, before the request, and `ack()`, before the acknowledge, each with a delay of its own. Behind a dst BFM the RTL acks before the BFM calls `ack()`, so that call ignores the delay and the run logs `setTimed(...) ignored: the RTL completes before this call` once for the channel. The model's `push()` still returns at the sample point.
 - A model that acks in zero time against a src BFM completes one transfer per clock. The ack BFMs log no clock-paced notice.
 
 One thread pushes at a time. A second concurrent `push()` fails `multiple threads driving interface, did you set multiwrite?`. `setMultiDriver()` on the port gives the channel a mutex lock that serialises several pushing threads.

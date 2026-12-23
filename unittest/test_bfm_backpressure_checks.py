@@ -464,8 +464,9 @@ void hdlConsumer( sc_in<bool> &clk, sc_in<bool> &rst_n, typename F::hdl &h, std:
 
 // A model reader behind a src BFM. A transactional reader calls the port
 // again at once; a clock-paced one first waits for the next edge. With a
-// delay of one clock period the BFM's delayed write ends on an edge, so a
-// transactional reader comes back in that edge's first deltas.
+// delay of one clock period each read holds ready low for a clock before the
+// handshake, and the reader calls again in the deltas of the edge that
+// transferred its beat.
 template <typename F>
 struct srcRate : sc_module {
     sc_in<bool> clk, rst_n;
@@ -523,8 +524,9 @@ struct dstRate : sc_module {
 // completes. With a seed the HDL sink is ready on a random half of the edges;
 // without one it is always ready, and the model then comes back to its input
 // on the first edge after each input transfer, a delta after the edge's own.
-// A delay of one clock period on the input channel ends the src BFM's write
-// on an edge, so the model's output write enters in that edge's first deltas.
+// A delay of one clock period on the input channel holds each read's ready
+// low for a clock, and the read returns at its handshake edge, so the model's
+// output write enters in that edge's deltas.
 template <typename F>
 struct relay : sc_module {
     sc_in<bool> clk, rst_n;
@@ -579,6 +581,61 @@ struct relayTwo : sc_module {
     void output() { while (true) { wordSt v; midIn->read( v ); F::put( out, v.w ); } }
     void producer() { hdlProducer<F>( clk, rst_n, inHdl, RELAY_BEATS, inTimes ); }
     void consumer() { hdlConsumer<F>( clk, rst_n, outHdl, 0, 0, times, vals ); }
+    void print() { std::printf( "rec %s times=%s recv=%s\\n", name(), join( times ).c_str(), join( vals ).c_str() ); }
+};
+
+// A multicycle rdy_vld relay of one-beat bursts on a clock that changes a
+// delta after the timed wake, as the gated lockstep clock_gen does. Both
+// channels delay each call one clock period, so the output's writeClocked()
+// returns in the timestep its delay ended, before that timestep's edge. A
+// transactional relay reads again before the edge; a paced one first waits
+// for the edge, which comes in the same timestep, one clock after the input
+// transferred its last beat. The zero and handshake relays wait a delta, or
+// write a channel with no delay that another thread reads, and so read again
+// in the edge's delta without waiting on the clock: the clock-paced notice's
+// documented false-positive limit.
+enum { GATED_TXN, GATED_EDGE, GATED_ZERO, GATED_HANDSHAKE };
+struct relayGated : sc_module {
+    sc_in<bool> clk, rst_n;
+    rdy_vld_channel<wordSt> inCh, outCh;
+    rdy_vld_in<wordSt> in;
+    rdy_vld_out<wordSt> out;
+    rvHdl inHdl, outHdl;
+    rvFamily::src inBfm;
+    rvFamily::dst outBfm;
+    int pace;
+    rdy_vld_channel<wordSt> hsCh;
+    rdy_vld_out<wordSt> hsOut;
+    rdy_vld_in<wordSt> hsIn;
+    std::vector<std::uint64_t> inTimes, times, vals;
+    SC_HAS_PROCESS( relayGated );
+    relayGated( sc_module_name n, int pace_ ) : sc_module( n ),
+        inCh( "inCh", "tb", BACKPRESSURE_ALLOWED, "fixed_size", sizeof( wordSt ), "" ),
+        outCh( "outCh", "tb", BACKPRESSURE_ALLOWED, "fixed_size", sizeof( wordSt ), "" ),
+        in( "in" ), out( "out" ), inBfm( "inBfm" ), outBfm( "outBfm" ), pace( pace_ ),
+        hsCh( "hsCh", "tb", BACKPRESSURE_ALLOWED ), hsOut( "hsOut" ), hsIn( "hsIn" )
+    {
+        hsOut( hsCh ); hsIn( hsCh ); SC_THREAD( hsReader );
+        inCh.setTimed( 10, TIMED_DELAY_FIXED_INIT );
+        outCh.setTimed( 10, TIMED_DELAY_FIXED_INIT );
+        in( inCh ); inBfm.if_p( inCh ); inBfm.hdl_if_p( inHdl ); inBfm.clk( clk ); inBfm.rst_n( rst_n );
+        out( outCh ); outBfm.if_p( outCh ); outBfm.hdl_if_p( outHdl ); outBfm.clk( clk ); outBfm.rst_n( rst_n );
+        SC_THREAD( model ); SC_THREAD( producer ); SC_THREAD( consumer );
+    }
+    void model()
+    {
+        while (true) {
+            wordSt v;
+            in->readClocked( v );
+            out->writeClocked( v );
+            if (pace == GATED_EDGE) { wait( clk.posedge_event() ); }
+            if (pace == GATED_ZERO) { wait( SC_ZERO_TIME ); }
+            if (pace == GATED_HANDSHAKE) { hsOut->write( v ); }
+        }
+    }
+    void hsReader() { while (true) { wordSt v; hsIn->read( v ); } }
+    void producer() { hdlProducer<rvFamily>( clk, rst_n, inHdl, RELAY_BEATS, inTimes ); }
+    void consumer() { hdlConsumer<rvFamily>( clk, rst_n, outHdl, 0, 0, times, vals ); }
     void print() { std::printf( "rec %s times=%s recv=%s\\n", name(), join( times ).c_str(), join( vals ).c_str() ); }
 };
 
@@ -662,6 +719,8 @@ SC_MODULE( rateProbe )
     srcDepth<axFamily> axSrcDepth;
     dstDepth<rvFamily> rvDstDepth, rvDstMulti;
     dstDepth<axFamily> axDstDepth;
+    sc_signal<bool> gatedClk;
+    relayGated rvRelayGated, rvRelayGatedPaced, rvRelayGatedZero, rvRelayGatedHs;
 
     SC_HAS_PROCESS( rateProbe );
     rateProbe( sc_module_name n )
@@ -672,7 +731,9 @@ SC_MODULE( rateProbe )
         rvSrcDelay10( "rvSrcDelay10", false, 10 ), axSrcDelay10( "axSrcDelay10", false, 10 ),
         rvRelayDelay10( "rvRelayDelay10", 0, 10 ), axRelayDelay10( "axRelayDelay10", 0, 10 ),
         rvRelay( "rvRelay", 7 ), axRelay( "axRelay", 7 ), rvRelayReady( "rvRelayReady", 0 ), axRelayReady( "axRelayReady", 0 ), rvRelayTwo( "rvRelayTwo" ), axRelayTwo( "axRelayTwo" ), rvSrcDepth( "rvSrcDepth" ), axSrcDepth( "axSrcDepth" ),
-        rvDstDepth( "rvDstDepth", false ), rvDstMulti( "rvDstMulti", true ), axDstDepth( "axDstDepth", false )
+        rvDstDepth( "rvDstDepth", false ), rvDstMulti( "rvDstMulti", true ), axDstDepth( "axDstDepth", false ),
+        rvRelayGated( "rvRelayGated", GATED_TXN ), rvRelayGatedPaced( "rvRelayGatedPaced", GATED_EDGE ),
+        rvRelayGatedZero( "rvRelayGatedZero", GATED_ZERO ), rvRelayGatedHs( "rvRelayGatedHs", GATED_HANDSHAKE )
     {
         auto bind = [this]( auto &m ) { m.clk( clk ); m.rst_n( rst_n ); };
         bind( rvSrcTxn ); bind( rvSrcPaced ); bind( axSrcTxn ); bind( axSrcPaced );
@@ -682,7 +743,21 @@ SC_MODULE( rateProbe )
         bind( rvRelayTwo ); bind( axRelayTwo );
         bind( rvRelay ); bind( axRelay ); bind( rvSrcDepth ); bind( axSrcDepth );
         bind( rvDstDepth ); bind( rvDstMulti ); bind( axDstDepth );
-        SC_THREAD( run );
+        rvRelayGated.clk( gatedClk ); rvRelayGated.rst_n( rst_n );
+        rvRelayGatedPaced.clk( gatedClk ); rvRelayGatedPaced.rst_n( rst_n );
+        rvRelayGatedZero.clk( gatedClk ); rvRelayGatedZero.rst_n( rst_n );
+        rvRelayGatedHs.clk( gatedClk ); rvRelayGatedHs.rst_n( rst_n );
+        SC_THREAD( run ); SC_THREAD( gatedClock );
+    }
+
+    // In phase with clk, each change a delta after the timed wake.
+    void gatedClock()
+    {
+        while (true) {
+            wait( SC_ZERO_TIME );
+            gatedClk = !gatedClk.read();
+            wait( 5, SC_NS );
+        }
     }
 
     void run()
@@ -698,6 +773,7 @@ SC_MODULE( rateProbe )
         rvRelayTwo.print(); axRelayTwo.print();
         rvRelay.print(); axRelay.print(); rvSrcDepth.print(); axSrcDepth.print();
         rvDstDepth.print(); rvDstMulti.print(); axDstDepth.print();
+        rvRelayGated.print(); rvRelayGatedPaced.print(); rvRelayGatedZero.print(); rvRelayGatedHs.print();
         sc_stop();
     }
 };
@@ -1024,6 +1100,7 @@ def test_bfm_backpressure_checks():
 
 
 PACED = 'the model came back exactly one clock after each of'
+DELAYED_NOTICE = 'Under --delay this can also be a model whose next call follows its delayed write in the same delta'
 THRESHOLD = 32
 RATE_BEATS = 3 * THRESHOLD
 RELAY_BEATS = 1000
@@ -1063,11 +1140,19 @@ def test_bfm_model_rates():
       BFM, whose write() returned before the edge, and logs nothing;
     - a transactional writer whose channel delays each write 15 ns, past the
       next sample point, moves one beat per two clocks and logs no notice;
-    - a delay of one clock period on a src BFM's channel ends each of the
-      BFM's writes on an edge, so a transactional reader behind it comes back
-      in that edge's first deltas, and so does the output write of a relay
-      fed by it. Neither logs a notice, because the delay, not a wait on the
-      clock, put the call on the edge;
+    - a delay of one clock period on a src BFM's channel holds each read's
+      ready low for a clock before the handshake. Neither a transactional
+      reader behind it nor a relay fed by it logs a notice;
+    - on a clock that changes a delta after the timed wake, a multicycle
+      relay whose output delays each write one clock period gets its
+      writeClocked() back before that timestep's edge. A transactional relay
+      reads again before the edge and logs no notice; one that waits on the
+      edge first comes back one clock after each input transfer, and its src
+      BFM logs one notice, worded for a delayed channel: it says the model
+      may be clock-paced and claims no rate. A relay that instead waits a
+      delta, or writes a channel with no delay, before it reads again also
+      reads in the edge's delta and gets the same notice: the documented
+      false-positive limit;
     - a transactional model between a src BFM and a dst BFM, with a sink that
       is ready on a random half of the edges or always ready, logs no notice
       on either port. Into the always-ready sink it moves one beat per clock,
@@ -1183,6 +1268,30 @@ def test_bfm_model_rates():
               f"rvDstMulti: the first burst leaves the model at 30 ns, before the HDL takes its first beat at "
               f"80 ns, and the second on the 110 ns edge, when the HDL has taken the first (returns {returns})")
         check(pacedLines(output, 'rvDstMulti') == [], "rvDstMulti logs no clock-paced notice")
+        rec = records.get('rvRelayGated', {})
+        check(rec.get('recv') == list(range(RELAY_BEATS)),
+              f"rvRelayGated: a transactional relay on a gated clock moves all {RELAY_BEATS} beats in order")
+        check(pacedLines(output, 'rvRelayGated') == [],
+              f"rvRelayGated: a read made before the edge, after a delayed write returned in that timestep, "
+              f"logs no clock-paced notice (got {pacedLines(output, 'rvRelayGated')})")
+        lines = pacedLines(output, 'rvRelayGatedPaced')
+        check(len(lines) == 1 and lines[0].startswith('p.rvRelayGatedPaced.inBfm:port p.rvRelayGatedPaced.inCh')
+              and f'{PACED} {THRESHOLD} transfers in a row' in lines[0] and DELAYED_NOTICE in lines[0],
+              f"rvRelayGatedPaced: a relay that waits on the edge after its delayed write returned logs one "
+              f"notice naming its input port, worded for a delayed channel (got {lines})")
+        for scenario, how in (('rvRelayGatedZero', 'waits a delta'), ('rvRelayGatedHs', 'writes an untimed channel')):
+            rec = records.get(scenario, {})
+            check(rec.get('recv') == list(range(RELAY_BEATS)),
+                  f"{scenario}: a relay that {how} after its delayed write moves all {RELAY_BEATS} beats in order")
+            # The documented false-positive limit of the clock-paced notice: the
+            # relay never waits on the clock, but its next read lands in the
+            # gated edge's delta, as a clock-paced relay's would. Its channel
+            # has a delay, so the notice says the model may be clock-paced.
+            lines = pacedLines(output, scenario)
+            check(len(lines) == 1 and lines[0].startswith(f'p.{scenario}.inBfm:port p.{scenario}.inCh')
+                  and DELAYED_NOTICE in lines[0] and 'one beat per two clocks' not in lines[0],
+                  f"{scenario}: a relay that {how} after its delayed write, and so reads again in the delta of "
+                  f"the edge, logs the delayed-channel notice once, claiming no rate (got {lines})")
         if len(FAILURES) > before:
             print(output)
     finally:
@@ -1191,10 +1300,15 @@ def test_bfm_model_rates():
 
 LOST_PROBE_SRC = PROBE_HEADER + """
 // The HDL stand-in sends back to back, honours rdy and updates its outputs
-// 1 ns after the edge. A second process stands for a broken driver: it raises
-// rdy on the edge after the first transfer, while the BFM's delayed write of
-// the first beat still blocks, so the HDL transfers a beat the BFM never
-// samples. The BFM samples the next beat on the edge after that.
+// 1 ns after the edge. The src BFM spends the channel's delay in the model's
+// read(), with ready low, before the handshake. A second process stands for
+// a broken driver: from 5 ns after the first transfer it holds rdy high over
+// four edges while the BFM's ready is low. The BFM takes the beats of the
+// first two forced edges and blocks in its write until the model's delayed
+// read() raises ready. The second of those delays ends in the timestep of
+// the third forced edge, and the write returns in a later delta than that
+// edge, so the HDL transfers a beat the BFM never samples. The BFM samples
+// the next beat, on the fourth forced edge.
 //
 // This kernel runs a method before a thread woken in the same delta. The
 // probe holds the BFM's edge method back one delta, so the driver thread
@@ -1262,8 +1376,9 @@ SC_MODULE( lostProbe )
         do { wait( clk.posedge_event() ); } while (!(rst_n && hdl.vld && hdl.rdy));
         wait( 5, SC_NS );
         hdl.rdy = 1;
-        wait( clk.posedge_event() );
+        for (int forced = 0; forced < 3; forced++) { wait( clk.posedge_event() ); }
         lostNs = sc_time_stamp().value() / 1000;
+        wait( clk.posedge_event() );
         wait( 1, SC_NS );
         hdl.rdy = 0;
     }

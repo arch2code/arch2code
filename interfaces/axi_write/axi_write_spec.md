@@ -357,7 +357,7 @@ The multicycle bench lanes WF and WL in [the test plan's Multicycle lanes](axi_w
 - bfmBench: [test plan](axi_write_testplan.md). The lanes are those of the `axi_read` bench with WSTRB added. Lane B binds a 2-bit ID and the three USER sidebands, and carries the faults. Rows are under `/hdl_tests/axi_write/` and `/model_tests/axi_write/` in `verif/bfmBench/rundir/regr_bfmBench.json`.
 - Topologies: T0 to T5, as the test plan's topology table lists.
 - UVM rows: `axiWriteRelay` is the DUT of a generated UVM bench, with `smoke`, `random`, `fail`, `sb_fault`, `model_mismatch` and `seed_repro` rows on Xcelium ([test plan, UVM rows](axi_write_testplan.md#uvm-rows)).
-- Unit tests: `unittest/test_axi_write_src_bfm_w_first.py` covers W before AW into the src BFM, and `unittest/test_axi_write_src_bfm_delayed_send.py` a delayed send.
+- Unit tests: `unittest/test_axi_write_src_bfm_w_first.py` covers W before AW into the src BFM, and `unittest/test_axi_write_src_bfm_delayed_read.py` model reads that wait out a `--delay` with ready low while the HDL master keeps sending.
 - UVM loopback: `common/systemVerilog/uvm/loopback/axi_write_lb_tests.svh` and `axi_paired_lb_tests.svh`.
 
 ## Limits and known issues

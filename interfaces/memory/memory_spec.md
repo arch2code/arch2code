@@ -177,7 +177,7 @@ sequenceDiagram
     C-->>M: request returns word
 ```
 
-Timing class: fixed. The channel ignores `setTimed`, so `--delay` never delays it, and a delay run logs `setTimed(...) ignored: fixed timing` once for the channel. A block that forwards `setTimed` to the memories it owns, as in `mems.setTimed(nsec, mode)`, still delays its own accesses ([systemc-interfaces](../../rules/skills/systemc-interfaces.md), "Timed delays"). `memory` has no backpressure.
+Timing class: fixed. The channel ignores `setTimed`, so `--delay` never delays it, and a delay run logs `setTimed(...) ignored: fixed timing` once for the channel. A block that forwards `setTimed` to the memories it owns, as in `mems.setTimed(nsec, mode)`, still delays its own accesses ([systemc-interfaces](../../rules/skills/systemc-interfaces.md), "Timed delays"). That delay never reaches a `memory_src_bfm`: a run with `--vlInst` sends `setTimed` only to the `--vlInst` instance (`simController::setTimingMode`), which is the HDL wrapper or, in Tandem, its primary model, and the memory a `memory_src_bfm` reads is owned by a model block outside that instance. `memory` has no backpressure.
 
 ## RTL usage
 
