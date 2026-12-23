@@ -332,6 +332,36 @@ BAD_DEFAULT_WIDTH_ARCH_YAML = """interface_defs:
 
 """ + ARCH_YAML
 
+# A definition that breaks both presentWhenBound rules: the required p_a sets
+# it, and the optional p_b follows the presentWhenBound p_c. It also sets
+# defaultType on the struct parameter p_c, which only a type parameter spells.
+BAD_PRESENT_WHEN_BOUND_ARCH_YAML = """interface_defs:
+  bad_present:
+    timing: elastic
+    backpressure: {default: true, overridable: false}
+    parameters:
+      p_a: {datatype: struct, presentWhenBound: true}
+      p_c: {datatype: struct, optional: true, presentWhenBound: true, defaultType: someT}
+      p_b: {datatype: struct, optional: true}
+    signals:
+      valid: bool
+      ready: bool
+      sig_a: p_a
+      sig_b: p_b
+      sig_c: p_c
+    modports:
+      src:
+        inputs: ['ready']
+        outputs: ['valid', 'sig_a', 'sig_b', 'sig_c']
+      dst:
+        inputs: ['valid', 'sig_a', 'sig_b', 'sig_c']
+        outputs: ['ready']
+    sc_channel:
+      type: 'bad_present'
+      multicycle_types: []
+
+""" + ARCH_YAML
+
 # A definition that breaks the signalType rule: sig_w is spelled as a literal SV
 # type, which names no type and so carries no width.
 BAD_SIGNAL_TYPE_ARCH_YAML = """interface_defs:
@@ -580,6 +610,54 @@ def default_width_error(sourceFile, interfaceType, param, defaultWidth):
         f"every declaring interface, so it is never in that state and the "
         f"generator never reads its defaultWidth. Remove defaultWidth from "
         f"'{param}', or declare it optional, in {sourceFile}.")
+
+
+def present_when_bound_error(sourceFile, interfaceType, param, reason):
+    """The message an author sees for a presentWhenBound or defaultType
+    misdeclaration. It names the file, the interface, the parameter and the
+    rule, with the reason the generator needs it."""
+    return (
+        f"{sourceFile}: interface_defs '{interfaceType}' parameter '{param}' "
+        f"{reason} Fix '{param}' in {sourceFile}.")
+
+
+def check_present_when_bound(interfaceDefs, sourceFiles):
+    """presentWhenBound and defaultType errors for every interface definition
+    in sourceFiles. A presentWhenBound parameter is optional and declared after
+    every other parameter, because the C++ templates take it, and its
+    Verilated bridge type, after all other arguments, so a trailing unbound
+    one is left out with nothing shifting. defaultType names the C++ type a
+    two-argument `type` slot is spelled with, so only an optional `type`
+    parameter declares it."""
+    errors = []
+    for row in interfaceDefs.values():
+        interfaceType = row['interface_type']
+        if interfaceType not in sourceFiles:
+            continue
+        presentSeen = None
+        for param, paramInfo in (row['parameters'] or {}).items():
+            if paramInfo['presentWhenBound']:
+                if not paramInfo['optional']:
+                    errors.append(present_when_bound_error(
+                        sourceFiles[interfaceType], interfaceType, param,
+                        "declares presentWhenBound: true but is required; a "
+                        "required parameter is always bound, so its signals "
+                        "are always present."))
+                presentSeen = presentSeen or param
+            elif presentSeen is not None:
+                errors.append(present_when_bound_error(
+                    sourceFiles[interfaceType], interfaceType, param,
+                    f"is declared after the presentWhenBound parameter "
+                    f"'{presentSeen}'; the C++ templates take presentWhenBound "
+                    f"parameters after every other argument, so they are "
+                    f"declared last."))
+            if paramInfo['defaultType'] and not (paramInfo['optional'] and paramInfo['datatype'] == 'type'):
+                errors.append(present_when_bound_error(
+                    sourceFiles[interfaceType], interfaceType, param,
+                    f"declares defaultType: {paramInfo['defaultType']}; only an "
+                    f"optional 'type' parameter is spelled as a (type, width) "
+                    f"pair when unbound, so no other parameter reads it."))
+    return errors
 
 
 def signal_type_error(sourceFile, interfaceType, signal, signalType):
@@ -908,6 +986,15 @@ def test_shipped_interface_defs(proj, sourceFiles):
           "no shipped interface declares a non-default defaultWidth on a "
           "required parameter")
 
+    print("\n[presentWhenBound] presentWhenBound parameters are optional and "
+          "last; defaultType only on an optional type parameter")
+    errors = check_present_when_bound(interfaceDefs, sourceFiles)
+    for error in errors:
+        print(f"  {error}")
+    check(not errors,
+          "every shipped presentWhenBound parameter is optional and declared "
+          "last, and every defaultType is on an optional type parameter")
+
     print("\n[signalType] every signalType is bool, a parameter, an isEval "
           "hdlparam, or a type in scope")
     errors = check_signal_types(proj, sourceFiles)
@@ -1160,6 +1247,38 @@ def test_default_width_on_required_is_reported():
         remove_tree(tmpdir)
 
 
+def test_present_when_bound_misdeclaration_is_reported():
+    """The check fires on each rule, and each message stands on its own."""
+    print("\n[negative] presentWhenBound on a required parameter, a parameter "
+          "after a presentWhenBound one, and defaultType on a struct parameter "
+          "are reported")
+    try:
+        dbPath, tmpdir = build_database(BAD_PRESENT_WHEN_BOUND_ARCH_YAML, 'badPresent')
+    except RuntimeError as exc:
+        check(False, f"mis-declared fixture must build a database: {exc}")
+        return
+    try:
+        proj = projectOpen(dbPath)
+        archPath = os.path.join(tmpdir, 'proj', 'arch.yaml')
+        errors = check_present_when_bound(proj.data['interface_defs'],
+                                          {'bad_present': archPath})
+        for error in errors:
+            print(f"  {error}")
+        if len(errors) != 3:
+            check(False, f"exactly three presentWhenBound errors are reported, got {len(errors)}")
+            return
+        check(all(archPath in e and "'bad_present'" in e for e in errors),
+              "each message names the file to edit and the interface")
+        check("'p_a' declares presentWhenBound: true but is required" in errors[0],
+              "a required presentWhenBound parameter is reported by name")
+        check("'p_c' declares defaultType: someT" in errors[1],
+              "defaultType on a struct parameter is reported by name")
+        check("'p_b' is declared after the presentWhenBound parameter 'p_a'" in errors[2],
+              "a parameter after a presentWhenBound one is reported by name")
+    finally:
+        remove_tree(tmpdir)
+
+
 def test_untyped_signal_is_reported():
     """The check fires, and its message stands on its own."""
     print("\n[negative] a literal SV signalType is reported")
@@ -1351,6 +1470,7 @@ def main():
     test_unsplittable_hdlparam_value_is_reported()
     test_unrecognised_parameter_datatype_is_reported()
     test_default_width_on_required_is_reported()
+    test_present_when_bound_misdeclaration_is_reported()
     test_untyped_signal_is_reported()
     test_unused_hdlparam_is_reported()
     test_timing_backpressure_mismatch_is_reported()

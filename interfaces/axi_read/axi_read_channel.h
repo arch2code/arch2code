@@ -30,7 +30,8 @@
 // id_t is optional, so its payload type ID and its bit width IDW sit last in
 // the template argument list, after the USER sidebands (ARU, RU): ID defaults
 // to _axiIdT and IDW to 4, the width the companion SV interface and C++
-// templates already default an unbound id_t to.
+// templates already default an unbound id_t to. ARQ, the ARQOS payload
+// (arqos_t), follows IDW in the port and channel templates.
 template <typename D, typename U = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
 struct axiReadRespSt
 {
@@ -140,7 +141,8 @@ struct axiReadRespSt
 
 };
 
-template <typename A, typename U = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
+// Q is the ARQOS payload (arqos_t), absent unless the interface binds it.
+template <typename A, typename U = std::monostate, typename ID = _axiIdT, unsigned IDW = 4, typename Q = std::monostate>
 struct axiReadAddressSt
 {
     ID          arid;    // Master Read address ID. This signal is the identification tag for the read address group of signals
@@ -152,6 +154,9 @@ struct axiReadAddressSt
     // Declared last so that an empty U occupies tail padding and leaves the
     // offsets of every other member untouched.
     [[no_unique_address]] U user;
+    // ARQOS, qualified by the read address channel handshake. Declared after
+    // user for the same reason.
+    [[no_unique_address]] Q qos;
 
     static constexpr unsigned int idWidth = IDW; // number of bits in arid
     static constexpr unsigned int addrWidth = A::_bitWidth; // number of bits in araddr
@@ -159,8 +164,10 @@ struct axiReadAddressSt
     static constexpr unsigned int sizeWidth = 3; // number of bits in arsize
     static constexpr unsigned int burstWidth = 2; // number of bits in arburst
     static constexpr unsigned int userWidth = optionalPayloadBitWidth<U>(); // number of bits in user
+    static constexpr unsigned int qosWidth = optionalPayloadBitWidth<Q>(); // number of bits in qos
+    static_assert(!hasOptionalPayload<Q> || qosWidth == 4, "ARQOS is 4 bits (AMBA AXI IHI 0022 Issue L A4.8.1, Table A4.17): bind arqos_t to a 4-bit structure");
 
-    static constexpr unsigned int _bitWidth = idWidth + addrWidth + lenWidth + sizeWidth + burstWidth + userWidth;
+    static constexpr unsigned int _bitWidth = idWidth + addrWidth + lenWidth + sizeWidth + burstWidth + userWidth + qosWidth;
     static constexpr unsigned int _byteWidth = (_bitWidth + 7)>>3;
     static constexpr unsigned int _packedSize = (_byteWidth + 7)>>3;
 
@@ -168,9 +175,12 @@ struct axiReadAddressSt
 
     axiReadAddressSt() {};
 
-    inline bool operator == (const axiReadAddressSt< A, U, ID, IDW > & rhs) const {
+    inline bool operator == (const axiReadAddressSt< A, U, ID, IDW, Q > & rhs) const {
         if constexpr (hasOptionalPayload<U>) {
             if (!(rhs.user == user)) { return false; }
+        }
+        if constexpr (hasOptionalPayload<Q>) {
+            if (!(rhs.qos == qos)) { return false; }
         }
         return (
             rhs.arid == arid &&
@@ -180,15 +190,16 @@ struct axiReadAddressSt
             rhs.arburst == arburst
         );
     }
-    inline friend void sc_trace(sc_trace_file *tf, const axiReadAddressSt< A, U, ID, IDW > & v, const std::string & NAME ) {
+    inline friend void sc_trace(sc_trace_file *tf, const axiReadAddressSt< A, U, ID, IDW, Q > & v, const std::string & NAME ) {
         sc_trace(tf,v.arid, NAME + ".arid");
         sc_trace(tf,v.araddr, NAME + ".araddr");
         sc_trace(tf,v.arlen, NAME + ".arlen");
         sc_trace(tf,v.arsize, NAME + ".arsize");
         sc_trace(tf,v.arburst, NAME + ".arburst");
         if constexpr (hasOptionalPayload<U>) { sc_trace(tf,v.user, NAME + ".aruser"); }
+        if constexpr (hasOptionalPayload<Q>) { sc_trace(tf,v.qos, NAME + ".arqos"); }
     }
-    inline friend ostream& operator << ( ostream& os, axiReadAddressSt< A, U, ID, IDW > const & v ) {
+    inline friend ostream& operator << ( ostream& os, axiReadAddressSt< A, U, ID, IDW, Q > const & v ) {
         os << "("
            << (int)v.arid << ", "
            << v.araddr.prt() << ", "
@@ -205,6 +216,7 @@ struct axiReadAddressSt
            << " arlen:0x" << std::hex << std::setw(2) << std::setfill('0') << (int)arlen
            << " arsize:0x" << std::hex << std::setw(1) << (int)arsize
            << " arburst:" << _axiBurstT_prt(arburst);
+        if constexpr (hasOptionalPayload<Q>) { ss << " arqos:" << qos.prt(); }
         return(ss.str());
     }
     static const char * getValueType(void)
@@ -233,6 +245,10 @@ struct axiReadAddressSt
             pack_payload_bits((uint64_t *)&_ret, _pos, user, userWidth);
             _pos += userWidth;
         }
+        if constexpr (hasOptionalPayload<Q>) {
+            pack_payload_bits((uint64_t *)&_ret, _pos, qos, qosWidth);
+            _pos += qosWidth;
+        }
     }
     inline void unpack(_packedSt &_src)
     {
@@ -251,18 +267,22 @@ struct axiReadAddressSt
             unpack_payload_bits(user, _src, _pos, userWidth);
             _pos += userWidth;
         }
+        if constexpr (hasOptionalPayload<Q>) {
+            unpack_payload_bits(qos, _src, _pos, qosWidth);
+            _pos += qosWidth;
+        }
     }
 
 };
 
-template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
+template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class ARQ = std::monostate>
 class axi_read_in_if
 : virtual public sc_interface, virtual public portBase
 {
 public:
 
     // blocking read
-    virtual void receiveAddr( axiReadAddressSt<A, ARU, ID, IDW>& ) = 0;
+    virtual void receiveAddr( axiReadAddressSt<A, ARU, ID, IDW, ARQ>& ) = 0;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>& ) = 0;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>&, int burst_count ) = 0;
     virtual void sendDataCycle( const axiReadRespSt<D, RU, ID, IDW>& ) = 0;
@@ -283,18 +303,18 @@ protected:
 
 private:
     // disabled
-    axi_read_in_if( const axi_read_in_if<A, D, ARU, RU, ID, IDW>& );
-    axi_read_in_if<A, D, ARU, RU, ID, IDW>& operator = ( const axi_read_in_if<A, D, ARU, RU, ID, IDW>& );
+    axi_read_in_if( const axi_read_in_if<A, D, ARU, RU, ID, IDW, ARQ>& );
+    axi_read_in_if<A, D, ARU, RU, ID, IDW, ARQ>& operator = ( const axi_read_in_if<A, D, ARU, RU, ID, IDW, ARQ>& );
 };
 
 
-template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
+template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class ARQ = std::monostate>
 class axi_read_out_if
 : virtual public sc_interface, virtual public portBase
 {
 public:
     // blocking write
-    virtual void sendAddr( const axiReadAddressSt<A, ARU, ID, IDW>&, std::optional<std::string> str=std::nullopt ) = 0;
+    virtual void sendAddr( const axiReadAddressSt<A, ARU, ID, IDW, ARQ>&, std::optional<std::string> str=std::nullopt ) = 0;
     virtual void receiveData( axiReadRespSt<D, RU, ID, IDW>& ) = 0;
     virtual void receiveDataCycle(  axiReadRespSt<D, RU, ID, IDW>& ) = 0;  // for multi cycle channels, gets one burst
     virtual uint8_t * getReadPtr(void) = 0;
@@ -309,8 +329,8 @@ protected:
 
 private:
     // disabled
-    axi_read_out_if( const axi_read_out_if<A, D, ARU, RU, ID, IDW>& );
-    axi_read_out_if<A, D, ARU, RU, ID, IDW>& operator = ( const axi_read_out_if<A, D, ARU, RU, ID, IDW>& );
+    axi_read_out_if( const axi_read_out_if<A, D, ARU, RU, ID, IDW, ARQ>& );
+    axi_read_out_if<A, D, ARU, RU, ID, IDW, ARQ>& operator = ( const axi_read_out_if<A, D, ARU, RU, ID, IDW, ARQ>& );
 };
 
 class axi_read_transaction_counter {
@@ -318,10 +338,10 @@ public:
     inline static uint64_t transactionNo{0};
 };
 
-template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
+template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class ARQ = std::monostate>
 class axi_read_channel
-: public axi_read_in_if<A, D, ARU, RU, ID, IDW>,
-  public axi_read_out_if<A, D, ARU, RU, ID, IDW>,
+: public axi_read_in_if<A, D, ARU, RU, ID, IDW, ARQ>,
+  public axi_read_out_if<A, D, ARU, RU, ID, IDW, ARQ>,
   public sc_prim_channel,
   public axi_read_transaction_counter
 {
@@ -395,7 +415,7 @@ public:
     virtual void register_port( sc_port_base&, const char* ) override;
 
     // out interfaces
-    virtual void sendAddr( const axiReadAddressSt<A, ARU, ID, IDW>&, std::optional<std::string> str ) override;
+    virtual void sendAddr( const axiReadAddressSt<A, ARU, ID, IDW, ARQ>&, std::optional<std::string> str ) override;
     virtual void receiveData( axiReadRespSt<D, RU, ID, IDW>& ) override;
     virtual void receiveDataCycle( axiReadRespSt<D, RU, ID, IDW>& ) override;
     virtual uint8_t * getReadPtr( void ) override;
@@ -414,7 +434,7 @@ public:
     }
 
     // in interfaces
-    virtual void receiveAddr( axiReadAddressSt<A, ARU, ID, IDW>& ) override;
+    virtual void receiveAddr( axiReadAddressSt<A, ARU, ID, IDW, ARQ>& ) override;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>& ) override;
     virtual void sendData( const axiReadRespSt<D, RU, ID, IDW>&, int burst_count ) override;
     virtual void sendDataCycle( const axiReadRespSt<D, RU, ID, IDW>& ) override;
@@ -474,12 +494,12 @@ public:
     }
     virtual sc_prim_channel* getChannel(void) override { return this; }
 protected:
-    rdy_vld_channel<axiReadAddressSt<A, ARU, ID, IDW>> m_addr_channel;
+    rdy_vld_channel<axiReadAddressSt<A, ARU, ID, IDW, ARQ>> m_addr_channel;
     rdy_vld_channel<axiReadRespSt<D, RU, ID, IDW>> m_data_channel;
 public: // make these public for the tees/verif
-    rdy_vld_out <axiReadAddressSt<A, ARU, ID, IDW>> m_addr_out; // for sending address (axi_out)
+    rdy_vld_out <axiReadAddressSt<A, ARU, ID, IDW, ARQ>> m_addr_out; // for sending address (axi_out)
     rdy_vld_out <axiReadRespSt<D, RU, ID, IDW>> m_data_out; // for sending data (axi_in)
-    rdy_vld_in <axiReadAddressSt<A, ARU, ID, IDW>> m_addr_in; // for receiving address (axi_in)
+    rdy_vld_in <axiReadAddressSt<A, ARU, ID, IDW, ARQ>> m_addr_in; // for receiving address (axi_in)
     rdy_vld_in <axiReadRespSt<D, RU, ID, IDW>> m_data_in; // for receiving data (axi_out)
 
 protected:
@@ -500,8 +520,8 @@ private:
     std::vector<int> m_read_cycle;
     std::vector<int> m_write_cycle;
     // disabled
-    axi_read_channel( const axi_read_channel<A, D, ARU, RU, ID, IDW>& );
-    axi_read_channel& operator = ( const axi_read_channel<A, D, ARU, RU, ID, IDW>& );
+    axi_read_channel( const axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>& );
+    axi_read_channel& operator = ( const axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>& );
     std::shared_ptr<stringPingPong> m_logQueueAddr;
     std::shared_ptr<stringPingPong> m_logQueueData;
     void manageSendDataTransaction(const axiReadRespSt<D, RU, ID, IDW> & data_);
@@ -509,12 +529,12 @@ private:
     void handleSendTransactionLog(ID id);
 };
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::register_port( sc_port_base& port_,
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::register_port( sc_port_base& port_,
                 const char* if_typename_ )
 {
     std::string nm( if_typename_ );
-    if( nm == typeid( axi_read_in_if<A, D, ARU, RU, ID, IDW> ).name() )
+    if( nm == typeid( axi_read_in_if<A, D, ARU, RU, ID, IDW, ARQ> ).name() )
     {
         // only one reader can be connected
         if( m_reader != 0 ) {
@@ -522,7 +542,7 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::register_port( sc_port_bas
             // may continue, if suppressed
         }
         m_reader = &port_;
-    } else if( nm == typeid( axi_read_out_if<A, D, ARU, RU, ID, IDW> ).name() )
+    } else if( nm == typeid( axi_read_out_if<A, D, ARU, RU, ID, IDW, ARQ> ).name() )
     {
         // only one writer can be connected
         if( m_writer != 0 ) {
@@ -539,8 +559,8 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::register_port( sc_port_bas
     }
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::manageSendDataTransaction(const axiReadRespSt<D, RU, ID, IDW> & data_)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::manageSendDataTransaction(const axiReadRespSt<D, RU, ID, IDW> & data_)
 {
     if (m_transactions[data_.rid].empty()) {
         m_data_channel.log_.logPrint(std::format("transaction id not valid: {}", data_.prt()));
@@ -550,8 +570,8 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::manageSendDataTransaction(
     m_transactions[data_.rid].pop();
     m_transaction_pipeline[data_.rid].emplace(m_active_write_transactions[data_.rid]);
 }
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::manageReceiveDataTransaction(const axiReadRespSt<D, RU, ID, IDW> & data_)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::manageReceiveDataTransaction(const axiReadRespSt<D, RU, ID, IDW> & data_)
 {
     if (m_transaction_pipeline[data_.rid].isEmpty()) {
         m_data_channel.log_.logPrint(std::format("transaction id not valid: {}", data_.prt()));
@@ -560,8 +580,8 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::manageReceiveDataTransacti
     m_active_read_transactions[data_.rid] = m_transaction_pipeline[data_.rid].pop();
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::handleSendTransactionLog(ID id)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::handleSendTransactionLog(ID id)
 {
     if (m_data_channel.log_.isMatch(LOG_NORMAL)) {
         if (m_active_write_transactions[id].transactionStr) {
@@ -572,14 +592,14 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::handleSendTransactionLog(I
     }
 }
 // blocking transactional read
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveAddr( axiReadAddressSt<A, ARU, ID, IDW> &addr_ )
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::receiveAddr( axiReadAddressSt<A, ARU, ID, IDW, ARQ> &addr_ )
 {
     m_addr_in->read(addr_);
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveData( axiReadRespSt<D, RU, ID, IDW> &data_ )
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::receiveData( axiReadRespSt<D, RU, ID, IDW> &data_ )
 {
     Q_ASSERT(!receiverCycle(), "receiveData not valid api for cycle based transactions");
     m_data_in->read(data_);
@@ -587,23 +607,23 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveData( axiReadRespSt
 }
 
 // return getReadPtr based on current read buffer index
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline uint8_t * axi_read_channel<A, D, ARU, RU, ID, IDW>::getReadPtr()
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline uint8_t * axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::getReadPtr()
 {
     Q_ASSERT(!receiverCycle(), "getReadPtr not valid api for cycle based transactions");
     return m_data_in->getReadPtr();
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline uint8_t * axi_read_channel<A, D, ARU, RU, ID, IDW>::getWritePtr()
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline uint8_t * axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::getWritePtr()
 {
     Q_ASSERT(!senderCycle(), "getWritePtr not valid api for cycle based transactions");
     return m_data_out->getWritePtr();
 }
 
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveDataCycle(  axiReadRespSt<D, RU, ID, IDW> & data_)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::receiveDataCycle(  axiReadRespSt<D, RU, ID, IDW> & data_)
 {
     Q_ASSERT(receiverCycle(), "receiveDataCycle not valid api for non cycle based transactions, make sure you setCycleTransaction(PORTTYPE_OUT)");
     m_data_in->readClocked(data_);
@@ -625,8 +645,8 @@ void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveDataCycle(  axiReadRespSt<
     }
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendAddr( const axiReadAddressSt<A, ARU, ID, IDW>& addr_, std::optional<std::string> str)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::sendAddr( const axiReadAddressSt<A, ARU, ID, IDW, ARQ>& addr_, std::optional<std::string> str)
 {
     if (m_addr_channel.log_.isMatch(LOG_NORMAL)) {
         if (str) {
@@ -639,16 +659,16 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendAddr( const axiReadAdd
     m_addr_out->write(addr_);
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendData( const axiReadRespSt<D, RU, ID, IDW>& data_ )
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::sendData( const axiReadRespSt<D, RU, ID, IDW>& data_ )
 {
     Q_ASSERT(!senderCycle(), "sendData not valid api for cycle based transactions");
     manageSendDataTransaction(data_);
     handleSendTransactionLog(data_.rid);
     m_data_out->write(data_);
 }
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendData( const axiReadRespSt<D, RU, ID, IDW>& data_, int burst_count )
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::sendData( const axiReadRespSt<D, RU, ID, IDW>& data_, int burst_count )
 {
     Q_ASSERT(!senderCycle(), "sendData not valid api for cycle based transactions");
     manageSendDataTransaction(data_);
@@ -657,8 +677,8 @@ void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendData( const axiReadRespSt<D, 
 }
 
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendDataCycle( const axiReadRespSt<D, RU, ID, IDW>& data_)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::sendDataCycle( const axiReadRespSt<D, RU, ID, IDW>& data_)
 {
     Q_ASSERT(senderCycle(), "sendDataCycle not valid api for non cycle based transactions, make sure you setCycleTransaction(PORTTYPE_IN)");
     if (m_write_cycle[data_.rid] == 0) {
@@ -689,43 +709,43 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendDataCycle( const axiRe
 }
 
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void axi_read_channel<A, D, ARU, RU, ID, IDW>::status(void)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::status(void)
 {
     // nothing useful yet, as internal interfaces will give their own status
     //teeStatus();
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::trace( sc_trace_file* tf ) const
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::trace( sc_trace_file* tf ) const
 {
     (void) tf; /* ignore potentially unused parameter */
 }
 
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::print( ::std::ostream& os ) const
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::print( ::std::ostream& os ) const
 {
     m_addr_channel.print(os);
     m_data_channel.print(os);
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::dump( ::std::ostream& os ) const
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline void axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>::dump( ::std::ostream& os ) const
 {
 
 }
 
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-inline ::std::ostream& operator << ( ::std::ostream& os, const axi_read_channel<A, D, ARU, RU, ID, IDW>& a )
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+inline ::std::ostream& operator << ( ::std::ostream& os, const axi_read_channel<A, D, ARU, RU, ID, IDW, ARQ>& a )
 {
     a.print( os );
     return os;
 }
 
-template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
-using axi_read_out = sc_port<axi_read_out_if<A, D, ARU, RU, ID, IDW> >;
-template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4>
-using axi_read_in = sc_port<axi_read_in_if<A, D, ARU, RU, ID, IDW> >;
+template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class ARQ = std::monostate>
+using axi_read_out = sc_port<axi_read_out_if<A, D, ARU, RU, ID, IDW, ARQ> >;
+template <class A, class D, class ARU = std::monostate, class RU = std::monostate, class ID = _axiIdT, unsigned IDW = 4, class ARQ = std::monostate>
+using axi_read_in = sc_port<axi_read_in_if<A, D, ARU, RU, ID, IDW, ARQ> >;
 
 #endif // AXI_READ_CHANNEL_H

@@ -52,8 +52,8 @@ static_assert(sizeof(socket_axi_wr_resp_st) == 12, "socket_axi_wr_resp_st wire l
 // Called from the shell's end_of_elaboration(): port_socket() moves beats one
 // at a time, so the port declares it before the run starts, as the channel
 // asserts. A name with no connection leaves the port as it is.
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void port_socket_declare(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void port_socket_declare(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW, AWQ> &port, const std::string &interface_name)
 {
     if (socketFactory::getFd(interface_name) >= 0) {
         port->setCycleTransaction(PORTTYPE_IN);
@@ -61,13 +61,14 @@ void port_socket_declare(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, cons
 }
 
 // axi_write_in: Python is AXI write slave; shell forwards DMA write bursts to Python memory.
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void port_socket(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void port_socket(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW, AWQ> &port, const std::string &interface_name)
 {
     static_assert(IDW <= 16, "the socket wire format carries AXI ids as uint16_t; widen the wire structs and their Python ctypes mirrors before binding an id_t wider than 16 bits");
     static_assert(D::_byteWidth * 256 <= SOCKET_AXI_BURST_BYTES, "socket_axi_wr_req_st carries 256 beats of write data in SOCKET_AXI_BURST_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a data_t wider than SOCKET_AXI_BURST_BYTES / 256 bytes");
     static_assert(D::_byteWidth <= 16, "socket_axi_wr_req_st carries each beat's write strobes as uint16_t; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a data_t wider than 16 bytes");
     static_assert(optionalPayloadBitWidth<AWU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_wr_req_st carries AWUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider AWUSER");
+    static_assert(!hasOptionalPayload<AWQ>, "socket_axi_wr_req_st carries no AWQOS; a socket port leaves awqos_t unbound");
     static_assert(optionalPayloadBitWidth<WU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_wr_req_st carries each beat's WUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider WUSER");
     static_assert(optionalPayloadBitWidth<BU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_wr_resp_st carries BUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider BUSER");
     const int fd = socketFactory::getFd(interface_name);
@@ -143,7 +144,7 @@ void port_socket(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::s
     bool should_shutdown = false;
     uint16_t burst_index = 0;
     while (running->load(std::memory_order_acquire)) {
-        axiWriteAddressSt<A, AWU, ID, IDW> addr{};
+        axiWriteAddressSt<A, AWU, ID, IDW, AWQ> addr{};
         port->receiveAddr(addr);
 
         if (!running->load(std::memory_order_acquire)) {
@@ -271,8 +272,8 @@ void port_socket(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::s
 // Called from the shell's end_of_elaboration(): port_socket() moves beats one
 // at a time, so the port declares it before the run starts, as the channel
 // asserts. A name with no connection leaves the port as it is.
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void port_socket_declare(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void port_socket_declare(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW, AWQ> &port, const std::string &interface_name)
 {
     if (socketFactory::getFd(interface_name) >= 0) {
         port->setCycleTransaction(PORTTYPE_OUT);
@@ -280,13 +281,14 @@ void port_socket_declare(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &port, con
 }
 
 // axi_write_out: Python is AXI write master; shell drives SC AW/W/B toward the model slave.
-template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
-void port_socket(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW, class AWQ>
+void port_socket(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW, AWQ> &port, const std::string &interface_name)
 {
     static_assert(IDW <= 16, "the socket wire format carries AXI ids as uint16_t; widen the wire structs and their Python ctypes mirrors before binding an id_t wider than 16 bits");
     static_assert(D::_byteWidth * 256 <= SOCKET_AXI_BURST_BYTES, "socket_axi_wr_req_st carries 256 beats of write data in SOCKET_AXI_BURST_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a data_t wider than SOCKET_AXI_BURST_BYTES / 256 bytes");
     static_assert(D::_byteWidth <= 16, "socket_axi_wr_req_st carries each beat's write strobes as uint16_t; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a data_t wider than 16 bytes");
     static_assert(optionalPayloadBitWidth<AWU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_wr_req_st carries AWUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider AWUSER");
+    static_assert(!hasOptionalPayload<AWQ>, "socket_axi_wr_req_st carries no AWQOS; a socket port leaves awqos_t unbound");
     static_assert(optionalPayloadBitWidth<WU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_wr_req_st carries each beat's WUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider WUSER");
     static_assert(optionalPayloadBitWidth<BU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_wr_resp_st carries BUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider BUSER");
     const int fd = socketFactory::getFd(interface_name);
@@ -382,7 +384,7 @@ void port_socket(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::
         socket_observe_axi_wr_req(interface_name, wire_req.awid, wire_req.awaddr, wire_req.awlen,
                                   wire_req.awsize, wire_req.awburst, wire_req.data, wire_req.strb);
 
-        axiWriteAddressSt<A, AWU, ID, IDW> addr{};
+        axiWriteAddressSt<A, AWU, ID, IDW, AWQ> addr{};
         addr.awid = static_cast<ID>(wire_req.awid);
         addr.awaddr.addr = wire_req.awaddr;
         addr.awlen = wire_req.awlen;

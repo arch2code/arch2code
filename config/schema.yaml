@@ -179,6 +179,13 @@ interface_defs:
     # the parameter unbound; the companion SV interface and C++ templates default
     # to a type of this width
     defaultWidth: optional(1)
+    # C++ type an unbound optional `type` parameter's slot is spelled with when
+    # a later parameter is bound: the companion templates' own default
+    defaultType: optional
+    # when true an unbound optional parameter's signals are not present: no
+    # boundary pin, no Verilated bridge argument and no X/Z check; the C++
+    # templates take the parameter after every other argument
+    presentWhenBound: optional(false)
   hdlparams:
     _attribs: [optional, multiple]
     hdlparam: key

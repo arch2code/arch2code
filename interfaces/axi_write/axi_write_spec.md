@@ -12,6 +12,7 @@
 | `awsize` | src | `_axiSizeT`, 3 bits | Bytes per beat as log2 |
 | `awburst` | src | `_axiBurstT`, 2 bits | `AXIBURST_FIXED` 0, `AXIBURST_INCR` 1, `AXIBURST_WRAP` 2 |
 | `awuser` | src | `awuser_t`, 1 bit when unbound | Optional AW sideband |
+| `awqos` | src | `awqos_t`, 4 bits, absent when unbound | QoS identifier (AMBA AXI IHI 0022 Issue L A4.8.1, Table A4.17). On a port's boundary only when the port binds `awqos_t` (QOS_Present, Table A4.18) |
 | `awvalid` | src | 1 | An AW beat is on the bus |
 | `awready` | dst | 1 | The subordinate takes the AW beat |
 | `wid` | src | `id_t` | ID of the burst the beat belongs to, an AXI3 signal that AXI4 removed. With `id_t` bound, `axi_write_src_bfm` reads `wid` from the pins, so an RTL manager drives it with the burst's `awid` on every W beat. When the burst's AW reaches the channel before its first W, the channel stops the run with `W burst id does not match the id of its AW` if they differ |
@@ -31,7 +32,7 @@
 
 `axi_write_if.sv` declares two modports:
 
-- `src`: outputs `awid`, `awaddr`, `awlen`, `awsize`, `awburst`, `awuser`, `awvalid`, `wid`, `wdata`, `wstrb`, `wlast`, `wuser`, `wvalid`, `bready`; inputs `awready`, `wready`, `bresp`, `bid`, `buser`, `bvalid`.
+- `src`: outputs `awid`, `awaddr`, `awlen`, `awsize`, `awburst`, `awuser`, `awqos`, `awvalid`, `wid`, `wdata`, `wstrb`, `wlast`, `wuser`, `wvalid`, `bready`; inputs `awready`, `wready`, `bresp`, `bid`, `buser`, `bvalid`.
 - `dst`: the same signals with the directions reversed.
 
 ## Block diagram
@@ -138,13 +139,14 @@ B                                ^
 
 ## Declaring it in YAML
 
-`axi_write_if.yaml` declares seven parameters:
+`axi_write_if.yaml` declares eight parameters:
 
 - `addr_t`, required, `datatype: struct`, types `awaddr`.
 - `data_t`, required, `datatype: struct`, types `wdata`.
 - `strb_t`, required, `datatype: struct`, types `wstrb`. Give it one bit per byte of `data_t`. The UVM agent requires that.
 - `awuser_t`, `wuser_t` and `buser_t`, optional structs for the sidebands. Unbound, each signal is one undriven bit.
-- `id_t`, optional, `datatype: type`. Unbound, `awid`, `wid` and `bid` are 4 bits and the C++ side uses `_axiIdT`.
+- `id_t`, optional, `datatype: type`. Unbound, `awid`, `wid` and `bid` are 4 bits and the C++ side uses `_axiIdT`, which `defaultType` names for the generator.
+- `awqos_t`, optional, `datatype: struct`, `presentWhenBound: true`. Bound, it is a 4-bit structure: `axiWriteAddressSt` stops compilation with a `static_assert` otherwise, and the X/Z checker stops elaboration. Unbound, the port has no `awqos` pin, no Verilated bridge argument and no X/Z check, and every C++ and SystemVerilog spelling is the one the port had before `awqos_t` existed. Bound, the payload `AWQ` and its bridge type follow every other template argument. AXI's default for an absent AWQOS is 0x0 (Table A4.17).
 
 A real `interfaces:` entry with every parameter bound, from `verif/bfmBench/yaml/axiWrite.yaml`:
 
@@ -189,7 +191,7 @@ Per-type options:
 
 ## SystemC model API
 
-The src port is `axi_write_out<...>` and the dst port `axi_write_in<...>`, with template arguments the generator fills in from the bound parameters. `axiWriteAddressSt` carries `awid`, `awaddr`, `awlen`, `awsize`, `awburst` and `user`. `axiWriteDataSt` carries `wid`, `wdata`, `wstrb`, `wlast` and `user`. `axiWriteRespSt` carries `bid`, `bresp` and `user`. AW, W and B each run on a `rdy_vld` sub-channel. The channel pairs each W burst with an AW in either order, and each B with its burst by ID. It stops the run with `W burst id does not match the id of its AW` when a W burst's ID is not its AW's, and with `B id matches no write burst waiting for a response` when a B's ID matches no burst.
+The src port is `axi_write_out<...>` and the dst port `axi_write_in<...>`, with template arguments the generator fills in from the bound parameters. `axiWriteAddressSt` carries `awid`, `awaddr`, `awlen`, `awsize`, `awburst`, `user` and, with `awqos_t` bound, `qos`; `prt()` then adds `awqos:`. `axiWriteDataSt` carries `wid`, `wdata`, `wstrb`, `wlast` and `user`. `axiWriteRespSt` carries `bid`, `bresp` and `user`. AW, W and B each run on a `rdy_vld` sub-channel. The channel pairs each W burst with an AW in either order, and each B with its burst by ID. It stops the run with `W burst id does not match the id of its AW` when a W burst's ID is not its AW's, and with `B id matches no write burst waiting for a response` when a B's ID matches no burst.
 
 Manager side, `axi_write_out`:
 
@@ -353,7 +355,7 @@ The multicycle bench lanes WF and WL in [the test plan's Multicycle lanes](axi_w
 ## Verification support
 
 - UVM agent: yes, `axi_write_uvm_pkg.sv`. One item is one burst with its data beats. The `A2C_SRC` role is `axi_write_master_driver`, the AMBA 5 Manager. It sends a burst's first W beat no earlier than its AW, keeps up to `cfg.max_outstanding` bursts in flight and returns each through `put_response()` when its B arrives, so a sequence extends `axi_write_base_seq` and waits in `wait_for_writes()`. The `A2C_DST` role is `axi_write_slave_driver`, the Subordinate. It writes `cfg.mem` under `wstrb`, takes W before its AW, and answers in AW order, or reordered across IDs with `cfg.reorder`. `max_transfer_bytes` caps an item's bytes, and `id_unbound` makes the master send ID 0. In paired mode `axi_write_comparator` compares each burst's AW fields, every beat's `wdata`, `wstrb` and `wuser`, and `bresp` and `buser`, in order per ID.
-- X/Z checker: `axi_write_xcheck`. It always checks the six valids and readies, the AW signals while `awvalid` is high, the W signals while `wvalid` is high and the B signals while `bvalid` is high. It checks `awid`, `awuser`, `wid`, `wuser`, `bid` and `buser` only under their `CHECK_` parameters.
+- X/Z checker: `axi_write_xcheck`. It always checks the six valids and readies, the AW signals while `awvalid` is high, the W signals while `wvalid` is high and the B signals while `bvalid` is high. It checks `awid`, `awuser`, `awqos`, `wid`, `wuser`, `bid` and `buser` only under their `CHECK_` parameters; a port that leaves `awqos_t` unbound gets no `CHECK_AWQOS` at all.
 - bfmBench: [test plan](axi_write_testplan.md). The lanes are those of the `axi_read` bench with WSTRB added. Lane B binds a 2-bit ID and the three USER sidebands, and carries the faults. Rows are under `/hdl_tests/axi_write/` and `/model_tests/axi_write/` in `verif/bfmBench/rundir/regr_bfmBench.json`.
 - Topologies: T0 to T5, as the test plan's topology table lists.
 - UVM rows: `axiWriteRelay` is the DUT of a generated UVM bench, with `smoke`, `random`, `fail`, `sb_fault`, `model_mismatch` and `seed_repro` rows on Xcelium ([test plan, UVM rows](axi_write_testplan.md#uvm-rows)).
@@ -361,6 +363,8 @@ The multicycle bench lanes WF and WL in [the test plan's Multicycle lanes](axi_w
 - UVM loopback: `common/systemVerilog/uvm/loopback/axi_write_lb_tests.svh` and `axi_paired_lb_tests.svh`.
 
 ## Limits and known issues
+
+- The UVM agent carries no `awqos`, so `make db` rejects a `hasUvm` block whose port binds `awqos_t`. The socket transport carries none either, and a socket port that binds it stops compilation with a `static_assert`. A cross-interface bind copies `qos` only when both ends bind it, as it does `user`.
 
 - On a multicycle port of a `hasUvm` block the one `maxTransferSize` value is read in two units. The channel counts beats, and the generated UVM env sets it as `max_transfer_bytes` in bytes (`templates/systemVerilog/uvmPkg.py`, `max_transfer_bytes`).
 - The UVM agent stops at build with `A2C_CFG` unless `$bits(data_t)` is 8 times `$bits(strb_t)` (`axi_write_uvm_pkg.sv`).

@@ -20,7 +20,12 @@ interface_defs:
       # Optional: an interface that binds none carries the companion
       # templates' default, _axiIdT storage at the 4-bit width this
       # parameter declares.
-      id_t : { datatype : type, optional : true, defaultWidth : 4 }
+      id_t : { datatype : type, optional : true, defaultWidth : 4, defaultType : _axiIdT }
+      # AXI4 QoS identifier (IHI 0022 Issue L A4.8.1, Table A4.17: AWQOS, 4
+      # bits, default 0x0). Present only when bound, the property QOS_Present
+      # of Table A4.18: an interface that binds none has no awqos pin, and its
+      # spelling and boundary are those it had before this parameter existed.
+      awqos_t : { datatype : struct, optional : true, defaultWidth : 4, presentWhenBound : true }
     signals:
       awaddr : addr_t
       awid : id_t
@@ -28,6 +33,7 @@ interface_defs:
       awsize : _axiSizeT
       awburst : _axiBurstT
       awuser : awuser_t
+      awqos : awqos_t
       awvalid : bool
       awready : bool
       wdata : data_t
@@ -45,9 +51,9 @@ interface_defs:
     modports :
       src : 
         inputs : ['awready', 'wready', 'bresp', 'bid', 'buser', 'bvalid']
-        outputs: ['awid', 'awaddr', 'awlen', 'awsize', 'awburst', 'awuser', 'awvalid', 'wid', 'wdata', 'wstrb', 'wlast', 'wuser', 'wvalid', 'bready']
+        outputs: ['awid', 'awaddr', 'awlen', 'awsize', 'awburst', 'awuser', 'awqos', 'awvalid', 'wid', 'wdata', 'wstrb', 'wlast', 'wuser', 'wvalid', 'bready']
       dst : 
-        inputs : ['awid', 'awaddr', 'awlen', 'awsize', 'awburst', 'awuser', 'awvalid', 'wid', 'wdata', 'wstrb', 'wlast', 'wuser', 'wvalid', 'bready']
+        inputs : ['awid', 'awaddr', 'awlen', 'awsize', 'awburst', 'awuser', 'awqos', 'awvalid', 'wid', 'wdata', 'wstrb', 'wlast', 'wuser', 'wvalid', 'bready']
         outputs: ['awready', 'wready', 'bresp', 'bid', 'buser', 'bvalid']
     sc_channel :
       type : 'axi_write'

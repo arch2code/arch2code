@@ -2710,6 +2710,13 @@ class projectOpen:
             defaultWidth   width the signals typed by this parameter carry when
                            the entry is isNull (from interface_defs, schema
                            default 1)
+            defaultType    C++ type an isNull `type` entry that holds a slot is
+                           spelled with, '' when the definition names none
+            presentWhenBound
+                           True when the parameter's signals exist only while it
+                           is bound (interface_defs presentWhenBound)
+            isAbsent       True when the entry is isNull and presentWhenBound:
+                           its signals are not on the HDL boundary
         """
         bound = {s['structureType']: s for s in (structures or [])}
         signalTypes = {sig['signalType'] for sig in intfDef['signals'].values()}
@@ -2724,7 +2731,10 @@ class projectOpen:
                              'isOptional':    bool(paramInfo['optional']),
                              'isNull':        payload is None,
                              'typesSignal':   param in signalTypes,
-                             'defaultWidth':  int(paramInfo['defaultWidth'])})
+                             'defaultWidth':  int(paramInfo['defaultWidth']),
+                             'defaultType':   paramInfo['defaultType'],
+                             'presentWhenBound': bool(paramInfo['presentWhenBound']),
+                             'isAbsent':      payload is None and bool(paramInfo['presentWhenBound'])})
         return bindings
 
     def getBDGetIntfStructs(self, ret, intfData={}, intfKey=''):
@@ -3564,6 +3574,8 @@ class projectOpen:
                     'isOptional': binding['isOptional'],
                     'isNull': binding['isNull'],
                     'defaultWidth': binding['defaultWidth'],
+                    'defaultType': binding['defaultType'],
+                    'presentWhenBound': binding['presentWhenBound'],
                     'configSelection': configSelection,
                 }
 
@@ -4441,8 +4453,9 @@ class projectOpen:
         """Per-signal classification of one interface's HDL boundary, in signal
         declaration order, from the given modport's point of view.
 
-        Every row carries signal, signalType, direction ('input' | 'output'),
-        kind and vector. vector is True for a signal typed by an eval hdlparam,
+        A signal typed by an absent parameter (presentWhenBound, unbound) is
+        not on the boundary and has no row. Every row carries signal,
+        signalType, direction ('input' | 'output'), kind and vector. vector is True for a signal typed by an eval hdlparam,
         by a bound parameterizable payload, or wider than one bit; such a pin
         stays a bit vector at width 1. kind adds:
             'fixed'    width: the integer width (bool, a type-named signal, an
@@ -4455,11 +4468,15 @@ class projectOpen:
         bindings = {binding['structureType']: binding
                     for binding in self.getIntfParamBindings(intfDef, structures)}
         hdlparams = intfDef['hdlparams'] or {}
+        # A signal typed by an absent parameter is not on the boundary.
+        absent = {param for param, binding in bindings.items() if binding['isAbsent']}
         inputs = intfDef['modports'][modport]['modportGroups'] \
             .get('inputs', {}).get('groups') or {}
         rows = []
         for signal, signalDef in intfDef['signals'].items():
             signalType = signalDef['signalType']
+            if signalType in absent:
+                continue
             row = {'signal': signal, 'signalType': signalType,
                    'direction': 'input' if signal in inputs else 'output'}
             if signalType in bindings:
@@ -6405,8 +6422,12 @@ class projectCreate:
             if 'mappedFrom' in row:
                 typeKeys.update({alias: key for alias in row['mappedFrom']})
 
+        # The interfaces row of each boundary port of the block being checked.
+        portInterfaces = {}
+
         def interfacePort(name, interfaceKey):
             interfaceRow = self.flatData['interfaces'][interfaceKey]
+            portInterfaces.setdefault(name, interfaceRow)
             return (interfaceRow['interfaceTypeKey'], f" has interface '{interfaceRow['interface']}' of type",
                     f"Use an interface type with an agent for '{name}'")
         # The file that defines each interface type, beside which its agent
@@ -6440,6 +6461,7 @@ class projectCreate:
                 continue
             block = blockRow['block']
             blockKey = blockRow['blockKey']
+            portInterfaces.clear()
             where = f"Block '{block}' (file {blockRow['_context']}) declares hasUvm: true"
             if not blockRow['hasVl']:
                 printError(
@@ -6539,6 +6561,21 @@ class projectCreate:
                         f"{where} but its port '{portName}'{origin} '{typeRow['interface_type']}', "
                         f"which has no UVM agent: its interface definition does not "
                         f"declare uvmAgent: true. {fix}, or clear hasUvm.")
+                    failed = True
+                    continue
+                # The agents drive and check only the signals every port has.
+                interfaceRow = portInterfaces.get(portName)
+                if interfaceRow is None:
+                    continue
+                parameters = typeRow['parameters'] or {}
+                present = sorted(row['structureType'] for row in (interfaceRow.get('structures') or {}).values()
+                                 if parameters[row['structureType']]['presentWhenBound'])
+                if present:
+                    printError(
+                        f"{where} but its port '{portName}' has interface '{interfaceRow['interface']}', "
+                        f"which binds {', '.join(present)}. The '{typeRow['interface_type']}' UVM agent "
+                        f"carries no signal of a presentWhenBound parameter. Leave "
+                        f"{', '.join(present)} unbound on '{interfaceRow['interface']}', or clear hasUvm.")
                     failed = True
             # The testbench module names an interface instance after each
             # port and a pin after each clock and reset, beside these names.

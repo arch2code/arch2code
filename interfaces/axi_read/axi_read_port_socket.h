@@ -50,8 +50,8 @@ static_assert(sizeof(socket_axi_rd_resp_st) == 6148, "socket_axi_rd_resp_st wire
 // Called from the shell's end_of_elaboration(): port_socket() moves beats one
 // at a time, so the port declares it before the run starts, as the channel
 // asserts. A name with no connection leaves the port as it is.
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void port_socket_declare(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void port_socket_declare(axi_read_in<A, D, ARU, RU, ID, IDW, ARQ> &port, const std::string &interface_name)
 {
     if (socketFactory::getFd(interface_name) >= 0) {
         port->setCycleTransaction(PORTTYPE_IN);
@@ -59,12 +59,13 @@ void port_socket_declare(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::s
 }
 
 // axi_read_in: Python is AXI read slave; shell forwards DMA read bursts to Python memory.
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void port_socket(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void port_socket(axi_read_in<A, D, ARU, RU, ID, IDW, ARQ> &port, const std::string &interface_name)
 {
     static_assert(IDW <= 16, "the socket wire format carries AXI ids as uint16_t; widen the wire structs and their Python ctypes mirrors before binding an id_t wider than 16 bits");
     static_assert(D::_byteWidth * 256 <= SOCKET_AXI_BURST_BYTES, "socket_axi_rd_resp_st carries 256 beats of read data in SOCKET_AXI_BURST_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a data_t wider than SOCKET_AXI_BURST_BYTES / 256 bytes");
     static_assert(optionalPayloadBitWidth<ARU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_rd_req_st carries ARUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider ARUSER");
+    static_assert(!hasOptionalPayload<ARQ>, "socket_axi_rd_req_st carries no ARQOS; a socket port leaves arqos_t unbound");
     static_assert(optionalPayloadBitWidth<RU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_rd_resp_st carries each beat's RUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider RUSER");
     const int fd = socketFactory::getFd(interface_name);
     if (fd < 0) {
@@ -143,7 +144,7 @@ void port_socket(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &i
     bool should_shutdown = false;
     uint16_t burst_index = 0;
     while (running->load(std::memory_order_acquire)) {
-        axiReadAddressSt<A, ARU, ID, IDW> addr{};
+        axiReadAddressSt<A, ARU, ID, IDW, ARQ> addr{};
         port->receiveAddr(addr);
 
         if (!running->load(std::memory_order_acquire)) {
@@ -280,8 +281,8 @@ void port_socket(axi_read_in<A, D, ARU, RU, ID, IDW> &port, const std::string &i
 // Called from the shell's end_of_elaboration(): port_socket() moves beats one
 // at a time, so the port declares it before the run starts, as the channel
 // asserts. A name with no connection leaves the port as it is.
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void port_socket_declare(axi_read_out<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void port_socket_declare(axi_read_out<A, D, ARU, RU, ID, IDW, ARQ> &port, const std::string &interface_name)
 {
     if (socketFactory::getFd(interface_name) >= 0) {
         port->setCycleTransaction(PORTTYPE_OUT);
@@ -289,12 +290,13 @@ void port_socket_declare(axi_read_out<A, D, ARU, RU, ID, IDW> &port, const std::
 }
 
 // axi_read_out: Python is AXI read master; shell drives SC AR/R toward the model slave.
-template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
-void port_socket(axi_read_out<A, D, ARU, RU, ID, IDW> &port, const std::string &interface_name)
+template <class A, class D, class ARU, class RU, class ID, unsigned IDW, class ARQ>
+void port_socket(axi_read_out<A, D, ARU, RU, ID, IDW, ARQ> &port, const std::string &interface_name)
 {
     static_assert(IDW <= 16, "the socket wire format carries AXI ids as uint16_t; widen the wire structs and their Python ctypes mirrors before binding an id_t wider than 16 bits");
     static_assert(D::_byteWidth * 256 <= SOCKET_AXI_BURST_BYTES, "socket_axi_rd_resp_st carries 256 beats of read data in SOCKET_AXI_BURST_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a data_t wider than SOCKET_AXI_BURST_BYTES / 256 bytes");
     static_assert(optionalPayloadBitWidth<ARU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_rd_req_st carries ARUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider ARUSER");
+    static_assert(!hasOptionalPayload<ARQ>, "socket_axi_rd_req_st carries no ARQOS; a socket port leaves arqos_t unbound");
     static_assert(optionalPayloadBitWidth<RU>() <= SOCKET_AXI_USER_BYTES * 8, "socket_axi_rd_resp_st carries each beat's RUSER in SOCKET_AXI_USER_BYTES; widen it and its Python ctypes mirrors in examples/axiSocketMaster/axiSocketMaster.py and examples/axiSocketSlave/axiSocketSlave.py before binding a wider RUSER");
     const int fd = socketFactory::getFd(interface_name);
     if (fd < 0) {
@@ -386,7 +388,7 @@ void port_socket(axi_read_out<A, D, ARU, RU, ID, IDW> &port, const std::string &
         socket_observe_axi_rd_req(interface_name, wire_req.arid, wire_req.araddr, wire_req.arlen,
                                   wire_req.arsize, wire_req.arburst);
 
-        axiReadAddressSt<A, ARU, ID, IDW> addr{};
+        axiReadAddressSt<A, ARU, ID, IDW, ARQ> addr{};
         addr.arid = static_cast<ID>(wire_req.arid);
         addr.araddr.addr = wire_req.araddr;
         addr.arlen = wire_req.arlen;

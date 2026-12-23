@@ -807,6 +807,12 @@ python3 test_axi_read_reset_probe.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: AXI4 QoS through the axi_read and axi_write BFMs"
+echo "------------------------------------------------------------------------"
+python3 test_axi_qos_probe.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: axi_write BFMs recover from a reset with B in flight"
 echo "------------------------------------------------------------------------"
 python3 test_axi_write_reset_probe.py || FAILED=1

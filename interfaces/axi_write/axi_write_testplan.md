@@ -14,6 +14,7 @@ This plan lists what the `axi_write` BFMs (`axi_write_src_bfm`, `axi_write_dst_b
 | W6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | W7 | Nothing transfers on an edge in reset. `awvalid`, `wvalid` and `bvalid` are low on every edge in reset. The dst BFM drives `awvalid` and `wvalid` low, and the src BFM `bvalid`, in the timestep where reset asserts, and the dst BFM drives its outstanding AW and W beats again one step after the first edge out of reset. A model call made before or during a reset, the boot reset or a later one, reaches the pins one step after the first edge out of it. `axi_write_src_bfm` drops a B response the model sends while reset is low, or one on the pins when reset asserts. `axi_write_dst_bfm` keeps no burst state, so a B the RTL sends after the reset reaches the model once. | AMBA AXI4, ARM IHI 0022 section A3.1.2; rule R8, which `verif/bfmBench/rtl/axiLanes.sv` asserts |
 | W8 | Every `multiCycleMode` that `axi_write_if.yaml` lists moves W bursts through both BFMs: `fixed_size` and `api_list_size`. `maxTransferSize` counts beats. A model sender sends a burst with `getSendDataPtr()` and `sendData(first, count)`, or `sendData(first)` on `fixed_size`. When the sender is a BFM and the completer a model, the channel's `sendAddr()` queues each burst's beat count from `awlen + 1`, so a model never pushes one. A model completer reads a burst with `getReceiveDataPtr()` and `getReceiveBeatCount()`. `make db` rejects `api_list_tracker`, which the type no longer lists. | `interfaces/axi_write/axi_write_if.yaml`; `interfaces/axi_write/axi_write_channel.h`; owner ruling for #218 |
+| W9 | With `awqos_t` bound, AWQOS is a 4-bit pin that both BFMs move with the AW beat and drive to 0 in reset; unbound, the port has no awqos pin and is spelled as before the parameter existed. | AMBA AXI IHI 0022 Issue L A4.8.1, Tables A4.17 and A4.18 |
 
 ## How the bench checks them
 
@@ -86,6 +87,10 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 - srcB: a stand-in master writes a one-beat burst and holds `bready` low across the reset, so the B waits on the src BFM's pins when reset asserts. The BFM takes the model's B and drives it no more, both model sends return, and after the reset the master gets only the response of its next burst. `bvalid` and `bid` are 0 one step after reset asserts, and `bvalid` is low on both edges in reset, as in the axi_read probe.
 - dstB: a model requester writes a burst and is away until 120 ns. The stand-in completer drops `bvalid` in reset and raises it again after. The model gets the response once, and it transfers on no edge in reset.
+
+## QoS probe
+
+`unittest/test_axi_qos_probe.py` binds `awqos_t` (W9). A stand-in master drives AW beats with QoS 0xA then 0x3 into the src BFM, and the model receives both values; a model master sends the same two beats through the dst BFM, and the stand-in completer sees both on the pins at the handshake and 0 on every edge in reset. `unittest/test_optional_intf_params.py` checks the unbound spelling and boundary.
 
 ## Throughput
 

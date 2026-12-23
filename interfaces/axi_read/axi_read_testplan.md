@@ -14,6 +14,7 @@ This plan lists what the `axi_read` BFMs (`axi_read_src_bfm`, `axi_read_dst_bfm`
 | A6 | Under `--delay` the design still works. | `specs/SIMULATOR_INTEGRATION.md` section 9.11 |
 | A7 | Nothing transfers on an edge in reset. `arvalid` and `rvalid` are low on every edge in reset. The dst BFM drives `arvalid` low, and the src BFM `rvalid`, in the timestep where reset asserts, and the dst BFM drives its outstanding AR again one step after the first edge out of reset. A model call made before or during a reset, the boot reset or a later one, reaches the pins one step after the first edge out of it. `axi_read_src_bfm` drops the R beats of a burst in flight that the model sends while reset is low, or that are on the pins when reset asserts. `axi_read_dst_bfm` keeps no burst state, so beats the RTL sends after the reset reach the model in order. | AMBA AXI4, ARM IHI 0022 section A3.1.2; rule R8, which `verif/bfmBench/rtl/axiLanes.sv` asserts |
 | A8 | Every `multiCycleMode` that `axi_read_if.yaml` lists moves R bursts through both BFMs: `fixed_size` and `api_list_size`. `maxTransferSize` counts beats. A model completer sends a burst with `sendData(first, count)`, or `sendData(first)` on `fixed_size`. When the completer is a BFM, whose R pins carry no count, the channel queues each burst's beat count on its first R beat, `arlen + 1` from the AR of that `rid`, so a model manager pushes none and does not ask what faces it. Bursts of different IDs may come back out of order, but a burst that starts while another ID's burst is open stops the run. `push_burst()` queues nothing in that case, so a model that still calls it works. A model manager reads a burst with `receiveData()`, `getReadPtr()` and `getReceiveBeatCount()`. `make db` rejects `api_list_tracker`, which the type no longer lists. | `interfaces/axi_read/axi_read_if.yaml`; `interfaces/axi_read/axi_read_channel.h`; owner ruling for #218 |
+| A9 | With `arqos_t` bound, ARQOS is a 4-bit pin that both BFMs move with the AR beat and drive to 0 in reset; unbound, the port has no arqos pin and is spelled as before the parameter existed. | AMBA AXI IHI 0022 Issue L A4.8.1, Tables A4.17 and A4.18 |
 
 ## How the bench checks them
 
@@ -86,6 +87,10 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 - srcR: a stand-in master takes two beats and holds `rready` low, so beat 2 waits on the src BFM's pins when reset asserts. The BFM takes the model's last two beats and drives none of them, every model send returns, and after the reset a new burst reads back intact. `rvalid` and `rdata` are 0 one step after reset asserts, and `rvalid` is low on both edges in reset.
 - dstR: a stand-in completer sends two beats to the dst BFM, idles across the reset and sends the last two after it. The model gets all four beats once and in order, and no beat transfers on an edge in reset.
+
+## QoS probe
+
+`unittest/test_axi_qos_probe.py` binds `arqos_t` (A9). A stand-in master drives AR beats with QoS 0xA then 0x3 into the src BFM, and the model receives both values; a model master sends the same two beats through the dst BFM, and the stand-in completer sees both on the pins at the handshake and 0 on every edge in reset. `unittest/test_optional_intf_params.py` checks the unbound spelling and boundary.
 
 ## Throughput
 
