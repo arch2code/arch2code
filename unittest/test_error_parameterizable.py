@@ -36,6 +36,7 @@ def create_test_files(arch_content):
 
     project_content = f"""projectName: param_error_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

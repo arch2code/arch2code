@@ -3,6 +3,7 @@
 # it. No topInstance: it is a reusable IP, assembled by the customer project.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpDpMid
 
 topInstance: xpDpMidStdTop_tb

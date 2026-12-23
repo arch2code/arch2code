@@ -3,6 +3,7 @@
 # mid-level IP.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpDpLeaf
 
 projectFiles:

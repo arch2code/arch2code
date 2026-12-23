@@ -1,6 +1,7 @@
 # A child project with two Verilated blocks. The root project places one.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: vtChild
 
 projectFiles:

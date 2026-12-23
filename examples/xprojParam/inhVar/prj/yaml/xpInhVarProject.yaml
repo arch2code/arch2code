@@ -4,6 +4,7 @@
 # cell is not composed.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpInhVar
 
 topInstance: xpInhTop_tb

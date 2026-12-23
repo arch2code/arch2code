@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Assembler for the sanctioned de-parameterized boundary across the same three
 # independently parameterized IPs: the assembler owns literal-width boundary

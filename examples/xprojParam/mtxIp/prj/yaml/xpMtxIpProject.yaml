@@ -3,6 +3,7 @@
 # instantiated by each assembler in the matrix.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpMtxIp
 
 projectFiles:

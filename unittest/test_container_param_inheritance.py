@@ -131,6 +131,7 @@ def _build_database(container_max, project_name):
     project_path = write_temp(
         f"""projectName: {project_name}
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

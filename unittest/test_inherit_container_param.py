@@ -72,6 +72,7 @@ def _make_project(arch_yaml, name, extra_files=()):
     arch_path = _write_temp(arch_yaml, '.yaml', f'{name}_arch_')
     project_yaml = f"""projectName: {name}
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

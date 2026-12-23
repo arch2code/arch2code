@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Conflicting sibling override fixture root (Tier-1 scan-all, Fix 2).
 # The integrator references two sub-projects and declares NO override of its own.

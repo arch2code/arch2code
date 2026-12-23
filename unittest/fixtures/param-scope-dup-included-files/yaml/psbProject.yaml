@@ -1,6 +1,7 @@
 # A params: name visible from two included files, neither the referring file,
 # is rejected naming both.
 yamlFormat: 2
+migrateLevel: 1
 projectName: psbScope
 
 projectFiles:

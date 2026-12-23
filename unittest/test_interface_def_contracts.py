@@ -425,6 +425,7 @@ BAD_NO_TIMING_ARCH_YAML = (BAD_FIXED_BACKPRESSURE_ARCH_YAML
 
 PROJECT_YAML = """projectName: {name}
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

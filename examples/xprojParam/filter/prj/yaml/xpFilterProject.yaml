@@ -2,6 +2,7 @@
 # and its own videoIf under the same names the other stage projects use.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpFilter
 
 projectFiles:

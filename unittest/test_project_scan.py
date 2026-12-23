@@ -722,6 +722,7 @@ def test_master_edge_ranking_cycle_fails_loud():
         os.makedirs(vendoredDir)
         with open(os.path.join(vendoredDir, 'projAProject.yaml'), 'w') as f:
             f.write('projectName: projA\n'
+                    'migrateLevel: 1\n'
                     'dirs:\n    root: ..\n'
                     'fileGeneration:\n    template: none\n')
 

@@ -181,6 +181,7 @@ The project file is the entry point that orchestrates all architecture files.
 
 **Required Fields:**
 - `yamlFormat: 2`: `arch2code.py --newproject` writes it. If `make db` stops and asks for it, follow `migrate-project.md`.
+- `migrateLevel`: `arch2code.py --newproject` and `make migrate` write it after `yamlFormat:`. If `make db` stops on it, run `make migrate` (`migrate-project.md`).
 - `projectName`: Unique identifier for the project
 - `projectFiles`: List of architecture YAML files to include
 - `topInstance`: Name of the top-level instance (root of hierarchy). A definitions-only project omits it
@@ -198,6 +199,7 @@ The project file is the entry point that orchestrates all architecture files.
 
 ```yaml
 yamlFormat: 2
+migrateLevel: 1
 projectName: my_design
 
 projectFiles:

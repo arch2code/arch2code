@@ -1,6 +1,7 @@
 # Single-project cell: one block with no params: that declares a variant.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: epvTest
 
 projectFiles:

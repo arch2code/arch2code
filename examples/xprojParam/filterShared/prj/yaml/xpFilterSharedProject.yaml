@@ -3,6 +3,7 @@
 # and only this project's own block is generated here.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpFilterShared
 
 projectFiles:

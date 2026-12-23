@@ -1,6 +1,7 @@
 # Single-project cell: a leaf block's params: names an eval-derived constant.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: bpeTest
 
 projectFiles:

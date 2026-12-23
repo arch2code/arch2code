@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Three projects, one variant label of one block declared by two of them.
 # uLeaf in wrapTop.yaml sees both declarations, so the build is rejected.

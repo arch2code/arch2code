@@ -3,6 +3,7 @@
 # that reaches the IP's parameter through include:.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpCstBind
 
 projectFiles:

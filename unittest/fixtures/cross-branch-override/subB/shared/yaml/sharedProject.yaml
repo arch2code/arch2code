@@ -1,3 +1,4 @@
+migrateLevel: 1
 # subB's vendored copy of the shared types-only project. Carries the full
 # project sentinel set so it opens as a child project. projectName `shared` is
 # identical to the vendor copy; the override unifies them onto the vendor master.

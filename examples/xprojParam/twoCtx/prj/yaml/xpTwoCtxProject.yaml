@@ -1,6 +1,7 @@
 # Project for the two-context block experiment.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpTwoCtx
 
 projectFiles:

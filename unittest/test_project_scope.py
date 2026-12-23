@@ -153,7 +153,7 @@ def _make_fixture(root_clocks, child_clocks=None, consumer_clock='clk',
                         "    desc: \"consumer owned by the child IP\"\n"
                         f"    clock: {child_consumer_clock}\n")
             with open(os.path.join(fixture, 'ip', 'ipProject.yaml'), 'w') as f:
-                f.write("yamlFormat: 2\n"
+                f.write("yamlFormat: 2\nmigrateLevel: 1\n"
                         "projectName: childIp\n"
                         "dbSchema: ../testSchema.yaml\n"
                         "\n"
@@ -177,7 +177,7 @@ def _make_fixture(root_clocks, child_clocks=None, consumer_clock='clk',
 
         project_path = os.path.join(fixture, 'project.yaml')
         with open(project_path, 'w') as f:
-            f.write("yamlFormat: 2\n"
+            f.write("yamlFormat: 2\nmigrateLevel: 1\n"
                     f"projectName: {root_project_name}\n"
                     "dbSchema: testSchema.yaml\n"
                     "\n"

@@ -2,6 +2,7 @@
 # key does not match the nested router's upstreamPort.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: nrpmTest
 
 projectFiles:

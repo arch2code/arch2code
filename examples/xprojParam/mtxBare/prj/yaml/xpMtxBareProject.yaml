@@ -1,6 +1,7 @@
 # Assembler project for matrix row C=1 (parameterized channel, templated container).
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpMtxBare
 
 projectFiles:

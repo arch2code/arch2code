@@ -1,6 +1,7 @@
 # Single-project cell: the top instance's block declares params:.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: ptTest
 
 projectFiles:

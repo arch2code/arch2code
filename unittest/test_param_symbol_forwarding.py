@@ -108,6 +108,7 @@ parameters:
     arch_path = _write_temp(arch_yaml, '.yaml', 'symfwd_arch_')
     project_yaml = f"""projectName: param_symbol_forwarding_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -182,6 +183,7 @@ parameters:
     arch_path = _write_temp(arch_yaml, '.yaml', 'symfwd_osarch_')
     project_yaml = f"""projectName: param_symbol_forwarding_oversize_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

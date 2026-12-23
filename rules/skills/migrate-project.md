@@ -1,6 +1,6 @@
 ---
 name: migrate-project
-description: Migrate an existing arch2code project to the current authoring format using `make migrate` (eval Python→SV, addressControl→per-block, include header→cppm modules, module-header split, orphan sweep, block and testbench .cpp/.h→.cppm port, regenerate) and resolve every manual item the tool reports, including the hand port of a parameterized block. Use whenever a project fails the projectCreate yamlFormat gate, still has header-mode includes or legacy .h/.cpp block pairs, carries stale generated orphans, or the user asks to run or finish a project migration.
+description: Migrate an existing arch2code project to the current authoring format using `make migrate` (eval Python→SV, addressControl→per-block, include header→cppm modules, module-header split, orphan sweep, block and testbench .cpp/.h→.cppm port, regenerate) and resolve every manual item the tool reports, including the hand port of a parameterized block. Use whenever a project fails the projectCreate yamlFormat or migrateLevel gate, still has header-mode includes or legacy .h/.cpp block pairs, carries stale generated orphans, or the user asks to run or finish a project migration.
 ---
 # Skill: project migration
 
@@ -17,7 +17,7 @@ Run it from the project's `rundir/`. It migrates the one project
 `A2C_PRJ_YAML` names. It converges: a migrated, orphan-free project re-runs
 clean, exits 0 and changes nothing.
 
-The target runs eight steps:
+The target runs nine steps:
 
 1.  **`migrateYaml.py --write <project.yaml>`**, the text conversion. It never
     opens the database. It runs the text phases below and stamps
@@ -51,6 +51,8 @@ The target runs eight steps:
     - **Stale SV names.** Hand-written SV that names a generated module or
       package by its old project-qualified name is reported
       (`TODO_STALE_SV_NAME`).
+    - **Migrate-level passes.** The passes of every migrate level, in level
+      order (Section 1, "migrateLevel").
 4.  **`make newmodule`** creates each missing scaffolded file, such as
     `<context>Includes.cppm`. It runs after the sweep, so orphans are gone
     first.
@@ -74,6 +76,8 @@ The target runs eight steps:
 8.  **`migrateYaml.py --sweep --db <db>`** without `--write`, printed under
     `=== pending after all phases (read-only sweep) ===`. It lists what is
     still left.
+9.  **`migrateYaml.py --stamp-level <project.yaml>`**, only when the recipe
+    would exit 0. It writes `migrateLevel:` (Section 1, "migrateLevel").
 
 ### Exit status
 
@@ -98,6 +102,7 @@ The target runs eight steps:
   `make migrate`.
 - On a run that reaches step 8, the recipe exits 1 when step 3 exited 3, when
   step 5 or 7 left an item, or when step 8 still reports one, and 0 otherwise.
+  Only a run that would exit 0 reaches step 9.
   Make prints the code in its `Error N` line and itself exits 2 for any recipe
   failure, so a script must read `Error N`, not `$?`.
 
@@ -147,6 +152,38 @@ when the includes, module-header, langDomain and composed-build phases
 report no manual item and no phase raises. The rest of the pipeline then
 finishes a partially migrated tree. Any item they report halts the run at
 step 1, as for an unstamped project.
+
+### migrateLevel
+
+A builder update can need edits only `make migrate` makes. The builder's migrate
+level (`CURRENT_MIGRATE_LEVEL` in `pysrc/processYaml.py`) counts them, and the
+project file records the level its last clean `make migrate` reached in one
+top-level line after `yamlFormat:`:
+
+```yaml
+yamlFormat: 2
+migrateLevel: 1
+```
+
+- `make db` stops a project whose `migrateLevel:` is below the builder's, and
+  a missing one counts as 0. The message names the project file and asks for
+  `make migrate`, then `make clean && make gen`. A level above the builder's
+  stops with a request for a newer builder.
+- Each child project in `projectFiles:` is gated the same way. The message
+  names the child's project file: run `make migrate` in that child's
+  `rundir/` first (bottom-up, as in "Composed builds").
+- `make migrate` builds its database before it can stamp, so its own `make
+  db`, `newmodule` and `gen` pass `A2C_MIGRATING=1` (`arch2code.py
+  --migrating`) and the top project's low level only warns. This is internal
+  to the recipe; do not set it yourself. It does not affect the yamlFormat
+  gate, a child project or a level above the builder's.
+- Step 9 writes the stamp only when the whole recipe leaves no TODO. It
+  replaces the value of an existing `migrateLevel:` line or inserts the line
+  after `yamlFormat:`, and changes nothing else in the file. Advisories never
+  block it.
+
+The levels and their passes are listed in `MIGRATE_LEVEL_PASSES` in
+`migrateYaml.py`.
 
 ### Composed builds
 
@@ -744,7 +781,8 @@ resolve any item the report lists.
   `pysrc/migrateModuleHeader.py`.
 - Sweep phases: `pysrc/migrateFilePrefix.py`, `pysrc/migrateOrphans.py`,
   `pysrc/migrateProjectParam.py`, `pysrc/migrateModuleEndlabel.py`,
-  `pysrc/migrateStaleSvNames.py`.
+  `pysrc/migrateStaleSvNames.py`, and the migrate-level passes in
+  `MIGRATE_LEVEL_PASSES`.
 - Ports: `pysrc/migrateBlockModulePort.py` (block port for `--port`, External
   and testbench-top ports for `--port-tb`) and `pysrc/migrateTbConfig.py`
   (`<block>Config.cpp` split for `--port-tb`).

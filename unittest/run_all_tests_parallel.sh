@@ -50,6 +50,7 @@ EXAMPLE_READERS=(
     test_boundary_signals.py          # reads examples/ip_test
     test_layout_nested.py             # reads examples/nested (copytree)
     test_migrate_layout.py            # reads examples/simple + examples/hierInclude
+    test_migrate_level_stamp.py       # reads examples/helloWorld (copytree)
     test_validate_ports.py            # reads examples/nested (db to a temp path)
     test_file_prefix.py               # reads examples/simple_ip (copytree)
     test_per_project_filemap.py       # reads examples/simple_ip (copytree)

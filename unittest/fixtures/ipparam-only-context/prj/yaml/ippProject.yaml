@@ -2,6 +2,7 @@
 # ipParameters: alone.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: ipp
 
 projectFiles:

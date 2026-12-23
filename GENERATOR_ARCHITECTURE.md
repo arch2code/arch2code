@@ -1053,7 +1053,11 @@ sweep, PARAM re-stamps, module end-label re-stamp, testbench restructuring, and
 the `.cpp/.h`→`.cppm` user-code transplant.
 
 A single top-level `yamlFormat: 2` sentinel in `project.yaml` gates the whole
-project, and `projectCreate` hard-stops without it. The sentinel is **coarse** —
+project, and `projectCreate` hard-stops without it. A second line,
+`migrateLevel:`, records the last migrate level a clean `make migrate` reached;
+`projectCreate` stops the root or a child project below the builder's
+`CURRENT_MIGRATE_LEVEL`, and `migrateYaml.MIGRATE_LEVEL_PASSES` lists the
+`--sweep` passes each level adds. The sentinel is **coarse** —
 whole-project, not per-phase. Several phases therefore run *before* the
 already-stamped short-circuit. Exit statuses distinguish clean /
 manual-work-remains / blocked, and

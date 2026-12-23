@@ -3,6 +3,7 @@
 # ../../yaml/xpCstUseTop.yaml.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpCstUse
 
 projectFiles:

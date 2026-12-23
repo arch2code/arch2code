@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Assembler that composes two projects which each define an interface named
 # dataIf. projA declares its interface in the same file as its block; projBSplit

@@ -234,7 +234,7 @@ $(A2C_SQLDB_FILE): $(YAML_FILES)
 	@# means a missing manifest afterwards shows that dirs: root and REPO_ROOT
 	@# name different directories.
 	rm -f $(GEN_BUILD_DIR)/build.mk
-	$(A2C_ROOT)/arch2code.py -y $(A2C_PRJ_YAML) --db $(A2C_SQLDB_FILE) $(EXTRA_GEN_OPTS)
+	$(A2C_ROOT)/arch2code.py -y $(A2C_PRJ_YAML) --db $(A2C_SQLDB_FILE) $(if $(A2C_MIGRATING),--migrating) $(EXTRA_GEN_OPTS)
 	@[ -f $(GEN_BUILD_DIR)/build.mk ] || echo "warning: $(GEN_BUILD_DIR)/build.mk stays stale: the db build wrote no manifest under REPO_ROOT $(REPO_ROOT). REPO_ROOT and the project's dirs: root in $(A2C_PRJ_YAML) name different directories, so every make rebuilds the db." >&2
 	touch $(A2C_SQLDB_DOTFILE)
 
@@ -280,21 +280,29 @@ db : $(A2C_SQLDB_FILE)
 # that file. Exit 3 from --sweep means a phase raised. The final read-only
 # sweep cannot see a write that failed, so the recipe exits 1 for it. The
 # recipe also exits 1 when a porter or the final sweep reports a TODO.
+# Only a run that exits 0 stamps migrateLevel: in the project file. Until then
+# the project's migrateLevel: is below the builder's, so the sub-makes pass
+# A2C_MIGRATING=1 and the db build warns instead of stopping. A2C_MIGRATING is
+# internal to this recipe.
+ifneq ($(filter migrate,$(MAKECMDGOALS)),)
+A2C_MIGRATING = 1
+endif
 migrate:
 	$(A2C_ROOT)/migrateYaml.py --write $(A2C_PRJ_YAML)
-	$(MAKE) db
+	$(MAKE) db A2C_MIGRATING=1
 	$(A2C_ROOT)/migrateYaml.py --sweep --write --db $(A2C_SQLDB_FILE); src=$$?; \
 	case $$src in 0|1) rc=0 ;; 3) rc=1 ;; *) exit $$src ;; esac; \
 	if [ $$src -ne 0 ]; then echo "Later phases of this run may resolve TODO items reported above." \
 	  "A TODO_PHASE_FAILED item above needs a fix and a re-run."; fi; \
-	$(MAKE) newmodule && \
+	$(MAKE) newmodule A2C_MIGRATING=1 && \
 	{ $(A2C_ROOT)/migrateYaml.py --port-tb --write --db $(A2C_SQLDB_FILE); trc=$$?; \
 	  if [ $$trc -eq 1 ]; then rc=1; elif [ $$trc -ne 0 ]; then exit $$trc; fi; } && \
-	$(MAKE) gen && \
+	$(MAKE) gen A2C_MIGRATING=1 && \
 	{ $(A2C_ROOT)/migrateYaml.py --port --write --db $(A2C_SQLDB_FILE); prc=$$?; \
 	  if [ $$prc -eq 1 ]; then rc=1; elif [ $$prc -ne 0 ]; then exit $$prc; fi; } && \
 	echo "=== pending after all phases (read-only sweep) ===" && \
 	{ $(A2C_ROOT)/migrateYaml.py --sweep --db $(A2C_SQLDB_FILE) || rc=1; } && \
+	if [ $$rc -eq 0 ]; then $(A2C_ROOT)/migrateYaml.py --stamp-level $(A2C_PRJ_YAML) || exit $$?; fi && \
 	exit $$rc
 
 
@@ -351,7 +359,7 @@ help::
 	@echo "  db       	- Generate or update the project database"
 	@echo "  gen      	- Generate SystemC and SystemVerilog files from the project database"
 	@echo "  newmodule	- Scaffold missing module files, drop stale registrar and verification-wrapper files"
-	@echo "  migrate  	- Migrate to the current authoring format (yaml convert + stamp, db, orphan sweep, gen)"
+	@echo "  migrate  	- Migrate to the current authoring format (yaml convert + stamp, db, orphan sweep, gen, migrateLevel stamp)"
 	@echo "  regspec  	- Write the register specification site source to REGSPEC_DIR (default .gen/regspec;"
 	@echo "            	  make clean removes a REGSPEC_DIR only when it is inside .gen)"
 	@echo "  regspec-site	- Build the register specification site with Antora into REGSPEC_DIR/site"

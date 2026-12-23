@@ -49,6 +49,7 @@ def _run_project(arch_a, arch_b):
     arch_b_path = _write_temp(arch_b, '.yaml', 'arch_ident_b_')
     project_content = f"""projectName: {PROJECT_NAME}
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

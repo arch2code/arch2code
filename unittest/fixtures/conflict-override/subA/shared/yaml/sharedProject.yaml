@@ -1,3 +1,4 @@
+migrateLevel: 1
 # subA's vendored copy of the shared types-only project.
 projectName: shared
 

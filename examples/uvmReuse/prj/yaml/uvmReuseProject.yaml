@@ -4,6 +4,7 @@
 # the width uvmReuseChain's variant gives it, which is w8 in v8 and w4 in v4.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: uvmReuse
 
 projectFiles:

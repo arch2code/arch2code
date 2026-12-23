@@ -1,3 +1,4 @@
+migrateLevel: 1
 # projB PROJECT file. Owns its own leaf, which includes the shared
 # definitions file; does not list projA.
 projectName: projB
