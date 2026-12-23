@@ -191,7 +191,7 @@ Per-type options:
 
 ## SystemC model API
 
-The src port is `axi_write_out<...>` and the dst port `axi_write_in<...>`, with template arguments the generator fills in from the bound parameters. `axiWriteAddressSt` carries `awid`, `awaddr`, `awlen`, `awsize`, `awburst`, `user` and, with `awqos_t` bound, `qos`; `prt()` then adds `awqos:`. `axiWriteDataSt` carries `wid`, `wdata`, `wstrb`, `wlast` and `user`. `axiWriteRespSt` carries `bid`, `bresp` and `user`. AW, W and B each run on a `rdy_vld` sub-channel. The channel pairs each W burst with an AW in either order, and each B with its burst by ID. It stops the run with `W burst id does not match the id of its AW` when a W burst's ID is not its AW's, and with `B id matches no write burst waiting for a response` when a B's ID matches no burst.
+The src port is `axi_write_out<...>` and the dst port `axi_write_in<...>`, with template arguments the generator fills in from the bound parameters. `axiWriteAddressSt` carries `awid`, `awaddr`, `awlen`, `awsize`, `awburst`, `user` and, with `awqos_t` bound, `qos`, which a default-constructed `axiWriteAddressSt` sets to 0 (the AXI default, Table A4.17), so a requester that never sets it sends 0; `prt()` then adds `awqos:`. `axiWriteDataSt` carries `wid`, `wdata`, `wstrb`, `wlast` and `user`. `axiWriteRespSt` carries `bid`, `bresp` and `user`. AW, W and B each run on a `rdy_vld` sub-channel. The channel pairs each W burst with an AW in either order, and each B with its burst by ID. It stops the run with `W burst id does not match the id of its AW` when a W burst's ID is not its AW's, and with `B id matches no write burst waiting for a response` when a B's ID matches no burst.
 
 Manager side, `axi_write_out`:
 

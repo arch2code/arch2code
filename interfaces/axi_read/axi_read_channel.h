@@ -173,7 +173,9 @@ struct axiReadAddressSt
 
     typedef uint64_t _packedSt[_packedSize];
 
-    axiReadAddressSt() {};
+    // ARQOS defaults to 0x0 (AMBA AXI Table A4.17), so a requester that never sets it sends 0;
+    // a generated structure's constructor leaves its members unset.
+    axiReadAddressSt() { if constexpr (hasOptionalPayload<Q>) { qos.unpack(0); } };
 
     inline bool operator == (const axiReadAddressSt< A, U, ID, IDW, Q > & rhs) const {
         if constexpr (hasOptionalPayload<U>) {

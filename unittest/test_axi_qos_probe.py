@@ -4,15 +4,18 @@ arqos_t / awqos_t (AMBA AXI IHI 0022 Issue L A4.8.1, Table A4.17).
 
 The probe drives each BFM's hdl_if pins from a SystemC thread that stands in
 for the RTL, as test_axi_read_reset_probe.py does. The boot reset lasts to
-25 ns. Each scenario moves two address beats, with QoS values 0xA then 0x3:
+25 ns. Each scenario moves two address beats, with QoS values 0xA then 0x3;
+the dst scenarios add a third beat whose model master never sets the QoS:
 
 - arSrc / awSrc: an HDL master behind the src BFM drives the beats; the model
   completer must receive each beat's QoS. The BFM drives no QoS pin of its own
   here, so only the sampled value is checked.
 - arDst / awDst: a model master sends the beats through the dst BFM; the HDL
-  completer must see each beat's QoS on the pins at its handshake, and 0 on the
-  pins on each of the three edges in reset (0, 10 and 20 ns), where the BFM
-  drives the address payload to 0.
+  completer must see each beat's QoS on the pins at its handshake (0 on the
+  third, the AXI default of Table A4.17), and 0 on the pins on each of the
+  three edges in reset (0, 10 and 20 ns), where the BFM drives the address
+  payload to 0. The probe's QoS structure's constructor sets 0x5, standing in
+  for a generated structure, whose constructor leaves its members unset.
 """
 
 import os
@@ -54,7 +57,8 @@ struct bitsSt {
 
 using wordSt = bitsSt<32>;
 using strbSt = bitsSt<4>;
-using qosSt = bitsSt<4>;
+// A default-constructed QoS holds 0x5, not 0: only the address structure's constructor can make it 0.
+struct qosSt : bitsSt<4> { qosSt() { w = 0x5; } };
 using rdChanT = axi_read_channel<wordSt, wordSt, std::monostate, std::monostate, _axiIdT, 4, qosSt>;
 using rdHdlT = axi_read_hdl_if<sc_bv<32>, sc_bv<32>, bool, bool, sc_bv<4>, sc_bv<4>>;
 using rdAddrT = axiReadAddressSt<wordSt, std::monostate, _axiIdT, 4, qosSt>;
@@ -127,9 +131,10 @@ SC_MODULE( arDst )
     }
     void model()
     {
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < 3; k++) {
             rdAddrT a;
-            a.arid = 0; a.araddr.w = 0; a.arlen = 0; a.arsize = 2; a.arburst = AXIBURST_INCR; a.qos.w = QOS[k];
+            a.arid = 0; a.araddr.w = 0; a.arlen = 0; a.arsize = 2; a.arburst = AXIBURST_INCR;
+            if (k < 2) { a.qos.w = QOS[k]; }
             out->sendAddr( a );
         }
     }
@@ -202,9 +207,10 @@ SC_MODULE( awDst )
     }
     void model()
     {
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < 3; k++) {
             wrAddrT a;
-            a.awid = 0; a.awaddr.w = 0; a.awlen = 0; a.awsize = 2; a.awburst = AXIBURST_INCR; a.qos.w = QOS[k];
+            a.awid = 0; a.awaddr.w = 0; a.awlen = 0; a.awsize = 2; a.awburst = AXIBURST_INCR;
+            if (k < 2) { a.qos.w = QOS[k]; }
             out->sendAddr( a );
         }
     }
@@ -290,8 +296,9 @@ def main():
                 for scenario in ('arDst', 'awDst'):
                     got = rec.get(scenario, {}).get('got')
                     inReset = rec.get(scenario, {}).get('inReset')
-                    check(got == [0xA, 0x3],
-                          f"{scenario}: the HDL completer sees each beat's QoS at its handshake, 0xA then 0x3 (got {got})")
+                    check(got == [0xA, 0x3, 0x0],
+                          f"{scenario}: the HDL completer sees each beat's QoS at its handshake, 0xA, 0x3, then 0 "
+                          f"for the beat that never set it (got {got})")
                     check(inReset == [0, 0, 0],
                           f"{scenario}: the QoS pins are 0 on the three edges in reset, 0, 10 and 20 ns (got {inReset})")
                 if not all(check.passed):

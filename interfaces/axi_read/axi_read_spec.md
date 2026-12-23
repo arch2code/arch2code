@@ -189,7 +189,7 @@ Per-type options:
 
 ## SystemC model API
 
-The src port is `axi_read_out<A, D, ARU, RU, ID, IDW, ARQ>` and the dst port `axi_read_in<A, D, ARU, RU, ID, IDW, ARQ>`. The generator fills in the template arguments from the bound parameters. `axiReadAddressSt` carries `arid`, `araddr`, `arlen`, `arsize`, `arburst`, `user` and, with `arqos_t` bound, `qos`; `prt()` then adds `arqos:`. `axiReadRespSt` carries `rid`, `rdata`, `rresp`, `rlast` and `user`. AR and R each run on a `rdy_vld` sub-channel. The channel matches each R burst to an AR by ID and stops the run with `transaction id not valid` when an R carries an ID with no AR outstanding.
+The src port is `axi_read_out<A, D, ARU, RU, ID, IDW, ARQ>` and the dst port `axi_read_in<A, D, ARU, RU, ID, IDW, ARQ>`. The generator fills in the template arguments from the bound parameters. `axiReadAddressSt` carries `arid`, `araddr`, `arlen`, `arsize`, `arburst`, `user` and, with `arqos_t` bound, `qos`, which a default-constructed `axiReadAddressSt` sets to 0 (the AXI default, Table A4.17), so a requester that never sets it sends 0; `prt()` then adds `arqos:`. `axiReadRespSt` carries `rid`, `rdata`, `rresp`, `rlast` and `user`. AR and R each run on a `rdy_vld` sub-channel. The channel matches each R burst to an AR by ID and stops the run with `transaction id not valid` when an R carries an ID with no AR outstanding.
 
 Manager side, `axi_read_out`:
 
