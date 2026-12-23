@@ -1614,6 +1614,12 @@ python3 test_vl_ico_gate_review2.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: a sleeping clock reads and falls as the free-running one, counts its time-0 rise, and BFM idle wakes and direct rdy_vld rendezvous match the reference paths"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_sleep_review2.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: fall skip is exact on RTL whose clock feeds a gated clock, a latch, a mux, an output level or a falling-edge flop"
 echo "------------------------------------------------------------------------"
 python3 test_vl_fall_skip_rtl.py || FAILED=1

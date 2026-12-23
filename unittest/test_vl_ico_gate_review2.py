@@ -11,6 +11,8 @@ Each case FAILS while its defect is present. A case whose scenario the gate refu
   assert_ctl      finding 4:  the quiescent return ignores Verilated::assertOn(true)
   assert_hoist    finding 9:  the assertCtlGet hoist stores a uint32_t result in a bool
   printtimescale  finding 11: quiescence suppresses $printtimescale
+  purity          the quiescence purity check passes a call it does not know, such as
+                  VL_PRINTF_MT or a C function from $c
 
 The end-to-end cases verilate a fixture from unittest/fixtures/vl-ico-gate-review2 twice,
 patched by the gate (as the wrapper flow builds it) and unpatched, and drive both with one
@@ -26,6 +28,7 @@ import sys
 import tempfile
 
 from _addrctl_helpers import base_dir, test_dir
+from _hdl_clock_gen import write_clock_header
 from test_vl_ico_gate_fast import GATE_PY, PINS_H, VL_FLAGS, VL_CFLAGS, JOBS, run
 
 sys.path.insert(0, os.path.join(base_dir, 'common', 'verilator'))
@@ -71,7 +74,10 @@ def fast_eval_engaged(msg):
 
 def case_sleep(work):
     top = 'twoclk_hdl_sv_wrapper'
-    exe, msg = build(work, 'twoclk', top, True)
+    inc = os.path.join(work, 'twoclk_inc')
+    os.makedirs(inc, exist_ok=True)
+    write_clock_header(os.path.join(inc, 'a2c_gen_clock.h'), 'ClockA', [('clka', 10, 'ns')], socket_stubs=True)
+    exe, msg = build(work, 'twoclk', top, True, ['-CFLAGS', '-I' + inc])
     if not exe:
         return [(False, 'sleep: build', msg)]
     if not fast_eval_engaged(msg):
@@ -150,6 +156,20 @@ def case_printtimescale(work):
     return out
 
 
+def case_purity(work):
+    def nba(stmt):
+        return ('void Vfoo___024root___nba_sequent__TOP__0(Vfoo___024root* vlSelf) {\n'
+                '    Vfoo__Syms* const __restrict vlSymsp VL_ATTR_UNUSED = vlSelf->vlSymsp;\n'
+                '    auto& vlSelfRef = std::ref(*vlSelf).get();\n'
+                '    // Body\n' + stmt + '    vlSelfRef.q = VL_SHIFTL_III(8,8,32, vlSelfRef.d, 1U);\n}\n')
+    out = []
+    for stmt, want_ok in (('', True), ('    VL_PRINTF_MT("x");\n', False), ('    my_c_func();\n', False)):
+        ok, se_fns, _ = gate._check_quiesce_purity('Vfoo', {'a.cpp': nba(stmt)}, ['Vfoo___024root___nba_sequent__TOP__0'])
+        out.append(((ok, se_fns) == (want_ok, []),
+                    f'purity: {stmt.strip() or "a flop update alone"} gives ok={want_ok} (got ok={ok}, side-effect fns={se_fns})', ''))
+    return out
+
+
 def case_nested_index(work):
     stmts = [
         '    vlSelfRef.tmp[0U] = 0U;\n',
@@ -200,7 +220,8 @@ def case_assert_hoist(work):
 
 
 CASES = {'sleep': case_sleep, 'latch': case_latch, 'nested_index': case_nested_index,
-         'assert_ctl': case_assert_ctl, 'assert_hoist': case_assert_hoist, 'printtimescale': case_printtimescale}
+         'assert_ctl': case_assert_ctl, 'assert_hoist': case_assert_hoist, 'printtimescale': case_printtimescale,
+         'purity': case_purity}
 BY_FINDING = {'1': 'sleep', '2': 'latch', '3': 'nested_index', '4': 'assert_ctl', '9': 'assert_hoist', '11': 'printtimescale'}
 
 
