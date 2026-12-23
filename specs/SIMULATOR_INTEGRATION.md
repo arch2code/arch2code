@@ -2329,7 +2329,7 @@ These limits are known and are not planned to change, because what they would ad
 
 ### 10.4 Build, tool and example items
 
-- The Xcelium top list (`-sc_main` with `-top a2c_dut.a2c_xrun_root` only) is checked by dry runs only; no Xcelium build has elaborated a snapshot with it.
+- The Xcelium top list (`-sc_main` with `-top a2c_dut.a2c_xrun_root` only) is proven on Xcelium 26.03 only, in verif, verif:tandem and UVM snapshots. Other Xcelium releases are untested.
 - SystemC 3.0.1 is untested in the three flows (VCS `-sysc=301` with a GCC 13 build, Xcelium `-sc_301`; Questa 2026.3's `sccom -scversion` reports 2.3.4). The default `VCS_ELAB_OPTS` selects 2.3.4.
 - The comment and `$(error)` text at `a2c-xrun.mk:8-13` say `XRUN_GCC_VERS` must match the compiler's libstdc++. For 26.03 that is inaccurate (section 2.2).
 - Whether a later Xcelium bundling GCC 13 should be linked with it is untested.
