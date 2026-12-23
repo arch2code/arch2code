@@ -723,6 +723,12 @@ python3 test_clockless_block.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: gated clocks (gated: true)"
+echo "------------------------------------------------------------------------"
+python3 test_clock_gated.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: interface definition data contracts"
 echo "------------------------------------------------------------------------"
 python3 test_interface_def_contracts.py || FAILED=1

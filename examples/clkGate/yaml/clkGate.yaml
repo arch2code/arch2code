@@ -1,0 +1,132 @@
+# clkGate - a fixture for gated output clocks (spec-clock-reset-requirements.md
+# R27). gateGen passes its input clock through a gate and declares the output
+# gated: true; its model records, per edge of that clock, whether the gate is
+# open. Each edgeCounter counts the running edges of its own clock in a range,
+# from the gate record its clock reaches through the clock maps:
+#
+# - uCountA: gclk, a local net of clkGate driven by uGate.
+# - uMid.uCountB: midBox's input clk, bound to gclk: the record passes down.
+# - uCountC: gout2, driven by midBox's output gout, which exports uMid.uGate2's
+#   gated output.
+# - uCountD: clkRef, the testbench clock: no record, every edge runs.
+#
+# gateStim sets the gates and checks each count against the edges it closed.
+
+constants:
+    CLK_GATE_EDGE_BITS: { value: 32, desc: "Width of an edge index" }
+
+types:
+    clkGateEdgeT: { width: CLK_GATE_EDGE_BITS, desc: "An edge index of a gated clock's free-running grid" }
+    clkGateOnT:   { width: 1, desc: "1: the clock runs from the edge on" }
+
+structures:
+    clkGateEnSt:
+        edge: { varType: clkGateEdgeT, desc: "First edge the change applies to" }
+        on:   { varType: clkGateOnT, desc: "1: runs, 0: stopped" }
+    clkGateRangeSt:
+        first: { varType: clkGateEdgeT, desc: "First edge of the range" }
+        last:  { varType: clkGateEdgeT, desc: "Last edge of the range" }
+    clkGateCountSt:
+        count: { varType: clkGateEdgeT, desc: "Running edges in the range" }
+
+interfaces:
+    clkGateEnIf:
+        desc: "A change of a gate's enable, from an edge on"
+        interfaceType: push_ack
+        structures:
+            - { structure: clkGateEnSt, structureType: data_t }
+    clkGateCountIf:
+        desc: "How many edges of the counter's clock run in a range"
+        interfaceType: req_ack
+        structures:
+            - { structure: clkGateRangeSt, structureType: data_t }
+            - { structure: clkGateCountSt, structureType: rdata_t }
+
+blocks:
+    clkGate_tb:
+        desc: "Testbench container for clkGate (root container); declares clkRef to pass it down to u_clkGate by name match"
+        hasVl: false
+        hasMdl: false
+        hasTb: false
+        hasRtl: false
+        clocks:
+            clkRef: { default: true }
+        resets:
+            rstRef_n: { clock: clkRef }
+    clkGate:
+        desc: "DUT: two gates, four counters and the stimulus that checks them"
+        hasVl: false
+        hasMdl: true
+        hasTb: true
+        hasRtl: false
+        clocks:
+            clkRef: { default: true }
+        resets:
+            rstRef_n: { clock: clkRef }
+    gateGen:
+        desc: "A clock gate: gclk is clk through a gate whose enable changes arrive on en"
+        hasVl: false
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+        clocks:
+            clk:  { }
+            gclk: { direction: output, gated: true, desc: "clk through the gate" }
+        resets: {}
+    edgeCounter:
+        desc: "Counts the running edges of its clock in a requested range"
+        hasVl: false
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+        resets: {}
+    midBox:
+        desc: "A container on a gated clock: passes clk down to uCountB and exports uGate2's gated output as gout"
+        hasVl: false
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+        clocks:
+            clk:  { }
+            gout: { direction: output, desc: "uGate2's gated clock" }
+        resets: {}
+    gateStim:
+        desc: "Sets the gates and checks every counter's count"
+        hasVl: false
+        hasMdl: true
+        hasTb: false
+        hasRtl: false
+
+instances:
+    clkGate_tb: { container: clkGate_tb, instanceType: clkGate_tb, instGroup: top, # self reference
+                  clocks: { clkRef: clkRef }, resets: { rstRef_n: rstRef_n } }
+    u_clkGate:  { container: clkGate_tb, instanceType: clkGate, instGroup: top,
+                  clocks: { clkRef: clkRef }, resets: { rstRef_n: rstRef_n } }
+    uStim:      { container: clkGate, instanceType: gateStim, instGroup: top,
+                  clocks: { clk: clkRef }, resets: { rst_n: rstRef_n } }
+    uGate:      { container: clkGate, instanceType: gateGen, instGroup: top,
+                  clocks: { clk: clkRef, gclk: gclk } }
+    uCountA:    { container: clkGate, instanceType: edgeCounter, instGroup: top,
+                  clocks: { clk: gclk } }
+    uMid:       { container: clkGate, instanceType: midBox, instGroup: top,
+                  clocks: { clk: gclk, gout: gout2 } }
+    uCountC:    { container: clkGate, instanceType: edgeCounter, instGroup: top,
+                  clocks: { clk: gout2 } }
+    uCountD:    { container: clkGate, instanceType: edgeCounter, instGroup: top,
+                  clocks: { clk: clkRef } }
+    uCountB:    { container: midBox, instanceType: edgeCounter, instGroup: top,
+                  clocks: { clk: clk } }
+    uGate2:     { container: midBox, instanceType: gateGen, instGroup: top,
+                  clocks: { clk: clk, gclk: gout } }
+
+connections:
+    - { interface: clkGateEnIf,    src: uStim, dst: uGate,   srcport: en,  dstport: en }
+    - { interface: clkGateEnIf,    src: uStim, dst: uMid,    srcport: en2, dstport: en2 }
+    - { interface: clkGateCountIf, src: uStim, dst: uCountA, srcport: qA,  dstport: q }
+    - { interface: clkGateCountIf, src: uStim, dst: uMid,    srcport: qB,  dstport: qB }
+    - { interface: clkGateCountIf, src: uStim, dst: uCountC, srcport: qC,  dstport: q }
+    - { interface: clkGateCountIf, src: uStim, dst: uCountD, srcport: qD,  dstport: q }
+
+connectionMaps:
+    - { interface: clkGateCountIf, block: midBox, port: qB,  direction: dst, instance: uCountB, instancePort: q }
+    - { interface: clkGateEnIf,    block: midBox, port: en2, direction: dst, instance: uGate2,  instancePort: en }

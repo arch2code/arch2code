@@ -411,6 +411,23 @@ def constructorBody(args, prj, data):
         out.append(f'    { value["instance"] }->{ value["instancePortName"]}({ parentPortName });')
 
 
+    # Gate records along the clock maps (spec R27): a child clock takes the
+    # record of the net's driver, and a child output exported on one of this
+    # block's own clocks gives that clock its record.
+    first = True
+    for key, value in data['subBlockInstances'].items():
+        for bind in value['clockGateBinds']:
+            if first:
+                first = False
+                out.append('    // gated clocks: the gate record each clock reaches through the clock maps')
+            child = f'{value["instance"]}->{bind["port"]}_clock'
+            if bind['srcInstance']:
+                out.append(f'    {child}.bind({bind["srcInstance"]}->{bind["srcPort"]}_clock);')
+            elif bind['srcPort']:
+                out.append(f'    {child}.bind(this->{bind["srcPort"]}_clock);')
+            else:
+                out.append(f'    this->{bind["signal"]}_clock.bind({child});')
+
     connections = intf_gen_utils.sc_connect_channels(data, ' '*4, data, prj=prj)
     if connections:
         out.append(f'    // instance to instance connections via channel')

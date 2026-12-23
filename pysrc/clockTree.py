@@ -16,12 +16,15 @@ from pysrc.memoryPortAccess import MEMORY_PORT_ACCESS, memoryRegisterPort
 
 @dataclass
 class ClockDecl:
-    """One block clock, as declared or implied."""
+    """One block clock, as declared or implied. `gated` marks an output
+    clock that passes a free-running clock through a gate (spec R27).
+    """
     desc: str
     direction: str
     default: bool
     period: object
     timeUnit: str
+    gated: bool
 
 
 @dataclass
@@ -175,11 +178,23 @@ class BlockDomains:
         else:
             clocks = OrderedDict()
             clocks['clk'] = {'clock': 'clk', 'desc': '', 'direction': 'input',
-                             'default': False, 'period': '', 'timeUnit': 'ns',
+                             'default': False, 'period': '', 'timeUnit': 'ns', 'gated': False,
                              '_context': blockRow['_context'], 'lc': blockRow.get('lc')}
         clockNames = list(clocks.keys())
         inputClocks = [name for name in clockNames if clocks[name]['direction'] == 'input']
         outputClocks = [name for name in clockNames if clocks[name]['direction'] == 'output']
+
+        # The gate of a gated clock is the producing block's, so gated:
+        # appears only on an output clock (V27).
+        for name in inputClocks:
+            if clocks[name]['gated']:
+                diag.logError(
+                    f"Block '{block}' input clock '{name}' declares gated: "
+                    f"true; gated: marks an output clock the block produces "
+                    f"through a gate, and the gate of an input clock belongs "
+                    f"to the block that produces it. Remove gated: from "
+                    f"'{name}' and declare it on that block's output clock. "
+                    f"{_diagLoc(diag, clocks[name])}")
 
         # default: and period: describe a clock the block consumes, so
         # neither may appear on an output clock.
@@ -429,7 +444,7 @@ class BlockDomains:
         clockDecls = OrderedDict(
             (name, ClockDecl(desc=row['desc'], direction=row['direction'],
                              default=bool(row['default']), period=row['period'],
-                             timeUnit=row['timeUnit']))
+                             timeUnit=row['timeUnit'], gated=bool(row['gated'])))
             for name, row in clocks.items())
         resetDecls = OrderedDict(
             (name, ResetDecl(desc=row['desc'], direction=row['direction'],
@@ -478,11 +493,54 @@ class ClockTree:
                     f"default clock. Give the owning block one default input "
                     f"clock, or name the memory's clock:.")
 
+    def _gateCarriers(self):
+        """The (blockKey, clock) pairs whose model can reach a gate record
+        (spec R27): every gated output clock, and every block clock bound,
+        through the clock maps of some container, to a net such a clock
+        drives. A fixed point over the containers, since an exported output
+        and a passed-down input each carry the gate one level further.
+        """
+        carriers = {(blockKey, name) for blockKey, domain in self.blocks.items()
+                    for name, clockDecl in domain.clocks.items() if clockDecl.gated}
+        if not carriers:
+            return carriers
+        changed = True
+        while changed:
+            changed = False
+            for container in self.containers.values():
+                for netName, net in container.nets.items():
+                    if net.isReset or not self._netCarriesGate(container, netName, net, carriers):
+                        continue
+                    reached = [(container.instances[c.instanceKey], c.blockPort) for c in net.consumers]
+                    if net.driver.kind == 'childOutput' and (container.blockKey, netName) in self._ownClocks(container):
+                        reached.append((container.blockKey, netName))
+                    for pair in reached:
+                        if pair not in carriers:
+                            carriers.add(pair)
+                            changed = True
+        return carriers
+
+    def _ownClocks(self, container):
+        return {(container.blockKey, name) for name in self.blocks[container.blockKey].clocks}
+
+    @staticmethod
+    def _netCarriesGate(container, netName, net, carriers):
+        """Whether the net's driver reaches a gate record: a child's output,
+        or the container's own input or output port of the net's name.
+        """
+        if net.driver.kind == 'childOutput':
+            return (container.instances[net.driver.instanceKey], net.driver.blockPort) in carriers
+        if net.driver.kind in ('input', 'ownImplementation'):
+            return (container.blockKey, netName) in carriers
+        return False
+
     def rows(self):
         """The five persisted tables' rows, in their existing column order:
         blockClocksResets, instanceClockResetBinds, memoryClocks, portDomains,
-        containerLocalNets.
+        containerLocalNets. The gate columns (spec R27) close each clock row
+        and each bind row.
         """
+        carriers = self._gateCarriers()
         blockClocksResetsRows = list()
         memoryClocksRows = list()
         for blockKey, domain in self.blocks.items():
@@ -498,7 +556,8 @@ class ClockTree:
                      '', 0, domain.selectedReset.get(name),
                      domain.registerClock, domain.registerReset,
                      domain.busClockPort, domain.busResetPort, None,
-                     domain.registerBusPort))
+                     domain.registerBusPort, int(clockDecl.gated),
+                     int((blockKey, name) in carriers)))
             for orderIndex, (name, resetDecl) in enumerate(domain.resets.items()):
                 blockClocksResetsRows.append(
                     (blockKey, 'reset', name, orderIndex, resetDecl.desc,
@@ -507,7 +566,7 @@ class ClockTree:
                      domain.registerClock, domain.registerReset,
                      domain.busClockPort, domain.busResetPort,
                      domain.resolvedReleaseCycles.get(name),
-                     domain.registerBusPort))
+                     domain.registerBusPort, 0, 0))
             for memDomain in domain.memories:
                 memoryClocksRows.append((memDomain.memoryBlockKey, memDomain.clock))
 
@@ -524,23 +583,24 @@ class ClockTree:
             for instanceKey, childKey in container.instances.items():
                 child = self.blocks[childKey]
                 binds = list()
+                noGate = (0, '', '')
                 # Every child, a router or handler included, is bound by its
                 # own declared clock/reset port names.
                 for name, clockDecl in child.clocks.items():
                     net = (consumerNet if clockDecl.direction == 'input' else driverNet).get((instanceKey, name))
                     if net is not None:
-                        binds.append((name, net))
+                        binds.append((name, net, self._gateBind(container, instanceKey, name, clockDecl, net, carriers)))
                     elif (instanceKey, name) in container.unconnectedOutputs:
-                        binds.append((name, ''))
+                        binds.append((name, '', noGate))
                 for name, resetDecl in child.resets.items():
                     net = (consumerNet if resetDecl.direction == 'input' else driverNet).get((instanceKey, name))
                     if net is not None:
-                        binds.append((name, net))
+                        binds.append((name, net, noGate))
                     elif (instanceKey, name) in container.unconnectedOutputs:
-                        binds.append((name, ''))
-                for orderIndex, (childPort, parentSignal) in enumerate(binds):
+                        binds.append((name, '', noGate))
+                for orderIndex, (childPort, parentSignal, gate) in enumerate(binds):
                     instanceClockResetBindsRows.append(
-                        (instanceKey, childPort, parentSignal, orderIndex))
+                        (instanceKey, childPort, parentSignal, orderIndex, *gate))
 
             for orderIndex, netName in enumerate(
                     name for name, net in container.nets.items() if net.kind == 'local'):
@@ -548,6 +608,26 @@ class ClockTree:
 
         return (blockClocksResetsRows, instanceClockResetBindsRows,
                memoryClocksRows, self.portDomainRows, containerLocalNetsRows)
+
+    def _gateBind(self, container, instanceKey, name, clockDecl, netName, carriers):
+        """(gateBind, gateSrcInstance, gateSrcPort) of one child clock bind.
+        An input bound to a net that carries a gate takes the net's driver:
+        a sibling's output (instance, port) or the container's own port
+        ('', net). An output that drives the container's own output port of
+        the same net exports the record to it. Otherwise (0, '', '').
+        """
+        if container is self.root or (container.instances[instanceKey], name) not in carriers:
+            return (0, '', '')
+        net = container.nets[netName]
+        if clockDecl.direction == 'input':
+            if not self._netCarriesGate(container, netName, net, carriers):
+                return (0, '', '')
+            if net.driver.kind == 'childOutput':
+                return (1, net.driver.instanceKey, net.driver.blockPort)
+            return (1, '', netName)
+        if (container.blockKey, netName) in self._ownClocks(container):
+            return (1, '', '')
+        return (0, '', '')
 
 
 def build(blocks, instances, connections, memories, registers, memoryConnections,

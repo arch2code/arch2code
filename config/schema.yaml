@@ -391,6 +391,9 @@ blocks:
           - input
           - output
     default: optional(false)
+    # An output clock that passes a free-running clock through a gate; its
+    # model holds the gate record (spec R27). Rejected on an input (V27).
+    gated: optional(false)
     # No schema default: unset means undeclared, which the build must tell
     # apart from an authored value. An undeclared clock's simulated rate is
     # supplied by getBDClocksResets.

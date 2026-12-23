@@ -133,7 +133,7 @@ Firmware writes a register wider than 32 bits one word at a time (`+0` holds bit
         ...
     } while (i++ != NUM_ENTRIES - 1);
     ```
-*   A model has no clock or reset ports, and its threads never wait on a block clock. Block clocks and resets exist only in the RTL. An `output` clock or reset has no model counterpart, and co-simulation compares data ports only. See `builder/base/specs/spec-clock-reset-requirements.md` §4.11.
+*   A model has no clock or reset ports, and its threads never wait on a block clock. Block clocks and resets exist only in the RTL. An `output` clock or reset has no model counterpart, and co-simulation compares data ports only. The one exception is a `gated: true` output clock: its supplier's model owns a gate record of which edges pass, and a model on that clock reads it with `<clock>_clock.gate()` (`nullptr` when the clock is free-running). A cycle model beside the pins uses it to skip the edges the gate stops; it is never a way to wait on a clock. See `builder/base/specs/spec-clock-reset-requirements.md` §4.11 and R27.
 
 ## 5. Logging and errors
 *   Log with `log_.logPrint`, and format with `std::format`. Pass a lambda when the formatting is costly, so it runs only when the level prints.
