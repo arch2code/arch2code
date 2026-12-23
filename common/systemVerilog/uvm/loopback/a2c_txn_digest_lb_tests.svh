@@ -157,7 +157,7 @@
                 && vary != "status") begin
                 `uvm_fatal("LB_CFG", {"unknown +lb_digest_vary=", vary})
             end
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
             src_cfg = rv_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;

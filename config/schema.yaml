@@ -148,6 +148,14 @@ interface_defs:
   # the type ships its UVM agent, <type>_uvm_pkg.sv, so a hasUvm block's
   # boundary port may use it
   uvmAgent: optional(false)
+  # the SystemVerilog interface name; <type>_if when unset. Every type a2c
+  # ships sets a2c_<type>_if, which a project gets with svInterfaceNames: a2c
+  # in its project file (config/project.yaml); then a2c's interfaces sit in
+  # a2c's own name space (as a2c_clk_if, a2c_uvm_pkg) and cannot clash with a
+  # module or interface of a third party's RTL, e.g. caliptra-ss i3c-core's
+  # module ahb_if. Under svInterfaceNames: legacy, the default, a2c's types keep
+  # <type>_if. make db rejects a name shared with a generated module or package.
+  svInterfaceName: optional()
   # the type's agent config carries max_transfer_bytes, which the generated
   # env sets from the port's transfer size
   uvmMaxTransferBytes: optional(false)

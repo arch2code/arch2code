@@ -1,10 +1,11 @@
 // Fails the run on the first X or Z at a req_ack port of an HDL wrapper.
 // req and ack are always checked, data only while req is high and rdata only
 // while ack is high.
+`include "a2c_if_names.svh"
 module req_ack_xcheck (
     input logic clk,
     input logic rst_n,
-    req_ack_if  intf
+    `A2C_IF(req_ack)  intf
 );
 `include "a2c_xcheck.svh"
 

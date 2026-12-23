@@ -1,6 +1,7 @@
 
 interface_defs:
   axi_read : 
+    svInterfaceName: a2c_axi_read_if
     timing: elastic
     backpressure: { default: true, overridable: false }
     uvmAgent: true

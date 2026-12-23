@@ -1,6 +1,7 @@
 
 interface_defs:
   req_ack : 
+    svInterfaceName: a2c_req_ack_if
     timing: elastic
     backpressure: { default: true, overridable: false }
     uvmAgent: true

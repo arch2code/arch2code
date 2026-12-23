@@ -63,12 +63,15 @@ def uvm_src():
 
 def layer_sources(f_list):
     """The files a UVM .f list names, each agent package after its
-    <type>_if.sv, as run_loopback.sh compiles them."""
+    interface file (a2c_<type>_if.sv), as run_loopback.sh compiles them."""
     d = os.path.dirname(f_list)
     files = []
     for name in open(f_list).read().split():
         if name.endswith('_uvm_pkg.sv') and name != 'a2c_uvm_pkg.sv':
-            files.append(os.path.join(d, name[:-len('_uvm_pkg.sv')] + '_if.sv'))
+            # a2c_<type>_if.sv for a type a2c ships, <type>_if.sv otherwise
+            stem = name[:-len('_uvm_pkg.sv')]
+            ns = os.path.join(d, os.path.dirname(stem), 'a2c_' + os.path.basename(stem) + '_if.sv')
+            files.append(ns if os.path.isfile(ns) else os.path.join(d, stem + '_if.sv'))
     return files + [os.path.join(d, name) for name in open(f_list).read().split()]
 
 

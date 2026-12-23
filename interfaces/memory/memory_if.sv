@@ -1,18 +1,5 @@
-interface memory_if #(
-        parameter type data_t = logic,
-        parameter type addr_t = logic
-    );
-
-    data_t write_data;
-    data_t read_data;
-    addr_t addr;
-    logic enable;
-    logic wr_en; // Write Enable
-
-    // Source
-    modport src (output write_data, addr, enable, wr_en,  input read_data);
-
-    // Destination
-    modport dst ( input write_data, addr, enable, wr_en, output read_data);
-
-endinterface : memory_if
+// memory_if, the name of the memory interface type under svInterfaceNames: legacy
+// (a2c_if_names.svh). Verilator, xrun and vlog look a design unit up by file
+// name in a2c.f's -y directories, so this file names the legacy unit and
+// takes its declaration from a2c_memory_if.sv.
+`include "a2c_memory_if.sv"

@@ -27,7 +27,7 @@ base_dir = os.path.dirname(test_dir)
 SV_DIR = os.path.join(base_dir, 'common', 'systemVerilog')
 MODELS = [os.path.join(SV_DIR, f'{m}.sv') for m in
           ('memory_sp', 'memory_sp_ext', 'memory_dp', 'memory_dp_2clk', 'memory_dp_ext')]
-MEMORY_IF = os.path.join(base_dir, 'interfaces', 'memory', 'memory_if.sv')
+MEMORY_IF = os.path.join(base_dir, 'interfaces', 'memory', 'a2c_memory_if.sv')
 TB_SV = os.path.join(test_dir, 'fixtures', 'memory_param_addr_tb.sv')
 TOP = 'memory_param_addr_tb'
 

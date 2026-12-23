@@ -4,12 +4,13 @@
 // for a port that binds a TUSER type: an unbound tuser is an undriven
 // placeholder. The default is off, so a checker instantiated without the
 // parameter never fails on a placeholder.
+`include "a2c_if_names.svh"
 module axi4_stream_xcheck #(
     parameter bit CHECK_TUSER = 1'b0
 ) (
     input logic    clk,
     input logic    rst_n,
-    axi4_stream_if intf
+    `A2C_IF(axi4_stream) intf
 );
 `include "a2c_xcheck.svh"
 

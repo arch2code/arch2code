@@ -6,6 +6,14 @@ dbSchema: $a2c/config/schema.yaml
 #schemaExtensions:
 #  - $a2c/config/myExtension.yaml
 
+# The SystemVerilog names of the interface types a2c ships (svInterfaceNames,
+# set in the top project file). legacy: <type>_if, as in earlier releases.
+# a2c: a2c_<type>_if, in a2c's own name space, so a third party's module or
+# interface of the old name (caliptra-ss i3c-core's module ahb_if) cannot
+# clash. A project and the IP projects it builds with must use the same value.
+# Unset means legacy.
+# svInterfaceNames: legacy
+
 # Interface definitions loaded into the _a2csystem context of every project
 systemFiles:
   - $a2c/interfaces/apb/apb_if.yaml

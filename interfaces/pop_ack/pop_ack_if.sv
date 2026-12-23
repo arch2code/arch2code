@@ -1,26 +1,5 @@
-/*
- * Pop-Ack Interface (Blocking)
- *                  ______________________
- *  src.pop   _____/                      \__
- *                                      __
- *  dst.ack   _________________________/  \__
- *                                      __
- *  dst.rdata _________________________/RD\__
- *
- */
-
-interface pop_ack_if #(
-        parameter type rdata_t = logic
-    );
-
-    logic   pop;
-    logic   ack;
-    rdata_t rdata;
-
-    // Source
-    modport src (output pop, input ack, rdata);
-
-    // Destination
-    modport dst (input pop, output ack, rdata);
-
-endinterface : pop_ack_if
+// pop_ack_if, the name of the pop_ack interface type under svInterfaceNames: legacy
+// (a2c_if_names.svh). Verilator, xrun and vlog look a design unit up by file
+// name in a2c.f's -y directories, so this file names the legacy unit and
+// takes its declaration from a2c_pop_ack_if.sv.
+`include "a2c_pop_ack_if.sv"

@@ -132,7 +132,7 @@
             axi_drv = lb_gen_scope::type_id::create("drv", lb_gen_scope::type_id::create("rd_agent", this));
             lb_in_agent    = lb_gen_in_agent::type_id::create("lb_in_agent", this);
             st_cfg         = st_config_t::type_id::create("st_cfg");
-            if (!uvm_config_db#(st_vif_t)::get(null, "uvm_test_top", "st", st_cfg.vif)) `uvm_fatal("LB_CFG", "no virtual status_if 'st'")
+            if (!uvm_config_db#(st_vif_t)::get(null, "uvm_test_top", "st", st_cfg.vif)) `uvm_fatal("LB_CFG", "no virtual a2c_status_if 'st'")
             st_cfg.clk_vif   = clk_vif;
             st_cfg.port_name = "lb_st";
             uvm_config_db#(st_config_t)::set(this, "lb_st_agent", "cfg", st_cfg);
@@ -994,9 +994,9 @@
             void'(uvm_config_db#(bit)::get(this, "", "lb_paired", paired));
             dual_dut = paired;
             cfg = rv_config_t::type_id::create("rv_cfg");
-            if (!uvm_config_db#(rv_vif_t)::get(null, "uvm_test_top", "rv", cfg.vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv'")
+            if (!uvm_config_db#(rv_vif_t)::get(null, "uvm_test_top", "rv", cfg.vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv'")
             if (paired && !uvm_config_db#(rv_vif_t)::get(null, "uvm_test_top", "rv_model", cfg.model_vif)) begin
-                `uvm_fatal("LB_CFG", "no virtual rdy_vld_if 'rv_model'")
+                `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if 'rv_model'")
             end
             cfg.clk_vif   = clk_vif;
             cfg.role      = A2C_SRC;

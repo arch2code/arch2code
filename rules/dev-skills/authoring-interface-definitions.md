@@ -49,7 +49,7 @@ The definition names the protocol. It does not generate the implementation. The 
 
 | File | Name built from | Contents |
 | :--- | :--- | :--- |
-| `myproto_if.sv` | interface key | SV interface `myproto_if` with `src` and `dst` modports |
+| `myproto_if.sv` | interface key | SV interface `myproto_if` with `src` and `dst` modports. Set `svInterfaceName` to give it another name, and name the file after it (Verilator finds it by `-y`). The types a2c ships set `a2c_<type>_if`, which a project gets with `svInterfaceNames: a2c`; their declarations are in `a2c_<type>_if.sv`, written with `` `A2C_IF(<type>) `` from `common/systemVerilog/a2c_if_names.svh`, and `<type>_if.sv` includes it for the `legacy` name |
 | `myproto_channel.h` | `sc_channel.type` | `myproto_channel`, `myproto_in`, `myproto_out` |
 | `myproto_bfm.h` | interface key | `myproto_src_bfm`, `myproto_dst_bfm` and the Verilated bridge `myproto_hdl_if`, whose class names come from `sc_channel.type` |
 | `myproto_port_thunker.h` | `sc_channel.type` | `myproto_port_thunker`, used where the protocol takes part in a cross-interface bind |

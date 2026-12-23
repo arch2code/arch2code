@@ -1,5 +1,5 @@
 # AHB-Lite field types named by the ahb interface signals. common/systemc/ahbCommon.h
-# mirrors them for C++ and ahb_if.sv spells their widths.
+# mirrors them for C++ and a2c_ahb_if.sv spells their widths.
 
 types:
   _ahbTransT:

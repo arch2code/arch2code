@@ -2,6 +2,7 @@
 // scoreboard and the base test.
 
     // Four bytes, so tstrb and tkeep are four bits wide.
+`include "a2c_if_names.svh"
     typedef struct packed {
         logic [7:0] b3;
         logic [7:0] b2;
@@ -15,7 +16,7 @@
     typedef axi4_stream_agent #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_agent_t;
     typedef axis_agent_t::item_t axis_item_t;
     typedef axis_agent_t::config_t axis_config_t;
-    typedef virtual axi4_stream_if #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_vif_t;
+    typedef virtual `A2C_IF(axi4_stream) #(.tdata_t(lb_tdata_t), .tid_t(lb_tid_t), .tdest_t(lb_tdest_t), .tuser_t(lb_tuser_t)) axis_vif_t;
 
     class axis_seq extends uvm_sequence #(axis_item_t);
         int unsigned                n;
@@ -67,7 +68,7 @@
             axis_config_t src_cfg;
             axis_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", vif)) `uvm_fatal("LB_CFG", "no virtual axi4_stream_if 'axis'")
+            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi4_stream_if 'axis'")
             src_cfg = axis_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -169,9 +170,9 @@
             axis_config_t model_peer_cfg;
             a2c_role_e    peer_role = (role == A2C_SRC) ? A2C_DST : A2C_SRC;
             super.build_phase(phase);
-            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", vif)) `uvm_fatal("LB_CFG", "no virtual axi4_stream_if 'axis'")
+            if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi4_stream_if 'axis'")
             if (!uvm_config_db#(axis_vif_t)::get(this, "", "axis_model", model_vif)) begin
-                `uvm_fatal("LB_CFG", "no virtual axi4_stream_if 'axis_model'")
+                `uvm_fatal("LB_CFG", "no virtual a2c_axi4_stream_if 'axis_model'")
             end
             for (int unsigned i = 0; i < n_items; i++) begin
                 axis_item_t it = axis_item_t::type_id::create("it");

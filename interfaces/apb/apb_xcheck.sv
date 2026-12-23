@@ -2,10 +2,11 @@
 // psel, penable and pready are always checked. psel qualifies the request,
 // and pwrite qualifies pwdata, which a read leaves undefined. The completing
 // cycle, psel && penable && pready, qualifies pslverr, and prdata on a read.
+`include "a2c_if_names.svh"
 module apb_xcheck (
     input logic clk,
     input logic rst_n,
-    apb_if      intf
+    `A2C_IF(apb)      intf
 );
 `include "a2c_xcheck.svh"
 

@@ -1,10 +1,11 @@
 // raw agent loopback tests, included in a2c_uvm_loopback_pkg after the
 // scoreboard and the base test.
 
+`include "a2c_if_names.svh"
     typedef raw_agent #(.data_t(lb_data_t)) raw_agent_t;
     typedef raw_agent_t::item_t raw_item_t;
     typedef raw_agent_t::config_t raw_config_t;
-    typedef virtual raw_if #(.data_t(lb_data_t)) raw_vif_t;
+    typedef virtual `A2C_IF(raw) #(.data_t(lb_data_t)) raw_vif_t;
 
     class raw_seq extends uvm_sequence #(raw_item_t);
         int unsigned               n;
@@ -54,7 +55,7 @@
             raw_config_t dst_cfg;
             raw_vif_t    vif;
             super.build_phase(phase);
-            if (!uvm_config_db#(raw_vif_t)::get(this, "", "raw", vif)) `uvm_fatal("LB_CFG", "no virtual raw_if 'raw'")
+            if (!uvm_config_db#(raw_vif_t)::get(this, "", "raw", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_raw_if 'raw'")
             src_cfg = raw_config_t::type_id::create("src_cfg");
             src_cfg.vif       = vif;
             src_cfg.clk_vif   = clk_vif;
@@ -133,8 +134,8 @@
             raw_config_t agent_cfg;
             a2c_role_e   peer_role = (role == A2C_SRC) ? A2C_DST : A2C_SRC;
             super.build_phase(phase);
-            if (!uvm_config_db#(raw_vif_t)::get(this, "", "raw", vif)) `uvm_fatal("LB_CFG", "no virtual raw_if 'raw'")
-            if (!uvm_config_db#(raw_vif_t)::get(this, "", "raw_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual raw_if 'raw_model'")
+            if (!uvm_config_db#(raw_vif_t)::get(this, "", "raw", vif)) `uvm_fatal("LB_CFG", "no virtual a2c_raw_if 'raw'")
+            if (!uvm_config_db#(raw_vif_t)::get(this, "", "raw_model", model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_raw_if 'raw_model'")
             // A non-zero value keeps each word apart from the idle value.
             for (int unsigned i = 0; i < n_items; i++) begin
                 raw_item_t it = raw_item_t::type_id::create("it");

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulation test for interfaces/axi4_stream/axi4_stream_if.sv sideband widths.
+"""Simulation test for interfaces/axi4_stream/a2c_axi4_stream_if.sv sideband widths.
 
 Builds unittest/fixtures/axi4_stream_if_width_tb.sv with Verilator
 `--binary --timing` in a temporary directory and runs it. The bench checks
@@ -18,7 +18,7 @@ import tempfile
 test_dir = os.path.dirname(os.path.abspath(__file__))
 base_dir = os.path.dirname(test_dir)
 
-AXI4_STREAM_IF_SV = os.path.join(base_dir, 'interfaces', 'axi4_stream', 'axi4_stream_if.sv')
+AXI4_STREAM_IF_SV = os.path.join(base_dir, 'interfaces', 'axi4_stream', 'a2c_axi4_stream_if.sv')
 TB_SV = os.path.join(test_dir, 'fixtures', 'axi4_stream_if_width_tb.sv')
 
 
@@ -29,6 +29,8 @@ def run_tb():
         obj_dir = os.path.join(tmp, 'obj')
         cmd = ['verilator', '--binary', '--timing', '-j', '4', '--top-module',
                'axi4_stream_if_width_tb', '-Mdir', obj_dir,
+               # a2c_if_names.svh, which names the interface (`A2C_IF)
+               f"+incdir+{os.path.join(base_dir, 'common', 'systemVerilog')}",
                AXI4_STREAM_IF_SV, TB_SV]
         # Timed binaries built through Verilator's ccache wrapper in a fresh
         # temporary directory abort at startup; build without the cache.

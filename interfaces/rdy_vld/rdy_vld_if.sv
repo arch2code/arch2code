@@ -1,27 +1,5 @@
-/*
- * Ready-Valid Interface (Non blocking)
- *                  _____________________
- *  src.vld  _____/                      \__
- *                 ______________________
- *  src.data _____/          D           \__
- *           __                        _____
- *  dst.rdy    \______________________/
- *
- * The source must not wait for rdy before raising vld, and once vld is high
- * it holds vld and data until the transfer completes. rdy may wait for vld.
- */
-
-interface rdy_vld_if #(
-        parameter type data_t = logic
-    );
-    logic  vld;
-    data_t data;
-    logic  rdy;
-
-    // Source
-    modport src  (output vld, data, input rdy);
-
-    // Destination
-    modport dst  (input vld, data, output rdy);
-
-endinterface : rdy_vld_if
+// rdy_vld_if, the name of the rdy_vld interface type under svInterfaceNames: legacy
+// (a2c_if_names.svh). Verilator, xrun and vlog look a design unit up by file
+// name in a2c.f's -y directories, so this file names the legacy unit and
+// takes its declaration from a2c_rdy_vld_if.sv.
+`include "a2c_rdy_vld_if.sv"

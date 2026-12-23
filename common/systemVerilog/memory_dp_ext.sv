@@ -1,5 +1,6 @@
 // Dual-port memory with a single clock for both ports, exposing the array as
 // an output. Modes as memory_dp.
+`include "a2c_if_names.svh"
 module memory_dp_ext #(
     parameter DEPTH  = 2 ,
     parameter type data_t = logic [1:0],
@@ -8,8 +9,8 @@ module memory_dp_ext #(
     // 1: port B writes only; reads return zero.
     parameter bit PORTB_WRITE_ONLY = 1'b0)
 (
-    memory_if.dst mem_portA,
-    memory_if.dst mem_portB,
+    `A2C_IF(memory).dst mem_portA,
+    `A2C_IF(memory).dst mem_portB,
     output logic [$bits(data_t)-1:0] mem [DEPTH-1:0],
     input clk
 );

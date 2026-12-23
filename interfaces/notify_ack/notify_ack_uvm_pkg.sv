@@ -1,9 +1,10 @@
+`include "a2c_if_names.svh"
 `ifndef NOTIFY_ACK_UVM_PKG_SV
 `define NOTIFY_ACK_UVM_PKG_SV
 
 `timescale 1ns/1ps
 
-// UVM agent for notify_ack_if, which has no payload and no parameters. An
+// UVM agent for a2c_notify_ack_if, which has no payload and no parameters. An
 // event is a clock with notify and ack both high, and notify still high on
 // the next clock is a new event. The A2C_SRC driver notifies once per
 // sequence item; the A2C_DST driver only acks, so it has no sequencer. Pin
@@ -61,7 +62,7 @@ package notify_ack_uvm_pkg;
         endfunction
     endclass : notify_ack_item
 
-    class notify_ack_config extends a2c_agent_config #(virtual notify_ack_if);
+    class notify_ack_config extends a2c_agent_config #(virtual `A2C_IF(notify_ack));
         // dst role: extra clocks, drawn per event, that the driver waits
         // after it samples notify before it raises ack. The policy's delay
         // counts from the event's own clock, so the default policy draws
@@ -82,7 +83,7 @@ package notify_ack_uvm_pkg;
     // ack is high for one clock per event. With the default policy it
     // rises only after notify has been sampled, so with no delay an event
     // takes two clocks; a policy delay of 0 acks in the event's own clock.
-    class notify_ack_driver extends a2c_lane_driver #(notify_ack_item, virtual notify_ack_if, notify_ack_config);
+    class notify_ack_driver extends a2c_lane_driver #(notify_ack_item, virtual `A2C_IF(notify_ack), notify_ack_config);
         `uvm_component_utils(notify_ack_driver)
 
         function new(string name, uvm_component parent);
@@ -147,7 +148,7 @@ package notify_ack_uvm_pkg;
     class notify_ack_monitor extends a2c_monitor;
         notify_ack_config                    cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual notify_ack_if                vif;
+        virtual `A2C_IF(notify_ack)                vif;
         uvm_analysis_port #(notify_ack_item) ap;
 
         `uvm_component_utils(notify_ack_monitor)
@@ -198,7 +199,7 @@ package notify_ack_uvm_pkg;
         endtask
     endclass : notify_ack_monitor
 
-    class notify_ack_agent extends a2c_lane_agent #(virtual notify_ack_if);
+    class notify_ack_agent extends a2c_lane_agent #(virtual `A2C_IF(notify_ack));
         typedef notify_ack_item   item_t;
         typedef notify_ack_config config_t;
 

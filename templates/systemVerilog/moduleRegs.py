@@ -195,7 +195,7 @@ def section_intf_ports(prj, data):
             connectionData = port_data.get('connection', {})
             intf_data = intf_gen_utils.get_intf_data(connectionData, prj)
             intf_type = intf_gen_utils.get_intf_type(intf_data['interfaceType'], data)
-            out.append(f"{intf_type}_if.{port_data['direction']} {port_data['name']}{intf_gen_utils.sv_array_suffix(port_data['arrayCount'])},")
+            out.append(f"{intf_gen_utils.sv_intf_name(intf_type, prj.data['interface_defs'])}.{port_data['direction']} {port_data['name']}{intf_gen_utils.sv_array_suffix(port_data['arrayCount'])},")
 
 
     return string_joiner(out, '\n')

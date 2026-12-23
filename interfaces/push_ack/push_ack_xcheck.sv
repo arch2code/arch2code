@@ -1,9 +1,10 @@
 // Fails the run on the first X or Z at a push_ack port of an HDL wrapper.
 // push and ack are always checked, data only while push is high.
+`include "a2c_if_names.svh"
 module push_ack_xcheck (
     input logic clk,
     input logic rst_n,
-    push_ack_if intf
+    `A2C_IF(push_ack) intf
 );
 `include "a2c_xcheck.svh"
 

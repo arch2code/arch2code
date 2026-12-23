@@ -327,7 +327,7 @@
             agent.fault   = fault;
             foreach (sinks[l]) begin
                 rv_config_t cfg = rv_config_t::type_id::create($sformatf("sink%0d_cfg", l));
-                if (!uvm_config_db#(rv_vif_t)::get(this, "", pins[l], cfg.vif)) `uvm_fatal("LB_CFG", {"no virtual rdy_vld_if ", pins[l]})
+                if (!uvm_config_db#(rv_vif_t)::get(this, "", pins[l], cfg.vif)) `uvm_fatal("LB_CFG", {"no virtual a2c_rdy_vld_if ", pins[l]})
                 agent.vif[l]  = cfg.vif;
                 cfg.clk_vif   = clk_vif;
                 cfg.role      = A2C_DST;
@@ -519,8 +519,8 @@
 
         protected function rv_config_t rv_cfg(string name, a2c_role_e role);
             rv_config_t cfg = rv_config_t::type_id::create(name);
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", cfg.vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if rv")
-            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", cfg.model_vif)) `uvm_fatal("LB_CFG", "no virtual rdy_vld_if rv_model")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv", cfg.vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if rv")
+            if (!uvm_config_db#(rv_vif_t)::get(this, "", "rv_model", cfg.model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_rdy_vld_if rv_model")
             cfg.clk_vif   = clk_vif;
             cfg.role      = role;
             cfg.port_name = "rv";
@@ -529,8 +529,8 @@
 
         protected function void build_pa(string name, a2c_role_e role, int unsigned ack_delay);
             pa_config_t cfg = pa_config_t::type_id::create({name, "_cfg"});
-            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", cfg.vif)) `uvm_fatal("LB_CFG", "no virtual push_ack_if pa")
-            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa_model", cfg.model_vif)) `uvm_fatal("LB_CFG", "no virtual push_ack_if pa_model")
+            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa", cfg.vif)) `uvm_fatal("LB_CFG", "no virtual a2c_push_ack_if pa")
+            if (!uvm_config_db#(pa_vif_t)::get(this, "", "pa_model", cfg.model_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_push_ack_if pa_model")
             cfg.clk_vif       = clk_vif;
             cfg.role          = role;
             cfg.port_name     = "pa";

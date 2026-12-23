@@ -559,11 +559,11 @@
             apb_config_t apb_slave_cfg = apb_config_t::type_id::create("apb_slave_cfg");
             ahb_config_t ahb_slave_cfg;
             super.build_phase(phase);
-            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem", mem_vif)) `uvm_fatal("LB_CFG", "no virtual memory_if 'mem'")
-            if (!uvm_config_db#(axr_vif_t)::get(this, "", "axr", axr_vif)) `uvm_fatal("LB_CFG", "no virtual axi_read_if 'axr'")
-            if (!uvm_config_db#(axw_vif_t)::get(this, "", "axw", axw_vif)) `uvm_fatal("LB_CFG", "no virtual axi_write_if 'axw'")
-            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", apb_vif)) `uvm_fatal("LB_CFG", "no virtual apb_if 'apb'")
-            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", ahb_vif)) `uvm_fatal("LB_CFG", "no virtual ahb_if 'ahb'")
+            if (!uvm_config_db#(mem_vif_t)::get(this, "", "mem", mem_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_memory_if 'mem'")
+            if (!uvm_config_db#(axr_vif_t)::get(this, "", "axr", axr_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi_read_if 'axr'")
+            if (!uvm_config_db#(axw_vif_t)::get(this, "", "axw", axw_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_axi_write_if 'axw'")
+            if (!uvm_config_db#(apb_vif_t)::get(this, "", "apb", apb_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_apb_if 'apb'")
+            if (!uvm_config_db#(ahb_vif_t)::get(this, "", "ahb", ahb_vif)) `uvm_fatal("LB_CFG", "no virtual a2c_ahb_if 'ahb'")
             ahb_slave_cfg = lb_ahb_cfg("ahb_slave_cfg", ahb_vif, clk_vif, A2C_DST, "ahb");
             ahb_slave_cfg.error_ranges.push_back('{lo: 64'h80, hi: 64'h83});
             uvm_config_db#(ahb_config_t)::set(this, "ahb_master", "cfg", lb_ahb_cfg("ahb_master_cfg", ahb_vif, clk_vif, A2C_SRC, "ahb"));

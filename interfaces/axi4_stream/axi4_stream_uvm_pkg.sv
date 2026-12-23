@@ -1,9 +1,10 @@
+`include "a2c_if_names.svh"
 `ifndef AXI4_STREAM_UVM_PKG_SV
 `define AXI4_STREAM_UVM_PKG_SV
 
 `timescale 1ns/1ps
 
-// UVM agent for axi4_stream_if. The role (a2c_role_e) names the side of the
+// UVM agent for a2c_axi4_stream_if. The role (a2c_role_e) names the side of the
 // interface the agent plays. The type parameters and their defaults are the
 // interface's, and tstrb and tkeep take one bit per tdata byte as the
 // interface sizes them. Pin timing follows a2c_clk_if: drive at drive_edge(),
@@ -91,7 +92,7 @@ package axi4_stream_uvm_pkg;
 
     class axi4_stream_config #(type tdata_t = logic [31:0], type tid_t = logic [7:0],
                                type tdest_t = logic [7:0], type tuser_t = logic)
-        extends a2c_agent_config #(virtual axi4_stream_if #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)));
+        extends a2c_agent_config #(virtual `A2C_IF(axi4_stream) #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)));
         // The interface declares backpressure: false, so the consumer must
         // never hold tready low while tvalid is high; the monitor reports it
         // if it does.
@@ -112,7 +113,7 @@ package axi4_stream_uvm_pkg;
     class axi4_stream_driver #(type tdata_t = logic [31:0], type tid_t = logic [7:0],
                                type tdest_t = logic [7:0], type tuser_t = logic)
             extends a2c_lane_driver #(axi4_stream_item#(tdata_t, tid_t, tdest_t, tuser_t),
-                                      virtual axi4_stream_if #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)),
+                                      virtual `A2C_IF(axi4_stream) #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)),
                                       axi4_stream_config#(tdata_t, tid_t, tdest_t, tuser_t));
         `uvm_component_param_utils(axi4_stream_driver#(tdata_t, tid_t, tdest_t, tuser_t))
 
@@ -184,7 +185,7 @@ package axi4_stream_uvm_pkg;
                                 type tdest_t = logic [7:0], type tuser_t = logic) extends a2c_monitor implements a2c_flow_counts;
         axi4_stream_config#(tdata_t, tid_t, tdest_t, tuser_t)                     cfg;
         // The lane this monitor samples, cfg.vif or cfg.model_vif.
-        virtual axi4_stream_if #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)) vif;
+        virtual `A2C_IF(axi4_stream) #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)) vif;
         uvm_analysis_port #(axi4_stream_item#(tdata_t, tid_t, tdest_t, tuser_t)) ap;
 
         // The counts a2c_rt_checker reads (a2c_flow_counts), from the reset release.
@@ -293,7 +294,7 @@ package axi4_stream_uvm_pkg;
 
     class axi4_stream_agent #(type tdata_t = logic [31:0], type tid_t = logic [7:0],
                               type tdest_t = logic [7:0], type tuser_t = logic)
-        extends a2c_lane_agent #(virtual axi4_stream_if #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)));
+        extends a2c_lane_agent #(virtual `A2C_IF(axi4_stream) #(.tdata_t(tdata_t), .tid_t(tid_t), .tdest_t(tdest_t), .tuser_t(tuser_t)));
         typedef axi4_stream_item#(tdata_t, tid_t, tdest_t, tuser_t)   item_t;
         typedef axi4_stream_config#(tdata_t, tid_t, tdest_t, tuser_t) config_t;
         typedef axi4_stream_coverage #(tdata_t, tid_t, tdest_t, tuser_t) cov_t;

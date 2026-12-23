@@ -1,6 +1,7 @@
 
 interface_defs:
   raw : 
+    svInterfaceName: a2c_raw_if
     timing: fixed
     uvmAgent: true
     parameters : 

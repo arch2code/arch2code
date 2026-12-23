@@ -1,6 +1,7 @@
 
 interface_defs:
   pop_ack : 
+    svInterfaceName: a2c_pop_ack_if
     timing: elastic
     backpressure: { default: true, overridable: false }
     uvmAgent: true
