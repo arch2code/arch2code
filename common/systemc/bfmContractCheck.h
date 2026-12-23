@@ -839,12 +839,15 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
                                        const sc_event &change, sc_time &sampled) {
     static const bool poll = a2cEnvOn("A2C_BFM_POLL");
     sc_time drove = sc_time_stamp();
+    // Sample points up to here are behind the thread: the polling loop read
+    // ready there before a change in a later delta of that timestep.
+    sc_time sampledTo = drove;
     while (true) {
         bool redrove = false;
         if (measured()) {
             const sc_time first = std::max(drove + sc_get_time_resolution(), offerPoint());
             const sc_time last = lastSamplePoint();
-            if ((first <= last && waitInClock(beat, first, redrove) && ready()) ||
+            if ((first > sampledTo && first <= last && waitInClock(beat, first, redrove) && ready()) ||
                 (!redrove && sc_time_stamp() < last && waitInClock(beat, last, redrove) && ready())) {
                 sampled = sc_time_stamp();
                 return true;
@@ -875,12 +878,14 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
                         return false;
                     }
                     drove = sc_time_stamp();
+                    sampledTo = drove;
                     continue;
                 }
                 if (n > 0) {
                     // waitTaken() saw ready low at the last edge and is in
                     // that edge's clock, looking for its sample points.
                     drove = rise();
+                    sampledTo = sc_time_stamp();
                     continue;
                 }
             }
@@ -895,6 +900,7 @@ bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE ed
             }
         }
         drove = sc_time_stamp();
+        sampledTo = drove;
     }
 }
 
