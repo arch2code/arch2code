@@ -84,7 +84,9 @@ and the RTL sees it, and a memory RTL the read data, at the next edge.
 
 status, raw and external_reg drive a level through values 1 to 8. The far
 side sees every value that stays on the wire across an edge out of reset,
-once and in order, on the edge after it is driven; external_reg also checks
+once and in order, on the edge after it is driven (a status value going into
+the model: at the src BFM's sample point in the clock it is driven in, one
+step before the offer point); external_reg also checks
 the model's mirror and the values it publishes back. memory and the level
 channels ignore setTimed(), so they run at delay 0 only.
 
@@ -337,6 +339,9 @@ ACK_SRC_RESET_DELAYED = (f"{ACK_SRC_RESET}. With a 15 ns channel delay, the requ
 # serves the RTL's repeat of it.
 ACK_SRC_ABANDONED = (f"{ACK_SRC_RESET_DELAYED}. The reset abandons that request, so the BFM gives the RTL no ack "
                      "for it and the model also serves the RTL's repeat")
+# The dst row holds at every delay: since the completion takes no delay once
+# the RTL has acked, a call completes at the sample point before a reset with or
+# without a delay, as on the rdy_vld and AXI dst rows above.
 for fam, dstLines, srcLine, srcOrder in ACK_BFMS:
     EXPECTED_FAILURES += [
         XFail((fam,), 'src', (ORDER,), resetDelayed, srcOrder, f"{srcLine} {ACK_SRC_ABANDONED}"),
@@ -947,9 +952,16 @@ def levelChecks(case, ev):
     if case.delay == 0 and got == want:
         # The model reads the value at time 0 before any edge.
         times = [t for v, t in drv if v in want] if case.family == 'status' else [t for _, t in drv]
-        expect = [t + PERIOD if t else 0 for t in times]
-        check(case, 'the model sees each value on the edge after the RTL drives it',
-              [t for _, t in rets] == expect, f"RTL drives {times}, model gets {[t for _, t in rets]}",
+        if case.family == 'status':
+            # status_src_bfm takes the pins one step before the offer point of
+            # the clock the RTL drives a value in, and one step after the first
+            # edge, before a high phase is measured.
+            expect = [t + HIGH // 2 - STEP if t else STEP for t in times]
+            what = 'the model sees each value at the sample point of the clock the RTL drives it in'
+        else:
+            expect = [t + PERIOD if t else 0 for t in times]
+            what = 'the model sees each value on the edge after the RTL drives it'
+        check(case, what, [t for _, t in rets] == expect, f"RTL drives {times}, model gets {[t for _, t in rets]}",
               lagHow([t for _, t in rets], expect))
     if case.family == 'extreg':
         pub, seen = ev.get('pub', []), smp

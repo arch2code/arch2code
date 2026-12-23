@@ -216,7 +216,7 @@ Rules the RTL follows:
 
 - In reset `notify` is low.
 - `notify_ack_src_bfm` takes no event while `rst_n` is low. A reset during the model's call abandons the event: the call completes, the BFM drives no `ack` for it, and it takes the HDL's next event afresh.
-- `notify_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `notify` to 0 in the same timestep. It keeps the outstanding event and drives it again one step after the first rising edge out of reset, the same way it drives a `notify()` the model makes in reset. The HDL acks that event once, in order.
+- `notify_ack_dst_bfm` drives nothing until the first rising edge out of reset. When a later reset asserts, the BFM drives `notify` to 0 in the same timestep. It keeps the outstanding event and drives it again one step after the first rising edge out of reset, the same way it drives a `notify()` the model makes in reset. The HDL acks that event once, in order. A `notify()` that completed at the sample point just before the reset asserted has already returned, so the HDL acks its event only after the reset. This holds with and without `--delay`, because the completion takes no delay once the HDL has acked. `unittest/test_bfm_handover.py` keeps the case as an expected failure of its dst return rule at both of its delays.
 - The model and its channels have no mid-run reset.
 - The UVM `A2C_SRC` driver drops `notify` until reset release.
 - `unittest/test_notify_ack_reset_probe.py` covers these cases. See the "BFM defects" section of the [test plan](notify_ack_testplan.md), and P7 of the [push_ack test plan](../push_ack/push_ack_testplan.md), which notify_ack shares.

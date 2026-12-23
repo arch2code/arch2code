@@ -1,0 +1,68 @@
+# One Verilated leaf between models. test_vl_cosim_gaps.py runs the model
+# alone and the leaf as RTL, with and without --delay, and compares what the
+# models see.
+# - vcgLvl offers a beat and changes its status lvl to the beat's value at the
+#   same edge, and at the edge that takes the beat sets lvl to VCG_TAKEN.
+#   vcgSnk reads lvl when it peeks at a beat, before its read() takes the
+#   beat, and must see the beat's value.
+
+constants:
+    VCG_BEATS: { value: 48, desc: "Beats vcgLvl sends and vcgSnk takes" }
+    VCG_TAKEN: { value: 255, desc: "Status vcgLvl shows from the edge that takes a beat to its next beat" }
+
+types:
+    vcgByteT: { width: 8, desc: "Beat value and status" }
+
+structures:
+    vcgLvlSt:
+        lvl: { varType: vcgByteT, desc: "The value of the beat on offer, or VCG_TAKEN" }
+    vcgBeatSt:
+        val: { varType: vcgByteT, desc: "Beat value, 1 to VCG_BEATS" }
+
+interfaces:
+    vcgLvlIf:
+        desc: "Status that changes with each beat"
+        interfaceType: status
+        structures:
+            - { structure: vcgLvlSt, structureType: data_t }
+    vcgBeatIf:
+        desc: "Beats out of vcgLvl"
+        interfaceType: rdy_vld
+        structures:
+            - { structure: vcgBeatSt, structureType: data_t }
+
+blocks:
+    vcgTop:
+        desc: "DUT top"
+        hasMdl: true
+        hasTb: true
+        hasVl: false
+        hasRtl: false
+    vcgTop_tb:
+        desc: "Testbench container for vcgTop"
+        hasMdl: false
+        hasTb: false
+        hasVl: false
+        hasRtl: false
+    vcgLvl:
+        desc: "Sends VCG_BEATS beats and shows the value of the beat on offer on lvl"
+        hasMdl: true
+        hasTb: false
+        hasVl: true
+        hasRtl: true
+    vcgSnk:
+        desc: "Takes the beats and reads lvl as it peeks at each one"
+        hasMdl: true
+        hasTb: false
+        hasVl: false
+        hasRtl: false
+
+instances:
+    vcgTop_tb: { container: vcgTop_tb, instanceType: vcgTop_tb, instGroup: top }
+    u_vcgTop:  { container: vcgTop_tb, instanceType: vcgTop,    instGroup: top }
+    uLvl:      { container: vcgTop,    instanceType: vcgLvl,    instGroup: top }
+    uSnk:      { container: vcgTop,    instanceType: vcgSnk,    instGroup: top }
+
+connections:
+    - { interface: vcgLvlIf,  src: uLvl,  srcport: lvl,  dst: uSnk, dstport: lvl,  interfaceName: lvl }
+    - { interface: vcgBeatIf, src: uLvl,  srcport: beat, dst: uSnk, dstport: beat, interfaceName: beat }

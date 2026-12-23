@@ -268,7 +268,7 @@ sequenceDiagram
     C->>M: receiveResp returns
 ```
 
-Timing class: `elastic`. Backpressure: on and not overridable. `--delay` applies to all three sub-channels. A delayed send leaves its valid low on the pins, and a delayed `receiveResp()` holds `bready` low.
+Timing class: `elastic`. Backpressure: on and not overridable. `--delay` applies to all three sub-channels. Behind `axi_write_dst_bfm` the model manager's delayed `sendAddr()` or `sendData()` leaves its valid low on the pins, and its delayed `receiveResp()` holds `bready` low. Behind `axi_write_src_bfm` the model subordinate's delayed `receiveAddr()` and `receiveData()` hold `awready` and `wready` low, and its delayed `sendResp()` leaves `bvalid` low.
 
 The BFMs time each beat as the `rdy_vld` BFMs do ([SIMULATOR_INTEGRATION section 9.11](../../specs/SIMULATOR_INTEGRATION.md)):
 

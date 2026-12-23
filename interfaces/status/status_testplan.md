@@ -7,7 +7,7 @@ This plan lists what the `status` BFMs (`status_src_bfm`, `status_dst_bfm`) must
 | ID | Requirement | Source |
 | --- | --- | --- |
 | S1 | The pins carry the channel's initial value out of reset, 0 in this bench. The dst BFM drives it at time 0, before any write; `unittest/test_status_dst_bfm.py` checks a nonzero initial value. | `status_if.yaml` (`set_initial_value`); `status_bfm.h`, `status_dst_bfm` |
-| S2 | A value the RTL drives reaches a SystemC reader at the next edge, and a value SystemC writes reaches the RTL at the next edge. | `status_bfm.h` |
+| S2 | A value the RTL drives at an edge reaches a SystemC reader at the src BFM's sample point in the clock that starts at that edge, one step before the offer point once the high phase is measured, so before a beat first offered at the same edge; a value SystemC writes reaches the RTL at the next edge. | `status_bfm.h`; `bfmSameClockAnswer` in `bfmContractCheck.h`; `unittest/test_vl_cosim_gaps.py` (status set with a beat, read at the peek) |
 | S3 | A SystemC reader wakes once per change. A value written again unchanged wakes no reader. Two writes in one delta wake readers once, with the last value. | `status_channel.h`, `write()` |
 | S4 | The dst BFM puts the last value of a timestep on the pins at the drive point of a handshake dst BFM: at once while the clock is high, one step after the edge in a rising edge's timestep, and one step after the next rising edge while the clock is low. | `status_bfm.h`, `status_dst_bfm`; `bfmSameClockAnswer` in `bfmContractCheck.h` |
 | S5 | One source may drive several readers. | `status_if.yaml` (`multiDst`) |
@@ -51,7 +51,7 @@ Function rows run on seeds 1, 2 and 3; misuse and oracle rows on seed 1.
 
 ## Reset probe
 
-None applies. A status BFM holds no transfer across an edge. The src BFM writes the pins' value to the channel at every edge, in reset too, and the dst BFM drives the channel's value whenever it changes. A reset in the middle of a run has nothing in flight to lose or repeat, and the pins and the channel agree again at the next edge.
+None applies. A status BFM holds no transfer across an edge. The src BFM writes the pins' value to the channel at its sample point in every clock, in reset too, and the dst BFM drives the channel's value whenever it changes. A reset in the middle of a run has nothing in flight to lose or repeat, and the pins and the channel agree again at the src BFM's next sample point and the dst BFM's next drive.
 
 ## Throughput
 
