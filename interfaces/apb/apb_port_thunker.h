@@ -5,6 +5,7 @@
 #include "apb_channel.h"
 #include "bitTwiddling.h"
 #include "sysc/kernel/sc_dynamic_processes.h"
+#include <functional>
 #include <string>
 
 // apb_port_thunker
@@ -144,6 +145,12 @@ private:
         // binding is complete by the time the spawned thread first runs.
         apb_in_if<UpA, UpD>* upIn =
             m_up_in_iface ? m_up_in_iface : m_up_port->operator->();
+        // The up requester's transfer ends when the bridged one does.
+        upIn->holdTransferEnd();
+        sc_core::sc_spawn( [this, upIn]() {
+            forwardEnds( [this] { return m_down_channel.transfersEnded(); },
+                         m_down_channel.transferEndEvent(), [upIn] { upIn->transferEnd(); } );
+        } );
         while (true) {
             bool   isWrite = false;
             UpA    addrIn;
@@ -151,6 +158,7 @@ private:
             DownA  addrOut;
             DownD  dataOut;
             upIn->reqReceive( isWrite, addrIn, dataIn );
+            relayed();
             static_assert( !DirectAddr || sizeof(DownA) == sizeof(UpA), "apb addr_t direct copy requires equal payload size" );
             copyPayload<DirectAddr>( addrOut, addrIn );
             // reqReceive() fills dataIn only for a write; a read carries
@@ -189,6 +197,12 @@ private:
         // lazily-bound parent out port.
         apb_out_if<UpA, UpD>* upOut =
             m_up_out_iface ? m_up_out_iface : m_up_out_port->operator->();
+        // The child requester's transfer ends when the bridged one does.
+        m_down_channel.holdTransferEnd();
+        sc_core::sc_spawn( [this, upOut]() {
+            forwardEnds( [upOut] { return upOut->transfersEnded(); },
+                         upOut->transferEndEvent(), [this] { m_down_channel.transferEnd(); } );
+        } );
         while (true) {
             bool   isWrite = false;
             DownA  addrIn;
@@ -196,6 +210,7 @@ private:
             UpA    addrOut;
             UpD    dataOut;
             m_down_channel.reqReceive( isWrite, addrIn, dataIn );
+            relayed();
             static_assert( !DirectAddr || sizeof(UpA) == sizeof(DownA), "apb addr_t direct copy requires equal payload size" );
             copyPayload<DirectAddr>( addrOut, addrIn );
             // reqReceive() fills dataIn only for a write; a read carries
@@ -222,6 +237,32 @@ private:
         }
     }
 
+    void relayed()
+    {
+        ++m_relayed;
+        m_relayed_event.notify(SC_ZERO_TIME);
+    }
+
+    // In its own thread, so the relay loop keeps today's timing: the k-th
+    // relayed transfer ends on the requester's side once the bridged side
+    // has ended k transfers since the relay started.
+    void forwardEnds( std::function<uint64_t()> bridgedEnded, const sc_event &bridgedEnd,
+                      std::function<void()> endRequester )
+    {
+        const uint64_t base = bridgedEnded();
+        for (uint64_t k = 1; ; ++k) {
+            while (m_relayed < k) {
+                sc_core::wait(m_relayed_event);
+            }
+            while (bridgedEnded() - base < k) {
+                sc_core::wait(bridgedEnd);
+            }
+            endRequester();
+        }
+    }
+
+    uint64_t m_relayed = 0;
+    sc_event m_relayed_event;
     apb_in<UpA, UpD>*              m_up_port;
     apb_in_if<UpA, UpD>*  m_up_in_iface;
     apb_out_if<UpA, UpD>* m_up_out_iface;

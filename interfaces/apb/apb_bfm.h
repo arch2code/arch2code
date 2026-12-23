@@ -180,6 +180,9 @@ public:
         m_chnl = dynamic_cast<apb_channel<ADDR_T, DATA_T> *>(if_p.get_interface());
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an apb_channel");
         if_p->setExternalEvent(&m_offer);
+        // The model's call returns at the sample point; the transfer ends on
+        // the pins one edge later, which the BFM reports below.
+        if_p->holdTransferEnd();
     }
 
     virtual void end_of_simulation() {
@@ -243,6 +246,7 @@ public:
             // The transfer leaves the pins one step after its completing edge.
             beat.lower();
             m_complete.waitDone();
+            if_p->transferEnd();
 
             if (!observe_ifc.empty()) {
                 const uint32_t addr_u = static_cast<uint32_t>(m_addr._getAddress());

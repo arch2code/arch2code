@@ -144,6 +144,8 @@ Requester side, `apb_out`:
 | `request(true, addr, data)` on a write | the previous request is taken | The write is posted. It returns at once, and the next `request()` blocks until the completer's `reqReceive()` takes this one. Any `complete()` the completer issues for it is ignored |
 | `requestWithResponse(isWrite, addr, data)` | the completer calls `complete()`, for a read or a write | Returns `pslverr`; `data` returns the read data |
 | `requestNonBlocking`, `waitComplete`, `requestNonBlockingWithResponse`, `waitCompleteWithResponse` | | For the tandem tee only |
+| `waitTransferEnd()` | every request issued so far has ended its transfer; returns at once if none is open | Behind `apb_dst_bfm` a transfer ends once it has left the pins, one step after the edge that takes it, which is after the call returned at its sample point. Between two models it ends at `complete()`, or when the completer takes a posted write. A requester that resets or powers down its completer as soon as a call returns waits here first |
+| `transferEndEvent()`, `transfersEnded()` | | The event is notified one delta after each transfer end; the count is the ends so far |
 
 Completer side, `apb_in`:
 
@@ -153,6 +155,7 @@ Completer side, `apb_in`:
 | `complete(data, slverr)` | returns at once, except that under `--delay` a read's completion takes the delay | `data` is the read data. Required for a read and for a write from `requestWithResponse()`. Harmless for a posted write |
 | `receivedWantsResponse()` | | True when the last request came from `requestWithResponse()` |
 | `isActive()`, `isNotActive()`, `setExternalEvent(ev)` | | Whether a request is pending, and a shared event for a thread that serves several ports |
+| `holdTransferEnd()`, `transferEnd()` | | For a completer that keeps a transfer on pins after `complete()`, such as `apb_dst_bfm` or `apb_port_thunker`: it holds the end once, then reports each end in the order it took the transfers. A model completer calls neither |
 
 Behind `apb_src_bfm` the BFM calls `requestWithResponse()` for reads and writes, so a model completer calls `complete()` on every request. The completer in `verif/bfmBench/model/apbLanes.h` does:
 
@@ -191,7 +194,7 @@ Timing class: `elastic`. Backpressure: on by default and not overridable, so the
 The BFMs time each transfer this way:
 
 - `apb_src_bfm` takes the transfer at the rising edge that samples its setup clock and calls the model completer there. An answer given while the clock is high goes on `pready` at once, so a model that answers in zero time completes the transfer in its first access clock.
-- `apb_dst_bfm` shows the model's request on the pins and completes the model's call at a sample point of the clock whose closing edge completes the transfer. A posted write holds the model's next `request()` until that sample point.
+- `apb_dst_bfm` shows the model's request on the pins and completes the model's call at a sample point of the clock whose closing edge completes the transfer. A posted write holds the model's next `request()` until that sample point. One step after that edge the BFM takes the transfer off the pins and reports its end, which `waitTransferEnd()` waits for. `apb_port_thunker` passes the end through to the requester on its other side; `regBusDecode` does not, so a requester behind a decoder sees the end at the decoder's `complete()`.
 
 ## RTL usage
 
