@@ -35,6 +35,11 @@ public:
     virtual bool isActive() = 0;
     virtual bool isNotActive() = 0;
     virtual void setExternalEvent( sc_event *event ) = 0;
+    // A completer that keeps a transfer on pins after complete(), such as a
+    // BFM, holds the transfer end and reports each end with transferEnd(),
+    // in the order the transfers were taken.
+    virtual void holdTransferEnd() = 0;
+    virtual void transferEnd() = 0;
 
 protected:
     // constructor
@@ -64,6 +69,13 @@ public:
     // and waitCompleteWithResponse() returns PSLVERR for reads and writes.
     virtual void requestNonBlockingWithResponse(bool isWrite, const R&, D& data ) = 0;
     virtual bool waitCompleteWithResponse(D&) = 0;
+    // The end of the transfer, after the call that returned at its sample
+    // point: once a BFM's transfer has left the pins, or at complete() on a
+    // channel between two models. waitTransferEnd() returns once every request
+    // issued so far has ended; transfersEnded() counts the ends.
+    virtual const sc_event &transferEndEvent() const = 0;
+    virtual void waitTransferEnd() = 0;
+    virtual uint64_t transfersEnded() const = 0;
 
 protected:
     // constructor

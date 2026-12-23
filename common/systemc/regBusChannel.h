@@ -37,6 +37,7 @@ public:
         data_interfaceBase((std::string(name_) + "_data").c_str(), block_, autoModeData, TIMED_DELAY_APPLIES),
         m_channel_req_event( (std::string(name_) + "m_channel_req_event").c_str() ),
         m_channel_comp_event( (std::string(name_) + "m_channel_comp_event").c_str() ),
+        m_transfer_end_event( (std::string(name_) + "m_transfer_end_event").c_str() ),
         m_reader(nullptr),
         m_writer(nullptr),
         m_value_written(false)
@@ -59,10 +60,31 @@ public:
     virtual void waitComplete(D&) override; // completion only on read
     virtual void requestNonBlockingWithResponse(bool isWrite, const R&, D& data ) override;
     virtual bool waitCompleteWithResponse(D&) override;
+    // Transfer end. A transfer ends where the channel finishes it (a posted
+    // write at reqReceive(), any other request at complete()), unless its
+    // completer holds the end: a BFM then reports it with transferEnd() once
+    // the transfer has left the pins. waitTransferEnd() returns once every
+    // request issued so far has ended, at once if none is open; the event is
+    // notified one delta after each end.
+    virtual const sc_event &transferEndEvent() const override { return m_transfer_end_event; }
+    virtual void waitTransferEnd() override
+    {
+        while (m_req_pending || m_ended < m_taken) {
+            sc_core::wait(m_transfer_end_event | m_channel_comp_event);
+        }
+    }
+    virtual uint64_t transfersEnded() const override { return m_ended; }
     // completer interface
     virtual void reqReceive(bool &isWrite, R&, D& ) override;
     virtual void complete(const D&, bool slverr = false) override;
     virtual bool receivedWantsResponse() override { return m_received_wants_response; }
+    virtual void holdTransferEnd() override { m_end_held = true; }
+    virtual void transferEnd() override
+    {
+        Q_ASSERT(m_end_held, "transferEnd() on a channel whose completer does not hold the transfer end");
+        Q_ASSERT(m_ended < m_taken, "transferEnd() with no taken transfer open");
+        endTransfer();
+    }
     virtual bool isActive() override { return(m_req_pending); }
     virtual bool isNotActive() override { return(!m_req_pending); }
     virtual void setExternalEvent( sc_event *event ) override
@@ -99,6 +121,7 @@ protected:
 
     sc_event m_channel_req_event;
     sc_event m_channel_comp_event;
+    sc_event m_transfer_end_event;
 
     sc_port_base* m_reader; // used for static design rule checking
     sc_port_base* m_writer; // used for static design rule checking
@@ -124,6 +147,17 @@ protected:
     bool m_multi_writer = false;  //detect multiple writers
     bool m_external_arb = false;
     sc_event* m_external_event_ptr = nullptr;
+    // Transfers taken by reqReceive() and ended; m_end_held: the completer
+    // reports the ends (holdTransferEnd()).
+    uint64_t m_taken = 0;
+    uint64_t m_ended = 0;
+    bool m_end_held = false;
+
+    void endTransfer()
+    {
+        ++m_ended;
+        m_transfer_end_event.notify(SC_ZERO_TIME);
+    }
 
 private:
     // disabled
@@ -171,6 +205,7 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req
     }
 
     isWrite = m_req_is_write;
+    ++m_taken;
 
     if (m_req_is_write)
     {
@@ -193,6 +228,9 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req
         if (!m_req_wait_response) {
             m_req_pending = false;
             m_channel_comp_event.notify(SC_ZERO_TIME);
+            if (!m_end_held) {
+                endTransfer();
+            }
         }
         return;
     }
@@ -235,6 +273,9 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::complete(const D& data, bool slv
 
     m_req_pending = false;
     m_channel_comp_event.notify(SC_ZERO_TIME);
+    if (!m_end_held) {
+        endTransfer();
+    }
 }
 
 

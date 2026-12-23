@@ -789,6 +789,12 @@ python3 test_apb_reset_probe.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: apb requester waits for the transfer to leave the pins (waitTransferEnd)"
+echo "------------------------------------------------------------------------"
+python3 test_apb_transfer_end.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: ahb BFMs abandon a transfer a reset cuts and take the next afresh"
 echo "------------------------------------------------------------------------"
 python3 test_ahb_reset_probe.py || FAILED=1
