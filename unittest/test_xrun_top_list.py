@@ -22,6 +22,10 @@ a2c_xrun_root. A -top on EXTRA_XRUN_OPTS naming a2c_xrun_root or sc_main
 near name (a2c_dut.my_sc_main) and sc_main as another option's value do not.
 A VL_DUT= build compiles no HDL, names no -top and makes no such check. The VCS analysis
 (USE_VCS=1) leaves a2c_xrun_root.sv out and keeps the other common units.
+A bind file that shared.mk adds to EXTRA_XRUN_LIB_OPTS only for the snapshots
+whose DUT_TOPOLOGY it names (the form manage-build gives for compilation-unit
+binds) is compiled in those snapshots, inside the DUT library, and in no other,
+run_model included.
 """
 
 import glob
@@ -226,9 +230,33 @@ def checkSimpleIp():
         model = snapshotCommands(dryRun(rundir, 'all', 'VL_DUT='))
         if len(model) != 1 or '-makelib' in model[0] or '-top' in model[0]:
             problems.append(f"VL_DUT=: expected one xrun command with no -makelib and no -top: {model}")
+        problems += checkTopologyBind(work, rundir)
         print(f"simple_ip: {len(commands)} snapshot commands, {len(wrappers)} wrapper files compiled")
     finally:
         remove_tree(work)
+    return problems
+
+
+def checkTopologyBind(work, rundir):
+    """A bind file selected by DUT_TOPOLOGY reaches only the snapshots it names."""
+    problems = []
+    bind = os.path.join(work, 'stray', 'bind.sv')
+    named = ['simple_ip_verif', 'simple_ip_verif_tandem']
+    with open(os.path.join(work, 'include', 'make', 'shared.mk'), 'a') as f:
+        f.write(f"EXTRA_XRUN_LIB_OPTS += $(if $(filter {' '.join(named)},$(DUT_TOPOLOGY)),{bind})\n")
+    byTopology = {}
+    for tokens in snapshotCommands(dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif,verif:tandem')):
+        name = tokens[tokens.index('-xmlibdirname') + 1]
+        byTopology[name[len('xcelium_'):-len('.d')]] = tokens
+    if sorted(byTopology) != sorted(['model'] + named):
+        problems.append(f"bind by DUT_TOPOLOGY: snapshots {sorted(byTopology)}, expected {sorted(['model'] + named)}")
+    for topology, tokens in sorted(byTopology.items()):
+        section = tokens[tokens.index('-makelib'):tokens.index('-endlib')] if '-makelib' in tokens and '-endlib' in tokens else []
+        if topology in named and section.count(bind) != 1:
+            problems.append(f"bind by DUT_TOPOLOGY: {topology} compiles bind.sv {section.count(bind)} times inside "
+                            f"-makelib {DUT_LIB} ... -endlib, expected once")
+        if topology not in named and bind in tokens:
+            problems.append(f"bind by DUT_TOPOLOGY: {topology} compiles bind.sv, which shared.mk gives only to {named}")
     return problems
 
 
