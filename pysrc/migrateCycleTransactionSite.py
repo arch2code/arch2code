@@ -7,17 +7,26 @@ declares a port per beat from an SC_THREAD body now fails at time 0. This pass
 finds every call in the project's user C++ (.cppm, .cpp, .h under the project
 root, child project trees excluded) and sorts it by the function it sits in:
 
-- a constructor, before_end_of_elaboration() or end_of_elaboration(), or a
-  setCycleTransaction() override that forwards the call: left alone;
-- the start of an SC_THREAD or SC_CTHREAD body, or of a member function whose
-  one call is at the start of such a body: moved with --write into the class's
+- a constructor (SC_CTOR included), before_end_of_elaboration() or
+  end_of_elaboration(), or a setCycleTransaction() override that forwards the
+  call: left alone;
+- the start of a thread body, or of a member function whose one call is at the
+  start of a thread body: moved with --write into the class's
   end_of_elaboration(), which is created when the file has none;
 - anywhere else: reported as TODO_CYCLE_DECL_SITE.
 
-"At the start" means only other such moves come before it in the body. A
-movable call is a statement on its own line, `<member>->setCycleTransaction(<arg>);`,
-whose member is a plain identifier and whose argument is empty or a PORTTYPE_
-literal.
+A thread is a member function that the one constructor of the same class, in
+this file, registers with SC_THREAD or SC_CTHREAD: once, directly in the
+constructor body (not inside a condition, loop, lambda or block), with no
+preprocessor line between the body's '{' and the registration, and with no
+dont_initialize() after it. "At the start" means only other such moves come
+before it in the body. A movable call is a statement alone on its line,
+`<member>->setCycleTransaction(<arg>);`, whose member is a plain identifier that
+this file neither declares as a pointer nor assigns, and whose argument is
+empty or a PORTTYPE_ literal. A call inside an #if, #ifdef or #ifndef region
+(an include guard excepted) is reported. The pass creates end_of_elaboration()
+only in a class whose bases are sc_module, blockBase or the generated
+<class>Base, because the override does not chain to a base's.
 
 The pass is lexical. It blanks comments and literals, matches brackets, and
 reads each brace block's head. It does not expand macros, resolve overloads or
@@ -180,6 +189,8 @@ def _classify(code, match, o):
         return _Head("lambda")
     if code[j] == ")":
         return _classifyParen(code, match, j)
+    if code[j] == ">":
+        return _classifyStatementHead(code, o)      # a template base or class
     if code[j].isalnum() or code[j] == "_":
         word, _ = _wordBefore(code, j, r"\w")
         if word in _CONTROL_BARE:
@@ -207,8 +218,13 @@ def _classifyParen(code, match, j):
         if name == "SC_MODULE":
             inner = code[match[j] + 1:j].strip()
             return _Head("class", inner, match[j] + 1)
+        if name == "SC_CTOR":
+            # A constructor: name the function after its class.
+            return _Head("function", code[match[j] + 1:j].strip(), _fwd(code, match[j] + 1))
         q = _back(code, start - 1)
-        if q >= 0 and code[q] == "," or (q >= 0 and code[q] == ":" and (q == 0 or code[q - 1] != ":")):
+        label = q >= 0 and code[q] == ":" and _wordBefore(code, _back(code, q - 1), r"\w")[0] in (
+            "public", "protected", "private")
+        if not label and (q >= 0 and code[q] == "," or (q >= 0 and code[q] == ":" and (q == 0 or code[q - 1] != ":"))):
             # An initializer list: walk back to the item before, and from the
             # ':' to the constructor's parameter list.
             j = _back(code, q - 1)
@@ -245,7 +261,7 @@ class _File:
 
     def __init__(self, text):
         self.text = text
-        self.code = _codeOnly(text)
+        self.directives, self.conditional, self.code = _preprocessor(_codeOnly(text))
         self.match = _matchBrackets(self.code)
         self.lines = text.splitlines(keepends=True)
         self.lineStarts = []
@@ -304,8 +320,58 @@ class _File:
                 out.append((o, c))
         return out
 
-    def isThread(self, fn):
-        return re.search(r"\bSC_C?THREAD\s*\(\s*" + re.escape(fn) + r"\s*[,)]", self.code) is not None
+    def constructors(self, cls):
+        return [(o, c) for o, c in self.blocks
+                if self.heads[o].kind == "function"
+                and self.heads[o].name.rsplit("::", 1)[-1] == cls
+                and self.classOf((o, c), self.heads[o]) == cls]
+
+    def registered(self, fn):
+        """Offsets of every SC_THREAD(fn) or SC_CTHREAD(fn, ...) in the file."""
+        return [m for m in re.finditer(r"\bSC_C?THREAD\s*\(\s*" + re.escape(fn) + r"\s*[,)]", self.code)]
+
+
+def _preprocessor(code):
+    """(directive lines, lines inside an #if region, code with the directive
+    lines blanked), lines 0-based. A directive continued with a backslash
+    covers its continuation lines. An include guard, #ifndef X then #define X
+    closed by the file's last directive, is not a region."""
+    lines = code.split("\n")
+    directives = []
+    covered = set()
+    i = 0
+    while i < len(lines):
+        if lines[i].lstrip().startswith("#"):
+            directives.append(i)
+            j = i
+            covered.add(j)
+            while lines[j].rstrip().endswith("\\") and j + 1 < len(lines):
+                j += 1
+                covered.add(j)
+            i = j
+        i += 1
+    words = {i: lines[i].lstrip()[1:].split() for i in directives}
+    guard = None
+    if len(directives) >= 3:
+        a, b, z = directives[0], directives[1], directives[-1]
+        wa, wb, wz = words[a], words[b], words[z]
+        if (len(wa) == 2 and wa[0] == "ifndef" and len(wb) >= 2 and wb[0] == "define"
+                and wb[1] == wa[1] and wz and wz[0] == "endif"):
+            guard = (a, z)
+    conditional = set()
+    stack = []
+    for i in directives:
+        w = words[i][0] if words[i] else ""
+        if guard and i in guard:
+            continue
+        if w in ("if", "ifdef", "ifndef"):
+            stack.append(i)
+        elif w == "endif" and stack:
+            conditional.update(range(stack.pop(), i + 1))
+    for start in stack:
+        conditional.update(range(start, len(lines)))
+    blanked = "\n".join(" " * len(l) if i in covered else l for i, l in enumerate(lines))
+    return covered, conditional, blanked
 
 
 @dataclass
@@ -334,6 +400,8 @@ def _readCall(f, m):
             start = tstart
             p = _back(code, tstart - 1)
         if p >= 0 and code[p] not in ";{}:":
+            if _braceless(f, start):
+                return port, "it is the body of a braceless if, for, while, else or do"
             return port, "the call is part of a larger expression"
         if p >= 1 and code[p] == ":" and code[p - 1] == ":":
             return port, "the call is part of a larger expression"
@@ -352,6 +420,9 @@ def _readCall(f, m):
         le = ls + len(f.lines[line])
         if code[ls:start].strip() or code[semi + 1:le].strip():
             return port, "the statement shares its line with other code"
+        rest = f.text[ls:start] + f.text[semi + 1:le]
+        if "/*" in rest or "*/" in rest:
+            return port, "a /* */ comment shares its line, and the pass moves whole lines"
         return _Call(line, port, start, semi + 1), None
     if k >= 0 and code[k] == ".":
         return None, "it is called on an object with '.', not on a port"
@@ -375,7 +446,8 @@ def _bodyPrefixClean(f, body, stmtStart):
     """True when only movable setCycleTransaction statements come between the
     body's '{' and stmtStart."""
     prefix = f.code[body[0] + 1:stmtStart]
-    return not _MOVABLE_STMT.sub("", prefix).strip()
+    return all(not l.strip() or _MOVABLE_STMT.fullmatch(l.strip())
+               for l in prefix.split("\n"))
 
 
 def _inLeaveFunction(f, pos):
@@ -393,18 +465,70 @@ def _inLeaveFunction(f, pos):
     return False
 
 
+def _fnBlockOf(f, pos):
+    """The innermost function block around pos, or None when a lambda or class
+    comes first."""
+    for b in f.enclosing(pos):
+        kind = f.heads[b[0]].kind
+        if kind in ("lambda", "class"):
+            return None
+        if kind == "function":
+            return b
+    return None
+
+
+def _threadReason(f, cls, fn):
+    """None when fn is a thread of cls (module docstring), else why not."""
+    ctors = f.constructors(cls)
+    if not ctors:
+        return f"the constructor of {cls} is not in this file, so {fn}() is not known to be a thread"
+    if len(ctors) > 1:
+        return f"{cls} has more than one constructor in this file"
+    ctor = ctors[0]
+    regs = [m for m in f.registered(fn) if ctor[0] < m.start() < ctor[1]]
+    if not regs:
+        return f"{fn}() is not registered as a thread in the constructor of {cls}"
+    if len(regs) > 1:
+        return f"{fn}() is registered more than once in the constructor of {cls}"
+    reg = regs[0]
+    if f.enclosing(reg.start())[0] != ctor:
+        return f"{fn}() is registered inside a condition, loop, lambda or block of the constructor"
+    regLine = f.lineOf(reg.start())
+    if any(f.lineOf(ctor[0]) <= i <= regLine for i in f.directives) or regLine in f.conditional:
+        return f"a preprocessor line comes before the registration of {fn}()"
+    after = f.code[f.match[reg.end() - 1] + 1:ctor[1]]
+    nextReg = re.search(r"\bSC_(?:C?THREAD|METHOD)\s*\(", after)
+    if re.search(r"\bdont_initialize\s*\(", after[:nextReg.start() if nextReg else len(after)]):
+        return f"{fn}() is registered with dont_initialize(), so it does not start at time 0"
+    return None
+
+
+def _portReason(f, port):
+    """Why the port member may not be set when end_of_elaboration() runs, or
+    None. A member this file declares as a pointer, dereferences with '*' or
+    assigns may be set later, for example in start_of_simulation()."""
+    p = re.escape(port)
+    if re.search(r"\*\s*" + p + r"\b", f.code) or re.search(r"\b" + p + r"\s*=(?!=)", f.code):
+        return "the port is a pointer or is assigned in this file, so it may not be set when end_of_elaboration() runs"
+    return None
+
+
+def _braceless(f, stmtStart):
+    """True when the statement is the body of a braceless if, for, while, else
+    or do."""
+    p = _back(f.code, stmtStart - 1)
+    if p >= 0 and f.code[p] == ")":
+        word, _ = _wordBefore(f.code, _back(f.code, f.match[p] - 1), r"\w")
+        return word in ("if", "for", "while")
+    word, _ = _wordBefore(f.code, p, r"\w")
+    return word in ("else", "do")
+
+
 def _site(f, call):
     """Where call sits: ('leave',), ('move', cls, functionBlock) or
     ('todo', reason)."""
     blocks = f.enclosing(call.stmtStart)
-    fnBlock = None
-    for b in blocks:
-        h = f.heads[b[0]]
-        if h.kind in ("lambda", "class"):
-            break
-        if h.kind == "function":
-            fnBlock = b
-            break
+    fnBlock = _fnBlockOf(f, call.stmtStart)
     if fnBlock is None:
         if blocks and f.heads[blocks[0][0]].kind == "lambda":
             return ("todo", "it is inside a lambda")
@@ -418,16 +542,24 @@ def _site(f, call):
         return ("todo", "start_of_simulation() runs after elaboration")
     if f.inGenerated(call.line):
         return ("todo", "it is in a GENERATED_CODE region")
+    if call.line in f.conditional:
+        return ("todo", "it is inside an #if, #ifdef or #ifndef region")
     if blocks[0] != fnBlock:
         kind = f.heads[blocks[0][0]].kind
         return ("todo", "it is inside a condition or loop" if kind == "control"
                 else "it is inside a nested block")
+    if _braceless(f, call.stmtStart):
+        return ("todo", "it is the body of a braceless if, for, while, else or do")
     if cls is None:
         return ("todo", f"{fn}() is not a member function of a class in this file")
+    reason = _portReason(f, call.port)
+    if reason:
+        return ("todo", reason)
     if not _bodyPrefixClean(f, fnBlock, call.stmtStart):
         return ("todo", f"it is not at the start of {fn}(): other code runs before it")
-    if f.isThread(fn):
-        return ("move", cls, fnBlock)
+    if f.registered(fn):
+        reason = _threadReason(f, cls, fn)
+        return ("todo", reason) if reason else ("move", cls, fnBlock)
     return _helperSite(f, cls, fn, fnBlock)
 
 
@@ -446,8 +578,9 @@ def _helperSite(f, cls, fn, fnBlock):
             continue        # its declaration
         calls.append(m)
     if len(calls) != 1:
-        return ("todo", f"it is in the helper {fn}(), which is called "
-                        f"{'more than once' if calls else 'nowhere in this file'}")
+        if not calls:
+            return ("todo", f"{fn}() is neither registered as a thread nor called in this file")
+        return ("todo", f"it is in the helper {fn}(), which is called more than once")
     m = calls[0]
     stmt = re.compile(r"(?:this\s*->\s*)?" + re.escape(fn) + r"\s*\(\s*\)\s*;")
     start = m.start()
@@ -458,11 +591,14 @@ def _helperSite(f, cls, fn, fnBlock):
     if sm is None:
         return ("todo", f"it is in the helper {fn}(), which is not called as a plain statement")
     callerBlocks = f.enclosing(start)
-    if not callerBlocks or f.heads[callerBlocks[0][0]].kind != "function":
+    if (not callerBlocks or f.heads[callerBlocks[0][0]].kind != "function"
+            or _braceless(f, start)):
         return ("todo", f"it is in the helper {fn}(), called inside a condition, loop or block")
     caller = f.heads[callerBlocks[0][0]]
     callerFn = caller.name.rsplit("::", 1)[-1]
-    if (f.classOf(callerBlocks[0], caller) != cls or not f.isThread(callerFn)
+    if (f.classOf(callerBlocks[0], caller) != cls
+            or f.lineOf(start) in f.conditional
+            or _threadReason(f, cls, callerFn) is not None
             or not _bodyPrefixClean(f, callerBlocks[0], start)):
         return ("todo", f"it is in the helper {fn}(), which is not called at the start of a thread")
     return ("move", cls, fnBlock)
@@ -524,6 +660,8 @@ def _plan(f, cls, moves):
         body = eoe[0]
         if f.inGenerated(f.lineOf(body[1])):
             return None, "end_of_elaboration() is in a GENERATED_CODE region"
+        if f.lineOf(body[0]) in f.conditional or f.lineOf(body[1]) in f.conditional:
+            return None, "end_of_elaboration() is inside an #if, #ifdef or #ifndef region"
         if re.search(r"\breturn\b", f.code[body[0]:body[1]]):
             return None, "end_of_elaboration() returns early"
         closeLine = f.lineOf(body[1])
@@ -547,6 +685,14 @@ def _plan(f, cls, moves):
     start = _definitionStart(f, first)
     if f.inGenerated(start) or (start > 0 and f.inGenerated(start - 1) and "GENERATED_CODE_END" not in f.lines[start - 1]):
         return None, "there is no user region to create end_of_elaboration() in"
+    if "::" not in firstHead.name:
+        owner = [b for b in f.enclosing(first[0]) if f.heads[b[0]].kind == "class"][:1]
+    else:
+        owner = classBlocks if len(classBlocks) == 1 else []
+    if owner:
+        reason = _baseReason(f, owner[0], cls)
+        if reason:
+            return None, reason
     ind = _indent(f.lines[f.lineOf(firstHead.namePos)])
     comment = ind + "// The per-beat ports declare it before the run starts, as the channel asserts.\n"
     if "::" not in firstHead.name:
@@ -564,6 +710,42 @@ def _plan(f, cls, moves):
     before[start] = ([comment, ind + f"void {cls}::end_of_elaboration()\n", ind + "{\n"]
                      + [s + "\n" for s in stmts] + [ind + "}\n", "\n"] + before[start])
     return (deletes, before, replace), None
+
+
+_ALLOWED_BASE_WORDS = ("public", "protected", "private", "virtual")
+
+
+def _baseReason(f, classBlock, cls):
+    """Why an end_of_elaboration() created in this class would hide a base
+    class's, or None. Only sc_module, blockBase and the generated <cls>Base
+    are known not to need it chained."""
+    head = f.heads[classBlock[0]]
+    rest = f.code[head.namePos + len(head.name):classBlock[0]]
+    rest = re.sub(r"\bfinal\b", "", rest).strip()
+    if rest.startswith(")"):
+        rest = rest[1:].strip()             # SC_MODULE(cls) derives from sc_module
+    if not rest:
+        return None
+    if rest[0] not in ":,":
+        return f"the bases of class {cls} cannot be read"
+    bases, depth, cur = [], 0, ""
+    for c in rest[1:]:
+        depth += c in "<(" 
+        depth -= c in ">)"
+        if c == "," and depth == 0:
+            bases.append(cur)
+            cur = ""
+        else:
+            cur += c
+    bases.append(cur)
+    allowed = {"sc_module", "blockBase", f"{cls}Base"}
+    for b in bases:
+        words = [w for w in b.split() if w not in _ALLOWED_BASE_WORDS]
+        name = " ".join(words).rsplit("::", 1)[-1].strip()
+        if name not in allowed:
+            return (f"class {cls} derives from {' '.join(words)}, whose end_of_elaboration() "
+                    f"a created override would hide; declare the calls by hand and chain to the base")
+    return None
 
 
 def _apply(f, plans):
@@ -593,6 +775,7 @@ def migrateFile(text):
         return None, [], [(0, "", f"the file cannot be parsed: {exc}")]
     applied, todos = [], []
     byClass = {}
+    todoAt = {}         # function block -> first TODO offset in it
     for m in _CALL.finditer(f.code):
         if _inLeaveFunction(f, m.start()):
             continue
@@ -602,14 +785,29 @@ def migrateFile(text):
         line = f.lineOf(m.start())
         if not isinstance(call, _Call):
             todos.append((line + 1, call or "", reason))
+            todoAt.setdefault(_fnBlockOf(f, m.start()), m.start())
             continue
         site = _site(f, call)
         if site[0] == "leave":
             continue
         if site[0] == "todo":
             todos.append((line + 1, call.port, site[1]))
+            todoAt.setdefault(_fnBlockOf(f, m.start()), m.start())
             continue
         byClass.setdefault(site[1], []).append((call, site[2]))
+    for cls in list(byClass):
+        # A call moved ahead of one that stays would change their order.
+        keep = []
+        for c, b in byClass[cls]:
+            if b in todoAt and todoAt[b] < c.stmtStart:
+                todos.append((c.line + 1, c.port, "an earlier setCycleTransaction() call in the "
+                                                  "same function cannot be moved"))
+            else:
+                keep.append((c, b))
+        if keep:
+            byClass[cls] = keep
+        else:
+            del byClass[cls]
     plans = []
     for cls, moves in byClass.items():
         plan, reason = _plan(f, cls, moves)

@@ -20,7 +20,7 @@ from _addrctl_helpers import base_dir
 
 import migrateYaml
 from pysrc.migrateCommon import isSkippedDir
-from pysrc.migrateCycleTransactionSite import migrateFile
+from pysrc.migrateCycleTransactionSite import _File, migrateFile
 from pysrc.processYaml import CURRENT_MIGRATE_LEVEL
 
 FAILURES = []
@@ -188,6 +188,150 @@ def test_todo():
           "TODO: end_of_elaboration() declared but defined in another file")
 
 
+INLINE = """SC_MODULE(blk)
+{
+    SC_CTOR(blk)
+    {
+        SC_THREAD(run);
+    }
+    void run(void)
+    {
+        out->setCycleTransaction(PORTTYPE_OUT);
+        wait();
+    }
+};
+"""
+INLINE_MOVED = """SC_MODULE(blk)
+{
+    SC_CTOR(blk)
+    {
+        SC_THREAD(run);
+    }
+    // The per-beat ports declare it before the run starts, as the channel asserts.
+    void end_of_elaboration() override
+    {
+        out->setCycleTransaction(PORTTYPE_OUT);
+    }
+
+    void run(void)
+    {
+        wait();
+    }
+};
+"""
+
+
+def test_thread_rule():
+    """A call moves only from a thread its own class's constructor registers,
+    unconditionally, with no preprocessor line before it and no
+    dont_initialize() (the module docstring's rule)."""
+    _moves("positive control for the variants below", INLINE, INLINE_MOVED)
+    ctor = "        SC_THREAD(run);\n"
+    _todo("registered by another class only",
+          "SC_MODULE(a)\n{\n    SC_CTOR(a) { SC_THREAD(run); }\n    void run(void) { wait(); }\n};\n"
+          + INLINE.replace(ctor, "        SC_METHOD(tick);\n"),
+          "not registered as a thread in the constructor of blk")
+    _todo("registered inside an if", INLINE.replace(ctor, "        if (en) {\n    " + ctor + "        }\n"),
+          "registered inside a condition")
+    _todo("registered inside a loop", INLINE.replace(ctor, "        for (int i = 0; i < 1; i++) {\n    " + ctor + "        }\n"),
+          "registered inside a condition")
+    _todo("registered inside a lambda", INLINE.replace(ctor, "        auto f = [this]() {\n    " + ctor + "        };\n        f();\n"),
+          "registered inside a condition")
+    _todo("a preprocessor line before the registration",
+          INLINE.replace(ctor, "#ifdef WITH_RUN\n" + ctor + "#endif\n"), "preprocessor line")
+    _todo("an unrelated #define before the registration",
+          INLINE.replace(ctor, "#define X 1\n" + ctor), "preprocessor line")
+    _todo("dont_initialize() after the registration",
+          INLINE.replace(ctor, ctor + "        sensitive << ev;\n        dont_initialize();\n"), "dont_initialize")
+    check(migrateFile(INLINE.replace(ctor, ctor + "        SC_METHOD(tick);\n        dont_initialize();\n"))[1] != [],
+          "a dont_initialize() that belongs to the next process does not stop the move")
+    _todo("two constructors", INLINE.replace("    SC_CTOR(blk)\n", "    blk(int x) : sc_module(\"b\") {}\n    SC_CTOR(blk)\n"),
+          "more than one constructor")
+    _todo("constructor not in this file",
+          "SC_MODULE(blk)\n{\n    blk(sc_module_name n);\n    void run(void)\n    {\n"
+          "        out->setCycleTransaction(PORTTYPE_OUT);\n    }\n};\n", "neither registered as a thread nor called")
+    _todo("registered twice", INLINE.replace(ctor, ctor + ctor), "registered more than once")
+
+
+def test_preprocessor_and_ports():
+    _todo("#if 0 around the thread", INLINE.replace("    void run(void)\n", "#if 0\n    void run(void)\n")
+          .replace("        wait();\n    }\n", "        wait();\n    }\n#endif\n"), "#if, #ifdef or #ifndef region")
+    _todo("#ifdef around the call", INLINE.replace("        out->setCycleTransaction(PORTTYPE_OUT);\n",
+                                                   "#ifdef A\n        out->setCycleTransaction(PORTTYPE_OUT);\n#endif\n"),
+          "#if, #ifdef or #ifndef region")
+    guarded = "#ifndef BLK_H\n#define BLK_H\n" + INLINE + "#endif\n"
+    _moves("an include guard is not a region", guarded,
+           "#ifndef BLK_H\n#define BLK_H\n" + INLINE_MOVED + "#endif\n")
+    ptr = INLINE.replace("    void run(void)\n", "    portBase *p = nullptr;\n"
+                         "    void start_of_simulation() override { p = &out; }\n    void run(void)\n")
+    _todo("a member pointer start_of_simulation() assigns",
+          ptr.replace("out->setCycleTransaction", "p->setCycleTransaction"), "pointer or is assigned")
+    _todo("a member assigned in code", INLINE.replace("    void run(void)\n",
+                                                      "    void bind() { q = other; }\n    void run(void)\n")
+          .replace("out->setCycleTransaction", "q->setCycleTransaction"), "pointer or is assigned")
+    _todo("reached through another object", INLINE.replace("out->setCycleTransaction", "obj->out->setCycleTransaction"),
+          "reached through another object")
+
+
+def test_bases():
+    """The created override does not chain, so it is created only over
+    sc_module, blockBase and the generated <class>Base."""
+    derived = INLINE.replace("SC_MODULE(blk)\n", "class blk : public base\n").replace("    SC_CTOR(blk)\n", "public:\n    blk(sc_module_name n) : base(n)\n")
+    _todo("a user base class", derived, "derives from base")
+    _todo("a template base", INLINE.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public helper<int>\n"), "derives from helper<int>")
+    allowed = INLINE.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public blockBase, public blkBase\n")
+    _moves("sc_module, blockBase and blkBase", allowed,
+           INLINE_MOVED.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public blockBase, public blkBase\n"))
+    plain = INLINE.replace("SC_MODULE(blk)\n", "class blk : public sc_core::sc_module\n").replace("    SC_CTOR(blk)\n", "public:\n    SC_CTOR(blk)\n")
+    _moves("a qualified sc_module base", plain,
+           INLINE_MOVED.replace("SC_MODULE(blk)\n", "class blk : public sc_core::sc_module\n").replace("    SC_CTOR(blk)\n", "public:\n    SC_CTOR(blk)\n"))
+    withEoe = derived.replace("    void run(void)\n", "    void end_of_elaboration() override\n    {\n        base::end_of_elaboration();\n    }\n    void run(void)\n")
+    new, applied, todos = migrateFile(withEoe)
+    check(new is not None and applied and not todos and
+          "        base::end_of_elaboration();\n        out->setCycleTransaction(PORTTYPE_OUT);\n" in new,
+          f"an existing override in a derived class gets the call appended ({todos})")
+
+
+def test_more_todo_reasons():
+    body = lambda stmts: CLASS + "void blk::run(void)\n{\n" + stmts + "}\n"
+    call = "    out->setCycleTransaction(PORTTYPE_OUT);\n"
+    _todo("class not defined in this file",
+          "blk::blk(sc_module_name n) : sc_module(n)\n{\n    SC_THREAD(run);\n}\n"
+          "void blk::run(void)\n{\n" + call + "}\n", "class blk is not defined in this file")
+    eoeDef = "void blk::end_of_elaboration()\n{\n    a->setCycleTransaction(PORTTYPE_IN);\n}\n"
+    new, applied, todos = migrateFile(body(call) + eoeDef + eoeDef)
+    check(new is None and not applied and len(todos) == 1 and "defined more than once" in todos[0][2],
+          f"TODO: end_of_elaboration() defined twice ({todos})")
+    _todo("end_of_elaboration() in a generated region",
+          body(call) + "// GENERATED_CODE_BEGIN --template=x\n" + eoeDef + "// GENERATED_CODE_END\n",
+          "end_of_elaboration() is in a GENERATED_CODE region")
+    _todo("end_of_elaboration() with return",
+          body(call) + "void blk::end_of_elaboration()\n{\n    if (x) return;\n}\n", "returns early")
+    _todo("no user region", INLINE.replace("    void run(void)\n",
+                                           "    // GENERATED_CODE_BEGIN --template=x\n    void run(void)\n    // GENERATED_CODE_END\n"),
+          "no user region")
+    _todo("helper defined twice", CLASS + "void blk::init(void)\n{\n" + call + "}\n"
+          "void blk::init(int x)\n{\n}\nvoid blk::run(void)\n{\n    init();\n}\n", "defined more than once")
+    _todo("a trailing /* comment", body("    out->setCycleTransaction(PORTTYPE_OUT); /* declare\n       early */\n    wait();\n"),
+          "/* */ comment")
+    _todo("a closed /* */ comment on the line", body("    out->setCycleTransaction(PORTTYPE_OUT); /* x */\n"), "/* */ comment")
+    _todo("braceless for", body("    for (int i = 0; i < 2; i++)\n    " + call), "braceless")
+    _todo("braceless if", body("    if (x)\n    " + call), "braceless")
+    _todo("braceless else", body("    if (x) wait();\n    else\n    " + call), "braceless")
+    _todo("a helper called from a braceless if", CLASS + "void blk::init(void)\n{\n" + call + "}\n"
+          "void blk::run(void)\n{\n    if (x)\n        init();\n}\n", "condition, loop or block")
+    new, applied, todos = migrateFile(body("    a->setCycleTransaction(\n        PORTTYPE_IN);\n" + call + "    wait();\n"))
+    check(new is None and not applied and len(todos) == 2 and "spans lines" in todos[0][2]
+          and "not at the start" in todos[1][2], f"TODO: a call after one that stays is not moved ({todos})")
+    new, applied, todos = migrateFile(body("    out->setCycleTransaction(PORTTYPE_OUT); /* x */\n"
+                                           "    in->setCycleTransaction(PORTTYPE_IN);\n"))
+    check(new is None and not applied and len(todos) == 2 and "same function cannot be moved" in todos[1][2],
+          f"TODO: a movable call after a TODO in the same function stays, keeping their order ({todos})")
+    _leaves("a call in an SC_CTOR body",
+            "SC_MODULE(blk)\n{\n    SC_CTOR(blk)\n    {\n        chan->setCycleTransaction(PORTTYPE_OUT);\n"
+            "        SC_THREAD(run);\n    }\n    void run(void) { wait(); }\n};\n")
+
+
 # The model files arch2code#269 ported by hand, at the commit before it.
 PRE_269 = "df03b1d2^1"
 PORTED = ["examples/axiDemo/model/consumer.cppm", "examples/axiDemo/model/producer.cppm",
@@ -196,11 +340,27 @@ PORTED = ["examples/axiDemo/model/consumer.cppm", "examples/axiDemo/model/produc
           "unittest/fixtures/clockgen-link-loss/model/producer.cppm"]
 
 
-def _code(text):
-    """Statement lines without comments, blank lines or the declaration order
-    inside the class, for comparing the pass's output with a hand port."""
-    lines = [re.sub(r"//.*", "", l).rstrip() for l in text.splitlines()]
-    return sorted(l for l in lines if l.strip())
+def _statements(lines):
+    """Code lines in order, comments and blank lines dropped, for comparing the
+    pass's output with a hand port."""
+    out = [re.sub(r"//.*", "", l).strip() for l in lines]
+    return [l for l in out if l]
+
+
+def _split(text):
+    """(end_of_elaboration() body statements in order, the rest of the file's
+    statements in order with the override's declaration and definition
+    removed)."""
+    f = _File(text)
+    eoe = [(o, c) for o, c in f.blocks if f.heads[o].kind == "function"
+           and f.heads[o].name.rsplit("::", 1)[-1] == "end_of_elaboration"]
+    assert len(eoe) == 1, f"{len(eoe)} end_of_elaboration() definitions"
+    o, c = eoe[0]
+    body = _statements(text[o + 1:c].splitlines())
+    first, last = f.lineOf(f.heads[o].namePos), f.lineOf(c)
+    rest = [l for i, l in enumerate(f.lines) if not first <= i <= last
+            and not re.fullmatch(r"\s*void end_of_elaboration\(\) override;\s*", l)]
+    return body, _statements(rest)
 
 
 def test_pre_269_examples():
@@ -214,8 +374,15 @@ def test_pre_269_examples():
         new, applied, todos = migrateFile(pre)
         with open(os.path.join(base_dir, path)) as f:
             ported = f.read()
-        check(new is not None and not todos and _code(new) == _code(ported),
-              f"{path}: the pass gives the moves #269 made by hand ({len(applied)} moved, {todos})")
+        ok = new is not None and not todos
+        if ok:
+            newBody, newRest = _split(new)
+            portedBody, portedRest = _split(ported)
+        check(ok and newBody == portedBody,
+              f"{path}: end_of_elaboration() holds the calls #269 moved by hand, in its order "
+              f"({len(applied)} moved, {todos})")
+        check(ok and newRest == portedRest,
+              f"{path}: the rest of the file matches #269's hand port line for line")
 
 
 def _tracked():
@@ -261,6 +428,10 @@ if __name__ == "__main__":
     test_leave()
     test_move()
     test_todo()
+    test_thread_rule()
+    test_preprocessor_and_ports()
+    test_bases()
+    test_more_todo_reasons()
     test_pre_269_examples()
     test_repository_projects_are_clean()
     test_registry()
