@@ -103,6 +103,11 @@ struct test_st {
         a(a_)
     {}
     explicit test_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(a, _s.a, 8);
+    }
 
 };
 struct test_no_tracker_st {
@@ -169,6 +174,11 @@ struct test_no_tracker_st {
         a(a_)
     {}
     explicit test_no_tracker_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(a, _s.a, 8);
+    }
 
 };
 struct data_st {
@@ -235,6 +245,11 @@ struct data_st {
         b(b_)
     {}
     explicit data_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(b, _s.b, 64);
+    }
 
 };
 } // namespace helloWorld_tb_ns
@@ -316,6 +331,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

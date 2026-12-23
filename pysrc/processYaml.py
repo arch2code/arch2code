@@ -1390,6 +1390,52 @@ class projectOpen:
                 return None
             members.append((extent, storage))
         return ('struct', tuple(members))
+    def structureFieldSignature(self, structureKey, configSelection):
+        """Field names, nesting and array extents of a structure as one
+        connection end types it, for the fields copy verdict.
+
+        Two structures whose signatures compare equal at their ends have a field
+        of the same name at every position, a nested structure where the other
+        has one, and equal array extents, so a generated assignFrom() can copy
+        one onto the other name by name. Widths are not part of it: projectCreate
+        has already rejected a junction whose positional widths differ.
+
+        Returns None when an extent is not decidable at this end, which makes
+        every comparison against it refuse the pair.
+        """
+        members = []
+        for variable, varData in self.data['structures'][structureKey]['vars'].items():
+            arraySizeKey = varData['arraySizeKey']
+            extent = (self._constValueAtEnd(configSelection, arraySizeKey) if arraySizeKey
+                      else int(varData['arraySize']))
+            if extent is None:
+                return None
+            if varData['entryType'] == 'NamedStruct':
+                nested = self.structureFieldSignature(varData['subStructKey'], configSelection)
+                if nested is None:
+                    return None
+                members.append((variable, extent, nested))
+            else:
+                members.append((variable, extent, None))
+        return tuple(members)
+
+    def _constValueAtEnd(self, configSelection, constantKey):
+        # A constant's value where one connection end types it: a fixed
+        # constant's own value, a root parameter's through _paramValueAtEnd, a
+        # derived one evaluated over those. None when a root parameter is still
+        # generic there (a container-sourced token).
+        row = self.data['constants'][constantKey]
+        if not row['isParameterizable']:
+            return self.getConst(constantKey, require_int=True, context_msg="a structure array extent")
+        if not row['evalCanonical']:
+            value = self._paramValueAtEnd(configSelection, constantKey)
+            return None if isinstance(value, tuple) else value
+        node = evalExpr.parse(row['evalCanonical'], qualify=None)
+        values = {key: self._constValueAtEnd(configSelection, key) for key in evalExpr.symbolKeys(node)}
+        if None in values.values():
+            return None
+        return evalExpr.evaluate(node, values.__getitem__)
+
     def structureHasDatapath(self, structureKey):
         """A structure carries a datapath field, directly or in a nested
         structure, and so a uint8_t* backdoor in place of payload bits."""
@@ -3582,15 +3628,35 @@ class projectOpen:
                     return self.typeStorage(typeInfo)
                 return self.structureStorageSignature(payload['structureKey'])
 
-            # directCopy: the two declarations emit identical member storage, so
-            # the adapter can transfer the payload whole instead of packing field
-            # by field. The comparison is structural because the two ends may be
-            # the same declaration instantiated at differing Configs. One verdict
-            # per REQUIRED parameter, in declaration order: the thunker templates
-            # take exactly that many positional bools. Optional payloads carry no
-            # verdict; the template decides their copy from the C++ types
-            # themselves, since identical spellings on both sides are identical
-            # storage.
+            def payloadCopy(parentPayload, childPayload):
+                # 'direct' when the two declarations emit identical member
+                # storage, so the payload crosses whole. 'fields' when two
+                # structures without a datapath field have the same field names,
+                # nesting and array extents at their own ends, so the generated
+                # assignFrom() copies field by field. 'packed' otherwise.
+                parentSignature = payloadSignature(parentPayload)
+                if parentSignature is not None and parentSignature == payloadSignature(childPayload):
+                    return 'direct'
+                # make db pairs a type only with a type.
+                if parentPayload['kind'] == 'types':
+                    return 'packed'
+                parentKey = parentPayload['structureKey']
+                childKey = childPayload['structureKey']
+                if self.structureHasDatapath(parentKey) or self.structureHasDatapath(childKey):
+                    return 'packed'
+                parentFields = self.structureFieldSignature(parentKey, parentPayload['configSelection'])
+                if parentFields is not None and parentFields == self.structureFieldSignature(
+                        childKey, childPayload['configSelection']):
+                    return 'fields'
+                return 'packed'
+
+            # One mode per REQUIRED parameter, in declaration order: the thunker
+            # templates take exactly that many positional payloadCopy arguments.
+            # The comparisons are structural because the two ends may be the
+            # same declaration instantiated at differing Configs. Optional
+            # payloads carry no mode; the template decides their copy from the
+            # C++ types themselves, since identical spellings on both sides are
+            # identical storage.
             parentByType = {p['structureType']: p for p in payloads if p['side'] == 'parent'}
             childByType = {p['structureType']: p for p in payloads if p['side'] == 'child'}
             payloadPairs = []
@@ -3599,12 +3665,10 @@ class projectOpen:
                     continue
                 parentPayload = parentByType[binding['structureType']]
                 childPayload = childByType[binding['structureType']]
-                parentSignature = payloadSignature(parentPayload)
                 payloadPairs.append({
                     'parent': parentPayload,
                     'child': childPayload,
-                    'directCopy': (parentSignature is not None
-                                   and parentSignature == payloadSignature(childPayload)),
+                    'payloadCopy': payloadCopy(parentPayload, childPayload),
                 })
 
             return {
@@ -10112,9 +10176,9 @@ class projectCreate:
         # Payload fields are compared positionally on (width, offset) only.
         # Field names - leaf names, flattened nested paths and array element
         # spellings alike - are printed so a reader can find the field in the
-        # YAML, and are never compared: the emitted adapter copies the payload
-        # by bit position, so a name difference cannot change generated
-        # behaviour.
+        # YAML, and are never compared here. A name difference only moves a
+        # pair from the fields copy to the packed copy, which moves the same
+        # bits.
         for stype in sorted(allTypes):
             parentStructKey = parentByType[stype]['structureKey']
             childStructKey = childByType[stype]['structureKey']

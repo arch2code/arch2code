@@ -113,6 +113,11 @@ struct axiAddrASt {
         addr(addr_)
     {}
     explicit axiAddrASt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(addr, _s.addr, 32);
+    }
 
 };
 struct axiAddrBSt {
@@ -179,6 +184,11 @@ struct axiAddrBSt {
         addr(addr_)
     {}
     explicit axiAddrBSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(addr, _s.addr, 40);
+    }
 
 };
 struct axiDataASt {
@@ -245,6 +255,11 @@ struct axiDataASt {
         d(d_)
     {}
     explicit axiDataASt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(d, _s.d, 32);
+    }
 
 };
 struct axiDataBSt {
@@ -321,6 +336,12 @@ struct axiDataBSt {
         hi(hi_)
     {}
     explicit axiDataBSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(hi, _s.hi, 64);
+        assign_field_bits(lo, _s.lo, 64);
+    }
 
 };
 struct axiStrbASt {
@@ -387,6 +408,11 @@ struct axiStrbASt {
         s(s_)
     {}
     explicit axiStrbASt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(s, _s.s, 4);
+    }
 
 };
 struct axiStrbBSt {
@@ -453,6 +479,11 @@ struct axiStrbBSt {
         s(s_)
     {}
     explicit axiStrbBSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(s, _s.s, 16);
+    }
 
 };
 struct axiUser3St {
@@ -519,6 +550,11 @@ struct axiUser3St {
         u(u_)
     {}
     explicit axiUser3St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(u, _s.u, 3);
+    }
 
 };
 struct axiUser5St {
@@ -585,6 +621,11 @@ struct axiUser5St {
         u(u_)
     {}
     explicit axiUser5St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(u, _s.u, 5);
+    }
 
 };
 } // namespace bfmBench_axiTypes_ns
@@ -728,6 +769,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

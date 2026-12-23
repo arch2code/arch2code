@@ -124,6 +124,13 @@ struct mlChSt {
         tag(tag_)
     {}
     explicit mlChSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, 12);
+        assign_field_bits(mark, _s.mark, 8);
+    }
 
 };
 } // namespace xpMtxLit_xpMtxLitTop_ns
@@ -185,6 +192,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

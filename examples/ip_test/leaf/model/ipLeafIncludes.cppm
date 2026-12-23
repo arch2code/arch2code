@@ -107,6 +107,11 @@ struct ipLeafMemSt_v {
         data(data_)
     {}
     explicit ipLeafMemSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, LEAF_DATA_WIDTH);
+    }
 
 };
 template<typename Config> using ipLeafMemSt = ipLeafMemSt_v<Config::LEAF_DATA_WIDTH>;
@@ -177,6 +182,11 @@ struct ipLeafMemAddrSt_v {
         address(address_)
     {}
     explicit ipLeafMemAddrSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, clog2(LEAF_MEM_DEPTH));
+    }
 
 };
 template<typename Config> using ipLeafMemAddrSt = ipLeafMemAddrSt_v<Config::LEAF_MEM_DEPTH>;
@@ -255,6 +265,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

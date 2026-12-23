@@ -357,6 +357,7 @@ codeMapping = {
         'constuctor_bv': 'inline',
         'constructor': 'inline',
         'constructor_packed': 'inline',
+        'assignFrom': 'inline',
     },
     'fw': {
         'fw_pack': 'inline',
@@ -378,6 +379,7 @@ codeMapping = {
         'constuctor_bv': 'inline',
         'constructor': 'inline',
         'constructor_packed': 'inline',
+        'assignFrom': 'inline',
     }
 }
 
@@ -503,6 +505,9 @@ def oneStruct(args, prj, data, struct, value):
                 out.extend(constructor(structName, value, indent, prj, isParam)) if not isCpp else None
             case 'constructor_packed':
                 out.extend(constructor_packed(structName, value, indent)) if not isCpp else None
+            case 'assignFrom':
+                if not isCpp and not prj.structureHasDatapath(value['structureKey']):
+                    out.extend(assignFrom(structName, value, indent, prj, isParam))
             # Internal-consistency guard: a codeMapping feature with no arm above has
             # no renderer, so it cannot be emitted. Must abort NON-ZERO - exiting here
             # unwinds before the artifact is written, so a zero status would report
@@ -1174,6 +1179,36 @@ def constructor(structName, vars, indent, prj=None, useConfig=False):
 
     return out
 
+# Copies a structure declared with the same field names, nesting and array
+# extents in another context or at another Config, as unpack() of its packed
+# form would, without packing it. A thunker selects it through
+# copyPayload<payloadCopy::fields>. The static_asserts turn a wrong verdict on
+# array extents into a compile error instead of a copy of the wrong elements.
+def assignFrom(structName, vars, indent, prj, useConfig):
+    out = [f"{indent}template <class _S>",
+           f"{indent}inline void assignFrom(const _S &_s)",
+           f"{indent}{{"]
+    body = indent + ' '*4
+    for vardata in vars['vars'].values():
+        name = vardata['variable']
+        lineIndent = body
+        index = ''
+        if vardata['isArray']:
+            out.append(f'{body}static_assert(std::extent_v<decltype({name})> == std::extent_v<decltype(_s.{name})>, '
+                       f'"{structName}::assignFrom: {name} has a different array extent on the source");')
+            out.append(f"{body}for(unsigned int i=0; i<{cppArraySize(vardata, prj, useConfig)}; i++) {{")
+            lineIndent = body + ' '*4
+            index = '[i]'
+        if vardata['entryType'] == 'NamedStruct':
+            out.append(f"{lineIndent}{name}{index}.assignFrom(_s.{name}{index});")
+        else:
+            out.append(f"{lineIndent}assign_field_bits({name}{index}, _s.{name}{index}, "
+                       f"{cppVarBitwidth(vardata, prj, useConfig)});")
+        if vardata['isArray']:
+            out.append(f"{body}}}")
+    out.append(f"{indent}}}")
+    return out
+
 def constructor_packed(structName, vars, indent):
     out = list()
     declStructName = f"{structName}_v" if vars['isParameterizable'] else structName
@@ -1783,7 +1818,9 @@ def _roundTripHelperLines(indent):
     runtime struct-name string. Emitted once per context so test()
     is a deterministic list of calls rather than inlined-per-struct bodies.
     The layout checks against testRefPack/testRefUnpack come before the
-    pack(unpack()) round trip, so a misplaced field fails as a layout error."""
+    pack(unpack()) round trip, so a misplaced field fails as a layout error.
+    assignFrom() is checked against the same reference, signed patterns
+    included, because a thunker's fields copy must match unpack()."""
     body = [
         'template<typename T>',
         'static void roundTrip(const char* sName, const std::vector<uint8_t>& patterns) {',
@@ -1816,6 +1853,12 @@ def _roundTripHelperLines(indent):
         '    if (!(b == ref)) {',
         '        cout << ref.prt() << endl << b.prt() << endl;',
         '        Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");',
+        '    }',
+        '    T d;',
+        '    d.assignFrom(ref);',
+        '    if (!(d == ref)) {',
+        '        cout << ref.prt() << endl << d.prt() << endl;',
+        '        Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");',
         '    }',
         '    T c;',
         '    c.sc_unpack(aInit);',

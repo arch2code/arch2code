@@ -1264,23 +1264,22 @@ def _qualified_payload_type_name(payload, prj):
 
 def _thunker_member_type(flagged, prj):
     # View creation resolves each side's payload bindings, Config ownership and
-    # the direct-copy verdicts. Keep this helper limited to SystemC spelling of
+    # the payloadCopy modes. Keep this helper limited to SystemC spelling of
     # that already-valid view.
     #
     # The hand-written thunker template fixes its argument order as up-required,
-    # down-required, one verdict bool per required payload pair, up-optional,
+    # down-required, one payloadCopy mode per required payload pair, up-optional,
     # down-optional. Each side is split at its own required/optional boundary and
     # the other side is spliced in between, the same prefix/suffix cut a BFM
     # declaration uses for its Verilated bridge group. Declared order is
     # preserved within every group and no payload is reordered.
     #
-    # Each bool tells the thunker's copy sites for that payload pair that the two
-    # declarations emit identical member storage, so the value may be transferred
-    # whole rather than packed and unpacked field by field. The class template
-    # defaults every flag to false, so a false verdict is spelled explicitly only
-    # to keep the slots positional. The verdicts sit before the optional group
-    # because that group's trailing unbound run is dropped and left to the
-    # template's defaults; a trailing bool would then land in a payload slot.
+    # Each mode tells the thunker's copy sites for that payload pair how
+    # copyPayload() converts the value. The class template defaults every mode
+    # to payloadCopy::packed, so packed is spelled explicitly only to keep the
+    # slots positional. The modes sit before the optional group because that
+    # group's trailing unbound run is dropped and left to the template's
+    # defaults; a trailing mode would then land in a payload slot.
     thunker = flagged['thunker']
     channel_type = thunker['channelType']
     up_required, up_optional = sc_split_payload_params(
@@ -1289,8 +1288,7 @@ def _thunker_member_type(flagged, prj):
         [payload for payload in thunker['payloads'] if payload['side'] == 'child'])
     args = [_qualified_payload_type_name(payload, prj)
             for payload in up_required + down_required]
-    args += ['true' if pair['directCopy'] else 'false'
-             for pair in thunker['payloadPairs']]
+    args += [f"payloadCopy::{pair['payloadCopy']}" for pair in thunker['payloadPairs']]
     # Every optional group is full length, so a payload one side leaves unbound
     # still holds its slot and no payload shifts into another's; drop the
     # trailing unbound run and let the template's defaults supply the sentinel,
@@ -1352,8 +1350,9 @@ def sc_backpressure_arg(intf_def, conn_data):
 
 
 def sc_thunker_backpressure_arg(conn_data, prj):
-    # The thunker's owned channel carries the traffic of the connection or
-    # connectionMap row that flags it.
+    # The value of the connection or connectionMap row that flags the thunker.
+    # It configures the channel a thunker owns in relay mode; the thread-free
+    # adapter ignores it.
     intf_def = prj.data['interface_defs'][prj.data['interfaces'][conn_data['interfaceKey']]['interfaceTypeKey']]
     return sc_backpressure_arg(intf_def, conn_data)
 

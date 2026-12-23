@@ -46,7 +46,7 @@ public:
     virtual void end_of_elaboration() {
         m_noBackpressure = bfmNoBackpressure(if_p.get_interface(), name());
         if_p->setCycleTransaction();
-        m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not a rdy_vld_channel");
         m_paced.port_ = m_chnl->name();
         m_driver.emplace(*m_chnl, clk, rst_n, hdl_if_p->vld, hdl_if_p->rdy, m_clock,
@@ -149,7 +149,7 @@ public:
     virtual void end_of_elaboration() {
         m_noBackpressure = bfmNoBackpressure(if_p.get_interface(), name());
         if_p->setCycleTransaction();
-        m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<rdy_vld_channel<DATA_T> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not a rdy_vld_channel");
         m_paced.port_ = m_chnl->name();
         if_p->setExternalEvent(&m_offer);

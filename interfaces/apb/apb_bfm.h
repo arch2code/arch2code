@@ -177,7 +177,7 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<apb_channel<ADDR_T, DATA_T> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<apb_channel<ADDR_T, DATA_T> *>(bfmChannel(if_p.get_interface()));
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an apb_channel");
         if_p->setExternalEvent(&m_offer);
     }

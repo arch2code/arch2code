@@ -190,6 +190,12 @@ struct ipDataSt_v {
         marker(marker_)
     {}
     explicit ipDataSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(marker, _s.marker, 1);
+        assign_field_bits(data, _s.data, IP_DATA_WIDTH);
+    }
 
 };
 template<typename Config> using ipDataSt = ipDataSt_v<Config::IP_DATA_WIDTH>;
@@ -288,6 +294,13 @@ struct ipCfgSt_v {
         enable(enable_)
     {}
     explicit ipCfgSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(enable, _s.enable, 1);
+        assign_field_bits(mode, _s.mode, 2);
+        assign_field_bits(threshold, _s.threshold, IP_DATA_WIDTH);
+    }
 
 };
 template<typename Config> using ipCfgSt = ipCfgSt_v<Config::IP_DATA_WIDTH>;
@@ -363,6 +376,11 @@ struct ipMemSt_v {
         data(data_)
     {}
     explicit ipMemSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, IP_DATA_WIDTH);
+    }
 
 };
 template<typename Config> using ipMemSt = ipMemSt_v<Config::IP_DATA_WIDTH>;
@@ -433,6 +451,11 @@ struct ipMemAddrSt_v {
         address(address_)
     {}
     explicit ipMemAddrSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, clog2(IP_MEM_DEPTH));
+    }
 
 };
 template<typename Config> using ipMemAddrSt = ipMemAddrSt_v<Config::IP_MEM_DEPTH>;
@@ -519,6 +542,14 @@ struct ipBurstSt_v {
         memcpy(&samples, &samples_, sizeof(samples));
     }
     explicit ipBurstSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(samples)> == std::extent_v<decltype(_s.samples)>, "ipBurstSt::assignFrom: samples has a different array extent on the source");
+        for(unsigned int i=0; i<IP_MEM_DEPTH; i++) {
+            assign_field_bits(samples[i], _s.samples[i], IP_DATA_WIDTH);
+        }
+    }
 
 };
 template<typename Config> using ipBurstSt = ipBurstSt_v<Config::IP_DATA_WIDTH, Config::IP_MEM_DEPTH>;
@@ -589,6 +620,11 @@ struct ipDerivedMemAddrSt_v {
         address(address_)
     {}
     explicit ipDerivedMemAddrSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, clog2(((IP_MEM_DEPTH * 2) * 2)));
+    }
 
 };
 template<typename Config> using ipDerivedMemAddrSt = ipDerivedMemAddrSt_v<Config::IP_MEM_DEPTH>;
@@ -656,6 +692,11 @@ struct ipFixedSt {
         b(b_)
     {}
     explicit ipFixedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(b, _s.b, 8);
+    }
 
 };
 struct ipFixedAddrSt {
@@ -722,6 +763,11 @@ struct ipFixedAddrSt {
         a(a_)
     {}
     explicit ipFixedAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(a, _s.a, 8);
+    }
 
 };
 struct ipFixedHeaderSt {
@@ -807,6 +853,13 @@ struct ipFixedHeaderSt {
         opcode(opcode_)
     {}
     explicit ipFixedHeaderSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(opcode, _s.opcode, 8);
+        assign_field_bits(status, _s.status, 3);
+        assign_field_bits(tag, _s.tag, 4);
+    }
 
 };
 struct ipFixedSignedSt {
@@ -910,6 +963,14 @@ struct ipFixedSignedSt {
         tiny(tiny_)
     {}
     explicit ipFixedSignedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tiny, _s.tiny, 3);
+        assign_field_bits(offset, _s.offset, 4);
+        assign_field_bits(magnitude, _s.magnitude, 5);
+        assign_field_bits(lane, _s.lane, 9);
+    }
 
 };
 struct ipFixedArraySt {
@@ -1023,6 +1084,18 @@ struct ipFixedArraySt {
         memcpy(&nibbles, &nibbles_, sizeof(nibbles));
     }
     explicit ipFixedArraySt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(nibbles)> == std::extent_v<decltype(_s.nibbles)>, "ipFixedArraySt::assignFrom: nibbles has a different array extent on the source");
+        for(unsigned int i=0; i<IP_FIXED_NIBBLE_COUNT; i++) {
+            assign_field_bits(nibbles[i], _s.nibbles[i], 4);
+        }
+        static_assert(std::extent_v<decltype(words)> == std::extent_v<decltype(_s.words)>, "ipFixedArraySt::assignFrom: words has a different array extent on the source");
+        for(unsigned int i=0; i<IP_FIXED_PAIR_COUNT; i++) {
+            assign_field_bits(words[i], _s.words[i], 16);
+        }
+    }
 
 };
 struct ipFixedLog2St {
@@ -1099,6 +1172,12 @@ struct ipFixedLog2St {
         count(count_)
     {}
     explicit ipFixedLog2St(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(count, _s.count, clog2(IP_FIXED_DEPTH+1));
+        assign_field_bits(index, _s.index, clog2(IP_FIXED_DEPTH));
+    }
 
 };
 struct ipFixedNestedSt {
@@ -1246,6 +1325,18 @@ struct ipFixedNestedSt {
         memcpy(&arrays, &arrays_, sizeof(arrays));
     }
     explicit ipFixedNestedSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        header.assignFrom(_s.header);
+        signedFields.assignFrom(_s.signedFields);
+        static_assert(std::extent_v<decltype(arrays)> == std::extent_v<decltype(_s.arrays)>, "ipFixedNestedSt::assignFrom: arrays has a different array extent on the source");
+        for(unsigned int i=0; i<IP_FIXED_PAIR_COUNT; i++) {
+            arrays[i].assignFrom(_s.arrays[i]);
+        }
+        log2Fields.assignFrom(_s.log2Fields);
+        assign_field_bits(wideValue, _s.wideValue, 37);
+    }
 
 };
 template<uint32_t IP_DATA_WIDTH>
@@ -1351,6 +1442,15 @@ struct ipParamNestedSt_v {
         memcpy(&payloads, &payloads_, sizeof(payloads));
     }
     explicit ipParamNestedSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        cfg.assignFrom(_s.cfg);
+        static_assert(std::extent_v<decltype(payloads)> == std::extent_v<decltype(_s.payloads)>, "ipParamNestedSt::assignFrom: payloads has a different array extent on the source");
+        for(unsigned int i=0; i<IP_FIXED_PAIR_COUNT; i++) {
+            payloads[i].assignFrom(_s.payloads[i]);
+        }
+    }
 
 };
 template<typename Config> using ipParamNestedSt = ipParamNestedSt_v<Config::IP_DATA_WIDTH>;
@@ -1437,6 +1537,12 @@ struct ipSignedParamSt_v {
         offset(offset_)
     {}
     explicit ipSignedParamSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(offset, _s.offset, IP_MEM_DEPTH);
+        assign_field_bits(index, _s.index, clog2(IP_MEM_DEPTH));
+    }
 
 };
 template<typename Config> using ipSignedParamSt = ipSignedParamSt_v<Config::IP_MEM_DEPTH>;
@@ -1540,6 +1646,15 @@ struct ipParamBelowArraySt_v {
         memcpy(&nibbles, &nibbles_, sizeof(nibbles));
     }
     explicit ipParamBelowArraySt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(nibbles)> == std::extent_v<decltype(_s.nibbles)>, "ipParamBelowArraySt::assignFrom: nibbles has a different array extent on the source");
+        for(unsigned int i=0; i<IP_FIXED_NIBBLE_COUNT; i++) {
+            assign_field_bits(nibbles[i], _s.nibbles[i], 4);
+        }
+        assign_field_bits(data, _s.data, IP_DATA_WIDTH);
+    }
 
 };
 template<typename Config> using ipParamBelowArraySt = ipParamBelowArraySt_v<Config::IP_DATA_WIDTH>;
@@ -1608,6 +1723,11 @@ struct ipRegAddrSt {
         address(address_)
     {}
     explicit ipRegAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, IP_REG_ADDR_WIDTH);
+    }
 
 };
 struct ipRegDataSt {
@@ -1676,6 +1796,11 @@ struct ipRegDataSt {
         data(data_)
     {}
     explicit ipRegDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, IP_REG_DATA_WIDTH);
+    }
 
 };
 } // namespace ip_ns
@@ -2130,6 +2255,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

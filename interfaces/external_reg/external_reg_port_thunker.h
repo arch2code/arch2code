@@ -3,267 +3,194 @@
 #define EXTERNAL_REG_PORT_THUNKER_H
 
 #include "bitTwiddling.h"
-#include "q_assert.h"
 #include "external_reg_channel.h"
-#include "sysc/kernel/sc_dynamic_processes.h"
+#include <functional>
 #include <string>
 
 // external_reg_port_thunker
 //
-// Header-only forwarding adapter held as a member of a generated container
-// class. Bridges an upstream external_reg consumer-side endpoint carrying UpT
-// to a downstream external_reg consumer port carrying DownT, when the two
-// types are per-field _bitWidth equivalent but differ in nested _packedSt
-// width. Per-field equivalence is validated elsewhere; this class performs the
-// runtime payload bridge via copyPayload() and republishes each observed
-// value onto the other side.
+// Bridges an external_reg port carrying DownT to a parent-side external_reg
+// interface carrying UpT, when the two payloads are per-field _bitWidth
+// equivalent but differ in nested _packedSt width. The child port binds to an
+// adapter that implements external_reg_in_if<DownT> or external_reg_out_if<DownT>
+// and forwards every call to the parent side, converting each value with
+// copyPayload<DataCopy>() in the direction it travels. A command, its
+// completion, the read-back and the mirror all use the parent channel, so a
+// firmware write through a thunker completes when the owner returns to read(),
+// as on a direct connection.
 //
-// DirectData is the generator's verdict for the one payload pair this protocol
-// carries (data_t): true when the two declarations emit identical member
-// storage, which lets copyPayload() transfer the value whole instead of packing
-// and unpacking it field by field. It defaults to false, which is always
-// correct and merely slower, so a hand-written instantiation need not supply it.
+// When the child is the register owner (the in shapes) the adapter also keeps
+// the owner's own copy of the mirror, in DownT. The owner's readNonBlocking()
+// and wait_mirror() see only its own publications, unconverted; before the
+// first one, readNonBlocking() returns the parent's mirror.
 //
-// external_reg carries one data_t over three independently notified legs, and
-// the bridge forwards each with the call that raises the same notification on
-// the far side (see external_reg_channel.h):
-//   * command, driver -> owner: read() observes reg_write_event and the value
-//     crosses with reg_write_cmd(), which leaves the far mirror alone.
-//   * read-back, owner -> driver: reg_read() observes write() and the value
-//     crosses with write().
-//   * mirror, owner -> driver: wait_mirror() observes a mirror change and the
-//     value crosses with update_mirror().
-// Each leg runs on its own thread; a single loop would impose an ordering the
-// protocol does not have. DirectData gates every copy site.
-//
-// The register owner is the only mirror publisher; the driver interface has no
-// call that changes the mirror. The mirror therefore crosses one way, from the
-// owner's side to the driver's, and the driver side is a copy of the owner's
-// latest publication. In the consumer shapes the child owns the register
-// (down -> up); in the producer shapes the parent does (up -> down).
-//
-// Up always denotes the parent side and Down the owned child channel; this
-// is a topological position, not a data-flow direction.
-//
-// Four construction shapes are supported, spanning a 2x2 family: the child
-// (down) end is either a consumer (external_reg_in<DownT>&, the register
-// owner) or a producer (external_reg_out<DownT>&, the register driver), and
-// the parent (up) end is either a fully-bound channel interface base (captured
-// eagerly) or an unbound parent port (resolved lazily on the spawned threads'
-// first iteration, since the port's interface is not available until SystemC
-// elaboration completes):
-//   * connectionMap shape (consumer child, up port) — up is a parent port
-//     external_reg_in<UpT>&, resolved lazily in the forwarding threads.
-//   * connections shape (consumer child, up channel) — up is the parent-side
-//     channel bound directly by its external_reg_in_if<UpT> interface base,
-//     captured immediately.
-//   * producer (out) shape (producer child, up channel) — the child driver
-//     port external_reg_out<DownT>& drives the owned channel; the thunker
-//     forwards its register writes onto the parent-side channel's
-//     external_reg_out_if<UpT> and forwards the parent's read-back down.
-//   * producer (out) port shape (producer child, up port) — as the producer
-//     shape, but the up side is an unbound parent port external_reg_out<UpT>&
-//     (e.g. a testbench External's inherited <DUT>Inverted boundary port),
-//     resolved lazily in the forwarding threads. Used when a parameterized
-//     producer instance feeds a non-parameterized boundary at an
-//     excluded-instance (tb/DUT) boundary.
-//
-// In every shape the child-side port bind to the owned channel must occur
-// during SystemC elaboration; that bind is performed in the constructor
-// body (which is only reached when the thunker is held as a container
-// member). The overloaded constructors are disambiguated by the child
-// end's port type (external_reg_in vs external_reg_out), so the container
-// generator emits identical wiring for both directions.
-template <class UpT, class DownT, bool DirectData = false>
+// Up is the parent side and Down the child side. The parent end is either a
+// bound channel interface, or an unbound parent port resolved on first use,
+// once elaboration has bound it. The child port type (external_reg_in or
+// external_reg_out) selects the constructor, so the generator emits the same
+// call for both directions.
+template <class UpT, class DownT, payloadCopy DataCopy>
+struct external_reg_thunk_copy
+{
+    static_assert( DataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
+    static UpT toUp( const DownT& in ) { UpT out; copyPayload<DataCopy>( out, in ); return out; }
+    static DownT toDown( const UpT& in ) { DownT out; copyPayload<DataCopy>( out, in ); return out; }
+};
+
+template <class UpT, class DownT, payloadCopy DataCopy>
+class external_reg_in_thunk_adapter : public external_reg_in_if<DownT>
+{
+    using cp = external_reg_thunk_copy<UpT, DownT, DataCopy>;
+public:
+    external_reg_in_thunk_adapter(external_reg_in_if<UpT>* upIface, external_reg_in<UpT>* upPort)
+      : m_up(upIface), m_up_port(upPort) {}
+
+    void read( DownT& v ) override { UpT t; up()->read(t); v = cp::toDown(t); }
+    void readNonBlocking( DownT& v ) override { v = readNonBlocking(); }
+    DownT readNonBlocking() override { return m_mirror_valid ? m_mirror : cp::toDown(up()->readNonBlocking()); }
+    void setExternalEvent( sc_event* e ) override { up()->setExternalEvent(e); }
+    void write( const DownT& v ) override { up()->write(cp::toUp(v)); }
+    void reg_write( const DownT& v ) override { publish(v); up()->reg_write(cp::toUp(v)); }
+    void reg_write_cmd( const DownT& v ) override { up()->reg_write_cmd(cp::toUp(v)); }
+    void update_mirror( const DownT& v ) override
+    {
+        if (m_mirror_valid && m_mirror == v) {
+            return;
+        }
+        publish(v);
+        up()->update_mirror(cp::toUp(v));
+    }
+    void wait_mirror(void) override { sc_core::wait(m_mirror_event); }
+    void setCommandHook( std::function<void(const DownT&)> hook ) override
+    {
+        if (!hook) {
+            up()->setCommandHook(nullptr);
+            return;
+        }
+        up()->setCommandHook([hook](const UpT& t) { hook(cp::toDown(t)); });
+    }
+    void complete_cmd(void) override { up()->complete_cmd(); }
+    void setMultiDriver(std::string n, std::function<std::string(const uint64_t&)> prt = nullptr) override { up()->setMultiDriver(n, prt); }
+    std::shared_ptr<trackerBase> getTracker(void) override { return up()->getTracker(); }
+    void setTeeBusy(bool b) override { up()->setTeeBusy(b); }
+    void setTandem(void) override { up()->setTandem(); }
+    void setLogging(verbosity_e v) override { up()->setLogging(v); }
+    void setTimed(int nsec, timedDelayMode mode) override { up()->setTimed(nsec, mode); }
+    void setCycleTransaction(portType t) override { up()->setCycleTransaction(t); }
+    void setTimedDelayPtr(std::shared_ptr<timedDelayBase> p) override { up()->setTimedDelayPtr(p); }
+    sc_core::sc_prim_channel* getChannel(void) override { return up()->getChannel(); }
+    void setLogQueue(std::shared_ptr<stringPingPong> q) override { up()->setLogQueue(q); }
+    const sc_event& default_event() const override { return const_cast<external_reg_in_thunk_adapter*>(this)->up()->default_event(); }
+
+private:
+    void publish( const DownT& v )
+    {
+        const bool changed = !m_mirror_valid || !(m_mirror == v);
+        m_mirror = v;
+        m_mirror_valid = true;
+        if (changed) {
+            m_mirror_event.notify(sc_core::SC_ZERO_TIME);
+        }
+    }
+    external_reg_in_if<UpT>* up()
+    {
+        if (m_up == nullptr) {
+            m_up = m_up_port->operator->();
+        }
+        return m_up;
+    }
+    external_reg_in_if<UpT>* m_up;
+    external_reg_in<UpT>* m_up_port;
+    DownT m_mirror{};
+    bool m_mirror_valid = false;
+    sc_core::sc_event m_mirror_event;
+};
+
+template <class UpT, class DownT, payloadCopy DataCopy>
+class external_reg_out_thunk_adapter : public external_reg_out_if<DownT>
+{
+    using cp = external_reg_thunk_copy<UpT, DownT, DataCopy>;
+public:
+    external_reg_out_thunk_adapter(external_reg_out_if<UpT>* upIface, external_reg_out<UpT>* upPort)
+      : m_up(upIface), m_up_port(upPort) {}
+
+    void reg_read( DownT& v ) override { UpT t; up()->reg_read(t); v = cp::toDown(t); }
+    DownT reg_read() override { DownT v; reg_read(v); return v; }
+    void readNonBlocking( DownT& v ) override { v = readNonBlocking(); }
+    DownT readNonBlocking() override { return cp::toDown(up()->readNonBlocking()); }
+    void write( const DownT& v ) override { up()->write(cp::toUp(v)); }
+    void reg_write_cmd( const DownT& v ) override { up()->reg_write_cmd(cp::toUp(v)); }
+    void post_cmd( const DownT& v ) override { up()->post_cmd(cp::toUp(v)); }
+    void wait_mirror(void) override { up()->wait_mirror(); }
+    void setMirrorHook( std::function<void(const DownT&)> hook ) override
+    {
+        if (!hook) {
+            up()->setMirrorHook(nullptr);
+            return;
+        }
+        up()->setMirrorHook([hook](const UpT& t) { hook(cp::toDown(t)); });
+    }
+    void setDoneHook( std::function<void(void)> hook ) override { up()->setDoneHook(std::move(hook)); }
+    void setMultiDriver(std::string n, std::function<std::string(const uint64_t&)> prt = nullptr) override { up()->setMultiDriver(n, prt); }
+    std::shared_ptr<trackerBase> getTracker(void) override { return up()->getTracker(); }
+    void setTeeBusy(bool b) override { up()->setTeeBusy(b); }
+    void setTandem(void) override { up()->setTandem(); }
+    void setLogging(verbosity_e v) override { up()->setLogging(v); }
+    void setTimed(int nsec, timedDelayMode mode) override { up()->setTimed(nsec, mode); }
+    void setCycleTransaction(portType t) override { up()->setCycleTransaction(t); }
+    void setTimedDelayPtr(std::shared_ptr<timedDelayBase> p) override { up()->setTimedDelayPtr(p); }
+    sc_core::sc_prim_channel* getChannel(void) override { return up()->getChannel(); }
+    void setLogQueue(std::shared_ptr<stringPingPong> q) override { up()->setLogQueue(q); }
+    const sc_event& default_event() const override { return const_cast<external_reg_out_thunk_adapter*>(this)->up()->default_event(); }
+
+private:
+    external_reg_out_if<UpT>* up()
+    {
+        if (m_up == nullptr) {
+            m_up = m_up_port->operator->();
+        }
+        return m_up;
+    }
+    external_reg_out_if<UpT>* m_up;
+    external_reg_out<UpT>* m_up_port;
+};
+
+template <class UpT, class DownT, payloadCopy DataCopy = payloadCopy::packed>
 class external_reg_port_thunker
 {
 public:
     // connectionMap shape: parent port reference.
-    external_reg_port_thunker( const char* name_,
-                               external_reg_in<UpT>&   upPort,
-                               external_reg_in<DownT>& downPort,
-                               std::string block_ )
-      : m_up_port( &upPort ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, m_down_initial )
+    external_reg_port_thunker( const char*, external_reg_in<UpT>& upPort, external_reg_in<DownT>& downPort, std::string )
+      : m_in(nullptr, &upPort), m_out(nullptr, nullptr)
     {
-        downPort( m_down_channel );
-        spawnIn();
+        downPort( m_in );
     }
 
     // connections shape: parent-side channel bound by its interface base.
-    external_reg_port_thunker( const char* name_,
-                               external_reg_in_if<UpT>& upInIface,
-                               external_reg_in<DownT>&  downPort,
-                               std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( &upInIface ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, m_down_initial )
+    external_reg_port_thunker( const char*, external_reg_in_if<UpT>& upInIface, external_reg_in<DownT>& downPort, std::string )
+      : m_in(&upInIface, nullptr), m_out(nullptr, nullptr)
     {
-        downPort( m_down_channel );
-        spawnIn();
+        downPort( m_in );
     }
 
-    // producer (out) shape: the downstream child end is the register driver;
-    // its register writes are forwarded onto the parent-side channel's
-    // external_reg_out_if<UpT>, and the parent's read-back is forwarded down.
-    external_reg_port_thunker( const char* name_,
-                               external_reg_out_if<UpT>& upOutIface,
-                               external_reg_out<DownT>&  downPort,
-                               std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( &upOutIface ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, m_down_initial )
+    // producer (out) shape: the child is the register driver and drives the
+    // parent-side channel's external_reg_out_if<UpT>.
+    external_reg_port_thunker( const char*, external_reg_out_if<UpT>& upOutIface, external_reg_out<DownT>& downPort, std::string )
+      : m_in(nullptr, nullptr), m_out(&upOutIface, nullptr)
     {
-        downPort( m_down_channel );
-        spawnOut();
+        downPort( m_out );
     }
 
-    // producer (out) port shape: the up side is an unbound parent OUT port
-    // (external_reg_out<UpT>&), resolved lazily once its interface binds
-    // during elaboration. Mirrors the connectionMap shape's lazy port handling
-    // for the producer direction.
-    external_reg_port_thunker( const char* name_,
-                               external_reg_out<UpT>&   upPort,
-                               external_reg_out<DownT>& downPort,
-                               std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( &upPort ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, m_down_initial )
+    // producer (out) port shape: the up side is an unbound parent OUT port.
+    external_reg_port_thunker( const char*, external_reg_out<UpT>& upPort, external_reg_out<DownT>& downPort, std::string )
+      : m_in(nullptr, nullptr), m_out(nullptr, &upPort)
     {
-        downPort( m_down_channel );
-        spawnOut();
+        downPort( m_out );
     }
 
 private:
-    // Every up-side interface is resolved inside the spawned thread: for the
-    // port shapes, sc_port binding is complete only once elaboration ends.
-    void spawnIn()
-    {
-        sc_core::sc_spawn( [this]() { this->thunkInCommand(); } );
-        sc_core::sc_spawn( [this]() { this->thunkInReadBack(); } );
-        sc_core::sc_spawn( [this]() { this->thunkInMirror(); } );
-    }
-
-    void spawnOut()
-    {
-        sc_core::sc_spawn( [this]() { this->thunkOutCommand(); } );
-        sc_core::sc_spawn( [this]() { this->thunkOutReadBack(); } );
-        sc_core::sc_spawn( [this]() { this->thunkOutMirror(); } );
-    }
-
-    external_reg_in_if<UpT>* upIn()
-    {
-        return m_up_in_iface ? m_up_in_iface : m_up_port->operator->();
-    }
-
-    external_reg_out_if<UpT>* upOut()
-    {
-        return m_up_out_iface ? m_up_out_iface : m_up_out_port->operator->();
-    }
-
-    void thunkInCommand()
-    {
-        external_reg_in_if<UpT>* up = upIn();
-        while (true) {
-            UpT   inVal;
-            DownT outVal;
-            up->read( inVal );
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            m_down_channel.reg_write_cmd( outVal );
-        }
-    }
-
-    void thunkInReadBack()
-    {
-        external_reg_in_if<UpT>* up = upIn();
-        while (true) {
-            DownT inVal;
-            UpT   outVal;
-            m_down_channel.reg_read( inVal );
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            up->write( outVal );
-        }
-    }
-
-    void thunkOutCommand()
-    {
-        external_reg_out_if<UpT>* up = upOut();
-        while (true) {
-            DownT inVal;
-            UpT   outVal;
-            m_down_channel.read( inVal );
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            up->reg_write_cmd( outVal );
-        }
-    }
-
-    void thunkOutReadBack()
-    {
-        external_reg_out_if<UpT>* up = upOut();
-        while (true) {
-            UpT   inVal;
-            DownT outVal;
-            up->reg_read( inVal );
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            m_down_channel.write( outVal );
-        }
-    }
-
-    void thunkInMirror()
-    {
-        external_reg_in_if<UpT>* up = upIn();
-        while (true) {
-            m_down_channel.wait_mirror();
-            DownT inVal = m_down_channel.readNonBlocking();
-            UpT   outVal;
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            up->update_mirror( outVal );
-        }
-    }
-
-    void thunkOutMirror()
-    {
-        external_reg_out_if<UpT>* up = upOut();
-        while (true) {
-            up->wait_mirror();
-            UpT   inVal = up->readNonBlocking();
-            DownT outVal;
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "external_reg data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            m_down_channel.update_mirror( outVal );
-        }
-    }
-
-    external_reg_in<UpT>*      m_up_port;
-    external_reg_in_if<UpT>*   m_up_in_iface;
-    external_reg_out_if<UpT>*  m_up_out_iface;
-    external_reg_out<UpT>*     m_up_out_port;
-    // external_reg_channel's initial-value parameter defaults to
-    // `typename T::_packedSt(0)`, which is not a valid expression when the
-    // packed form is a word array, so the owned channel is always handed an
-    // explicit zero. Declared before m_down_channel so it is initialized first.
-    //
-    // The owned channel therefore starts at zero rather than at the connection's
-    // declared default: the emitted adapter constructor call is fixed at four
-    // arguments and carries no initial value, so a register-backed connection's
-    // default_value cannot reach it. Only a reader that samples before the first
-    // update can observe the difference; the mirror leg samples only after one.
-    typename DownT::_packedSt m_down_initial{};
-    external_reg_channel<DownT> m_down_channel;
+    external_reg_in_thunk_adapter<UpT, DownT, DataCopy>  m_in;
+    external_reg_out_thunk_adapter<UpT, DownT, DataCopy> m_out;
 };
 
 #endif // EXTERNAL_REG_PORT_THUNKER_H

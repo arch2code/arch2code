@@ -146,6 +146,11 @@ struct aRegSt {
         a(a_)
     {}
     explicit aRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(a, _s.a, 37);
+    }
 
 };
 struct un0BRegSt {
@@ -237,6 +242,12 @@ struct un0BRegSt {
         fa(fa_)
     {}
     explicit un0BRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(fa, _s.fa, 8);
+        assign_field_bits(fb, _s.fb, 16);
+    }
 
 };
 struct un0ARegSt {
@@ -340,6 +351,13 @@ struct un0ARegSt {
         fa(fa_)
     {}
     explicit un0ARegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(fa, _s.fa, 8);
+        assign_field_bits(fb, _s.fb, 32);
+        assign_field_bits(fc, _s.fc, 8);
+    }
 
 };
 struct un0ExtRegSt {
@@ -443,6 +461,13 @@ struct un0ExtRegSt {
         fa(fa_)
     {}
     explicit un0ExtRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(fa, _s.fa, 8);
+        assign_field_bits(fb, _s.fb, 16);
+        assign_field_bits(fc, _s.fc, 8);
+    }
 
 };
 struct aSizeRegSt {
@@ -521,6 +546,11 @@ struct aSizeRegSt {
         index(index_)
     {}
     explicit aSizeRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(index, _s.index, ASIZE);
+    }
 
 };
 struct arrRegSt {
@@ -599,6 +629,11 @@ struct arrRegSt {
         d(d_)
     {}
     explicit arrRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(d, _s.d, 16);
+    }
 
 };
 struct alignRegSt {
@@ -738,6 +773,16 @@ struct alignRegSt {
         hi(hi_)
     {}
     explicit alignRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(hi, _s.hi, 8);
+        assign_field_bits(reserved1, _s.reserved1, 4);
+        assign_field_bits(tag, _s.tag, 4);
+        assign_field_bits(mid, _s.mid, 8);
+        assign_field_bits(reserved0, _s.reserved0, 5);
+        assign_field_bits(lo, _s.lo, 3);
+    }
 
 };
 struct rsvdRegSt {
@@ -841,6 +886,13 @@ struct rsvdRegSt {
         hi(hi_)
     {}
     explicit rsvdRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(hi, _s.hi, 8);
+        assign_field_bits(rsvd, _s.rsvd, 4);
+        assign_field_bits(lo, _s.lo, 4);
+    }
 
 };
 struct apbAddrSt {
@@ -908,6 +960,11 @@ struct apbAddrSt {
         address(address_)
     {}
     explicit apbAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, DWORD);
+    }
 
 };
 struct apbDataSt {
@@ -976,6 +1033,11 @@ struct apbDataSt {
         data(data_)
     {}
     explicit apbDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, DWORD);
+    }
 
 };
 struct aMemAddrSt {
@@ -1042,6 +1104,11 @@ struct aMemAddrSt {
         address(address_)
     {}
     explicit aMemAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, MEMORYA_WORDS_LOG2);
+    }
 
 };
 struct aMemSt {
@@ -1108,6 +1175,11 @@ struct aMemSt {
         data(data_)
     {}
     explicit aMemSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, MEMORYA_WIDTH);
+    }
 
 };
 struct bMemAddrSt {
@@ -1174,6 +1246,11 @@ struct bMemAddrSt {
         address(address_)
     {}
     explicit bMemAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, MEMORYB_WORDS_LOG2);
+    }
 
 };
 struct bMemSt {
@@ -1261,6 +1338,14 @@ struct bMemSt {
         memcpy(&data, &data_, sizeof(data));
     }
     explicit bMemSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        static_assert(std::extent_v<decltype(data)> == std::extent_v<decltype(_s.data)>, "bMemSt::assignFrom: data has a different array extent on the source");
+        for(unsigned int i=0; i<3; i++) {
+            assign_field_bits(data[i], _s.data[i], 32);
+        }
+    }
 
 };
 } // namespace apbDecode_ns
@@ -1502,6 +1587,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

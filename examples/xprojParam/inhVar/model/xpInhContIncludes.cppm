@@ -139,6 +139,14 @@ struct inhSt_v {
         tag(tag_)
     {}
     explicit inhSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(algo, _s.algo, 8);
+        assign_field_bits(data, _s.data, INH_WIDTH);
+        assign_field_bits(mark, _s.mark, 8);
+    }
 
 };
 template<typename Config> using inhSt = inhSt_v<Config::INH_WIDTH>;
@@ -213,6 +221,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

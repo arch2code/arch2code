@@ -143,6 +143,11 @@ struct uvmRegsWordSt {
         word(word_)
     {}
     explicit uvmRegsWordSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(word, _s.word, 16);
+    }
 
 };
 struct uvmRegsAddrSt {
@@ -210,6 +215,11 @@ struct uvmRegsAddrSt {
         address(address_)
     {}
     explicit uvmRegsAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, 32);
+    }
 
 };
 struct uvmRegsDataSt {
@@ -278,6 +288,11 @@ struct uvmRegsDataSt {
         data(data_)
     {}
     explicit uvmRegsDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 32);
+    }
 
 };
 template<uint32_t UVM_REGS_SCALE_W>
@@ -347,6 +362,11 @@ struct uvmRegsScaleSt_v {
         offset(offset_)
     {}
     explicit uvmRegsScaleSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(offset, _s.offset, UVM_REGS_SCALE_W);
+    }
 
 };
 template<typename Config> using uvmRegsScaleSt = uvmRegsScaleSt_v<Config::UVM_REGS_SCALE_W>;
@@ -411,6 +431,11 @@ struct uvmRegsModeSt {
         invert(invert_)
     {}
     explicit uvmRegsModeSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(invert, _s.invert, 1);
+    }
 
 };
 struct uvmRegsCountSt {
@@ -477,6 +502,11 @@ struct uvmRegsCountSt {
         count(count_)
     {}
     explicit uvmRegsCountSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(count, _s.count, 16);
+    }
 
 };
 struct uvmRegsScratchSt {
@@ -543,6 +573,11 @@ struct uvmRegsScratchSt {
         value(value_)
     {}
     explicit uvmRegsScratchSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(value, _s.value, 16);
+    }
 
 };
 template<uint32_t UVM_REGS_TAB_W>
@@ -612,6 +647,11 @@ struct uvmRegsTabSt_v {
         entry(entry_)
     {}
     explicit uvmRegsTabSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(entry, _s.entry, UVM_REGS_TAB_W);
+    }
 
 };
 template<typename Config> using uvmRegsTabSt = uvmRegsTabSt_v<Config::UVM_REGS_TAB_W>;
@@ -679,6 +719,11 @@ struct uvmRegsIdxSt {
         idx(idx_)
     {}
     explicit uvmRegsIdxSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(idx, _s.idx, 3);
+    }
 
 };
 struct uvmRegsIdentSt {
@@ -745,6 +790,11 @@ struct uvmRegsIdentSt {
         ident(ident_)
     {}
     explicit uvmRegsIdentSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(ident, _s.ident, 16);
+    }
 
 };
 struct uvmRegsByteSt {
@@ -811,6 +861,11 @@ struct uvmRegsByteSt {
         value(value_)
     {}
     explicit uvmRegsByteSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(value, _s.value, 8);
+    }
 
 };
 } // namespace uvmRegs_ns
@@ -996,6 +1051,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

@@ -454,7 +454,7 @@ def test_type_payload_spelling_parameterizable():
         if not (configs[0].endswith('ProdVarConfig') and configs[1].endswith('ConsVarConfig')):
             print(f"FAIL: each side must spell the Config its own instance selects, got {configs}")
             return False
-        if args[4:] != ['true' if pair['directCopy'] else 'false'
+        if args[4:] != [f"payloadCopy::{pair['payloadCopy']}"
                         for pair in thunker['payloadPairs']]:
             print(f"FAIL: the verdict slot must follow the two pairs, got {args[4:]}")
             return False

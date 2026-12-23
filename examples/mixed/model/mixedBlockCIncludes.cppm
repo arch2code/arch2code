@@ -115,6 +115,12 @@ struct seeSt {
         variablec(variablec_)
     {}
     explicit seeSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(variablec, _s.variablec, CSIZE);
+        assign_field_bits(variablec2, _s.variablec2, CSIZE_PLUS);
+    }
 
 };
 struct cHeaderSt {
@@ -181,6 +187,11 @@ struct cHeaderSt {
         hdr(hdr_)
     {}
     explicit cHeaderSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(hdr, _s.hdr, 13);
+    }
 
 };
 } // namespace mixed_mixedBlockC_ns
@@ -252,6 +263,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

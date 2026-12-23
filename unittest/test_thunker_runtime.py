@@ -2,14 +2,14 @@
 """The payload-carrying protocol port thunkers bridge a payload at runtime, not just at compile time.
 
 A `interfaces/<proto>/<proto>_port_thunker.h` header that compiles but is never
-run proves nothing about the adapter: a forwarding loop that deadlocks, drops a
+run proves nothing about the adapter: an adapter that deadlocks, drops a
 beat, duplicates one, or selects the wrong arm of `copyPayload` compiles
 perfectly.
 
 This suite therefore builds and RUNS `fixtures/thunker-runtime/thunker_runtime.cpp`
 under the SystemC kernel. That program instantiates each covered template
 explicitly and drives real transactions through each, in both forwarding
-directions and at both settings of the adapter's direct-copy verdict, except
+directions and at both the packed and the direct `payloadCopy` mode, except
 `axi_read` and `axi_write`, which run only in the consumer shape at a direct
 verdict.
 
@@ -17,16 +17,15 @@ WHAT MAKES THE RUN EVIDENCE RATHER THAN A SMOKE TEST, in the fixture's own words
 and pinned here so a future edit that weakens it is visible:
 
 - The two payload declarations have identical storage but a `_bitWidth` narrower
-  than that storage, so `copyPayload`'s two arms disagree - the packed arm drops
+  than that storage, so `copyPayload`'s packed and direct arms disagree - the packed arm drops
   the bits above `_bitWidth`, the direct arm keeps them. Every asserted value
   therefore says WHICH ARM RAN.
 - The multi-payload protocols are instantiated at complementary verdict
   subsets, so a flag wired to the wrong payload slot fails.
-- Each protocol except `axi_read` and `axi_write` runs in the consumer-child
-  shape (`thunkIn`) and the producer-child shape (`thunkOut`), and `raw`
-  additionally in the two port shapes, which are the ones that resolve their
-  up-side interface lazily. `axi_read` and `axi_write` run in the consumer
-  shape only.
+- Each protocol except `axi_read` and `axi_write` runs with a consumer child
+  and with a producer child, and `raw` additionally in the two parent-port
+  shapes, where the adapter resolves the parent interface on its first call.
+  `axi_read` and `axi_write` run in the consumer shape only.
 - Every sink loop runs forever and counts; the totals are asserted after the
   kernel drains, so a duplicated transaction fails even though every value
   matched.
@@ -102,10 +101,11 @@ LIBS = ['-ldl', '-lrt', '-lsystemc', '-pthread']
 # external_reg mirror-publisher harnesses (four shapes, two verdicts), eight
 # status initial-value harnesses in the channel and up-port shapes, four chained
 # status initial-value harnesses, four status time-zero write harnesses, and
-# two axi_read/axi_write harnesses with the optional parameters. Pinned so a
+# two axi_read/axi_write harnesses with the optional parameters, and fourteen
+# payloadCopy::fields harnesses (seven protocols, both shapes). Pinned so a
 # harness that stopped being constructed fails here rather than reducing the
 # evidence silently.
-EXPECTED_CHECKS = 1275
+EXPECTED_CHECKS = 1605
 # Twenty-eight axi_read and fifty axi_write cases, each with its direct-connection
 # control run.
 AXI_EXPECTED_CASES = 78
@@ -198,7 +198,7 @@ def test_thunkers_bridge_payloads_in_both_directions_at_both_verdicts():
     assert failures == 'failures:0', f"{output}"
     count = int(checks.split(':')[1])
     assert count == EXPECTED_CHECKS, f"expected {EXPECTED_CHECKS} checks, got {count}:\n{output}"
-    print(f"  {count} payload and beat-count checks across 70 harnesses, 0 failures")
+    print(f"  {count} payload and beat-count checks across 84 harnesses, 0 failures")
 
 
 def test_axi_thunkers_match_a_direct_connection():

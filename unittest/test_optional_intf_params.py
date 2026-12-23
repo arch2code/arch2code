@@ -727,7 +727,7 @@ def test_optional_tail_after_hdlparam_group(proj, consumer):
 
 
 def test_thunker_split_and_gap(proj, top):
-    """A thunker emits up-required, down-required, the direct-copy verdicts,
+    """A thunker emits up-required, down-required, the payloadCopy modes,
     up-optional, down-optional.
 
     The cross-interface bind pairs parent `awGap` with child `awNone`. The view
@@ -736,9 +736,9 @@ def test_thunker_split_and_gap(proj, top):
     the order the hand-written template declares, then drops only the trailing
     unbound run, so the parent's bound buser_t keeps its slot behind two
     sentinels while the child's three unbound optionals fall off the end. One
-    verdict bool per required pair sits between the required and optional
-    groups; both sides bind the same three declarations here, so every verdict
-    is true. Every bound payload is spelled qualified by its context namespace.
+    payloadCopy mode per required pair sits between the required and optional
+    groups; both sides bind the same three declarations here, so every mode
+    is direct. Every bound payload is spelled qualified by its context namespace.
     """
     print("\n[thunker] each side is split at its own optional boundary")
     flagged = cross_interface_end(top)
@@ -761,9 +761,9 @@ def test_thunker_split_and_gap(proj, top):
          ('child', 'wuser_t', True, True), ('child', 'buser_t', True, True),
          ('child', 'id_t', True, True)],
         "thunker view carries each side's full binding list in declared order")
-    check_equal([pair['directCopy'] for pair in flagged['thunker']['payloadPairs']],
-                [True, True, True],
-                "one direct-copy verdict per required pair, true for identical declarations")
+    check_equal([pair['payloadCopy'] for pair in flagged['thunker']['payloadPairs']],
+                ['direct', 'direct', 'direct'],
+                "one payloadCopy mode per required pair, direct for identical declarations")
 
     # Bound payloads are spelled qualified by the namespace of the context that
     # declares them (the fixture's single arch file).
@@ -773,15 +773,15 @@ def test_thunker_split_and_gap(proj, top):
     check_equal(
         decls,
         [f'axi_write_port_thunker<{ns}::awAddrSt, {ns}::awDataSt, {ns}::awStrbSt, '
-         f'{ns}::awAddrSt, {ns}::awDataSt, {ns}::awStrbSt, true, true, true, '
+         f'{ns}::awAddrSt, {ns}::awDataSt, {ns}::awStrbSt, payloadCopy::direct, payloadCopy::direct, payloadCopy::direct, '
          f'std::monostate, std::monostate, {ns}::userSt> '
          'thunker_outAwCross_uConsumer;'],
-        "the emitted thunker is up-required, down-required, verdicts, up-optional, "
+        "the emitted thunker is up-required, down-required, modes, up-optional, "
         "with the child's trailing unbound run dropped")
 
     # The interleave is a prefix/suffix cut of each side's declared list: the
     # emitted arguments are the parent's required group, then the child's, then
-    # the verdicts, then the parent's optional group. Reading the groups back
+    # the modes, then the parent's optional group. Reading the groups back
     # off the declaration keeps this coupled to the spelling the C++ template
     # requires.
     args = template_args(decls[0])
@@ -789,10 +789,10 @@ def test_thunker_split_and_gap(proj, top):
                 "the up-side required payloads lead the thunker arguments")
     check_equal(args[3:6], [f'{ns}::awAddrSt', f'{ns}::awDataSt', f'{ns}::awStrbSt'],
                 "the down-side required payloads follow, before any optional")
-    check_equal(args[6:9], ['true', 'true', 'true'],
-                "the direct-copy verdicts follow the required groups")
+    check_equal(args[6:9], ['payloadCopy::direct', 'payloadCopy::direct', 'payloadCopy::direct'],
+                "the payloadCopy modes follow the required groups")
     check_equal(args[9:], ['std::monostate', 'std::monostate', f'{ns}::userSt'],
-                "the up-side optional group follows the verdicts, with "
+                "the up-side optional group follows the modes, with "
                 "its gaps sentinel-filled")
 
 
@@ -1547,7 +1547,7 @@ projectFiles:
         check_equal(
             intf_gen_utils.sc_declare_thunkers(top, proj, '', top),
             [f'ty_proto_port_thunker<{ns}::fT, 8, {ns}::pT<{config}>, {config}::PW, '
-             'false> thunker_outA_uConsumer;'],
+             'payloadCopy::packed> thunker_outA_uConsumer;'],
             "the fixed type spells its literal width and the parameterizable "
             "type spells its alias and width against the bound Config")
 

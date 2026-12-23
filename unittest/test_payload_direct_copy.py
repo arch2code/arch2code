@@ -5,10 +5,11 @@ A cross-interface adapter always bridges two DIFFERENT payload declarations. Whe
 those two declarations happen to emit identical member storage, the adapter can
 transfer the payload whole instead of packing every field to its bit position and
 unpacking it again. `projectOpen.structureStorageSignature()` decides that, and
-`buildThunkerView` records one boolean per payload pair, which the SystemC layer
-spells as a `bool` template argument on the emitted thunker member, after the
-required payloads and before any optional ones. The thunker's copy sites pass
-that flag to the shared `copyPayload()` helper.
+`buildThunkerView` records one `payloadCopy` mode per payload pair, 'direct',
+'fields' or 'packed', which the SystemC layer spells as a `payloadCopy` template argument on
+the emitted thunker member, after the required payloads and before any optional
+ones. The thunker's copy sites pass that mode to the shared `copyPayload()`
+helper.
 
 Three things are pinned here:
 
@@ -21,12 +22,12 @@ Three things are pinned here:
 - The four labelled verdict classes of `examples/xprojParam/cppAxis`. Every one of
   its four junctions is bit-layout compatible and reaches the adapter; they differ
   only in emitted C++ member storage. `make xproj-param` runs real data through
-  all four and checks every field, so this suite pins the verdicts and the flags
+  all four and checks every field, so this suite pins the verdicts and the modes
   emitted onto the member declaration while the example pins the observable
   behaviour.
-- Slot-to-flag correspondence where a protocol carries more than one payload slot.
+- Slot-to-mode correspondence where a protocol carries more than one payload slot.
   Every multi-slot junction in the tree is apb with both slots eligible, so the
-  emitted text cannot distinguish a correct flag order from a swapped one; the
+  emitted text cannot distinguish a correct mode order from a swapped one; the
   correspondence is pinned instead by rendering the real view under each verdict
   assignment, mixed ones included.
 """
@@ -66,58 +67,59 @@ SIMPLE_IP_PROJECT = os.path.join(
 # declarations behind each one.
 EXPECTED_VERDICTS = {
     # Corresponding storage: (uint64_t, uint8_t) on both sides, sizeof 16/16.
-    'uLeafEq':    True,
+    'uLeafEq':    'direct',
     # Reversed member storage order: {uint8_t, uint64_t} against
     # {uint64_t, uint8_t}. Equal sizeof and trivially copyable, and a byte copy
-    # would still scramble the payload.
-    'uLeafOrder': False,
-    # Differing signedness only. A copy would in fact be correct here; the
-    # predicate is "the definitions are identical", not "a copy happens to work".
-    'uLeafSign':  False,
+    # would still scramble the payload. The field names match, so assignFrom()
+    # copies by name.
+    'uLeafOrder': 'fields',
+    # Differing signedness only. The storage differs, the field names match.
+    'uLeafSign':  'fields',
     # Nested against flat: three members against four, sizeof 24 against 16,
-    # because the nested header's trailing padding is elided when inlined.
-    'uLeafNest':  False,
+    # because the nested header's trailing padding is elided when inlined. The
+    # field names differ too, so only the packed copy is safe.
+    'uLeafNest':  'packed',
 }
 
 # The thunker member declarations the four junctions must emit. Payload types are
 # spelled qualified by their owning context's namespace (a composed container may
 # import several same-named payloads from different projects). push_ack carries
-# one payload pair, so each declaration carries exactly one trailing verdict flag,
-# and only the eligible junction's is true.
+# one payload pair, so each declaration carries exactly one trailing payloadCopy
+# mode.
 EXPECTED_MEMBERS = [
-    'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapEqSt<Config>, xpCppLeaf_ns::leafEqSt<xpCppAxis_xpCppLeafEqV0Config>, true>'
+    'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapEqSt<Config>, xpCppLeaf_ns::leafEqSt<xpCppAxis_xpCppLeafEqV0Config>, payloadCopy::direct>'
     ' thunker_uLeafEq;',
     'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapOrderSt<Config>, xpCppLeaf_ns::leafOrderSt<xpCppAxis_xpCppLeafOrderV0Config>,'
-    ' false> thunker_uLeafOrder;',
+    ' payloadCopy::fields> thunker_uLeafOrder;',
     'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapSignSt<Config>, xpCppLeaf_ns::leafSignSt<xpCppAxis_xpCppLeafSignV0Config>,'
-    ' false> thunker_uLeafSign;',
+    ' payloadCopy::fields> thunker_uLeafSign;',
     'push_ack_port_thunker<xpCppAxis_xpCppWrap_ns::wrapNestSt<Config>, xpCppLeaf_ns::leafNestSt<xpCppAxis_xpCppLeafNestV0Config>,'
-    ' false> thunker_uLeafNest;',
+    ' payloadCopy::packed> thunker_uLeafNest;',
 ]
 
 
 # simple_ip's apb register bus is a multi-slot junction: apb carries two payload
 # slots, addr_t then data_t, so its adapter takes two parent types, two child types
-# and two trailing verdict flags. The block holds exactly one such member.
+# and two trailing payloadCopy modes. The block holds exactly one such member.
 MULTI_SLOT_BLOCK = 'simple_ip'
 MULTI_SLOT_MEMBER = 'thunker_apbReg_uIp_uIp'
 
 # The declaration the multi-slot member must emit for each (slot 0, slot 1) verdict
-# assignment. Both live verdicts are true, so only the two mixed rows distinguish a
-# correct flag order from a swapped one.
+# assignment. Both live verdicts are direct, so only the two mixed rows distinguish a
+# correct mode order from a swapped one.
 EXPECTED_MULTI_SLOT = {
-    (True, True):
+    ('direct', 'direct'):
         'apb_port_thunker<common_shared_types_ns::apbAddrSt, common_shared_types_ns::apbDataSt, ip_ns::ipRegAddrSt, ip_ns::ipRegDataSt, '
-        'true, true> thunker_apbReg_uIp_uIp;',
-    (True, False):
+        'payloadCopy::direct, payloadCopy::direct> thunker_apbReg_uIp_uIp;',
+    ('direct', 'packed'):
         'apb_port_thunker<common_shared_types_ns::apbAddrSt, common_shared_types_ns::apbDataSt, ip_ns::ipRegAddrSt, ip_ns::ipRegDataSt, '
-        'true, false> thunker_apbReg_uIp_uIp;',
-    (False, True):
+        'payloadCopy::direct, payloadCopy::packed> thunker_apbReg_uIp_uIp;',
+    ('packed', 'direct'):
         'apb_port_thunker<common_shared_types_ns::apbAddrSt, common_shared_types_ns::apbDataSt, ip_ns::ipRegAddrSt, ip_ns::ipRegDataSt, '
-        'false, true> thunker_apbReg_uIp_uIp;',
-    (False, False):
+        'payloadCopy::packed, payloadCopy::direct> thunker_apbReg_uIp_uIp;',
+    ('packed', 'packed'):
         'apb_port_thunker<common_shared_types_ns::apbAddrSt, common_shared_types_ns::apbDataSt, ip_ns::ipRegAddrSt, ip_ns::ipRegDataSt, '
-        'false, false> thunker_apbReg_uIp_uIp;',
+        'payloadCopy::packed, payloadCopy::packed> thunker_apbReg_uIp_uIp;',
 }
 
 
@@ -133,14 +135,14 @@ def _build_db(project_path, label):
 
 
 def _pair_verdicts(blockData):
-    """{mapped instance name: directCopy} over every adapted connectionMap."""
+    """{mapped instance name: payloadCopy} over every adapted connectionMap."""
     verdicts = dict()
     for value in blockData['connectionMaps'].values():
         for end in value.get('crossInterfaceEnds', []):
             pairs = end['thunker']['payloadPairs']
             assert len(pairs) == 1, \
                 f"push_ack carries one payload pair, got {len(pairs)}"
-            verdicts[end['instance']] = pairs[0]['directCopy']
+            verdicts[end['instance']] = pairs[0]['payloadCopy']
     return verdicts
 
 
@@ -257,13 +259,13 @@ def test_cpp_axis_pair_verdicts():
         for instance, expected in EXPECTED_VERDICTS.items():
             if verdicts[instance] != expected:
                 ok = False
-                print(f"  FAIL: {instance} directCopy is {verdicts[instance]}, "
+                print(f"  FAIL: {instance} payloadCopy is {verdicts[instance]}, "
                       f"expected {expected}")
     finally:
         cleanup([db])
     if ok:
-        print("  PASS: eligible on corresponding storage; ineligible on reversed "
-              "order, differing signedness and nesting")
+        print("  PASS: direct on corresponding storage; fields on reversed order "
+              "and differing signedness; packed on nesting")
     return ok
 
 
@@ -286,16 +288,16 @@ def test_cpp_axis_member_flag_emission():
     finally:
         cleanup([db])
     if ok:
-        print("  PASS: trailing flag is true for wrapEqSt/leafEqSt only")
+        print("  PASS: each member carries its junction's payloadCopy mode")
     return ok
 
 
 def test_multi_slot_flag_slot_correspondence():
-    """Flag i belongs to payload slot i, on a protocol carrying more than one slot.
+    """Mode i belongs to payload slot i, on a protocol carrying more than one slot.
 
     Two properties, both invisible in the emitted tree. Every multi-slot junction
     that exists is apb with both slots eligible, so a generator that emitted the
-    flags in the wrong order would produce byte-identical output; and apb's four
+    modes in the wrong order would produce byte-identical output; and apb's four
     payload declarations are all the same size, so the adapters' sizeof
     static_assert backstop would not fire on a swap either.
 
@@ -303,9 +305,9 @@ def test_multi_slot_flag_slot_correspondence():
     i+N and the two must be the same protocol slot - and the emission is checked by
     driving the real renderer over the real view four times, once per verdict
     assignment, with only the verdict field overridden. The two mixed assignments
-    are the ones a swapped flag order cannot survive.
+    are the ones a swapped mode order cannot survive.
     """
-    _header("multi-slot thunker flags follow payload slot order")
+    _header("multi-slot thunker modes follow payload slot order")
     ok = True
     db = _build_db(SIMPLE_IP_PROJECT, 'simple_ip')
     try:
@@ -348,7 +350,7 @@ def test_multi_slot_flag_slot_correspondence():
         # Emission: each assignment must reach the member in slot order.
         for assignment, expected in sorted(EXPECTED_MULTI_SLOT.items()):
             for index, verdict in enumerate(assignment):
-                pairs[index]['directCopy'] = verdict
+                pairs[index]['payloadCopy'] = verdict
             members = [line for line
                        in intf_gen_utils.sc_declare_thunkers(blockData, prj, '', blockData)
                        if line.endswith(f" {MULTI_SLOT_MEMBER};")]
@@ -361,7 +363,7 @@ def test_multi_slot_flag_slot_correspondence():
     finally:
         cleanup([db])
     if ok:
-        print("  PASS: slot 0 and slot 1 flags track their own payload pair, "
+        print("  PASS: slot 0 and slot 1 modes track their own payload pair, "
               "including both mixed assignments")
     return ok
 
@@ -606,14 +608,14 @@ connections:
 # though they declare identical members. An enum pair copies directly only
 # when both ends bind the same declared row.
 TYPE_PAIR_EXPECTED_VERDICTS = {
-    'inEq':   True,
-    'inDiff': False,
-    'inEnum': False,
+    'inEq':   'direct',
+    'inDiff': 'packed',
+    'inEnum': 'packed',
 }
 
 
 def _connect_double_verdicts(blockData):
-    """{consumer port name: directCopy} over every connectDouble cross-interface end."""
+    """{consumer port name: payloadCopy} over every connectDouble cross-interface end."""
     verdicts = dict()
     for byChannelType in blockData['connectDouble'].values():
         for value in byChannelType.values():
@@ -621,7 +623,7 @@ def _connect_double_verdicts(blockData):
                 pairs = end['thunker']['payloadPairs']
                 assert len(pairs) == 1, \
                     f"type_pair_proto carries one payload pair, got {len(pairs)}"
-                verdicts[end['portName']] = pairs[0]['directCopy']
+                verdicts[end['portName']] = pairs[0]['payloadCopy']
     return verdicts
 
 
@@ -646,7 +648,7 @@ def test_type_and_enum_pair_verdicts():
         for port, expected in TYPE_PAIR_EXPECTED_VERDICTS.items():
             if verdicts[port] != expected:
                 ok = False
-                print(f"  FAIL: {port} directCopy is {verdicts[port]}, "
+                print(f"  FAIL: {port} payloadCopy is {verdicts[port]}, "
                       f"expected {expected}")
     finally:
         cleanup([project_path, db_path] + arch_paths)

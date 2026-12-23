@@ -157,6 +157,11 @@ struct test_st {
         a(a_)
     {}
     explicit test_st(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(a, _s.a, NUM_COMMANDS_LOG2);
+    }
 
 };
 struct bigSt {
@@ -229,6 +234,11 @@ struct bigSt {
         b(b_)
     {}
     explicit bigSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(b, _s.b, BIG_WIDTH);
+    }
 
 };
 struct testDataSt {
@@ -301,6 +311,11 @@ struct testDataSt {
         data(data_)
     {}
     explicit testDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 128);
+    }
 
 };
 struct testDataHdrSt {
@@ -367,6 +382,11 @@ struct testDataHdrSt {
         cmdid(cmdid_)
     {}
     explicit testDataHdrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(cmdid, _s.cmdid, NUM_COMMANDS_LOG2);
+    }
 
 };
 struct lengthHdrSt {
@@ -433,6 +453,11 @@ struct lengthHdrSt {
         length(length_)
     {}
     explicit lengthHdrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(length, _s.length, 16);
+    }
 
 };
 struct cmdidHdrSt {
@@ -499,6 +524,11 @@ struct cmdidHdrSt {
         cmdid(cmdid_)
     {}
     explicit cmdidHdrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(cmdid, _s.cmdid, NUM_COMMANDS_LOG2);
+    }
 
 };
 } // namespace nested_ns
@@ -620,6 +650,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

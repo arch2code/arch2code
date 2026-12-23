@@ -121,6 +121,12 @@ struct wrapEqSt_v {
         tag(tag_)
     {}
     explicit wrapEqSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(tag, _s.tag, 8);
+        assign_field_bits(data, _s.data, WRAP_PIXEL_WIDTH);
+    }
 
 };
 template<typename Config> using wrapEqSt = wrapEqSt_v<Config::WRAP_PIXEL_WIDTH>;
@@ -202,6 +208,12 @@ struct wrapOrderSt_v {
         first(first_)
     {}
     explicit wrapOrderSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(first, _s.first, WRAP_PIXEL_WIDTH);
+        assign_field_bits(second, _s.second, 8);
+    }
 
 };
 template<typename Config> using wrapOrderSt = wrapOrderSt_v<Config::WRAP_PIXEL_WIDTH>;
@@ -272,6 +284,11 @@ struct wrapSignSt_v {
         data(data_)
     {}
     explicit wrapSignSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, WRAP_PIXEL_WIDTH);
+    }
 
 };
 template<typename Config> using wrapSignSt = wrapSignSt_v<Config::WRAP_PIXEL_WIDTH>;
@@ -349,6 +366,12 @@ struct wrapNestHdrSt {
         word(word_)
     {}
     explicit wrapNestHdrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(word, _s.word, 32);
+        assign_field_bits(flag, _s.flag, 8);
+    }
 
 };
 template<uint32_t WRAP_PIXEL_WIDTH>
@@ -450,6 +473,13 @@ struct wrapNestSt_v {
         hdr(hdr_)
     {}
     explicit wrapNestSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        hdr.assignFrom(_s.hdr);
+        assign_field_bits(tail, _s.tail, 8);
+        assign_field_bits(data, _s.data, WRAP_PIXEL_WIDTH);
+    }
 
 };
 template<typename Config> using wrapNestSt = wrapNestSt_v<Config::WRAP_PIXEL_WIDTH>;
@@ -590,6 +620,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

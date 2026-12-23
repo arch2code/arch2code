@@ -129,6 +129,11 @@ struct twoClkRegAddrSt {
         address(address_)
     {}
     explicit twoClkRegAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, TWO_CLK_REG_ADDR_WIDTH);
+    }
 
 };
 struct twoClkRegDataSt {
@@ -197,6 +202,11 @@ struct twoClkRegDataSt {
         data(data_)
     {}
     explicit twoClkRegDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, TWO_CLK_REG_DATA_WIDTH);
+    }
 
 };
 struct twoClkTblAddrSt {
@@ -264,6 +274,11 @@ struct twoClkTblAddrSt {
         address(address_)
     {}
     explicit twoClkTblAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, TWO_CLK_TBL_WORDS_LOG2);
+    }
 
 };
 struct twoClkTblSt {
@@ -340,6 +355,12 @@ struct twoClkTblSt {
         hi(hi_)
     {}
     explicit twoClkTblSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(hi, _s.hi, 16);
+        assign_field_bits(lo, _s.lo, 32);
+    }
 
 };
 struct twoClkLutAddrSt {
@@ -407,6 +428,11 @@ struct twoClkLutAddrSt {
         address(address_)
     {}
     explicit twoClkLutAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, TWO_CLK_LUT_WORDS_LOG2);
+    }
 
 };
 struct twoClkLutSt {
@@ -473,6 +499,11 @@ struct twoClkLutSt {
         val(val_)
     {}
     explicit twoClkLutSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(val, _s.val, 16);
+    }
 
 };
 struct twoClkStatsSt {
@@ -539,6 +570,11 @@ struct twoClkStatsSt {
         val(val_)
     {}
     explicit twoClkStatsSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(val, _s.val, 16);
+    }
 
 };
 } // namespace twoClk_ns
@@ -670,6 +706,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

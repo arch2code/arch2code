@@ -120,11 +120,29 @@ echo "Test Suite 13b: Payload Datapath Storage Undecidability"
 echo "------------------------------------------------------------------------"
 python3 test_payload_datapath_storage.py || FAILED=1
 
+# Test 13b1: the fields verdict for field-congruent structure pairs
+echo ""
+echo "Test Suite 13b1: Payload Fields Verdict"
+echo "------------------------------------------------------------------------"
+python3 test_payload_fields_verdict.py || FAILED=1
+
 # Test 13c: the six new protocol thunkers forward a payload under the kernel
 echo ""
 echo "Test Suite 13c: Thunker Runtime Bridge"
 echo "------------------------------------------------------------------------"
 python3 test_thunker_runtime.py || FAILED=1
+
+# Test 13c1: the five handshake and request thunkers in every construction shape
+echo ""
+echo "Test Suite 13c1: Thunker Construction Shapes"
+echo "------------------------------------------------------------------------"
+python3 test_thunker_shapes_runtime.py || FAILED=1
+
+# Test 13c1b: HDL BFMs bound behind a thunker switch it to relay mode
+echo ""
+echo "Test Suite 13c1b: Thunker Relay Behind HDL BFMs"
+echo "------------------------------------------------------------------------"
+python3 test_thunker_bfm_runtime.py || FAILED=1
 
 # Test 13c2: the AHB-Lite BFMs and channel put the right cycles on the pins
 echo ""

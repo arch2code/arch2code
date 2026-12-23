@@ -64,7 +64,8 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi4_stream_channel<TDATA_T, TID_T, TDEST_T, TUSER_T> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi4_stream_channel<TDATA_T, TID_T, TDEST_T, TUSER_T> *>(bfmChannel(if_p.get_interface()));
+        Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi4_stream_channel");
         m_noBackpressure = bfmNoBackpressure(m_chnl->m_tx_out.get_interface(), name());
         if_p->setCycleTransaction(PORTTYPE_OUT);
         m_tx = dynamic_cast<rdy_vld_channel<axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T>> *>(m_chnl->m_tx_in.get_interface());
@@ -212,7 +213,8 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi4_stream_channel<TDATA_T, TID_T, TDEST_T, TUSER_T> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi4_stream_channel<TDATA_T, TID_T, TDEST_T, TUSER_T> *>(bfmChannel(if_p.get_interface()));
+        Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi4_stream_channel");
         m_noBackpressure = bfmNoBackpressure(m_chnl->m_tx_out.get_interface(), name());
         if_p->setCycleTransaction(PORTTYPE_IN);
         m_tx = dynamic_cast<rdy_vld_channel<axi4StreamInfoSt<TDATA_T, TID_T, TDEST_T, TUSER_T>> *>(m_chnl->m_tx_in.get_interface());

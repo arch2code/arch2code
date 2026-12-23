@@ -4,169 +4,204 @@
 
 #include "bitTwiddling.h"
 #include "rdy_vld_channel.h"
+#include "thunkRelayAdapter.h"
 #include "sysc/kernel/sc_dynamic_processes.h"
 #include <string>
 
 // rdy_vld_port_thunker
 //
-// Header-only forwarding adapter held as a member of a generated container
-// class. Bridges an upstream rdy_vld consumer-side endpoint carrying UpT to
-// a downstream rdy_vld consumer port carrying DownT, when the two types are
-// per-field _bitWidth equivalent but differ in nested _packedSt width. The
-// per-field equivalence is validated elsewhere; this class performs the
-// runtime payload bridge via copyPayload().
+// Connects a child rdy_vld port carrying DownT to a parent side carrying UpT
+// when the two types have the same per-field _bitWidth but different storage.
+// The child port binds to an adapter that implements the child's interface and
+// forwards each call to the parent-side interface, converting the payload with
+// copyPayload<DataCopy>(). No process or channel sits between them, so the child
+// sees the parent channel's handshake directly.
 //
-// DirectData is the generator's verdict for the one payload pair this protocol
-// carries (data_t): true when the two declarations emit identical member
-// storage, which lets copyPayload() transfer the value whole instead of packing
-// and unpacking it field by field. It defaults to false, which is always
-// correct and merely slower, so a hand-written instantiation need not supply it.
+// The adapter switches to relay mode (thunkRelayAdapter.h) when a BFM asks for
+// its channel, or on first use when the parent channel is multicycle, because
+// the child moves single beats. The relay moves each beat between the parent
+// and a single-beat channel of DownT with readClocked()/writeClocked(), which
+// split a multicycle parent's bursts into beats.
 //
-// Up always denotes the parent side and Down the owned child channel; this
-// is a topological position, not a data-flow direction (the producer shape
-// below flows Down -> Up).
+// DataCopy is the copyPayload() mode for data_t. The packed default is always
+// correct and the slowest.
 //
-// Four construction shapes are supported, spanning a 2x2 family: the child
-// (down) end is either a consumer (rdy_vld_in<DownT>&) or a producer
-// (rdy_vld_out<DownT>&), and the parent (up) end is either a fully-bound
-// channel interface base (captured eagerly) or an unbound parent port
-// (resolved lazily on the spawned thread's first iteration, since the port's
-// interface is not available until SystemC elaboration completes):
-//   * connectionMap shape (consumer child, up port) — up is a parent port
-//     rdy_vld_in<UpT>&, resolved lazily in thunkIn().
-//   * connections shape (consumer child, up channel) — up is the parent-side
-//     channel bound directly by its rdy_vld_in_if<UpT> interface base,
-//     captured immediately.
-//   * producer (out) shape (producer child, up channel) — the child producer
-//     port rdy_vld_out<DownT>& writes into the owned channel; the thunker
-//     reads from it and writes the bridged payload onto the parent-side
-//     channel's rdy_vld_out_if<UpT>, captured immediately. Data flows
-//     child -> parent, the reverse of the consumer shapes.
-//   * producer (out) port shape (producer child, up port) — as the producer
-//     shape, but the up side is an unbound parent port rdy_vld_out<UpT>&
-//     (e.g. a testbench External's inherited <DUT>Inverted boundary port),
-//     resolved lazily in thunkOut(). Used when a parameterized producer
-//     instance feeds a non-parameterized boundary at an excluded-instance
-//     (tb/DUT) boundary.
-//
-// In every shape the child-side port bind to the owned channel must occur
-// during SystemC elaboration; that bind is performed in the constructor
-// body (which is only reached when the thunker is held as a container
-// member).
-template <class UpT, class DownT, bool DirectData = false>
+// Up is the parent side and Down the child side, whichever way data flows. The
+// child is a consumer (rdy_vld_in) or a producer (rdy_vld_out). The parent side
+// is a bound channel, given by its interface, or a parent port, which the
+// adapter resolves on its first call because the port is bound only after
+// elaboration.
+template <class UpT, class DownT, payloadCopy DataCopy>
+struct rdy_vld_thunk_copy
+{
+    template <class Out, class In>
+    static void copy( Out& out, const In& in )
+    {
+        static_assert( DataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "rdy_vld data_t direct copy requires equal payload size" );
+        copyPayload<DataCopy>( out, in );
+    }
+};
+
+// Relay mode starts when a BFM asks for the channel, or on first use when the
+// parent channel is multicycle.
+template <class UpT, class DownT, class UpIf>
+class rdy_vld_thunk_relay : public thunkRelay<UpIf, rdy_vld_channel<DownT>>
+{
+    using thunkRelay<UpIf, rdy_vld_channel<DownT>>::thunkRelay;
+
+protected:
+    void resolved() override
+    {
+        auto* ch = dynamic_cast<rdy_vld_channel<UpT>*>( this->m_up );
+        if (ch != nullptr && ch->isMultiCycle()) {
+            this->relayChannel();
+        }
+    }
+};
+
+template <class UpT, class DownT, payloadCopy DataCopy>
+class rdy_vld_in_thunk_adapter : public rdy_vld_in_if<DownT>, public rdy_vld_thunk_relay<UpT, DownT, rdy_vld_in_if<UpT>>
+{
+    using cp = rdy_vld_thunk_copy<UpT, DownT, DataCopy>;
+    using base = rdy_vld_thunk_relay<UpT, DownT, rdy_vld_in_if<UpT>>;
+    using base::m_up;
+    using base::m_own;
+    using base::relaying;
+    using base::target;
+public:
+    rdy_vld_in_thunk_adapter(rdy_vld_in_if<UpT>* upIface, rdy_vld_in<UpT>* upPort, rdy_vld_channel<DownT>* own)
+      : base(upIface, upPort, own) {}
+
+    void read( DownT& v ) override { if (relaying()) { m_own->read(v); } else { UpT t; m_up->read(t); cp::copy(v, t); } }
+    DownT read() override { DownT v; read(v); return v; }
+    void readClocked( DownT& v ) override { if (relaying()) { m_own->readClocked(v); } else { UpT t; m_up->readClocked(t); cp::copy(v, t); } }
+    void peek( DownT& v ) override { if (relaying()) { m_own->peek(v); } else { UpT t; m_up->peek(t); cp::copy(v, t); } }
+    uint8_t* getReadPtr(void) override { SC_REPORT_FATAL("rdy_vld_port_thunker", "a thunked rdy_vld port has no burst buffer"); return nullptr; }
+    uint32_t getReadBufferSize(void) override { SC_REPORT_FATAL("rdy_vld_port_thunker", "a thunked rdy_vld port has no burst buffer"); return 0; }
+    int getReadCycle(void) override { return relaying() ? m_own->getReadCycle() : m_up->getReadCycle(); }
+    bool get_rdy() const override { auto* self = const_cast<rdy_vld_in_thunk_adapter*>(this); return self->relaying() ? m_own->get_rdy() : m_up->get_rdy(); }
+    void push_context(uint32_t s) override { if (relaying()) { m_own->push_context(s); } else { m_up->push_context(s); } }
+    uint32_t get_context(void) override { return relaying() ? m_own->get_context() : m_up->get_context(); }
+    uint32_t get_max_size(void) override { return relaying() ? m_own->get_max_size() : m_up->get_max_size(); }
+    bool isActive() override { return relaying() ? m_own->isActive() : m_up->isActive(); }
+    bool isNotActive() override { return relaying() ? m_own->isNotActive() : m_up->isNotActive(); }
+    void setExternalEvent( sc_event* e ) override { if (relaying()) { m_own->setExternalEvent(e); } else { m_up->setExternalEvent(e); } }
+    const sc_event& default_event() const override { auto* self = const_cast<rdy_vld_in_thunk_adapter*>(this); return self->relaying() ? m_own->default_event() : m_up->default_event(); }
+    void setTimedDelayPtr(std::shared_ptr<timedDelayBase> p) override { target()->setTimedDelayPtr(p); }
+    void setMultiDriver(std::string n, std::function<std::string(const uint64_t&)> prt = nullptr) override { target()->setMultiDriver(n, prt); }
+    std::shared_ptr<trackerBase> getTracker(void) override { return target()->getTracker(); }
+    void setTeeBusy(bool b) override { target()->setTeeBusy(b); }
+    void setTandem(void) override { target()->setTandem(); }
+    void setLogging(verbosity_e v) override { target()->setLogging(v); }
+    void setTimed(int nsec, timedDelayMode mode) override { target()->setTimed(nsec, mode); }
+    void setCycleTransaction(portType t) override { target()->setCycleTransaction(t); }
+    sc_core::sc_prim_channel* getChannel(void) override { return target()->getChannel(); }
+    void setLogQueue(std::shared_ptr<stringPingPong> q) override { target()->setLogQueue(q); }
+
+private:
+    void relay() override
+    {
+        while (true) {
+            UpT inVal;
+            DownT outVal;
+            m_up->readClocked( inVal );
+            cp::copy( outVal, inVal );
+            m_own->writeClocked( outVal );
+        }
+    }
+};
+
+template <class UpT, class DownT, payloadCopy DataCopy>
+class rdy_vld_out_thunk_adapter : public rdy_vld_out_if<DownT>, public rdy_vld_thunk_relay<UpT, DownT, rdy_vld_out_if<UpT>>
+{
+    using cp = rdy_vld_thunk_copy<UpT, DownT, DataCopy>;
+    using base = rdy_vld_thunk_relay<UpT, DownT, rdy_vld_out_if<UpT>>;
+    using base::m_up;
+    using base::m_own;
+    using base::relaying;
+    using base::target;
+public:
+    rdy_vld_out_thunk_adapter(rdy_vld_out_if<UpT>* upIface, rdy_vld_out<UpT>* upPort, rdy_vld_channel<DownT>* own)
+      : base(upIface, upPort, own) {}
+
+    void write( const DownT& v ) override { if (relaying()) { m_own->write(v); } else { UpT t; cp::copy(t, v); m_up->write(t); } }
+    void write( const DownT& v, int s ) override { if (relaying()) { m_own->write(v, s); } else { UpT t; cp::copy(t, v); m_up->write(t, s); } }
+    void writeClocked( const DownT& v ) override { if (relaying()) { m_own->writeClocked(v); } else { UpT t; cp::copy(t, v); m_up->writeClocked(t); } }
+    int getWriteCycle(void) override { return relaying() ? m_own->getWriteCycle() : m_up->getWriteCycle(); }
+    std::shared_ptr<trackerBase> getTracker(void) override { return target()->getTracker(); }
+    uint8_t* getWritePtr(void) override { SC_REPORT_FATAL("rdy_vld_port_thunker", "a thunked rdy_vld port has no burst buffer"); return nullptr; }
+    bool get_rdy() const override { auto* self = const_cast<rdy_vld_out_thunk_adapter*>(this); return self->relaying() ? m_own->get_rdy() : m_up->get_rdy(); }
+    const sc_event& readEnteredEvent() const override { auto* self = const_cast<rdy_vld_out_thunk_adapter*>(this); return self->relaying() ? m_own->readEnteredEvent() : m_up->readEnteredEvent(); }
+    void offer( const DownT& v ) override { if (relaying()) { m_own->offer(v); } else { UpT t; cp::copy(t, v); m_up->offer(t); } }
+    void withdraw( void ) override { if (relaying()) { m_own->withdraw(); } else { m_up->withdraw(); } }
+    void setTimedDelayPtr(std::shared_ptr<timedDelayBase> p) override { target()->setTimedDelayPtr(p); }
+    void setMultiDriver(std::string n, std::function<std::string(const uint64_t&)> prt = nullptr) override { target()->setMultiDriver(n, prt); }
+    void setTeeBusy(bool b) override { target()->setTeeBusy(b); }
+    void setTandem(void) override { target()->setTandem(); }
+    void setLogging(verbosity_e v) override { target()->setLogging(v); }
+    void setTimed(int nsec, timedDelayMode mode) override { target()->setTimed(nsec, mode); }
+    void setCycleTransaction(portType t) override { target()->setCycleTransaction(t); }
+    sc_core::sc_prim_channel* getChannel(void) override { return target()->getChannel(); }
+    void setLogQueue(std::shared_ptr<stringPingPong> q) override { target()->setLogQueue(q); }
+    const sc_event& default_event() const override { auto* self = const_cast<rdy_vld_out_thunk_adapter*>(this); return self->relaying() ? m_own->default_event() : m_up->default_event(); }
+
+private:
+    void relay() override
+    {
+        while (true) {
+            DownT inVal;
+            UpT outVal;
+            m_own->readClocked( inVal );
+            cp::copy( outVal, inVal );
+            m_up->writeClocked( outVal );
+        }
+    }
+};
+
+template <class UpT, class DownT, payloadCopy DataCopy = payloadCopy::packed>
 class rdy_vld_port_thunker
 {
 public:
     // connectionMap shape: parent port reference.
-    rdy_vld_port_thunker( const char* name_,
-                          rdy_vld_in<UpT>&   upPort,
-                          rdy_vld_in<DownT>& downPort,
-                          std::string block_,
-                          channelBackpressure backpressure_ )
-      : m_up_port( &upPort ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, backpressure_ )
+    rdy_vld_port_thunker( const char* name_, rdy_vld_in<UpT>& upPort, rdy_vld_in<DownT>& downPort,
+                          std::string block_, channelBackpressure backpressure_ )
+      : m_own(ownName(name_).c_str(), block_, backpressure_), m_in(nullptr, &upPort, &m_own), m_out(nullptr, nullptr, &m_own)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkIn(); } );
+        downPort( m_in );
     }
 
     // connections shape: parent-side channel bound by its interface base.
-    rdy_vld_port_thunker( const char* name_,
-                          rdy_vld_in_if<UpT>& upInIface,
-                          rdy_vld_in<DownT>&           downPort,
-                          std::string block_,
-                          channelBackpressure backpressure_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( &upInIface ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, backpressure_ )
+    rdy_vld_port_thunker( const char* name_, rdy_vld_in_if<UpT>& upInIface, rdy_vld_in<DownT>& downPort,
+                          std::string block_, channelBackpressure backpressure_ )
+      : m_own(ownName(name_).c_str(), block_, backpressure_), m_in(&upInIface, nullptr, &m_own), m_out(nullptr, nullptr, &m_own)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkIn(); } );
+        downPort( m_in );
     }
 
-    // producer (out) shape: the downstream child end is a producer port
-    // that writes into the owned channel; the bridged payload is written
-    // onto the parent-side channel's rdy_vld_out_if<UpT>.
-    rdy_vld_port_thunker( const char* name_,
-                          rdy_vld_out_if<UpT>& upOutIface,
-                          rdy_vld_out<DownT>&           downPort,
-                          std::string block_,
-                          channelBackpressure backpressure_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( &upOutIface ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, backpressure_ )
+    // producer (out) shape: the child producer port writes through to the
+    // parent-side channel's rdy_vld_out_if<UpT>.
+    rdy_vld_port_thunker( const char* name_, rdy_vld_out_if<UpT>& upOutIface, rdy_vld_out<DownT>& downPort,
+                          std::string block_, channelBackpressure backpressure_ )
+      : m_own(ownName(name_).c_str(), block_, backpressure_), m_in(nullptr, nullptr, &m_own), m_out(&upOutIface, nullptr, &m_own)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkOut(); } );
+        downPort( m_out );
     }
 
-    // producer (out) port shape: the up side is an unbound parent OUT port
-    // (rdy_vld_out<UpT>&), resolved lazily in thunkOut() once its interface
-    // binds during elaboration. Mirrors the connectionMap shape's lazy port
-    // handling for the producer direction.
-    rdy_vld_port_thunker( const char* name_,
-                          rdy_vld_out<UpT>&   upPort,
-                          rdy_vld_out<DownT>& downPort,
-                          std::string block_,
-                          channelBackpressure backpressure_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( &upPort ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_, backpressure_ )
+    // producer (out) port shape: the up side is an unbound parent OUT port,
+    // resolved on first use once elaboration has bound it.
+    rdy_vld_port_thunker( const char* name_, rdy_vld_out<UpT>& upPort, rdy_vld_out<DownT>& downPort,
+                          std::string block_, channelBackpressure backpressure_ )
+      : m_own(ownName(name_).c_str(), block_, backpressure_), m_in(nullptr, nullptr, &m_own), m_out(nullptr, &upPort, &m_own)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkOut(); } );
+        downPort( m_out );
     }
 
 private:
-    void thunkIn()
-    {
-        // Resolve the up-side interface once. For the port shape, sc_port
-        // binding is complete by the time the spawned thread first runs.
-        rdy_vld_in_if<UpT>* upIn =
-            m_up_in_iface ? m_up_in_iface : m_up_port->operator->();
-        while (true) {
-            UpT   inVal;
-            DownT outVal;
-            upIn->readClocked( inVal );
-            static_assert( !DirectData || sizeof(DownT) == sizeof(UpT), "rdy_vld data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            m_down_channel.writeClocked( outVal );
-        }
-    }
+    static std::string ownName( const char* name_ ) { return std::string(name_) + "_ch"; }
 
-    void thunkOut()
-    {
-        // Producer (out) shape: the child producer writes DownT into the
-        // owned m_down_channel; bridge each payload and write UpT onto the
-        // parent-side channel, mirroring thunkIn() with the data flowing
-        // child -> parent. Resolve the up-side interface once, from the eager
-        // channel iface or (port shape) the lazily-bound parent out port.
-        rdy_vld_out_if<UpT>* upOut =
-            m_up_out_iface ? m_up_out_iface : m_up_out_port->operator->();
-        while (true) {
-            DownT inVal;
-            UpT   outVal;
-            m_down_channel.readClocked( inVal );
-            static_assert( !DirectData || sizeof(UpT) == sizeof(DownT), "rdy_vld data_t direct copy requires equal payload size" );
-            copyPayload<DirectData>( outVal, inVal );
-            upOut->writeClocked( outVal );
-        }
-    }
-
-    rdy_vld_in<UpT>*                m_up_port;
-    rdy_vld_in_if<UpT>*    m_up_in_iface;
-    rdy_vld_out_if<UpT>*   m_up_out_iface;
-    rdy_vld_out<UpT>*      m_up_out_port;
-    rdy_vld_channel<DownT> m_down_channel;
+    rdy_vld_channel<DownT> m_own;
+    rdy_vld_in_thunk_adapter<UpT, DownT, DataCopy>  m_in;
+    rdy_vld_out_thunk_adapter<UpT, DownT, DataCopy> m_out;
 };
 
 #endif // RDY_VLD_PORT_THUNKER_H

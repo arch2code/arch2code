@@ -4,178 +4,142 @@
 
 #include "bitTwiddling.h"
 #include "pop_ack_channel.h"
-#include "sysc/kernel/sc_dynamic_processes.h"
+#include <cstdint>
 #include <string>
 
 // pop_ack_port_thunker
 //
-// Header-only forwarding adapter held as a member of a generated container
-// class. Bridges an upstream pop_ack consumer-side endpoint carrying UpT to
-// a downstream pop_ack consumer port carrying DownT, when the two types are
-// per-field _bitWidth equivalent but differ in nested _packedSt width.
-// Per-field equivalence is validated elsewhere; this class performs the
-// runtime payload bridge via copyPayload() and preserves the pop_ack
-// pop / acknowledge handshake at both ends.
+// Held as a member of a generated container class. Bridges a parent-side
+// pop_ack endpoint carrying UpT to a child port carrying DownT, two payload
+// declarations whose fields match bit for bit. RdataCopy is the generator's
+// copyPayload() mode for the one payload pair (rdata_t); the default,
+// payloadCopy::packed, is always correct.
 //
-// DirectRdata is the generator's verdict for the one payload pair this
-// protocol carries (rdata_t): true when the two declarations emit identical
-// member storage, which lets copyPayload() transfer the value whole instead of
-// packing and unpacking it field by field. It defaults to false, which is
-// always correct and merely slower, so a hand-written instantiation need not
-// supply it.
+// The child port binds to an adapter that implements the child's interface
+// type and forwards every call to the parent-side interface, converting the
+// payload with copyPayload(). The handshake is the parent channel's own, with
+// no extra channel or process. Up is the parent side whichever way data
+// flows. An up side given as an unbound parent port is resolved on first use,
+// once elaboration has bound it.
 //
-// pop_ack carries its payload on the acknowledge rather than on the request:
-// the requester pops and the completer answers with rdata_t. The bridged value
-// therefore travels opposite to the pop, in both construction shapes.
-//
-// Up always denotes the parent side and Down the owned child channel; this
-// is a topological position, not a data-flow direction.
-//
-// Four construction shapes are supported, spanning a 2x2 family: the child
-// (down) end is either a consumer (pop_ack_in<DownT>&) or a producer
-// (pop_ack_out<DownT>&), and the parent (up) end is either a fully-bound
-// channel interface base (captured eagerly) or an unbound parent port
-// (resolved lazily on the spawned thread's first iteration, since the port's
-// interface is not available until SystemC elaboration completes):
-//   * connectionMap shape (consumer child, up port) — up is a parent port
-//     pop_ack_in<UpT>&, resolved lazily in thunkIn().
-//   * connections shape (consumer child, up channel) — up is the parent-side
-//     channel bound directly by its pop_ack_in_if<UpT> interface base,
-//     captured immediately.
-//   * producer (out) shape (producer child, up channel) — the child producer
-//     port pop_ack_out<DownT>& pops from the owned channel; the thunker
-//     receives that pop and issues it onto the parent-side channel's
-//     pop_ack_out_if<UpT>, acknowledging the child with the bridged answer.
-//   * producer (out) port shape (producer child, up port) — as the producer
-//     shape, but the up side is an unbound parent port pop_ack_out<UpT>&
-//     (e.g. a testbench External's inherited <DUT>Inverted boundary port),
-//     resolved lazily in thunkOut(). Used when a parameterized producer
-//     instance feeds a non-parameterized boundary at an excluded-instance
-//     (tb/DUT) boundary.
-//
-// In every shape the child-side port bind to the owned channel must occur
-// during SystemC elaboration; that bind is performed in the constructor
-// body (which is only reached when the thunker is held as a container
-// member). The overloaded constructors are disambiguated by the child
-// end's port type (pop_ack_in vs pop_ack_out), so the container generator
-// emits identical wiring for both directions.
-template <class UpT, class DownT, bool DirectRdata = false>
+// pop_ack carries its payload on the acknowledge, so the adapter converts the
+// completer's answer as it is given: at ack() in the consumer shape, and when
+// pop() or waitAck() returns in the producer shape.
+template <class UpT, class DownT, payloadCopy RdataCopy>
+class pop_ack_in_thunk_adapter : public pop_ack_in_if<DownT>
+{
+public:
+    pop_ack_in_thunk_adapter(pop_ack_in_if<UpT>* upIface, pop_ack_in<UpT>* upPort)
+      : m_up(upIface), m_up_port(upPort) {}
+
+    void popReceive( ) override { up()->popReceive(); }
+    void ack( const DownT& v ) override { UpT t; copy(t, v); up()->ack(t); }
+    bool isActive() override { return up()->isActive(); }
+    bool isNotActive() override { return up()->isNotActive(); }
+    void setExternalEvent( sc_event* e ) override { up()->setExternalEvent(e); }
+    void setMultiDriver(std::string n, std::function<std::string(const uint64_t&)> prt = nullptr) override { up()->setMultiDriver(n, prt); }
+    std::shared_ptr<trackerBase> getTracker(void) override { return up()->getTracker(); }
+    void setTeeBusy(bool b) override { up()->setTeeBusy(b); }
+    void setTandem(void) override { up()->setTandem(); }
+    void setLogging(verbosity_e v) override { up()->setLogging(v); }
+    void setTimed(int nsec, timedDelayMode mode) override { up()->setTimed(nsec, mode); }
+    void setCycleTransaction(portType t) override { up()->setCycleTransaction(t); }
+    void setTimedDelayPtr(std::shared_ptr<timedDelayBase> p) override { up()->setTimedDelayPtr(p); }
+    sc_core::sc_prim_channel* getChannel(void) override { return up()->getChannel(); }
+    void setLogQueue(std::shared_ptr<stringPingPong> q) override { up()->setLogQueue(q); }
+
+private:
+    template <class To, class From>
+    static void copy( To& out, const From& in )
+    {
+        static_assert( RdataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "pop_ack rdata_t direct copy requires equal payload size" );
+        copyPayload<RdataCopy>( out, in );
+    }
+    pop_ack_in_if<UpT>* up()
+    {
+        if (m_up == nullptr) {
+            m_up = m_up_port->operator->();
+        }
+        return m_up;
+    }
+    pop_ack_in_if<UpT>* m_up;
+    pop_ack_in<UpT>* m_up_port;
+};
+
+template <class UpT, class DownT, payloadCopy RdataCopy>
+class pop_ack_out_thunk_adapter : public pop_ack_out_if<DownT>
+{
+public:
+    pop_ack_out_thunk_adapter(pop_ack_out_if<UpT>* upIface, pop_ack_out<UpT>* upPort)
+      : m_up(upIface), m_up_port(upPort) {}
+
+    void pop( DownT& v, int magicValue ) override { UpT t; up()->pop(t, magicValue); copy(v, t); }
+    void popNonBlocking( void ) override { up()->popNonBlocking(); }
+    void waitAck( DownT& v ) override { UpT t; up()->waitAck(t); copy(v, t); }
+    void setMultiDriver(std::string n, std::function<std::string(const uint64_t&)> prt = nullptr) override { up()->setMultiDriver(n, prt); }
+    std::shared_ptr<trackerBase> getTracker(void) override { return up()->getTracker(); }
+    void setTeeBusy(bool b) override { up()->setTeeBusy(b); }
+    void setTandem(void) override { up()->setTandem(); }
+    void setLogging(verbosity_e v) override { up()->setLogging(v); }
+    void setTimed(int nsec, timedDelayMode mode) override { up()->setTimed(nsec, mode); }
+    void setCycleTransaction(portType t) override { up()->setCycleTransaction(t); }
+    void setTimedDelayPtr(std::shared_ptr<timedDelayBase> p) override { up()->setTimedDelayPtr(p); }
+    sc_core::sc_prim_channel* getChannel(void) override { return up()->getChannel(); }
+    void setLogQueue(std::shared_ptr<stringPingPong> q) override { up()->setLogQueue(q); }
+
+private:
+    template <class To, class From>
+    static void copy( To& out, const From& in )
+    {
+        static_assert( RdataCopy != payloadCopy::direct || sizeof(DownT) == sizeof(UpT), "pop_ack rdata_t direct copy requires equal payload size" );
+        copyPayload<RdataCopy>( out, in );
+    }
+    pop_ack_out_if<UpT>* up()
+    {
+        if (m_up == nullptr) {
+            m_up = m_up_port->operator->();
+        }
+        return m_up;
+    }
+    pop_ack_out_if<UpT>* m_up;
+    pop_ack_out<UpT>* m_up_port;
+};
+
+template <class UpT, class DownT, payloadCopy RdataCopy = payloadCopy::packed>
 class pop_ack_port_thunker
 {
 public:
     // connectionMap shape: parent port reference.
-    pop_ack_port_thunker( const char* name_,
-                          pop_ack_in<UpT>&   upPort,
-                          pop_ack_in<DownT>& downPort,
-                          std::string block_ )
-      : m_up_port( &upPort ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
+    pop_ack_port_thunker( const char*, pop_ack_in<UpT>& upPort, pop_ack_in<DownT>& downPort, std::string )
+      : m_in(nullptr, &upPort), m_out(nullptr, nullptr)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkIn(); } );
+        downPort( m_in );
     }
 
     // connections shape: parent-side channel bound by its interface base.
-    pop_ack_port_thunker( const char* name_,
-                          pop_ack_in_if<UpT>& upInIface,
-                          pop_ack_in<DownT>&  downPort,
-                          std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( &upInIface ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
+    pop_ack_port_thunker( const char*, pop_ack_in_if<UpT>& upInIface, pop_ack_in<DownT>& downPort, std::string )
+      : m_in(&upInIface, nullptr), m_out(nullptr, nullptr)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkIn(); } );
+        downPort( m_in );
     }
 
-    // producer (out) shape: the downstream child end is a producer port
-    // that pops from the owned channel; the bridged pop is issued onto the
-    // parent-side channel's pop_ack_out_if<UpT>.
-    pop_ack_port_thunker( const char* name_,
-                          pop_ack_out_if<UpT>& upOutIface,
-                          pop_ack_out<DownT>&  downPort,
-                          std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( &upOutIface ),
-        m_up_out_port( nullptr ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
+    // producer shape: the child producer drives the parent-side channel.
+    pop_ack_port_thunker( const char*, pop_ack_out_if<UpT>& upOutIface, pop_ack_out<DownT>& downPort, std::string )
+      : m_in(nullptr, nullptr), m_out(&upOutIface, nullptr)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkOut(); } );
+        downPort( m_out );
     }
 
-    // producer (out) port shape: the up side is an unbound parent OUT port
-    // (pop_ack_out<UpT>&), resolved lazily in thunkOut() once its interface
-    // binds during elaboration. Mirrors the connectionMap shape's lazy port
-    // handling for the producer direction.
-    pop_ack_port_thunker( const char* name_,
-                          pop_ack_out<UpT>&   upPort,
-                          pop_ack_out<DownT>& downPort,
-                          std::string block_ )
-      : m_up_port( nullptr ),
-        m_up_in_iface( nullptr ),
-        m_up_out_iface( nullptr ),
-        m_up_out_port( &upPort ),
-        m_down_channel( (std::string(name_) + "_ch").c_str(), block_ )
+    // producer port shape: the up side is an unbound parent OUT port.
+    pop_ack_port_thunker( const char*, pop_ack_out<UpT>& upPort, pop_ack_out<DownT>& downPort, std::string )
+      : m_in(nullptr, nullptr), m_out(nullptr, &upPort)
     {
-        downPort( m_down_channel );
-        sc_core::sc_spawn( [this]() { this->thunkOut(); } );
+        downPort( m_out );
     }
 
 private:
-    void thunkIn()
-    {
-        // Resolve the up-side interface once. For the port shape, sc_port
-        // binding is complete by the time the spawned thread first runs.
-        pop_ack_in_if<UpT>* upIn =
-            m_up_in_iface ? m_up_in_iface : m_up_port->operator->();
-        while (true) {
-            DownT inVal;
-            UpT   outVal;
-            // Accept the parent's pop, then pop the owned channel; the child
-            // completer's answer is what the parent is acknowledged with, so
-            // the parent's ack is deferred until the child has answered.
-            upIn->popReceive();
-            m_down_channel.pop( inVal );
-            static_assert( !DirectRdata || sizeof(UpT) == sizeof(DownT), "pop_ack rdata_t direct copy requires equal payload size" );
-            copyPayload<DirectRdata>( outVal, inVal );
-            upIn->ack( outVal );
-        }
-    }
-
-    void thunkOut()
-    {
-        // Producer (out) shape: the child requester pops the owned
-        // m_down_channel; issue that pop onto the parent-side channel and
-        // acknowledge the child with the bridged answer. This is thunkIn()
-        // with the consumer and producer objects exchanged and every
-        // Up<->Down type swapped. Resolve the up-side interface once, from
-        // the eager channel iface or (port shape) the lazily-bound parent
-        // out port.
-        pop_ack_out_if<UpT>* upOut =
-            m_up_out_iface ? m_up_out_iface : m_up_out_port->operator->();
-        while (true) {
-            UpT   inVal;
-            DownT outVal;
-            m_down_channel.popReceive();
-            upOut->pop( inVal );
-            static_assert( !DirectRdata || sizeof(DownT) == sizeof(UpT), "pop_ack rdata_t direct copy requires equal payload size" );
-            copyPayload<DirectRdata>( outVal, inVal );
-            m_down_channel.ack( outVal );
-        }
-    }
-
-    pop_ack_in<UpT>*      m_up_port;
-    pop_ack_in_if<UpT>*   m_up_in_iface;
-    pop_ack_out_if<UpT>*  m_up_out_iface;
-    pop_ack_out<UpT>*     m_up_out_port;
-    pop_ack_channel<DownT> m_down_channel;
+    pop_ack_in_thunk_adapter<UpT, DownT, RdataCopy>  m_in;
+    pop_ack_out_thunk_adapter<UpT, DownT, RdataCopy> m_out;
 };
 
 #endif // POP_ACK_PORT_THUNKER_H

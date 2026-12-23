@@ -132,6 +132,11 @@ struct ahbRegAddrSt {
         address(address_)
     {}
     explicit ahbRegAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, DWORD);
+    }
 
 };
 struct ahbRegDataSt {
@@ -200,6 +205,11 @@ struct ahbRegDataSt {
         data(data_)
     {}
     explicit ahbRegDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, DWORD);
+    }
 
 };
 struct cfgRegSt {
@@ -278,6 +288,11 @@ struct cfgRegSt {
         value(value_)
     {}
     explicit cfgRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(value, _s.value, 32);
+    }
 
 };
 struct statRegSt {
@@ -356,6 +371,11 @@ struct statRegSt {
         value(value_)
     {}
     explicit statRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(value, _s.value, 16);
+    }
 
 };
 struct cmdRegSt {
@@ -434,6 +454,11 @@ struct cmdRegSt {
         value(value_)
     {}
     explicit cmdRegSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(value, _s.value, 16);
+    }
 
 };
 struct tblSt {
@@ -500,6 +525,11 @@ struct tblSt {
         data(data_)
     {}
     explicit tblSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 32);
+    }
 
 };
 struct tblAddrSt {
@@ -566,6 +596,11 @@ struct tblAddrSt {
         address(address_)
     {}
     explicit tblAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, 3);
+    }
 
 };
 } // namespace ahbDecode_ns
@@ -695,6 +730,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

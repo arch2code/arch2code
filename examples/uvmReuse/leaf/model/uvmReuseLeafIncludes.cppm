@@ -115,6 +115,12 @@ struct uvmReuseBeatSt {
         word(word_)
     {}
     explicit uvmReuseBeatSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(word, _s.word, 16);
+        assign_field_bits(last, _s.last, 1);
+    }
 
 };
 struct uvmReuseAddrSt {
@@ -182,6 +188,11 @@ struct uvmReuseAddrSt {
         address(address_)
     {}
     explicit uvmReuseAddrSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(address, _s.address, 32);
+    }
 
 };
 struct uvmReuseDataSt {
@@ -250,6 +261,11 @@ struct uvmReuseDataSt {
         data(data_)
     {}
     explicit uvmReuseDataSt(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(data, _s.data, 32);
+    }
 
 };
 template<uint32_t UVM_REUSE_OFF_W>
@@ -319,6 +335,11 @@ struct uvmReuseOffSt_v {
         offset(offset_)
     {}
     explicit uvmReuseOffSt_v(const _packedSt &packed_data) { unpack(const_cast<_packedSt&>(packed_data)); }
+    template <class _S>
+    inline void assignFrom(const _S &_s)
+    {
+        assign_field_bits(offset, _s.offset, UVM_REUSE_OFF_W);
+    }
 
 };
 template<typename Config> using uvmReuseOffSt = uvmReuseOffSt_v<Config::UVM_REUSE_OFF_W>;
@@ -419,6 +440,12 @@ private:
         if (!(b == ref)) {
             cout << ref.prt() << endl << b.prt() << endl;
             Q_ASSERT(false, std::string(sName) + ": unpack() differs from the reference layout");
+        }
+        T d;
+        d.assignFrom(ref);
+        if (!(d == ref)) {
+            cout << ref.prt() << endl << d.prt() << endl;
+            Q_ASSERT(false, std::string(sName) + ": assignFrom() of the same type differs from the reference layout");
         }
         T c;
         c.sc_unpack(aInit);

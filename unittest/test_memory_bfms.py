@@ -52,7 +52,7 @@ threads ready in one phase follow the kernel's order (threads). An access
 still waiting at the end is logged with the write it waits for (stuck).
 x2Probe's stub samples each port at the falling edge of its port's clock,
 as the UVM memory agent does. It checks the two ways a port can leave its
-requester's program order: a write relayed by a producer-shape
+requester's program order: a write through a producer-shape
 memory_port_thunker is stamped in the requester's thread, so a later read on
 another port gets its word (thunk), and an access behind an access on a port
 with a slower clock reaches the pins only after that access was sampled (xclk,
@@ -316,7 +316,7 @@ SC_MODULE( x2Probe )
     memory_out<wordSt, wordSt> bOut, childA;
     hdlIf aHdl, bHdl;
     memory_dst_bfm<wordSt, wordSt, sc_bv<64>, sc_bv<64>> aBfm, bBfm;
-    std::unique_ptr<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, true, true>> thunker;
+    std::unique_ptr<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, payloadCopy::direct, payloadCopy::direct>> thunker;
     memory_write_order order;
     std::map<std::uint64_t, std::uint64_t> mem;
     std::string scenario, accesses, reads;
@@ -327,7 +327,7 @@ SC_MODULE( x2Probe )
         bOut( "bOut" ), childA( "childA" ), aBfm( "aBfm" ), bBfm( "bBfm" ), scenario( scenario_ )
     {
         if (scenario == "thunk") {
-            thunker = std::make_unique<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, true, true>>( "thunker", aCh, childA, "tb" );
+            thunker = std::make_unique<memory_port_thunker<wordSt, wordSt, wordSt, wordSt, payloadCopy::direct, payloadCopy::direct>>( "thunker", aCh, childA, "tb" );
         } else {
             childA( aCh );
         }

@@ -754,7 +754,7 @@ Known defects and feature requests that are not scheduled. Each entry says what 
 ### K119. Missing measurements: SV wildcard imports and payload copy cost
 
 - Generated SV wildcard-imports several project-qualified packages into one scope. The plan reasons it is benign and never measured it on Verilator.
-- Pack/unpack cost against direct copy is unmeasured, and the field-wise assignment adapter alternative is undecided.
+- Pack/unpack cost against the direct and field-by-field copies is unmeasured.
 - Source: `plan-addressgroup-qualification.md` §7 (R4); `plan-interface-compatibility.md:996`. Grade: confirmed.
 
 ### K120. Missing test: `newProject` fixtures and a `new-project` pipeline target

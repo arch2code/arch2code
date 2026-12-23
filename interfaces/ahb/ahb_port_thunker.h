@@ -14,11 +14,9 @@
 // per-field _bitWidth equivalent but distinct C++ types. Up is the parent side
 // and Down the child, whatever the data direction.
 //
-// DirectAddr and DirectData are the generator's verdicts for the addr_t and
-// data_t pairs: true when the pair's two declarations emit identical member
-// storage, so copyPayload() transfers the value whole. data_t crosses in both
-// directions, as write data and as read data. A false verdict is always correct
-// and merely slower.
+// AddrCopy and DataCopy are the generator's choices of copyPayload() mode for
+// the addr_t and data_t pairs. data_t crosses in both directions, as write data
+// and as read data. payloadCopy::packed is always correct and the slowest.
 //
 // It owns no channel and no thread. The adapter converts every child call and
 // makes it on the parent's channel, so the address and data phases keep the
@@ -28,11 +26,11 @@
 // end_of_elaboration(). Template argument order must match _thunker_member_type
 // in pysrc/intf_gen_utils.py. block_ is unused.
 template <class UpA, class UpD, class DownA, class DownD,
-          bool DirectAddr = false, bool DirectData = false>
+          payloadCopy AddrCopy = payloadCopy::packed, payloadCopy DataCopy = payloadCopy::packed>
 class ahb_port_thunker
 {
-    static_assert(!DirectAddr || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
-    static_assert(!DirectData || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
+    static_assert(AddrCopy != payloadCopy::direct || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
+    static_assert(DataCopy != payloadCopy::direct || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
 
     using UpAddr = ahbAddrSt<UpA>;
     using DownAddr = ahbAddrSt<DownA>;
@@ -89,7 +87,7 @@ private:
     template <class To, class From>
     static void copyAddr( To& out, const From& in )
     {
-        copyPayload<DirectAddr>( out.haddr, in.haddr );
+        copyPayload<AddrCopy>( out.haddr, in.haddr );
         out.htrans = in.htrans;
         out.hwrite = in.hwrite;
         out.hsize = in.hsize;
@@ -100,7 +98,7 @@ private:
     template <class To, class From>
     static void copyResp( To& out, const From& in )
     {
-        copyPayload<DirectData>( out.hrdata, in.hrdata );
+        copyPayload<DataCopy>( out.hrdata, in.hrdata );
         out.hresp = in.hresp;
     }
 
@@ -141,7 +139,7 @@ private:
             this->m_up->receiveAddr( up, upData, hmastlock_ );
             copyAddr( addr_, up );
             if (up.hwrite) {
-                copyPayload<DirectData>( wdata_, upData );
+                copyPayload<DataCopy>( wdata_, upData );
             }
         }
         void sendResp( const DownResp& resp_ ) override
@@ -181,7 +179,7 @@ private:
             copyAddr( up, addr_ );
             // A read's data is unset, and packing it could trip a field range check.
             if (addr_.hwrite) {
-                copyPayload<DirectData>( upData, wdata_ );
+                copyPayload<DataCopy>( upData, wdata_ );
             }
             this->m_up->sendAddr( up, upData, std::move( str ) );
         }

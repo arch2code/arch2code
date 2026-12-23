@@ -5,6 +5,7 @@
 #include <bit>
 #include <cassert>
 #include <cstdint>
+#include <cstring>
 #include <type_traits>
 #include "clog2.h"
 // https://www.techiedelight.com/round-next-highest-power-2/
@@ -185,32 +186,83 @@ inline void unpack_scalar_bits(T& field, const uint64_t* src, uint16_t srcPos, u
     field = static_cast<T>(wide);
 }
 
-// copyPayload — transfer a payload onto the differently-declared payload on the
-// other side of a cross-interface adapter. `Direct` is the generator's verdict
-// that the two declarations emit identical member storage; C++ cannot decide
-// that itself, as the two sides are unrelated class types, so the adapter's
-// class template carries one flag per payload pair. The verdict covers the
-// payload alone, not the protocol envelope around it: sideband members sized
-// from the payload's declared width (axi4_stream's tstrb/tkeep) are not
-// compared.
+// One field of a generated assignFrom(): the destination field becomes what
+// unpack() would make of the source field's packed bits. The value is masked to
+// `bits` and a signed destination is sign-extended from bit `bits` - 1. A field
+// stored as a word[] array, a type wider than 64 bits or a parameterizable type
+// whose maximum is, takes the low `bits` bits through unpack_bits. Either side
+// may be a scalar or a word[] array, because equal widths can still pick
+// different storage on the two sides.
+template <typename T, typename S>
+inline void assign_field_bits(T& out, const S& in, uint16_t bits)
+{
+    constexpr bool scalarIn = std::is_arithmetic_v<S> || std::is_enum_v<S>;
+    if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) {
+        uint64_t v;
+        if constexpr (scalarIn) {
+            v = static_cast<uint64_t>(in);
+        } else {
+            v = in.word[0];
+        }
+        const uint64_t mask = ~0ULL >> (64 - bits);
+        v &= mask;
+        if constexpr (std::is_signed_v<T>) {
+            if (bits < 64 && ((v >> (bits - 1)) & 1)) {
+                v |= ~mask;
+            }
+        }
+        out = static_cast<T>(v);
+    } else {
+        std::memset(&out, 0, sizeof(out));
+        if constexpr (scalarIn) {
+            const uint64_t v = static_cast<uint64_t>(in);
+            unpack_bits(out.word, 0, &v, 0, bits);
+        } else {
+            unpack_bits(out.word, 0, in.word, 0, bits);
+        }
+    }
+}
+
+// How copyPayload() converts a payload onto the differently-declared payload
+// on the other side of a cross-interface adapter. C++ cannot compare two
+// unrelated class types' declarations, so the generator picks the mode for each
+// payload pair and the adapter's class template carries it.
+//   packed  packs the source, copies _bitWidth bits and unpacks. It is correct
+//           for any two bit-equivalent declarations, and the slowest.
+//   fields  calls the destination's generated assignFrom(), which assigns each
+//           field from the source field of the same name. The generator
+//           selects it only for structures with the same field names, nesting
+//           and array extents.
+//   direct  bit_casts the whole object. The generator selects it when the two
+//           declarations emit identical member storage.
+// Two identical types are assigned whatever the mode.
 //
-// std::bit_cast does not check the verdict — equal-sized types with different
-// member layout satisfy it, so a wrong verdict compiles and silently
+// The mode covers the payload alone, not the protocol envelope around it.
+// Sideband members sized from the payload's declared width (axi4_stream's
+// tstrb/tkeep) are not compared.
+//
+// std::bit_cast does not check the mode. Equal-sized types with different
+// member layout satisfy it, so a wrong direct verdict compiles and silently
 // reinterprets one layout as the other. The sizeof static_assert at each call
 // site only catches a wrong verdict that also changes size.
 //
-// The arms diverge on a field holding a value wider than it declares: the packed
-// arm masks each field to its declared _bitWidth on unpack, while the assign and
-// bit_cast arms transfer the storage as it stands. The packed arm's masking
-// hides an out-of-range value that pack_bits would expose. That is an accepted
-// thunker limitation, so do not add a check here to restore the fast fail.
-template <bool Direct, typename To, typename From>
+// The modes diverge on a field holding a value wider than it declares. packed
+// and fields mask each field to its declared width, as unpack does, while
+// direct and the identical-type assign transfer the storage as it stands. The
+// masking hides an out-of-range value that pack_bits would expose. That is an
+// accepted thunker limitation, so do not add a check here to restore the fast
+// fail.
+enum class payloadCopy { packed, fields, direct };
+
+template <payloadCopy Copy, typename To, typename From>
 inline void copyPayload(To& out, const From& in)
 {
     if constexpr (std::is_same_v<To, From>) {
         out = in;
-    } else if constexpr (Direct) {
+    } else if constexpr (Copy == payloadCopy::direct) {
         out = std::bit_cast<To>(in);
+    } else if constexpr (Copy == payloadCopy::fields) {
+        out.assignFrom( in );
     } else {
         typename From::_packedSt inPacked;
         typename To::_packedSt outPacked;
