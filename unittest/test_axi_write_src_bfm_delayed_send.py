@@ -116,6 +116,8 @@ SC_MODULE( delayedSend )
             if (mode == "tee") { SC_THREAD( teeDataThread ); } else { SC_THREAD( txnDataThread ); }
         }
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { if (mode == "ext" || mode == "tee") { in->setCycleTransaction( PORTTYPE_IN ); } }
 
     void sendB( int id )
     {
@@ -128,7 +130,6 @@ SC_MODULE( delayedSend )
     // A cycle-based model: the address, then awlen + 1 beats, then B.
     void extThread()
     {
-        in->setCycleTransaction( PORTTYPE_IN );
         while (true) {
             awT aw;
             in->receiveAddr( aw );
@@ -154,7 +155,6 @@ SC_MODULE( delayedSend )
     // As a Tandem port_tee: cycle data read apart from the address.
     void teeDataThread()
     {
-        in->setCycleTransaction( PORTTYPE_IN );
         while (true) {
             wT beat;
             in->receiveDataCycle( beat );

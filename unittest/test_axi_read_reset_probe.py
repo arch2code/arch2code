@@ -92,6 +92,8 @@ SC_MODULE( srcR )
         in( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread ); SC_THREAD( fallMonitor );
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { in->setCycleTransaction( PORTTYPE_IN ); }
     // RVALID or RDATA one time-resolution step after the second reset asserts.
     void fallMonitor()
     {
@@ -102,7 +104,6 @@ SC_MODULE( srcR )
     // The completer answers each AR with its burst's beats.
     void model()
     {
-        in->setCycleTransaction( PORTTYPE_IN );
         while (true) {
             axiReadAddressSt<wordSt> a;
             in->receiveAddr( a );
@@ -156,9 +157,10 @@ SC_MODULE( dstR )
         out( ch ); bfm.if_p( ch ); bfm.hdl_if_p( hdl ); bfm.clk( clk ); bfm.rst_n( rst_n );
         SC_THREAD( model ); SC_THREAD( hdlThread );
     }
+    // Declared before the run starts, as the channel asserts.
+    void end_of_elaboration() override { out->setCycleTransaction( PORTTYPE_OUT ); }
     void model()
     {
-        out->setCycleTransaction( PORTTYPE_OUT );
         axiReadAddressSt<wordSt> a;
         a.arid = 1; a.araddr.w = 0; a.arlen = 3; a.arsize = 2; a.arburst = AXIBURST_INCR;
         out->sendAddr( a );

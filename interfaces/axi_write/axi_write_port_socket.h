@@ -49,6 +49,17 @@ static_assert(sizeof(socket_axi_wr_resp_st) == 12, "socket_axi_wr_resp_st wire l
 // 16 bits; widen them (and their Python ctypes mirrors) before binding an
 // id_t wider than 16 bits.
 
+// Called from the shell's end_of_elaboration(): port_socket() moves beats one
+// at a time, so the port declares it before the run starts, as the channel
+// asserts. A name with no connection leaves the port as it is.
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
+void port_socket_declare(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
+{
+    if (socketFactory::getFd(interface_name) >= 0) {
+        port->setCycleTransaction(PORTTYPE_IN);
+    }
+}
+
 // axi_write_in: Python is AXI write slave; shell forwards DMA write bursts to Python memory.
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
 void port_socket(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
@@ -63,8 +74,6 @@ void port_socket(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::s
     if (fd < 0) {
         return;
     }
-
-    port->setCycleTransaction(PORTTYPE_IN);
 
     auto resp_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_wr_resp").c_str());
     auto boundary_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_wr_boundary").c_str());
@@ -259,6 +268,17 @@ void port_socket(axi_write_in<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::s
     }
 }
 
+// Called from the shell's end_of_elaboration(): port_socket() moves beats one
+// at a time, so the port declares it before the run starts, as the channel
+// asserts. A name with no connection leaves the port as it is.
+template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
+void port_socket_declare(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
+{
+    if (socketFactory::getFd(interface_name) >= 0) {
+        port->setCycleTransaction(PORTTYPE_OUT);
+    }
+}
+
 // axi_write_out: Python is AXI write master; shell drives SC AW/W/B toward the model slave.
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
 void port_socket(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::string &interface_name)
@@ -273,8 +293,6 @@ void port_socket(axi_write_out<A, D, S, AWU, WU, BU, ID, IDW> &port, const std::
     if (fd < 0) {
         return;
     }
-
-    port->setCycleTransaction(PORTTYPE_OUT);
 
     auto req_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_wr_req").c_str());
     auto boundary_event = ThreadSafeEventFactory::newEvent((interface_name + "_axi_wr_boundary").c_str());

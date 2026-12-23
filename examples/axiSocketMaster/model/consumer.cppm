@@ -29,6 +29,7 @@ public:
     ~consumer() override = default;
 
     // GENERATED_CODE_END
+    void end_of_elaboration() override;
     void inAXI0Rd(void);
     void inAXI0Wr(void);
 
@@ -66,9 +67,15 @@ consumer::consumer(sc_module_name blockName, const char * variant, blockBaseMode
     SC_THREAD(inAXI0Wr);
 };
 
-void consumer::inAXI0Rd(void)
+// The per-beat ports declare it before the run starts, as the channel asserts.
+void consumer::end_of_elaboration()
 {
     axiRd0->setCycleTransaction(PORTTYPE_IN);
+    axiWr0->setCycleTransaction(PORTTYPE_IN);
+}
+
+void consumer::inAXI0Rd(void)
+{
     while (true) {
         axiReadAddressSt<axiAddrSt> addr{};
         axiRd0->receiveAddr(addr);
@@ -87,7 +94,6 @@ void consumer::inAXI0Rd(void)
 
 void consumer::inAXI0Wr(void)
 {
-    axiWr0->setCycleTransaction(PORTTYPE_IN);
     while (true) {
         axiWriteAddressSt<axiAddrSt> addr{};
         axiWr0->receiveAddr(addr);

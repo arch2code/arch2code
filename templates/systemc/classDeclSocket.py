@@ -80,6 +80,8 @@ def render_socket(args, prj, data):
     out.append(indent + f'{className}(sc_module_name blockName, const char * variant, blockBaseMode bbMode);\n')
     out.append(indent + f'~{className}() override = default;\n')
     out.append('\nprivate:\n')
+    if any(row['cycleDecl'] for row in rows):
+        out.append(indent + 'void end_of_elaboration() override;\n')
     for row in rows:
         out.append(indent + f'void {_method_name(row)}(void);\n')
 

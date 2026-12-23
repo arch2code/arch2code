@@ -215,18 +215,21 @@ def _run_py_test_like():
         assert apb['role'] == 'drive'
         assert apb['nameSuffix'] == '.apbReg'
         assert apb['observeSuffix'] == '.apbReg_obs'
+        assert apb['cycleDecl'] is False
 
         axi_rd = by_port['dma_axi_read_if']
         assert axi_rd['interfaceType'] == 'axi_read'
         assert axi_rd['direction'] == 'dst'
         assert axi_rd['role'] == 'drive'
         assert axi_rd['observeSuffix'] == '.dma_axi_read_if_obs'
+        assert axi_rd['cycleDecl'] is True, "an axi_read drive row declares in end_of_elaboration()"
 
         axi_wr = by_port['dma_axi_write_if']
         assert axi_wr['interfaceType'] == 'axi_write'
         assert axi_wr['direction'] == 'dst'
         assert axi_wr['role'] == 'drive'
         assert axi_wr['observeSuffix'] == '.dma_axi_write_if_obs'
+        assert axi_wr['cycleDecl'] is True, "an axi_write drive row declares in end_of_elaboration()"
 
         irq = by_port['dma_irq_if']
         assert irq['interfaceType'] == 'status'
@@ -235,6 +238,7 @@ def _run_py_test_like():
         assert irq['hasPortSocket'] is True
         assert irq['nameSuffix'] == '.dma_irq_if'
         assert irq['observeSuffix'] == '.dma_irq_if_obs'
+        assert irq['cycleDecl'] is False
 
         listen = view['listenSuffixes']
         assert '.apbReg' in listen

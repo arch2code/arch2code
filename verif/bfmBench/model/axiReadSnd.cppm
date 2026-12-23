@@ -38,6 +38,15 @@ public:
     // GENERATED_CODE_END
     // block implementation members
 private:
+    // The lanes move R beats one at a time. Their ports declare it before
+    // the run starts, as the channel asserts.
+    void end_of_elaboration() override
+    {
+        if (m_cfg.selected) {
+            outA->setCycleTransaction(PORTTYPE_OUT);
+            outB->setCycleTransaction(PORTTYPE_OUT);
+        }
+    }
     // One thread per lane. +sc_pair sends lanes B and A from one thread
     // instead (G18, R13).
     void laneA(void)
