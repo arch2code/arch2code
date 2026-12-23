@@ -274,4 +274,4 @@ vcs_snapshots: gen
 
 help::
 	@echo "  vcs_snapshots                    - link one snapshot per DUT_TOPOLOGIES entry (no run_model: model tests run on the native build)"
-	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif|model[:tandem]; normally set from the regression file build command)"
+	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif[:tandem]; normally set from the regression file build command)"

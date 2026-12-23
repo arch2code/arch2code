@@ -196,7 +196,7 @@ help::
 	@echo "  XCELIUM_TOOLS / XRUN_GCC_VERS    - Xcelium install tools directory and -gcc_vers release (required with USE_XCELIUM=1)"
 	@echo "  WAVES=1                          - elaborate with -access +r; each run probes WAVES_SCOPE (default sc_main) into waves.shm"
 	@echo "  xrun_snapshots                   - build one snapshot per DUT_TOPOLOGIES entry (no run_model: model tests run on the native build)"
-	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif|model[:tandem]; normally set from the regression file build command)"
+	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif[:tandem]; normally set from the regression file build command)"
 
 # Regression snapshots: one per DUT_TOPOLOGY_LIST entry, and no run_model.
 # Each snapshot has its own library directory and log, so they elaborate in

@@ -13,8 +13,8 @@ xrun command:
 - the snapshot's opts record holds the same -top list, so a change to the list
   elaborates the snapshot again.
 The snapshots are those of examples/simple_ip's
-`xrun_snapshots DUT_TOPOLOGIES=simple_ip:verif,verif:tandem,model:tandem`
-(verif, verif:tandem, model:tandem; no run_model) and the UVM snapshots of
+`xrun_snapshots DUT_TOPOLOGIES=simple_ip:verif,verif:tandem`
+(verif, verif:tandem; no run_model) and the UVM snapshots of
 examples/uvmMem (UVM_DUT=model, rtl and both, and rtl with UVM_COV=1).
 A -top of the project's own unit on EXTRA_XRUN_OPTS is given once, beside
 a2c_xrun_root. A -top on EXTRA_XRUN_OPTS naming a2c_xrun_root or sc_main
@@ -25,7 +25,8 @@ test_sim_no_run_model.py checks the message). The VCS analysis
 (USE_VCS=1) leaves a2c_xrun_root.sv out and keeps the other common units.
 A bind file that shared.mk adds to EXTRA_XRUN_LIB_OPTS only for the snapshots
 whose DUT_TOPOLOGY it names (the form manage-build gives for compilation-unit
-binds) is compiled in those snapshots, inside the DUT library, and in no other (model:tandem).
+binds) is compiled in those snapshots, inside the DUT library, and in no other
+(another instance's verif snapshot, simple_ip.uIp_verif).
 """
 
 import glob
@@ -187,14 +188,14 @@ def checkSimpleIp():
     try:
         stray = addStray(work, os.path.join(work, 'include', 'make', 'shared.mk'))
         rundir = os.path.join(work, 'rundir')
-        output = dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif,verif:tandem,model:tandem')
+        output = dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif,verif:tandem')
         wrappers = manifestWrappers(work)
         commands = snapshotCommands(output)
         byTopology = {}
         for tokens in commands:
             name = tokens[tokens.index('-xmlibdirname') + 1]
             byTopology[name[len('xcelium_'):-len('.d')]] = tokens
-        expected = ['simple_ip_verif', 'simple_ip_verif_tandem', 'simple_ip_model_tandem']
+        expected = ['simple_ip_verif', 'simple_ip_verif_tandem']
         if sorted(byTopology) != sorted(expected):
             problems.append(f"xrun_snapshots: snapshots {sorted(byTopology)}, expected {sorted(expected)}")
         for topology in expected:
@@ -243,12 +244,12 @@ def checkTopologyBind(work, rundir):
     with open(os.path.join(work, 'include', 'make', 'shared.mk'), 'a') as f:
         f.write(f"EXTRA_XRUN_LIB_OPTS += $(if $(filter {' '.join(named)},$(DUT_TOPOLOGY)),{bind})\n")
     byTopology = {}
-    for tokens in snapshotCommands(dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif,verif:tandem,model:tandem')):
+    for tokens in snapshotCommands(dryRun(rundir, 'xrun_snapshots', 'DUT_TOPOLOGIES=simple_ip:verif,verif:tandem simple_ip.uIp:verif')):
         name = tokens[tokens.index('-xmlibdirname') + 1]
         byTopology[name[len('xcelium_'):-len('.d')]] = tokens
-    if sorted(byTopology) != sorted(named + ['simple_ip_model_tandem']):
+    if sorted(byTopology) != sorted(named + ['simple_ip.uIp_verif']):
         problems.append(f"bind by DUT_TOPOLOGY: snapshots {sorted(byTopology)}, "
-                        f"expected {sorted(named + ['simple_ip_model_tandem'])}")
+                        f"expected {sorted(named + ['simple_ip.uIp_verif'])}")
     for topology, tokens in sorted(byTopology.items()):
         section = tokens[tokens.index('-makelib'):tokens.index('-endlib')] if '-makelib' in tokens and '-endlib' in tokens else []
         if topology in named and section.count(bind) != 1:

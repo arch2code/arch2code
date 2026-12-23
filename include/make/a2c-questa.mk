@@ -171,7 +171,7 @@ help::
 	@echo "  QUESTA_PTRARRAY_COPY=1           - build against a copy of Questa's SystemC headers whose ptrarray.h defines"
 	@echo "                                     m_default_init_size in the class (Siemens case #02437403); off by default"
 	@echo "  questa_snapshots                 - build one optimized design per DUT_TOPOLOGIES entry (no run_model: model tests run on the native build)"
-	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif|model[:tandem]; normally set from the regression file build command)"
+	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif[:tandem]; normally set from the regression file build command)"
 
 # Regression snapshots: questa_shared compiles the HDL and links the shared
 # SystemC library once, then one vopt per DUT_TOPOLOGY_LIST entry, each in its

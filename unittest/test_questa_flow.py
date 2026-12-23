@@ -420,10 +420,10 @@ def main():
                 failures.append(f"{target} with VL_DUT= did not stop with the native-build message:\n{refuse.stderr}")
 
         snaps = dryRun(rundir, 'questa_snapshots', *QUESTA_ARGS,
-                       'DUT_TOPOLOGIES=simple_ip:verif,model:tandem')
+                       'DUT_TOPOLOGIES=simple_ip:verif,verif:tandem')
         subs = [line for line in snaps.stdout.splitlines() if re.search(r'make\S* .*VL_INST=', line)]
         wanted = ['VL_INST=simple_ip VL_TYPE=verif VL_TANDEM=0',
-                  'VL_INST=simple_ip VL_TYPE=model VL_TANDEM=1']
+                  'VL_INST=simple_ip VL_TYPE=verif VL_TANDEM=1']
         shared = [line for line in snaps.stdout.splitlines() if re.search(r'make\S* .*questa_shared', line)]
         if snaps.returncode != 0 or [w for w in wanted if not any(w in s for s in subs)] or len(shared) != 1:
             failures.append(f"questa_snapshots does not make questa_shared once and each topology:\n"

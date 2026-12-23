@@ -13,7 +13,9 @@ a listed topology and maps to `model` as well. No simulator flow builds
 run_model: model tests run on the native build (make regr, build/run run
 directly, without this dispatcher), so a test that maps to `model` stops with
 an error under every base, build/run (VCS), build_xrun/run (Xcelium) and
-build_questa/run (Questa). A UVM test carries --uvmDut <dut>
+build_questa/run (Questa). A model/model tandem test (--vlType model
+--vlTandem) stops in the same way: model/model tandem runs on the native
+build. A UVM test carries --uvmDut <dut>
 and --uvmTop <top> and runs on uvm_<top>_<dut>, the snapshot uvm_snapshots
 builds; either option without the other is an error.
 
@@ -54,9 +56,12 @@ def main():
         sys.exit(__doc__)
     base, args = sys.argv[1], sys.argv[2:]
     name = topology(args)
+    if option(args, '--vlInst') is not None and option(args, '--vlType') == 'model' and '--vlTandem' in args:
+        sys.exit(f'dutRun: model/model tandem tests run on the native build, not under VCS, Xcelium or Questa; '
+                 f'the arguments {" ".join(args)} name no RTL, verif tandem or UVM snapshot of {base}')
     if name == 'model':
         sys.exit(f'dutRun: model tests run on the native build, not under VCS, Xcelium or Questa; '
-                 f'the arguments {" ".join(args)} name no RTL, tandem or UVM snapshot of {base}')
+                 f'the arguments {" ".join(args)} name no RTL, verif tandem or UVM snapshot of {base}')
     binary = f'{base}_{name}'
     if not os.access(binary, os.X_OK):
         sys.exit(f'dutRun: no snapshot {binary} for arguments {" ".join(args)}; '

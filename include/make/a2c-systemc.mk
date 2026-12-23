@@ -250,10 +250,11 @@ BIN = run
 ifneq ($(USE_VCS)$(USE_XCELIUM)$(USE_QUESTA),)
 # VCS, Xcelium and Questa elaborate the SystemC/HDL topology into the snapshot,
 # so each DUT topology (see a2c-vcs.mk, a2c-xrun.mk, a2c-questa.mk) is its own
-# snapshot and binary, run_<inst>_<type>[_tandem], or a UVM snapshot
-# (a2c-uvm.mk). Every snapshot holds RTL or a UVM testbench. Model tests run
-# on the native build (make regr, build/run), so a build of the models alone,
-# with VL_DUT= or as run_model (VL_INST=), stops.
+# snapshot and binary, run_<inst>_verif[_tandem], or a UVM snapshot
+# (a2c-uvm.mk). Every snapshot holds RTL or a UVM testbench. Model tests and
+# model/model tandem run on the native build (make regr, build/run), so a
+# build of the models alone, with VL_DUT=, as run_model (VL_INST=) or with
+# VL_TYPE=model, stops, and so does a model:tandem DUT_TOPOLOGIES entry.
 ifdef VL_DUT
 VL_INST ?= $(HDL_TOP_MODULE)
 endif
@@ -268,13 +269,16 @@ endif
 ifeq ($(DUT_TOPOLOGY),model)
 $(error $(A2C_SIM_SWITCH) with no VL_INST builds run_model, the models alone: model tests run on the native build (make regr, build/run), not under VCS, Xcelium or Questa)
 endif
+ifeq ($(VL_TYPE),model)
+$(error $(A2C_SIM_SWITCH) with VL_TYPE=model builds the models alone: model/model tandem runs on the native build (make regr, build/run), not under VCS, Xcelium or Questa)
+endif
 # The simulators run sc_main up to its first sc_start to elaborate the
 # topology, so the snapshot build needs the testbench command line the
 # snapshot is later run with.
 DUT_TESTBENCH ?= $(HDL_TOP_MODULE)
 DUT_ELAB_ARGS ?= $(DUT_TESTBENCH) $(if $(VL_INST),--vlInst $(VL_INST) --vlType $(VL_TYPE)) $(if $(filter 1,$(VL_TANDEM)),--vlTandem)
-# Regression snapshots, one entry per block: <inst>:<type>[:tandem][,<type>[:tandem]]...
-# e.g. top:verif,verif:tandem,model:tandem. Regression files pass one
+# Regression snapshots, one entry per block: <inst>:verif[:tandem][,verif[:tandem]],
+# e.g. top:verif,verif:tandem. Regression files pass one
 # DUT_TOPOLOGIES+=<entry> per block on the build command line. A test that
 # instantiates no RTL runs on the native build only. See vcs_snapshots,
 # xrun_snapshots and questa_snapshots.
@@ -285,6 +289,9 @@ dut_topology_inst = $(firstword $(subst :, ,$(1)))
 dut_topology_expand = $(addprefix $(call dut_topology_inst,$(1)):,$(subst $(comma), ,$(patsubst $(call dut_topology_inst,$(1)):%,%,$(1))))
 DUT_TOPOLOGY_LIST = $(foreach t,$(DUT_TOPOLOGIES),$(call dut_topology_expand,$(t)))
 dut_topology_words = $(subst :, ,$(1))
+ifneq ($(filter %:model %:model:tandem,$(DUT_TOPOLOGY_LIST)),)
+$(error DUT_TOPOLOGIES names $(filter %:model %:model:tandem,$(DUT_TOPOLOGY_LIST)): model/model tandem runs on the native build (make regr, build/run), not under VCS, Xcelium or Questa; the simulator configurations are verif and verif:tandem)
+endif
 dut_topology_make = $(MAKE) VL_INST=$(word 1,$(call dut_topology_words,$(1))) VL_TYPE=$(word 2,$(call dut_topology_words,$(1))) VL_TANDEM=$(if $(word 3,$(call dut_topology_words,$(1))),1,0)
 endif
 BUILD_DIR = $(BIN_DIR)/$(PROJECTNAME).build
