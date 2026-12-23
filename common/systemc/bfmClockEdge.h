@@ -117,6 +117,7 @@ private:
 
 #include "a2cEnv.h"
 #include "q_assert.h"
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -160,6 +161,11 @@ struct bfmDirectFallRec {
     bool resuming = false;
     bool sleepBlocked = false;
     bool hasAnswer = false;
+    // fallPending: a wake in a nominal high phase left the pin low, and clock_step() ends that
+    // phase at virtualHighUntil without a pin change. virtualLevel: while set, read() on the
+    // a2c_clock_signal returns the free-running level (nominalHigh()) instead of the pin.
+    bool fallPending = false;
+    bool virtualLevel = false;
     bool leaveRiseArmed = false;
     bool offerArmed = false;
 
@@ -265,7 +271,17 @@ struct bfmDirectFallRec {
             }
         }
         sleeping = true;
+        virtualLevel = true;
         return true;
+    }
+
+    // The level of the free-running clock now.
+    bool nominalHigh() const {
+        const sc_core::sc_time now = sc_core::sc_time_stamp();
+        if (!sleeping) {
+            return now < virtualHighUntil;
+        }
+        return now >= firstRise && (now.value() - firstRise.value()) % period.value() < half.value();
     }
 
     void noteExternalPosedgeWait() {
@@ -300,19 +316,21 @@ struct bfmDirectFallRec {
                 nextEdgeAt = sc_core::sc_time::from_value(tRiseKVal + pVal);
             } else {
                 rise = sc_core::sc_time::from_value(firstRise.value() + (k > 0 ? k - 1 : 0) * pVal);
-                rises = k;
+                rises = std::max<uint64_t>(rises, k);
                 virtualHighUntil = sc_core::SC_ZERO_TIME;
                 nextEdgeAt = now;
             }
         } else {
             const sc_dt::uint64 tRiseKVal = firstRise.value() + k * pVal;
             rise = sc_core::sc_time::from_value(tRiseKVal);
-            rises = k + 1;
-            virtualHighUntil = (pos < half.value())
+            rises = std::max<uint64_t>(rises, k + 1);
+            fallPending = pos < half.value();
+            virtualHighUntil = fallPending
                 ? sc_core::sc_time::from_value(tRiseKVal + half.value())
                 : sc_core::SC_ZERO_TIME;
-            nextEdgeAt = sc_core::sc_time::from_value(tRiseKVal + pVal);
+            nextEdgeAt = fallPending ? virtualHighUntil : sc_core::sc_time::from_value(tRiseKVal + pVal);
         }
+        virtualLevel = fallPending;
         wakeEvent.notify();
     }
 };
@@ -378,11 +396,18 @@ private:
 // notifies the clock's bfmDirectFall record whenever any external caller —
 // including static posedge/negedge observers, cached event waiters, or dynamic
 // sc_find_object() observers — accesses posedge, negedge, or value change.
+//
+// A sleeping clock keeps its pin low. While the record's virtualLevel is set,
+// read() returns the level the free-running clock would have, and a negedge or
+// value-change observer that arrives in a high phase the pin skipped gets an
+// event that clock_step() notifies at that phase's nominal fall
+// (endVirtualHigh()) and at every later pin change. The DUT reads pinValue().
 class a2c_clock_signal final : public sc_core::sc_signal<bool> {
 public:
-    a2c_clock_signal() = default;
-    explicit a2c_clock_signal(const char *name_) : sc_core::sc_signal<bool>(name_) {}
-    a2c_clock_signal(const char *name_, bool init_) : sc_core::sc_signal<bool>(name_, init_) {}
+    a2c_clock_signal() : m_rec(bfmDirectFall::add(this)) {}
+    explicit a2c_clock_signal(const char *name_) : sc_core::sc_signal<bool>(name_), m_rec(bfmDirectFall::add(this)) {}
+    a2c_clock_signal(const char *name_, bool init_)
+        : sc_core::sc_signal<bool>(name_, init_), m_rec(bfmDirectFall::add(this)) {}
 
     const char *kind() const override { return "a2c_clock_signal"; }
 
@@ -391,47 +416,80 @@ public:
         return depth;
     }
 
+    const bool &read() const override {
+        if (m_rec->virtualLevel) {
+            static const bool levels[2] = {false, true};
+            return levels[m_rec->nominalHigh() ? 1 : 0];
+        }
+        return m_cur_val;
+    }
+    const bool &pinValue() const { return m_cur_val; }
+
+    // The nominal fall that ends a high phase the pin skipped.
+    void endVirtualHigh() {
+        m_rec->fallPending = false;
+        m_rec->virtualLevel = false;
+        if (m_fwdNeg) {
+            m_negFwd.notify(sc_core::SC_ZERO_TIME);
+        }
+        if (m_fwdChg) {
+            m_chgFwd.notify(sc_core::SC_ZERO_TIME);
+        }
+    }
+
     const sc_core::sc_event &posedge_event() const override {
-        if (bfmDirectFall::rec *r = fallRec()) {
-            if (!r->sleepBlocked) {
-                if (r->rises == 0 && !sc_core::sc_is_running()) {
-                    if (internalPosedgeDepth() == 0) {
-                        ++r->elabPosBinds;
-                    }
-                } else if (!r->isKnownProc(sc_core::sc_get_current_process_handle())) {
-                    r->noteExternalPosedgeWait();
+        bfmDirectFall::rec *r = m_rec;
+        if (!r->sleepBlocked) {
+            if (r->rises == 0 && !sc_core::sc_is_running()) {
+                if (internalPosedgeDepth() == 0) {
+                    ++r->elabPosBinds;
                 }
+            } else if (!r->isKnownProc(sc_core::sc_get_current_process_handle())) {
+                r->noteExternalPosedgeWait();
             }
         }
         return sc_core::sc_signal<bool>::posedge_event();
     }
     const sc_core::sc_event &negedge_event() const override {
-        if (bfmDirectFall::rec *r = fallRec()) {
-            r->noteExternalFallWait();
+        m_rec->noteExternalFallWait();
+        if (m_fwdNeg || m_rec->fallPending) {
+            m_fwdNeg = true;
+            return m_negFwd;
         }
         return sc_core::sc_signal<bool>::negedge_event();
     }
     const sc_core::sc_event &value_changed_event() const override {
-        if (bfmDirectFall::rec *r = fallRec()) {
-            r->noteExternalFallWait();
+        m_rec->noteExternalFallWait();
+        if (m_fwdChg || m_rec->fallPending) {
+            m_fwdChg = true;
+            return m_chgFwd;
         }
         return sc_core::sc_signal<bool>::value_changed_event();
     }
     const sc_core::sc_event &default_event() const override {
-        if (bfmDirectFall::rec *r = fallRec()) {
-            r->noteExternalFallWait();
+        return value_changed_event();
+    }
+
+protected:
+    void update() override {
+        const bool was = m_cur_val;
+        sc_core::sc_signal<bool>::update();
+        if (m_cur_val != was) {
+            if (m_fwdChg) {
+                m_chgFwd.notify(sc_core::SC_ZERO_TIME);
+            }
+            if (m_fwdNeg && !m_cur_val) {
+                m_negFwd.notify(sc_core::SC_ZERO_TIME);
+            }
         }
-        return sc_core::sc_signal<bool>::default_event();
     }
 
 private:
-    bfmDirectFall::rec *fallRec() const {
-        if (m_fallRec == nullptr) {
-            m_fallRec = bfmDirectFall::find(static_cast<const sc_core::sc_interface *>(this));
-        }
-        return m_fallRec;
-    }
-    mutable bfmDirectFall::rec *m_fallRec = nullptr;
+    bfmDirectFall::rec *const m_rec;
+    sc_core::sc_event m_negFwd;
+    sc_core::sc_event m_chgFwd;
+    mutable bool m_fwdNeg = false;
+    mutable bool m_fwdChg = false;
 };
 
 struct a2cInternalPosedgeGuard {
