@@ -52,7 +52,9 @@ The target runs nine steps:
       package by its old project-qualified name is reported
       (`TODO_STALE_SV_NAME`).
     - **Migrate-level passes.** The passes of every migrate level, in level
-      order (Section 1, "migrateLevel").
+      order (Section 1, "migrateLevel"). Level 1 moves thread-start
+      `setCycleTransaction()` calls into `end_of_elaboration()`
+      (`TODO_CYCLE_DECL_SITE`).
 4.  **`make newmodule`** creates each missing scaffolded file, such as
     `<context>Includes.cppm`. It runs after the sweep, so orphans are gone
     first.
@@ -181,6 +183,17 @@ migrateLevel: 1
   replaces the value of an existing `migrateLevel:` line or inserts the line
   after `yamlFormat:`, and changes nothing else in the file. Advisories never
   block it.
+- Level 1 holds one pass, the `setCycleTransaction()` site pass
+  (`pysrc/migrateCycleTransactionSite.py`). A channel's
+  `setCycleTransaction()` asserts once the run has started, so a port must
+  declare it in its module's `end_of_elaboration()`. With `--write` the pass
+  moves a call that is the first statement of an `SC_THREAD` or `SC_CTHREAD`
+  body, or of a member function called only there, into the class's
+  `end_of_elaboration()` in the same file, creating the override when there is
+  none. It moves only `<member>->setCycleTransaction(<arg>);` alone on its
+  line, with an empty or `PORTTYPE_` argument. Calls in a constructor,
+  `before_end_of_elaboration()` or `end_of_elaboration()` stay. Any other call
+  is `TODO_CYCLE_DECL_SITE`.
 
 The levels and their passes are listed in `MIGRATE_LEVEL_PASSES` in
 `migrateYaml.py`.
@@ -267,6 +280,7 @@ says which failures halt.
 | `TODO_UNSUPPORTED_LAYOUT` | sweep | A hierarchical-layout context still has a legacy header-mode file beside its current file, so that context is not swept. The sweep continues with the others. | Finish the format migration in functional layout before opting into hierarchical (Section 7). |
 | `TODO_MISSING_PARAM_LINE` | sweep re-stamp | A generated file has a marker but no `GENERATED_CODE_PARAM` line to re-stamp. | Add the line the report quotes at the top of the file's generated preamble, then re-run. |
 | `TODO_UNMANIFESTED_SRC_DIR` | sweep | A directory under `base`, `model`, `fw` or `tb` holds C++ the build manifest does not compile. | Section 3 |
+| `TODO_CYCLE_DECL_SITE` | sweep, level 1 | A `setCycleTransaction()` call the pass cannot move with certainty: in `start_of_simulation()`, after a `wait()` or other code, inside a condition, loop or lambda, in a helper not called only at a thread's start, in a generated region, on a port expression such as `rd(p)`, with a non-literal argument, or in a file the pass cannot parse. Blocks the `migrateLevel:` stamp. | Move the declaration into the module's `end_of_elaboration()` by hand, keeping any loop or condition it needs, then re-run. |
 | `TODO_STALE_SV_NAME` | sweep | User SV names a generated module or package by its old project-qualified name. The paragraph after this table says what it matches. | Rename the reference to the name the message gives, then re-run. |
 | `TODO_FILE_PREFIX_BOTH_EXIST` | prefix move | A file exists at both its unprefixed and prefixed names. Neither moves. Halts. | Keep the copy holding your code at the prefixed name, delete the other, re-run. |
 | `TODO_FILE_PREFIX_CHAIN` | prefix move | An unprefixed name is also another artifact's current name, so no file moves. Halts. | Put each artifact's code at its prefixed name by hand, then re-run. The message lists the chain. |
@@ -782,7 +796,7 @@ resolve any item the report lists.
 - Sweep phases: `pysrc/migrateFilePrefix.py`, `pysrc/migrateOrphans.py`,
   `pysrc/migrateProjectParam.py`, `pysrc/migrateModuleEndlabel.py`,
   `pysrc/migrateStaleSvNames.py`, and the migrate-level passes in
-  `MIGRATE_LEVEL_PASSES`.
+  `MIGRATE_LEVEL_PASSES` (`pysrc/migrateCycleTransactionSite.py`).
 - Ports: `pysrc/migrateBlockModulePort.py` (block port for `--port`, External
   and testbench-top ports for `--port-tb`) and `pysrc/migrateTbConfig.py`
   (`<block>Config.cpp` split for `--port-tb`).

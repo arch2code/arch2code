@@ -80,6 +80,12 @@ def _make(project, target):
                           capture_output=True, text=True, timeout=600, env=env)
 
 
+THREAD_HEAD = "void consumer::consumerInRdyVld(void)\n{\n"
+LOOP_CALL = ("    while (false) {\n"
+             "        rdyVldIn->setCycleTransaction(PORTTYPE_IN);\n"
+             "    }\n")
+
+
 def test_recipe():
     tmp = tempfile.mkdtemp(prefix='migrate_level_stamp_', dir=test_dir)
     try:
@@ -108,6 +114,20 @@ def test_recipe():
             after = f.read()
         check(result.returncode == 0 and after == stamped, "a lower stamp is replaced, not duplicated")
 
+        model = os.path.join(project, 'model', 'consumer.cppm')
+        with open(model) as f:
+            text = f.read()
+        check(THREAD_HEAD in text, "the fixture thread is where the test expects it")
+        with open(model, 'w') as f:
+            f.write(text.replace(THREAD_HEAD, THREAD_HEAD + LOOP_CALL))
+        with open(prjFile, 'w') as f:
+            f.write(stamped.replace(f"migrateLevel: {L}\n", ""))
+        result = _make(project, 'migrate')
+        out = result.stdout + result.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        check(result.returncode != 0 and "TODO_CYCLE_DECL_SITE" in out and "migrateLevel" not in after,
+              "a TODO left by the pass fails make migrate and writes no stamp")
     finally:
         remove_tree(tmp)
 

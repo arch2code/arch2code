@@ -90,6 +90,10 @@ from pysrc.migrateModuleEndlabel import (
     renderModuleEndlabelReport,
 )
 from pysrc.migrateStaleSvNames import reportStaleSvNames, renderStaleSvNameReport
+from pysrc.migrateCycleTransactionSite import (
+    moveCycleTransactionSites,
+    renderCycleDeclSiteReport,
+)
 from pysrc.migrateBlockModulePort import (
     portBlockModules,
     portTbExternals,
@@ -113,6 +117,7 @@ from pysrc.processYaml import CURRENT_MIGRATE_LEVEL, CURRENT_YAML_FORMAT, projec
 # a pass to a level is one entry in its list.
 MIGRATE_LEVEL_PASSES = {
     1: [
+        ("setCycleTransaction sites", moveCycleTransactionSites, renderCycleDeclSiteReport),
     ],
 }
 
