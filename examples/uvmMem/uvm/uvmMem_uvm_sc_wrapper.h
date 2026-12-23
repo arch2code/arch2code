@@ -13,6 +13,7 @@
 #include "blockBase.h"
 #include "instanceFactory.h"
 #include "q_assert.h"
+#include "bfmClockEdge.h"
 #include "memory_bfm.h"
 #include "rdy_vld_bfm.h"
 import uvmMem.base;
@@ -150,7 +151,7 @@ public:
         }
 
         clk.write(false);
-        SC_THREAD(clock_gen_clk);
+        SC_METHOD(clock_gen_clk__m);
         SC_THREAD(reset_driver_rst_n);
         SC_THREAD(uvm_watch);
         SC_THREAD(eot_thread);
@@ -189,10 +190,24 @@ private:
 
     endOfTest m_eot;
 
-    void clock_gen(sc_signal<bool> &sig, const sc_time &half) {
-        while (true) {
-            wait(half);
-            sig.write(!sig.read());
+    // The clock as a method, one timed trigger per half period, from the
+    // HDL wrapper's sec_clock_threads() and sec_clock_gens(). The first call,
+    // at initialization, only arms it. This wrapper has no lockstep mode,
+    // so it has no clock_gen() thread.
+    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {
+        if (started) {
+            toggle_clock(sig, fall);
+        }
+        started = true;
+        next_trigger(half);
+    }
+    // Writes the clock's next level. A fall runs the falling-edge callbacks of
+    // BFMs on this clock, fall (bfmDirectFall in bfmClockEdge.h).
+    void toggle_clock(sc_signal<bool> &sig, const bfmDirectFall::rec *fall) {
+        const bool rising = !sig.read();
+        sig.write(rising);
+        if (!rising) {
+            bfmDirectFall::run(fall);
         }
     }
 
@@ -218,7 +233,9 @@ private:
         }
     }
 
-    void clock_gen_clk() { clock_gen(clk, clk_half_); }
+    bool clock_gen_clk_started_ = false;
+    bfmDirectFall::rec *clock_gen_clk_fall_ = bfmDirectFall::add(&clk);
+    void clock_gen_clk__m() { clock_step(clk, clk_half_, clock_gen_clk_started_, clock_gen_clk_fall_); }
     void reset_driver_rst_n() { reset_driver(rst_n, clk, 3); }
 
     void uvm_watch(void) {

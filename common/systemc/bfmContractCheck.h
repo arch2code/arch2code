@@ -8,6 +8,7 @@
 #include "q_assert.h"
 #include "bfmClockEdge.h"
 #include "thunkRelayAdapter.h"
+#include "a2cEnv.h"
 #include <algorithm>
 #include <cstddef>
 #include <format>
@@ -102,6 +103,18 @@ struct bfmClocks {
         return std::format("{} on {}", e.port->get_parent_object()->name(), chnl != nullptr ? chnl->name() : "an unbound port");
     }
     static std::string portOf(const bfmSameClockAnswer *answer);
+    // a2c perf: the BFM that registered answer, or the current process's
+    // parent when none did. A BFM's edge callbacks can run from the edge hub
+    // or from the clock generator (bfmEdgeHub, bfmDirectFall), so the current
+    // process need not be the BFM's own.
+    static std::string ownerOf(const bfmSameClockAnswer *answer) {
+        for (const entry &e : all()) {
+            if (e.answer == answer) {
+                return e.port->get_parent_object()->name();
+            }
+        }
+        return sc_get_current_process_handle().get_parent_object()->name();
+    }
     static std::vector<std::string> droveSince(const sc_time &from);
 };
 
@@ -289,8 +302,11 @@ struct bfmHeldRequest {
             check_.fail(sc_time_stamp());
         }
     }
+    // True while the model holds a request taken at an earlier edge, the
+    // edges monitor() checks.
+    bool holding() const { return inCall_ && sc_time_stamp() > takeTime_; }
     void monitor(bool held, const PINS_T &pins) {
-        if (inCall_ && sc_time_stamp() > takeTime_) {
+        if (holding()) {
             check(held, pins);
         }
     }
@@ -309,13 +325,22 @@ struct bfmSameClockAnswer {
     sc_time high_;
     sc_time drove_;
     bool hasDriven_ = false;
-    void rose() { rise_ = sc_time_stamp(); }
+    // Rising edges seen, once each however many callers report one, so an
+    // idle wait can count the edges that passed while it slept.
+    uint64_t rises_ = 0;
+    void rose() {
+        const sc_time now = sc_time_stamp();
+        if (rises_ == 0 || now != rise_) {
+            ++rises_;
+        }
+        rise_ = now;
+    }
     // Called from the BFM's falling-edge method. A clock that starts high, as
     // an sc_clock built with posedge_first false does, falls at time 0 before
     // any rising edge and measures zero; the next falling edge measures it.
     void fell() {
         high_ = sc_time_stamp() - rise_;
-        Q_ASSERT_CTX(high_ == SC_ZERO_TIME || measured(), sc_get_current_process_handle().get_parent_object()->name(),
+        Q_ASSERT_CTX(high_ == SC_ZERO_TIME || measured(), bfmClocks::ownerOf(this),
                      std::format("the clock's high phase of {} is shorter than four time-resolution steps, so the "
                                  "BFM has no offer point and sample point after the rising edge. Use a longer clock "
                                  "or a finer time resolution", high_.to_string()));
@@ -323,8 +348,13 @@ struct bfmSameClockAnswer {
     bool droveSince(const sc_time &from) const {
         return hasDriven_ && drove_ >= from && drove_ < sc_time_stamp();
     }
-    // False until a high phase of at least four steps has been measured.
-    bool measured() const { return high_ >= 4 * sc_get_time_resolution(); }
+    // False until a high phase of at least four steps has been measured. The
+    // resolution is fixed once a time has been made, so four steps are
+    // computed once, at the first call.
+    bool measured() const {
+        static const sc_time fourSteps = 4 * sc_get_time_resolution();
+        return high_ >= fourSteps;
+    }
     sc_time offerPoint() const { return rise_ + sc_get_time_resolution() * double(high_.value() / 2); }
     sc_time lastSamplePoint() const { return rise_ + high_ - sc_get_time_resolution(); }
     // Called at a rising edge, after leaveRise(), so rise_ is this edge's.
@@ -393,6 +423,40 @@ struct bfmSameClockAnswer {
     void driving() {
         drove_ = sc_time_stamp();
         hasDriven_ = true;
+    }
+    // a2c perf: waitTaken() for a ready() that reads one pin. While the pin
+    // is low past both sample points, the thread waits for it to change, or
+    // for reset, instead of polling each rising edge. edges(n) stands for n
+    // calls of edge() on rising edges passed with the pin low. Needs rose()
+    // on every rising edge, as from an edge method. A2C_BFM_POLL=1 keeps the
+    // polling loop of waitTaken().
+    template <typename READY, typename EDGE, typename EDGES>
+    bool waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE edge, EDGES edges, const sc_event &change,
+                       sc_time &sampled);
+    // a2c perf: idle wait for a BFM that samples a request pin, called after
+    // leaveRise() at the top of its loop with its outputs already lowered.
+    // With the request low out of reset, a clock of polling changes nothing,
+    // so the thread waits for the request or reset to change instead.
+    // Returns where the polling loop would be at the wake: 0 before this
+    // clock's offer point, 1 at or past it (wait for the next rising edge), 2
+    // in the timestep of a rising edge (start the loop again). A request that
+    // rises at the offer point itself settles a delta after the polling
+    // loop's read there, so it too waits for the next edge. A2C_BFM_POLL=1
+    // keeps the polling loop, for comparison.
+    template <typename PIN_T>
+    int idleUntilRequest(const sc_in<bool> &clk, const PIN_T &req, const sc_in<bool> &rst_n) {
+        static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+        if (poll || req.read() || !rst_n.read()) {
+            return 0;
+        }
+        wait(req.value_changed_event() | rst_n.value_changed_event());
+        if (bfmInRise(clk, rise_)) {
+            return 2;
+        }
+        if (clk.read() && measured() && sc_time_stamp() < offerPoint()) {
+            return 0;
+        }
+        return 1;
     }
 private:
     bool waitInClock(const sc_in<bool> &clk, const sc_time &at) {
@@ -483,7 +547,7 @@ public:
             return true;
         }
         while (sc_time_stamp() < end) {
-            sc_core::wait(end - sc_time_stamp(), clk_.posedge_event() | rst_n_.negedge_event());
+            sc_core::wait(end - sc_time_stamp(), edgeOrReset());
             if (reset()) {
                 return true;
             }
@@ -500,7 +564,7 @@ public:
             return true;
         }
         while (true) {
-            sc_core::wait(clk_.posedge_event() | rst_n_.negedge_event());
+            sc_core::wait(edgeOrReset());
             if (reset()) {
                 return true;
             }
@@ -516,6 +580,16 @@ public:
         clock_.rose();
     }
 private:
+    // The rising edge of clk or the falling edge of rst_n, built once, at the
+    // first wait (the ports are bound by then), and waited on as one list.
+    const sc_event_or_list &edgeOrReset() {
+        if (!edgeOrResetBuilt_) {
+            edgeOrReset_ |= clk_.posedge_event();
+            edgeOrReset_ |= rst_n_.negedge_event();
+            edgeOrResetBuilt_ = true;
+        }
+        return edgeOrReset_;
+    }
     bool reset() {
         if (rst_n_.read()) {
             return false;
@@ -540,6 +614,8 @@ private:
     std::function<void()> drive_;
     bool up_ = false;
     unsigned redrives_ = 0;
+    sc_event_or_list edgeOrReset_;
+    bool edgeOrResetBuilt_ = false;
 };
 
 inline bool bfmSameClockAnswer::waitInClock(bfmDrivenBeat &beat, const sc_time &at, bool &redrove) {
@@ -566,6 +642,67 @@ bool bfmSameClockAnswer::waitTaken(bfmDrivenBeat &beat, READY ready, EDGE edge, 
                 sampled = sc_time_stamp();
                 return true;
             }
+        }
+        if (!redrove && !beat.waitEdge()) {
+            rose();
+            edge();
+            if (ready()) {
+                return false;
+            }
+        }
+        drove = sc_time_stamp();
+    }
+}
+
+template <typename READY, typename EDGE, typename EDGES>
+bool bfmSameClockAnswer::waitTakenIdle(bfmDrivenBeat &beat, READY ready, EDGE edge, EDGES edges,
+                                       const sc_event &change, sc_time &sampled) {
+    static const bool poll = a2cEnvOn("A2C_BFM_POLL");
+    sc_time drove = sc_time_stamp();
+    while (true) {
+        bool redrove = false;
+        if (measured()) {
+            const sc_time first = std::max(drove + sc_get_time_resolution(), offerPoint());
+            const sc_time last = lastSamplePoint();
+            if ((first <= last && waitInClock(beat, first, redrove) && ready()) ||
+                (!redrove && sc_time_stamp() < last && waitInClock(beat, last, redrove) && ready())) {
+                sampled = sc_time_stamp();
+                return true;
+            }
+        }
+        // Where waitTaken() would wait for the next rising edge with ready
+        // low out of reset, wait for ready or reset to change instead.
+        if (!redrove && !poll && !ready() && beat.rst_n().read()) {
+            const uint64_t r0 = rises_;
+            sc_core::wait(change | beat.rst_n().negedge_event());
+            const bool atEdge = beat.clk().posedge();
+            uint64_t n = rises_ - r0;
+            // The edge of this delta is handled below, as waitTaken() would.
+            if (atEdge && n > 0 && rise_ == sc_time_stamp()) {
+                --n;
+            }
+            if (n > 0) {
+                edges(n);
+            }
+            if (beat.rst_n().read()) {
+                if (atEdge) {
+                    rose();
+                    edge();
+                    if (ready()) {
+                        return false;
+                    }
+                    drove = sc_time_stamp();
+                    continue;
+                }
+                if (n > 0) {
+                    // waitTaken() saw ready low at the last edge and is in
+                    // that edge's clock, looking for its sample points.
+                    drove = rise_;
+                    continue;
+                }
+            }
+            // Ready changed in the clock the wait started, or reset fell:
+            // waitTaken()'s next step, which handles the reset at once.
         }
         if (!redrove && !beat.waitEdge()) {
             rose();

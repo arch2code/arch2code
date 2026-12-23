@@ -4,6 +4,7 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include "bfmClockEdge.h"
 #include "notify_ack_channel.h"
 #include "bfmContractCheck.h"
 
@@ -31,12 +32,8 @@ public:
     notify_ack_src_bfm(sc_module_name modulename) : m_held(name()) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(request_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { request_monitor(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {
@@ -116,12 +113,8 @@ public:
         m_complete([this] { if_p->ack(); }) {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(edge_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_simulation() {

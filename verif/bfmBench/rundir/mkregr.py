@@ -46,6 +46,70 @@ def line(regex, count):
 EXIT1 = line("^exit code : 1", 1)
 PREMATURE = line(q("Premature end of test detected"), 3)
 
+# Order-agnostic pins. A failing run logs each error once where it happens,
+# and its last two lines repeat the last error it raised (errorCode keeps the
+# last fail(); main.cpp adds "; elapsed time: ..."). The body counts do not
+# depend on process order; which error is last does when two of them come in
+# one timestep, such as the done reports of an endpoint and its Ends twin, or
+# two receivers that see the same extra transfer. So a pin counts body lines
+# only, and the two trailer lines are pinned to the set of errors that may be
+# last: each error keeps its exact count, and only their order is left open.
+TRAILER = "; elapsed time: "
+
+
+def body(regex):
+    """regex on the lines a run logs as they happen, not its two trailer lines."""
+    return "^(?!.*" + q(TRAILER) + ")" + (regex[1:] if regex.startswith("^") else ".*" + regex)
+
+
+def trailer(regexes):
+    """The two trailer lines repeat one of regexes, each matched from the
+    start of its message."""
+    return line("^(?:" + "|".join(regexes) + ")" + q(TRAILER), 2)
+
+
+def last_of(*regexes):
+    """Errors raised once each, in one timestep, any of which may be last."""
+    return [line(body(r), 1) for r in regexes] + [trailer(regexes)]
+
+
+# A voter pin is one done port's report, or an endpoint and its Ends twin
+# with (Ends)?. Each port reports a failed check or done twice at most once,
+# so such a pin matches at most one body line per port, and a count beyond
+# that includes the two trailer lines. order_agnostic() moves those two lines
+# from the pin that held them to a trailer pin over every voter error of the
+# row that is logged, so the order of same-timestep reports cannot change the
+# verdict and every body count stays exact.
+VOTER_PIN = q(f"BENCH_ERROR {VOTER}.")
+
+
+def order_agnostic(lines):
+    pins, moved = [], 0
+    for e in lines:
+        if not e["regex"].startswith(VOTER_PIN):
+            pins.append(e)
+            continue
+        ports = 2 if "(Ends)?" in e["regex"] else 1
+        logged = e["count"] - 2 if e["count"] > ports else e["count"]
+        if not 0 <= logged <= ports or (logged == 0 and e["count"] > 0):
+            raise ValueError(f"voter pin {e['regex']} count {e['count']} fits no report")
+        moved += e["count"] - logged
+        pins.append(dict(e, logged=logged))
+    if moved not in (0, 2):
+        raise ValueError(f"voter pins hold {moved} trailer lines: {lines}")
+    if moved == 0:
+        return [{k: v for k, v in e.items() if k != "logged"} for e in pins]
+    out = [line(body(e["regex"]), e["logged"]) if "logged" in e else e for e in pins]
+    return out + [trailer([e["regex"] for e in pins if e.get("logged")])]
+
+
+def order_agnostic_rows(node):
+    for k, v in node.items():
+        if k == "expect_lines":
+            node[k] = order_agnostic(v)
+        elif isinstance(v, dict):
+            order_agnostic_rows(v)
+
 
 def sva_failed(path, text):
     """The expected lines when an SVA check in the bench RTL fails. path is a
@@ -111,9 +175,8 @@ G5 = row("+gap=rand +stall=rand +no_rate", n=N_LONG)
 # n+1. At seed 1 payload 128 of lane B is 0889338698, payload 129 is
 # 1d677263dc and payload 256 is 1b68526812.
 def model_extra(first_rcv, last_rcv):
-    return [line(q(f"BENCH_ERROR tb.{RV}.{first_rcv}.inB transfer 256 beyond the 256 expected: d:0x1b68526812"), 1),
-            line(q(f"BENCH_ERROR tb.{RV}.{last_rcv}.inB transfer 256 beyond the 256 expected: d:0x1b68526812"), 3),
-            EXIT1]
+    return last_of(*(q(f"BENCH_ERROR tb.{RV}.{r}.inB transfer 256 beyond the 256 expected: d:0x1b68526812")
+                     for r in (first_rcv, last_rcv))) + [EXIT1]
 
 
 def model_drop():
@@ -343,7 +406,7 @@ AS_W128 = "182bc7c130e2a4b4889338698"
 
 def as_extra(first_rcv, last_rcv):
     text = f"transfer 256 beyond the 256 expected: {AS_B256}"
-    return [model_rcv(AS, first_rcv, text, 1), model_rcv(AS, last_rcv, text, 3), EXIT1]
+    return last_of(*(model_rcv(AS, r, text, 1)["regex"] for r in (first_rcv, last_rcv))) + [EXIT1]
 
 
 def as_drop():
@@ -532,7 +595,7 @@ def ack_tables(prefix, bench, hdl, kind, clk):
 
     def extra(first_rcv, last_rcv):
         text = "transfer 256 beyond the 256 expected" + ("" if pop else f": {b256}")
-        return [model_rcv(bench, first_rcv, text, 1), model_rcv(bench, last_rcv, text, 3), EXIT1]
+        return last_of(*(model_rcv(bench, r, text, 1)["regex"] for r in (first_rcv, last_rcv))) + [EXIT1]
 
     def skip():
         # A notify_ack receiver cannot tell events apart: it waits for event
@@ -2615,7 +2678,8 @@ VENDOR = {
 HDL_PATH = re.compile(r"tb\\\.((?:\w+\\\.)*?)dut_hdl\\\.\w+_hdl_sv_wrapper\\\.")
 # The voter takes the done reports of an endpoint and its Ends twin in one
 # delta, in the kernel's process order, and the run's last two lines repeat
-# whichever failed last. Their BENCH_ERROR lines are counted together.
+# whichever failed last. Their BENCH_ERROR lines are counted together, except
+# in rows order_agnostic() has rewritten, whose pins are already order-free.
 ENDS = re.compile(r"(?:\(Ends\)\?|Ends)(?=(?:Snd|Rcv)Done)")
 # The hdl_sc_wrapper starts its clocks low under Xcelium and VCS and high under
 # Verilator (A2C_HDL_CLOCK_START), so each rising edge of the bench's 10 ns clk
@@ -2628,7 +2692,7 @@ def vendor_lines(lines):
     for e in lines:
         rx = HDL_PATH.sub(r"sc_main\\.tb\\.\1dut_hdl\\.", e["regex"])
         rx = AT_TIME.sub(lambda m: f"at\\ {int(m[1]) - (5 if m[2] == 'ns' else 5000)}\\ {m[2]}", rx)
-        key = ENDS.sub("", rx) if "BENCH_ERROR" in rx and "uVoter" in rx else rx
+        key = ENDS.sub("", rx) if "BENCH_ERROR" in rx and "uVoter" in rx and q(TRAILER) not in rx else rx
         if key in out:
             out[key]["regex"] = re.sub(r"(?=(?:Snd|Rcv)Done)", "(Ends)?", key, count=1)
             out[key]["count"] += e["count"]
@@ -2670,6 +2734,7 @@ def vendor(sim):
     return v
 
 
+order_agnostic_rows(regr["run"])
 out = sys.argv[1] if len(sys.argv) > 1 else "regr_bfmBench.json"
 for path, data in [(out, regr)] + [(out.replace(".json", f"_{sim}.json"), vendor(sim)) for sim in VENDOR]:
     with open(path, "w") as f:

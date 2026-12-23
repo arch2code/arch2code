@@ -1,0 +1,106 @@
+# Three Verilated leaves whose clock reaches their logic in different ways, each
+# between a model source and a model sink. test_vl_fall_skip_rtl.py runs each
+# leaf as RTL with vl_ico_gate on, with its falling-edge eval kept, with the
+# BFMs polling, and with the gate off, and compares what the sink receives.
+
+constants:
+    VFS_BEATS: { value: 64, desc: "Beats each source sends and each sink takes" }
+
+types:
+    vfsByteT: { width: 8, desc: "Data byte" }
+    vfsBitT:  { width: 1, desc: "One-bit level" }
+
+structures:
+    vfsInSt:
+        val: { varType: vfsByteT, desc: "Sample the source sends" }
+    vfsOutSt:
+        cnt: { varType: vfsByteT, desc: "Beats the leaf has sent before this one" }
+        a:   { varType: vfsByteT, desc: "First clock-dependent value the leaf samples" }
+        b:   { varType: vfsByteT, desc: "Second clock-dependent value the leaf samples" }
+    vfsLvlSt:
+        lvl: { varType: vfsBitT, desc: "Level the leaf drives from its clock logic" }
+
+interfaces:
+    vfsInIf:
+        desc: "Samples into a leaf"
+        interfaceType: rdy_vld
+        structures:
+            - { structure: vfsInSt, structureType: data_t }
+    vfsOutIf:
+        desc: "One beat per clock out of a leaf"
+        interfaceType: rdy_vld
+        structures:
+            - { structure: vfsOutSt, structureType: data_t }
+    vfsLvlIf:
+        desc: "A level the leaf drives; the sink logs each value it sees"
+        interfaceType: status
+        structures:
+            - { structure: vfsLvlSt, structureType: data_t }
+
+blocks:
+    vfsTop:
+        desc: "DUT top"
+        hasMdl: true
+        hasTb: true
+        hasVl: false
+        hasRtl: false
+    vfsTop_tb:
+        desc: "Testbench container for vfsTop"
+        hasMdl: false
+        hasTb: false
+        hasVl: false
+        hasRtl: false
+    vfsSrc:
+        desc: "Sends VFS_BEATS counting samples"
+        hasMdl: true
+        hasTb: false
+        hasVl: false
+        hasRtl: false
+    vfsSnk:
+        desc: "Logs every beat and every level it receives, and ends the test after VFS_BEATS beats"
+        hasMdl: true
+        hasTb: false
+        hasVl: false
+        hasRtl: false
+    vfsPos:
+        desc: "Control: the clock is a pure rising-edge trigger, so vl_ico_gate skips its falling edges"
+        hasMdl: true
+        hasTb: false
+        hasVl: true
+        hasRtl: true
+    vfsComb:
+        desc: "The clock feeds a clock-gating latch, a gated-clock flop, a clock-selected mux and an output level"
+        hasMdl: true
+        hasTb: false
+        hasVl: true
+        hasRtl: true
+    vfsNeg:
+        desc: "A falling-edge flop drives the beat and the output level"
+        hasMdl: true
+        hasTb: false
+        hasVl: true
+        hasRtl: true
+
+instances:
+    vfsTop_tb: { container: vfsTop_tb, instanceType: vfsTop_tb, instGroup: top }
+    u_vfsTop:  { container: vfsTop_tb, instanceType: vfsTop,    instGroup: top }
+    uSrcP:     { container: vfsTop,    instanceType: vfsSrc,    instGroup: top }
+    uSrcC:     { container: vfsTop,    instanceType: vfsSrc,    instGroup: top }
+    uSrcN:     { container: vfsTop,    instanceType: vfsSrc,    instGroup: top }
+    uPos:      { container: vfsTop,    instanceType: vfsPos,    instGroup: top }
+    uComb:     { container: vfsTop,    instanceType: vfsComb,   instGroup: top }
+    uNeg:      { container: vfsTop,    instanceType: vfsNeg,    instGroup: top }
+    uSnkP:     { container: vfsTop,    instanceType: vfsSnk,    instGroup: top }
+    uSnkC:     { container: vfsTop,    instanceType: vfsSnk,    instGroup: top }
+    uSnkN:     { container: vfsTop,    instanceType: vfsSnk,    instGroup: top }
+
+connections:
+    - { interface: vfsInIf,  src: uSrcP, srcport: out, dst: uPos,  dstport: in,  interfaceName: inP }
+    - { interface: vfsInIf,  src: uSrcC, srcport: out, dst: uComb, dstport: in,  interfaceName: inC }
+    - { interface: vfsInIf,  src: uSrcN, srcport: out, dst: uNeg,  dstport: in,  interfaceName: inN }
+    - { interface: vfsOutIf, src: uPos,  srcport: out, dst: uSnkP, dstport: in,  interfaceName: outP }
+    - { interface: vfsOutIf, src: uComb, srcport: out, dst: uSnkC, dstport: in,  interfaceName: outC }
+    - { interface: vfsOutIf, src: uNeg,  srcport: out, dst: uSnkN, dstport: in,  interfaceName: outN }
+    - { interface: vfsLvlIf, src: uPos,  srcport: lvl, dst: uSnkP, dstport: lvl, interfaceName: lvlP }
+    - { interface: vfsLvlIf, src: uComb, srcport: lvl, dst: uSnkC, dstport: lvl, interfaceName: lvlC }
+    - { interface: vfsLvlIf, src: uNeg,  srcport: lvl, dst: uSnkN, dstport: lvl, interfaceName: lvlN }

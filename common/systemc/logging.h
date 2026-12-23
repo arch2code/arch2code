@@ -186,6 +186,11 @@ public:
     void setTimeStampPrint(bool enable) { enableTimeStamp = enable; };
     void disableLogging(void) { disableLogging_ = true; };
     void enableLogging(void) { disableLogging_ = false; };
+    // True when logDirect() at this level prints, so a caller can skip
+    // building a message nobody sees.
+    bool directEnabled(const loglevel_e loglevel) const {
+        return !disableLogging_ && (int)defaultVerbosity >= (int)loglevel;
+    }
     std::string getAddressString(uint64_t address)
     {
         std::stringstream ss;

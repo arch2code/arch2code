@@ -33,9 +33,7 @@ public:
                  true) {
         bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(edge_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
     }
 
     virtual void end_of_simulation() {

@@ -42,9 +42,7 @@ public:
         m_edge.clk(clk);
         bfmClocks::add(if_p, clk);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(edge_monitor);
-        sensitive << clk.pos();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { edge_monitor(); });
         SC_METHOD(drive_read_data);
         sensitive << m_driveReadData;
         dont_initialize();
@@ -225,12 +223,8 @@ public:
         m_readDataChanged(name(), "HDL changed read data after the offer point where the model received it") {
         bfmClocks::add(if_p, clk, &m_clock);
         SC_THREAD(bfm_driver_thread);
-        SC_METHOD(clock_rise);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     // UVM paired mode only. credit counts the accesses the DUT lane has made on

@@ -263,7 +263,7 @@ def check_sc_wrapper_drives_bfms_from_testbench_clock(texts):
     generated in the wrapper and bound to every BFM, and not to the RTL."""
     text = texts['scWrapper']
     expected = ['sc_signal<bool> clkRef;', 'sc_signal<bool> rstRef_n;',
-                'clkRef_half_(sc_time(10, SC_NS) / 2)', 'SC_THREAD(clock_gen_clkRef);',
+                'clkRef_half_(sc_time(10, SC_NS) / 2)', 'SC_METHOD(clock_gen_clkRef__m);',
                 'reset_driver(rstRef_n, clkRef, 4);']
     for port in ('in', 'out', 'sIn', 'sOut'):
         bfm = sc_hdl_member_names(port)[1]

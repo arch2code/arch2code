@@ -1563,6 +1563,42 @@ python3 test_make_vl_jobs.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: vl_ico_gate.py patches a Verilated top only where it is exact"
+echo "------------------------------------------------------------------------"
+python3 test_vl_ico_gate.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: a patched Verilated top stays exact: every edge counted, no glitch captured, one writer, no shared process name, malformed input refused"
+echo "------------------------------------------------------------------------"
+python3 test_vl_ico_gate_findings.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: fall skip is exact on RTL whose clock feeds a gated clock, a latch, a mux, an output level or a falling-edge flop"
+echo "------------------------------------------------------------------------"
+python3 test_vl_fall_skip_rtl.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: the event-driven BFM idle gives the polling result: APB redrive and PREADY deltas, rdy_vld before the clock is measured, a clock that starts high"
+echo "------------------------------------------------------------------------"
+python3 test_bfm_edge_findings.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: the HDL wrapper clock and reset members stay distinct; projectCreate refuses names that clash"
+echo "------------------------------------------------------------------------"
+python3 test_wrapper_clock_member_names.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
+echo "Test Suite ${idx}: an A2C_* on/off switch is on only for 1, true or yes"
+echo "------------------------------------------------------------------------"
+python3 test_env_switch_values.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: a builder template, generator or schema edit regenerates a project"
 echo "------------------------------------------------------------------------"
 python3 test_make_builder_stamp.py || FAILED=1

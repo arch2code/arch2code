@@ -44,7 +44,7 @@ def render_class(args, prj, data):
 
     out = ['#include <format>', '#include <memory>', '#include <string>',
            '#include <type_traits>', '#include "systemc.h"', '#include "blockBase.h"',
-           '#include "instanceFactory.h"', '#include "q_assert.h"']
+           '#include "instanceFactory.h"', '#include "q_assert.h"', '#include "bfmClockEdge.h"']
     # The BFM headers also declare the <type>_hdl_if bridges the pins bind to.
     out += [f'#include "{intfType}_bfm.h"'
             for intfType in sorted(intf_gen_utils.get_set_intf_types(data['interfaceTypes'], data))]
@@ -151,7 +151,7 @@ def render_class(args, prj, data):
     # wrapper's do; its resets are born asserted (above).
     out += ['',
             indented(sec_clock_start(args, prj, data, 'false'), 8),
-            indented(sec_clock_threads(args, prj, data), 8),
+            indented(sec_clock_threads(args, prj, data, lockstep=False), 8),
             indented(sec_reset_threads(args, prj, data), 8),
             '        SC_THREAD(uvm_watch);',
             '        SC_THREAD(eot_thread);',
@@ -183,10 +183,24 @@ def render_class(args, prj, data):
     out += ['',
             '    endOfTest m_eot;',
             '',
-            '    void clock_gen(sc_signal<bool> &sig, const sc_time &half) {',
-            '        while (true) {',
-            '            wait(half);',
-            '            sig.write(!sig.read());',
+            '    // The clock as a method, one timed trigger per half period, from the',
+            "    // HDL wrapper's sec_clock_threads() and sec_clock_gens(). The first call,",
+            '    // at initialization, only arms it. This wrapper has no lockstep mode,',
+            '    // so it has no clock_gen() thread.',
+            '    void clock_step(sc_signal<bool> &sig, const sc_time &half, bool &started, const bfmDirectFall::rec *fall) {',
+            '        if (started) {',
+            '            toggle_clock(sig, fall);',
+            '        }',
+            '        started = true;',
+            '        next_trigger(half);',
+            '    }',
+            "    // Writes the clock's next level. A fall runs the falling-edge callbacks of",
+            '    // BFMs on this clock, fall (bfmDirectFall in bfmClockEdge.h).',
+            '    void toggle_clock(sc_signal<bool> &sig, const bfmDirectFall::rec *fall) {',
+            '        const bool rising = !sig.read();',
+            '        sig.write(rising);',
+            '        if (!rising) {',
+            '            bfmDirectFall::run(fall);',
             '        }',
             '    }',
             '',
@@ -212,7 +226,7 @@ def render_class(args, prj, data):
             '        }',
             '    }',
             '',
-            indented(sec_clock_gens(args, prj, data), 4),
+            indented(sec_clock_gens(args, prj, data, thread=False), 4),
             indented(sec_reset_drivers(args, prj, data), 4),
             '',
             '    void uvm_watch(void) {',

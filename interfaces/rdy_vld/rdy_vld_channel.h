@@ -210,6 +210,10 @@ public:
     virtual bool get_rdy() const override
     { return ( m_ready ); }
     virtual const sc_event& readEnteredEvent() const override { return m_read_entered_event; }
+    // Notified one delta after a transfer lowers get_rdy(), its only fall,
+    // once a BFM has asked for it here: the BFM takes the event before it
+    // arms its wait, so a channel nobody watches skips the notify.
+    const sc_event& readyFellEvent() const { m_ready_fell_watched = true; return m_ready_fell_event; }
     virtual void offer( const T& ) override;
     virtual void withdraw( void ) override;
 
@@ -298,6 +302,8 @@ protected:
 
     sc_event m_channel_sync_event;
     sc_event m_read_entered_event;
+    sc_event m_ready_fell_event;
+    mutable bool m_ready_fell_watched = false;
 
     sc_port_base* m_reader; // used for static design rule checking
     sc_port_base* m_writer; // used for static design rule checking
@@ -344,6 +350,7 @@ protected:
             m_valid = false;
             m_ready = false;
             m_channel_sync_event.notify(SC_ZERO_TIME);
+            if (m_ready_fell_watched) m_ready_fell_event.notify(SC_ZERO_TIME);
             if (m_multicycle != nullptr) {
                 m_multicycle->update(); // perform implimentation specific actions eg flip the pingpong buffer
                 m_read_context = m_write_context;

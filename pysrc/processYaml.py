@@ -5487,6 +5487,7 @@ class projectCreate:
         self.validateUvmBlocks(tree)
         self.calcRegisterSpec()
         self.validateBlockTimeouts(tree)
+        self.validateHdlWrapperMemberNames(tree)
         self.calcForeignConfigHeaders()
         self.deriveSvWrapperNames()
         self.deriveUvmNames()
@@ -6445,6 +6446,87 @@ class projectCreate:
                     self.logError(f"{where} sets clock: {clock}, which is not a clock of block "
                                   f"'{blockRow['block']}'. Its clocks are: "
                                   f"{', '.join(domain.clocks) or 'none'}.")
+
+    # Names the HDL wrapper class (templates/systemc/module_hdl_wrapper.py)
+    # declares once, or uses unqualified from its bases, whatever its clocks,
+    # resets and ports. reset_driver_clk is reset_driver()'s clock parameter.
+    HDL_WRAPPER_MEMBERS = ('dut_hdl', 'vl_trace', 'end_of_simulation', 'clock_step', 'clock_gen_gatable',
+                           'toggle_clock', 'clock_gen', 'reset_driver', 'reset_driver_clk',
+                           'wait', 'next_trigger', 'name', 'sensitive', 'dont_initialize', 'end_ctor_init',
+                           'getAltName')
+
+    @staticmethod
+    def hdlWrapperDerivedMembers(clocks, resets, ports):
+        """(kind, item, member) for each member the HDL wrapper derives from
+        the given (name, direction) clocks and resets and port names."""
+        import pysrc.intf_gen_utils as intf_gen_utils
+        derived = []
+        for c, direction in clocks:
+            derived += [('clock', c, member) for member in (
+                [c, f'{c}_half_', f'clock_gen_{c}', f'clock_gen_{c}_started_', f'clock_gen_{c}_fall_',
+                 f'clock_gen_{c}__m'] if direction == 'input' else [c, f'{c}_edges_', f'{c}_edge_count'])]
+        for r, direction in resets:
+            derived += [('reset', r, member) for member in (
+                [r, f'reset_driver_{r}'] if direction == 'input' else [r, f'{r}_released_', f'{r}_release_track'])]
+        for p in ports:
+            derived += [('port', p, member) for member in intf_gen_utils.sc_hdl_member_names(p)]
+        return derived
+
+    def firstHdlWrapperMemberClash(self, derived):
+        """The first (kind, item, member, declaredBy) whose member an earlier
+        entry of derived, or the wrapper itself, already declares; None if
+        there is none."""
+        declaredBy = {member: 'the wrapper itself' for member in self.HDL_WRAPPER_MEMBERS}
+        for kind, item, member in derived:
+            source = f"{kind} '{item}'"
+            first = declaredBy.setdefault(member, source)
+            if first != source:
+                return kind, item, member, first
+        return None
+
+    def validateHdlWrapperMemberNames(self, tree):
+        """Clock, reset and port names are free text, and the HDL wrapper of a
+        hasVl block derives members from them (clk gives clock_gen_clk__m, as
+        does a clock clk__m's clock_gen_<clock>; a clock gatable gives the
+        helper clock_gen_gatable; a port p gives p_hdl_inst and p_bfm_inst).
+        Each derived member must be distinct from every other and from the
+        names the wrapper declares or uses unqualified. A block with no clock
+        gets its project's default clock and reset, as the wrapper does: a clash
+        between those two is reported once, at the project entry.
+        tree is the project's clockTree.
+        """
+        projectDefaults = dict()
+        for blockKey, blockRow in self.flatData['blocks'].items():
+            if blockRow['hasVl'] and not tree.blocks[blockKey].clocks:
+                projectDefaults.setdefault(self.contextOwningProject[blockRow['_context']], None)
+        for project in projectDefaults:
+            clockRow = next(row for row in self.data['clocks'][project].values() if row['default'])
+            resetRow = next(row for row in self.data['resets'][project].values() if row['default'])
+            projectDefaults[project] = ([(clockRow['clock'], 'input')], [(resetRow['reset'], 'input')])
+            clash = self.firstHdlWrapperMemberClash(
+                self.hdlWrapperDerivedMembers(*projectDefaults[project], []))
+            if clash:
+                kind, item, member, first = clash
+                row = clockRow if kind == 'clock' else resetRow
+                self.logError(f"In {self.diagnosticLocation(project, row.get('lc'))} (project '{project}'), "
+                              f"default {kind} '{item}' gives the HDL wrapper member '{member}' of each hasVl "
+                              f"block with no clock, which {first} also declares. Rename the {kind}.")
+        for blockKey, blockRow in self.flatData['blocks'].items():
+            if not blockRow['hasVl']:
+                continue
+            domain = tree.blocks[blockKey]
+            if domain.clocks:
+                clocks = [(name, decl.direction) for name, decl in domain.clocks.items()]
+                resets = [(name, decl.direction) for name, decl in domain.resets.items()]
+            else:
+                clocks, resets = projectDefaults[self.contextOwningProject[blockRow['_context']]]
+            ports = [name for name, kind in domain.names.items() if kind == 'port']
+            clash = self.firstHdlWrapperMemberClash(self.hdlWrapperDerivedMembers(clocks, resets, ports))
+            if clash:
+                kind, item, member, first = clash
+                self.logError(f"In {self.diagnosticLocation(blockRow['_context'], blockRow.get('lc'))}, block "
+                              f"'{blockRow['block']}': {kind} '{item}' gives the HDL wrapper member '{member}', "
+                              f"which {first} also declares. Rename the {kind}.")
 
     def validateUvmBlocks(self, tree):
         """Rejects a hasUvm block whose boundary the UVM testbench cannot drive.

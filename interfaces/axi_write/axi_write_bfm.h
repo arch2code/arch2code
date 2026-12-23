@@ -4,6 +4,7 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 
 #include "systemc.h"
+#include "bfmClockEdge.h"
 #include "axi_write_channel.h"
 #include "rdy_vld_src_driver.h"
 #include "optionalPayload.h"
@@ -91,12 +92,8 @@ public:
         SC_THREAD(bfm_driver_aw_thread);
         SC_THREAD(bfm_driver_w_thread);
         SC_THREAD(bfm_driver_b_thread);
-        SC_METHOD(clock_rise);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
@@ -124,7 +121,13 @@ public:
             w_data.wstrb.sc_unpack(hdl_if_p->wstrb);
             w_data.wlast = (bool) hdl_if_p->wlast.read();
             if constexpr (hasOptionalPayload<WU>) { w_data.user.sc_unpack(hdl_if_p->wuser); }
-        }, [this] { return wReady(); });
+        }, [this] { return wReady(); },
+            // wReady() needs a read() waiting on the channel this lane drives.
+            dynamic_cast<sc_interface *>(m_w) == m_chnl->m_data_out.get_interface(),
+            // wReady() falls only when a transfer on the reader's channel
+            // lowers its get_rdy(), or when this lane's own beat opens a
+            // transaction that waits for its address.
+            wOutFell());
     }
 
     virtual void end_of_simulation() {
@@ -151,6 +154,13 @@ public:
     // edge.
     bool wReady() {
         return m_chnl->m_data_out->get_rdy() && !m_chnl->sendDataCycleWaitsForAddr();
+    }
+
+    // The fall event of the channel whose reader wReady() reads, or null when
+    // that channel is not a rdy_vld_channel, so the lane keeps polling.
+    const sc_event *wOutFell() {
+        auto *out = dynamic_cast<rdy_vld_channel<wT> *>(m_chnl->m_data_out.get_interface());
+        return out ? &out->readyFellEvent() : nullptr;
     }
 
     void bfm_driver_w_thread() {
@@ -280,12 +290,8 @@ public:
         SC_THREAD(bfm_driver_aw_thread);
         SC_THREAD(bfm_driver_w_thread);
         SC_THREAD(bfm_driver_b_thread);
-        SC_METHOD(clock_rise);
-        sensitive << clk.pos();
-        dont_initialize();
-        SC_METHOD(clock_fall);
-        sensitive << clk.neg();
-        dont_initialize();
+        bfmEdgeHub::on(clk, true, [this] { clock_rise(); });
+        bfmEdgeHub::on(clk, false, [this] { clock_fall(); });
     }
 
     virtual void end_of_elaboration() {
