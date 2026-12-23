@@ -2659,8 +2659,10 @@ def vl_insts(node, found):
 
 
 # Xcelium and VCS build one snapshot per --vlInst path, and dutRun.py picks
-# the snapshot from each row's arguments. Four runs at once is the licence
-# count. Simulator start-up and a four-state kernel make a run slower than
+# the snapshot from each row's arguments. Neither builds run_model: the
+# selector and model_tests rows, which name no --vlInst, run on the native
+# build only (regr_bfmBench.json), so the simulator files leave them out.
+# Four runs at once is the licence count. Simulator start-up and a four-state kernel make a run slower than
 # Verilator's, so the run timeout is longer; --scTimeLimit still ends a hung
 # row first. A VCS run that finds no free runtime licence queues for one
 # inside the run (SNPSLMD_QUEUE), and a queue has outlasted 900 s, so VCS rows
@@ -2722,6 +2724,7 @@ def vendor(sim):
     build, binary, timeout = VENDOR[sim]
     # A JSON copy, so a row the tables share is rewritten once per use.
     v = json.loads(json.dumps(regr))
+    del v["run"]["selector"], v["run"]["model_tests"]
     vendor_rows(v["run"], sim)
     v["session"].update(name=f"regr_bfmBench_{sim}", jobs=4)
     v["build"] = {"command": build,

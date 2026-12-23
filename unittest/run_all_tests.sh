@@ -1419,6 +1419,12 @@ python3 test_xrun_top_list.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: no simulator flow builds run_model; model tests run on the native build"
+echo "------------------------------------------------------------------------"
+python3 test_sim_no_run_model.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: USE_QUESTA builds the Questa flow: vlog, sccom, vopt per topology, vsim script"
 echo "------------------------------------------------------------------------"
 python3 test_questa_flow.py || FAILED=1

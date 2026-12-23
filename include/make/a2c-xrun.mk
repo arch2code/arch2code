@@ -195,24 +195,21 @@ uvm_cov_merge:
 help::
 	@echo "  XCELIUM_TOOLS / XRUN_GCC_VERS    - Xcelium install tools directory and -gcc_vers release (required with USE_XCELIUM=1)"
 	@echo "  WAVES=1                          - elaborate with -access +r; each run probes WAVES_SCOPE (default sc_main) into waves.shm"
-	@echo "  xrun_snapshots                   - build run_model and one snapshot per DUT_TOPOLOGIES entry"
-	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif|model[:tandem]; normally set from the regression file build command)"
+	@echo "  xrun_snapshots                   - build one snapshot per DUT_TOPOLOGIES entry (no run_model: model tests run on the native build)"
+	@echo "                                     (<inst>:<cfg>[,<cfg>]... with cfg = verif[:tandem]; normally set from the regression file build command)"
 
-# Regression snapshots: run_model plus one per DUT_TOPOLOGY_LIST entry. Each
-# snapshot has its own library directory and log, so they elaborate in parallel
-# once the model build has compiled the shared objects. dutRun.py maps a test's
-# arguments to the snapshot with the same naming.
-ifeq ($(VL_DUT),)
-ifneq ($(filter xrun_snapshots,$(MAKECMDGOALS)),)
-$(error xrun_snapshots builds the DUT snapshots; VL_DUT= selects the model-only snapshot)
-endif
-endif
+# Regression snapshots: one per DUT_TOPOLOGY_LIST entry, and no run_model.
+# Each snapshot has its own library directory and log, so they elaborate in
+# parallel once xrun_objs has compiled the objects they share. dutRun.py maps
+# a test's arguments to the snapshot with the same naming.
 XRUN_SNAPSHOTS = $(addprefix xrun_snapshot+,$(subst :,+,$(DUT_TOPOLOGY_LIST)))
 
-.PHONY: xrun_snapshots
+.PHONY: xrun_snapshots xrun_objs
 xrun_snapshots: gen
-	+$(MAKE) VL_INST= $(BIN_DIR)/run_model
+	+$(MAKE) xrun_objs
 	+$(MAKE) $(XRUN_SNAPSHOTS)
+
+xrun_objs: $(OBJ)
 
 xrun_snapshot+%:
 	+$(call dut_topology_make,$(subst +,:,$*)) all
