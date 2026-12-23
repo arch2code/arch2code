@@ -349,7 +349,7 @@ def section_01_regs(reg_data):
         update_sig = f"{reg_local}_update_{n}"
         if reg_data['regType'] == 'rw':
             s_3 += [ f"logic {update_sig};" ]
-            s_4 += [ f"`DFFREN_DOM({regs_clk}, {regs_rst}, {reg_local}[{u}:{l}], {bus_wdata}[{w-1}:0], {update_sig}, {w}'h{d:08x})" ]
+            s_4 += [ f"`DFFREN_DOM({regs_clk}, {regs_rst}, {reg_local}[{u}:{l}], {bus_wdata}[{w-1}:0], {update_sig}, {w}'h{d:0{(w + 3) // 4}x})" ]
 
     return string_joiner(s_1 + s_3 + s_2 + s_4, '\n')
 

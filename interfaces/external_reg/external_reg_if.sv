@@ -1,4 +1,4 @@
-interface external_reg_if();
+interface external_reg_if;
     parameter type data_t = logic [31:0];
     parameter type write_t = logic [1:0];
     data_t wdata;

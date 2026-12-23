@@ -23,7 +23,7 @@ module uvmRegsInner_regs
     uvmRegsByteSt tag_reg;
     logic tag_reg_update_0;
     assign tag.data = tag_reg;
-    `DFFREN_DOM(clk, rst_n, tag_reg[7:0], apbReg.pwdata[7:0], tag_reg_update_0, 8'h00000011)
+    `DFFREN_DOM(clk, rst_n, tag_reg[7:0], apbReg.pwdata[7:0], tag_reg_update_0, 8'h11)
 
     logic wr_select;
     logic rd_select;

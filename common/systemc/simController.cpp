@@ -68,7 +68,7 @@ bool simController::handleProgramOptions(po::variables_map &vm)
     Q_ASSERT_CTX_NODUMP(vlTandem == false, "simController", "Tandem mode not supported");
     #endif
 
-    startupDelay = sc_time(startupDelayns, SC_NS); //this is the simulation time delay between worker threads and systemC
+    startupDelay = sc_time(static_cast<double>(startupDelayns), SC_NS); //this is the simulation time delay between worker threads and systemC
 
     uint64_t nsec = 0;
     if (vm.count("delay")) nsec = vm["delay"].as<uint64_t>();
