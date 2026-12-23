@@ -21,8 +21,6 @@ namespace {
 using twoClkIpSrc_hdl_sv_wrapper_dut_t = VtwoClkIpSrc_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using twoClkIpSrc_hdl_sv_wrapper_dut_t = twoClkIpSrc_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using twoClkIpSrc_hdl_sv_wrapper_dut_t = twoClkIpSrc_hdl_sv_wrapper;
 #else
 using twoClkIpSrc_hdl_sv_wrapper_dut_t = twoClkIpSrc_hdl_sv_wrapper;
 #endif

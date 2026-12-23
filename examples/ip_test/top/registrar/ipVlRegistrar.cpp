@@ -29,9 +29,6 @@ using ipBridge_ip_variant1_hdl_sv_wrapper_dut_t = VipBridge_ip_variant1_hdl_sv_w
 #elif defined(VCS_DUT)
 using ip_variant0_hdl_sv_wrapper_dut_t = ip_variant0_hdl_sv_wrapper;
 using ipBridge_ip_variant1_hdl_sv_wrapper_dut_t = ipBridge_ip_variant1_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using ip_variant0_hdl_sv_wrapper_dut_t = ip_variant0_hdl_sv_wrapper;
-using ipBridge_ip_variant1_hdl_sv_wrapper_dut_t = ipBridge_ip_variant1_hdl_sv_wrapper;
 #else
 using ip_variant0_hdl_sv_wrapper_dut_t = ip_variant0_hdl_sv_wrapper;
 using ipBridge_ip_variant1_hdl_sv_wrapper_dut_t = ipBridge_ip_variant1_hdl_sv_wrapper;

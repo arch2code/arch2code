@@ -21,8 +21,6 @@ namespace {
 using xpRtPrimeDecode_hdl_sv_wrapper_dut_t = VxpRtPrimeDecode_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using xpRtPrimeDecode_hdl_sv_wrapper_dut_t = xpRtPrimeDecode_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using xpRtPrimeDecode_hdl_sv_wrapper_dut_t = xpRtPrimeDecode_hdl_sv_wrapper;
 #else
 using xpRtPrimeDecode_hdl_sv_wrapper_dut_t = xpRtPrimeDecode_hdl_sv_wrapper;
 #endif

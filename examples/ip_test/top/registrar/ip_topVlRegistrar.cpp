@@ -21,8 +21,6 @@ namespace {
 using ip_top_hdl_sv_wrapper_dut_t = Vip_top_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using ip_top_hdl_sv_wrapper_dut_t = ip_top_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using ip_top_hdl_sv_wrapper_dut_t = ip_top_hdl_sv_wrapper;
 #else
 using ip_top_hdl_sv_wrapper_dut_t = ip_top_hdl_sv_wrapper;
 #endif

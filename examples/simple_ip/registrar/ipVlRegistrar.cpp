@@ -22,8 +22,6 @@ namespace {
 using ip_variant0_hdl_sv_wrapper_dut_t = Vip_variant0_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using ip_variant0_hdl_sv_wrapper_dut_t = ip_variant0_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using ip_variant0_hdl_sv_wrapper_dut_t = ip_variant0_hdl_sv_wrapper;
 #else
 using ip_variant0_hdl_sv_wrapper_dut_t = ip_variant0_hdl_sv_wrapper;
 #endif

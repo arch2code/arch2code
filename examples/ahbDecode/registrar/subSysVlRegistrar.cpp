@@ -21,8 +21,6 @@ namespace {
 using subSys_hdl_sv_wrapper_dut_t = VsubSys_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using subSys_hdl_sv_wrapper_dut_t = subSys_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using subSys_hdl_sv_wrapper_dut_t = subSys_hdl_sv_wrapper;
 #else
 using subSys_hdl_sv_wrapper_dut_t = subSys_hdl_sv_wrapper;
 #endif

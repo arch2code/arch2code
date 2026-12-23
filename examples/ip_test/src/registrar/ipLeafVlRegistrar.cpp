@@ -22,8 +22,6 @@ namespace {
 using ipLeaf_variantLeaf0_hdl_sv_wrapper_dut_t = VipLeaf_variantLeaf0_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using ipLeaf_variantLeaf0_hdl_sv_wrapper_dut_t = ipLeaf_variantLeaf0_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using ipLeaf_variantLeaf0_hdl_sv_wrapper_dut_t = ipLeaf_variantLeaf0_hdl_sv_wrapper;
 #else
 using ipLeaf_variantLeaf0_hdl_sv_wrapper_dut_t = ipLeaf_variantLeaf0_hdl_sv_wrapper;
 #endif

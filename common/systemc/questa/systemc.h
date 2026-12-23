@@ -1,4 +1,5 @@
-// Questa only (USE_QUESTA puts this directory first on the include path).
+// Questa only: USE_QUESTA puts this directory first on the include path
+// (a2c-systemc.mk), so MTI_SYSTEMC is always defined here.
 // Questa's SystemC defines the static member ptrarray<T*>::m_default_init_size
 // out of class. Clang instantiates it at the end of every C++20 module unit
 // whose global module fragment includes systemc.h and rejects it there as
@@ -10,9 +11,7 @@
 // #include_next is a GNU extension, which -Wpedantic reports.
 #pragma GCC system_header
 #include_next <systemc.h>
-#ifdef MTI_SYSTEMC
 #define A2C_QUESTA_PTRARRAY(T) extern template class ptrarray<T>;
 #include "a2c_questa_ptrarray.def"
 #undef A2C_QUESTA_PTRARRAY
-#endif
 #endif

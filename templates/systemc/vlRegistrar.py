@@ -66,9 +66,7 @@ def render(args, prj, data):
     out.append('#elif defined(VCS_DUT)')
     for top in tops:
         out.append(f'using {top}_dut_t = {byTop[top]["vcsDutClass"]};')
-    out.append('#elif defined(QUESTA_DUT)')
-    for top in tops:
-        out.append(f'using {top}_dut_t = {byTop[top]["questaDutClass"]};')
+    # Xcelium and Questa both name the foreign-module shell `<top>`.
     out.append('#else')
     for top in tops:
         out.append(f'using {top}_dut_t = {byTop[top]["xceliumDutClass"]};')

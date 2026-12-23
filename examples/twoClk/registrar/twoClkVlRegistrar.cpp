@@ -21,8 +21,6 @@ namespace {
 using twoClk_hdl_sv_wrapper_dut_t = VtwoClk_hdl_sv_wrapper;
 #elif defined(VCS_DUT)
 using twoClk_hdl_sv_wrapper_dut_t = twoClk_hdl_sv_wrapper;
-#elif defined(QUESTA_DUT)
-using twoClk_hdl_sv_wrapper_dut_t = twoClk_hdl_sv_wrapper;
 #else
 using twoClk_hdl_sv_wrapper_dut_t = twoClk_hdl_sv_wrapper;
 #endif
