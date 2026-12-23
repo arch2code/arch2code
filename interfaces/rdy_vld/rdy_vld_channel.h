@@ -210,7 +210,7 @@ public:
 
     virtual void peek( T& ) override;
     virtual bool get_rdy() const override
-    { return ( m_ready ); }
+    { return m_ready || directThisDelta(); }
     virtual const sc_event& readEnteredEvent() const override { m_bfm_watched = true; return m_read_entered_event; }
     // Notified one delta after a transfer lowers get_rdy(), its only fall,
     // once a BFM has asked for it here: the BFM takes the event before it
@@ -220,8 +220,8 @@ public:
     virtual void offer( const T& ) override;
     virtual void withdraw( void ) override;
 
-    virtual bool isActive() override { return(m_valid); }
-    virtual bool isNotActive() override { return(!m_valid); }
+    virtual bool isActive() override { return m_valid || directThisDelta(); }
+    virtual bool isNotActive() override { return !isActive(); }
     // The value a writer offers and no reader has taken yet. Its write still
     // blocks, so a BFM can show the value on the HDL pins and take it with
     // read() on the edge the HDL transfers it. A multicycle channel carries
@@ -273,7 +273,7 @@ public:
         { write( a ); return *this; }
 
     // compatability with sc_fifo
-    int num_available(void) { return((int)m_valid);}
+    int num_available(void) { return (int)isActive(); }
 
     void trace( sc_trace_file* tf ) const override;
 
@@ -328,6 +328,11 @@ protected:
     sc_port_base* m_writer; // used for static design rule checking
     bool m_ready = false;   // can we write the value
     bool m_valid = false;   // can we read the value
+    // The delta whose evaluation a direct rendezvous moved a beat in. The
+    // full path clears ready and valid in update(), after that evaluation, so
+    // until then the channel still shows both high and the beat to peek().
+    sc_dt::uint64 m_direct_delta = ~sc_dt::uint64(0);
+    bool directThisDelta() const { return m_direct_delta == sc_delta_count(); }
     sc_event m_valid_event; // m_valid rose, for peek()
     bool m_value_written = false; // does m_value contain data not this is seperated from the ready/valid for optimization of the task switches
     bool m_offered = false; // m_value is a beat the RTL holds, and no write() has sent it yet
@@ -422,6 +427,7 @@ inline void rdy_vld_channel<T>::read( T& val_ )
         if (m_valid && !m_offered) {
             m_transferred = m_value;
             m_transferred_on_delay_end = m_value_delayed && !bfmClocks::all().empty() && m_value_delay_end == sc_time_stamp();
+            m_direct_delta = sc_delta_count();
             m_valid = false;
             m_value_written = false;
             m_channel_sync_event.notify(SC_ZERO_TIME);
@@ -535,6 +541,7 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
             if (m_ready) {
                 m_transferred = val_;
                 m_transferred_on_delay_end = m_value_delayed && m_value_delay_end == sc_time_stamp();
+                m_direct_delta = sc_delta_count();
                 m_ready = false;
                 m_value_written = false;
                 m_channel_sync_event.notify(SC_ZERO_TIME);
@@ -724,10 +731,10 @@ void rdy_vld_channel<T>::peek( T& val_ )
 {
     m_peek_watched = true;
     if (m_multicycle == nullptr) {
-        while (!m_valid) {
+        while (!m_valid && !directThisDelta()) {
             sc_core::wait(m_valid_event);
         }
-        val_ = m_value;
+        val_ = m_valid ? m_value : m_transferred;
         return;
     }
     if (!m_multicycle->isNewReadTransaction()) {
