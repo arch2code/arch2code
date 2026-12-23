@@ -13,8 +13,9 @@ and a mode, setTimed(25), and prints the delay each of 64 calls would take
   takes the same delay.
 - randFull makes a new draw per call: the 64 delays are not all equal, and
   each is within 0 to 25 ns.
-The bench rows delay_seed and delay_seed2 (verif/bfmBench/rundir/mkregr.py)
-check that the bench passes its run seed to --seed.
+The bench rows delay_seed1 and delay_seed2 (verif/bfmBench/rundir/mkregr.py)
+check that the bench passes its run seed to --seed; delay_init and
+delay_init2 check that randInit holds one draw for the run.
 """
 
 import os
