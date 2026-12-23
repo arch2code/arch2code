@@ -10,6 +10,11 @@ sweep of the function rows:
 
     ../../../regrLauncher.py -j8 regr_bfmBench.json --attr run.seed=random --count 20
 
+Each run passes its seed twice: +seed= seeds the bench's traffic and
+--seed seeds the --delay random streams (randFactory), so a seed gives the
+same delay draws every run and another seed gives other draws. The rows that
+pin lines run on seed 1, so their delay seed is 1 too.
+
 Each row gets one --scTimeLimit sized from its transfer count, so a lost beat
 or a missing done report ends the run with "Premature end of test detected"
 instead of the launcher's timeout. Plans: interfaces/<type>/<type>_testplan.md
@@ -43,7 +48,9 @@ def line(regex, count):
     return {"regex": regex, "count": count}
 
 
-EXIT1 = line("^exit code : 1", 1)
+# main.cpp ends a failing run with "exit code : <n> ", one space after the
+# code; the anchors match code 1 only, not 10 to 19.
+EXIT1 = line("^exit code : 1 $", 1)
 PREMATURE = line(q("Premature end of test detected"), 3)
 
 # Order-agnostic pins. A failing run logs each error once where it happens,
@@ -2611,8 +2618,9 @@ def rate(lane, text):
     return line(q("RATE tb.bfmBench.") + r"\S*" + q(f".{lane} {text}") + r"\b", 1)
 
 
-# The randFull texts are the values of seed 1. They follow each channel's
-# delay-object random stream (timedDelay, seeded from the channel name), so a
+# The randFull texts are the values of seed 1, the delay seed (--seed) of
+# every row that pins lines. They follow each channel's
+# delay-object random stream (timedDelay, seeded from the seed and the channel name), so a
 # change to which delay object a call draws from changes them while the
 # placement stays. On a mismatch, check the row's fixed twin first: if it
 # still passes, the placement holds and only the stream moved, so re-pin the
@@ -2646,14 +2654,41 @@ def each(names, texts):
 # clocks a beat), and lane N, with backpressure off, takes no delay.
 RV_ABC = ("uLaneA", "uLaneB", "uLaneC")
 AS_AB = ("uLaneA.uLane", "uLaneB.uLane")
+# The last clocks of rdy_vld T1 lanes A, B and C under --delay 25 at delay
+# seeds 1 and 2: randFull draws per call, randInit once per channel.
+RV_T1_RAND = {1: (588, 582, 566), 2: (576, 571, 586)}
+RV_T1_INIT = {1: (511, 511, 256), 2: (511, 511, 511)}
 for table, chan, abc, n, fixed, rand in (
-        (T1, "rdyVldSnd.rdyVldRelay_sndRelayN", RV_ABC, "uLaneN", 1021, (570, 563, 565)),
-        (AS_T1, "axi4StreamSnd.axi4StreamRelay_sndRelayNtx", AS_AB, "uLaneN.uLane", 1021, (555, 567)),
-        (T2, "rdyVldRelay.rdyVldRcv_relayRcvN", RV_ABC, "uLaneN", 766, (438, 401, 415)),
-        (AS_T2, "axi4StreamRelay.axi4StreamRcv_relayRcvNtx", AS_AB, "uLaneN.uLane", 766, (417, 412))):
+        (T1, "rdyVldSnd.rdyVldRelay_sndRelayN", RV_ABC, "uLaneN", 1021, RV_T1_RAND[1]),
+        (AS_T1, "axi4StreamSnd.axi4StreamRelay_sndRelayNtx", AS_AB, "uLaneN.uLane", 1021, (593, 600)),
+        (T2, "rdyVldRelay.rdyVldRcv_relayRcvN", RV_ABC, "uLaneN", 766, (406, 412, 395)),
+        (AS_T2, "axi4StreamRelay.axi4StreamRcv_relayRcvNtx", AS_AB, "uLaneN.uLane", 766, (430, 408))):
     nobp = [ignored(chan, NO_BACKPRESSURE), rate(n, "transfers 256 first 1 last 256")]
     table.update(delay_rows(nobp + lanes(abc, f"transfers 256 first 1 last {fixed}"),
                             nobp + each(abc, [f"transfers 256 first 1 last {r}" for r in rand])))
+
+# The delay seed is the run's seed (--seed). delay_seed1 runs seed 1 twice
+# and both runs must give delay_legal_rand's clocks; delay_seed2 gives other
+# clocks on seed 2. Under randInit a channel keeps one draw, so every beat of
+# a lane costs the same clocks and its last transfer lands at clock 1 + 255
+# times the clocks a beat takes; under randFull it draws per call, and the
+# lanes are off that grid. The rows have no gap or stall pattern, so the
+# traffic seed (+seed=) moves no clock. unittest/test_timed_delay_seed.py
+# checks the same on timedDelay itself.
+def seed_row(mode, seed, lasts, count=1):
+    nobp = [ignored("rdyVldSnd.rdyVldRelay_sndRelayN", NO_BACKPRESSURE), rate("uLaneN", "transfers 256 first 1 last 256")]
+    return row(f"--delay 25 --delayMode {mode} +delayed", kind="oracle", labels=["delay", "delay_seed"],
+               expect_lines=nobp + each(RV_ABC, [f"transfers 256 first 1 last {x}" for x in lasts])
+               + [line(q("BENCH_ERROR"), 0)], seed=[seed] * count if count > 1 else seed, count=count)
+
+
+assert RV_T1_RAND[1] != RV_T1_RAND[2] and RV_T1_INIT[1] != RV_T1_INIT[2], "seeds 1 and 2 must differ"
+assert all((x - 1) % 255 == 0 for v in RV_T1_INIT.values() for x in v), "randInit keeps one draw"
+assert all(any((x - 1) % 255 for x in v) for v in RV_T1_RAND.values()), "randFull draws per call"
+T1.update(delay_seed1=seed_row("randFull", 1, RV_T1_RAND[1], count=2),
+          delay_seed2=seed_row("randFull", 2, RV_T1_RAND[2]),
+          delay_init=seed_row("randInit", 1, RV_T1_INIT[1]),
+          delay_init2=seed_row("randInit", 2, RV_T1_INIT[2]))
 
 # Ack families: the model's ack behind the src BFM holds ack low (T1). The
 # model's request into the dst BFM waits idle clocks (T2), and the RTL acks
@@ -2661,10 +2696,10 @@ for table, chan, abc, n, fixed, rand in (
 # texts are (first, last) per lane A, B and C.
 ABC = ("uLaneA", "uLaneB", "uLaneC")
 for prefix, t1, t2, r1, r2 in (
-        ("pushAck", PA_T1, PA_T2, ((3, 938), (5, 968), (4, 961)), (665, 662, 660)),
-        ("notifyAck", NA_T1, NA_T2, ((4, 963), (5, 944), (2, 952)), (662, 658, 682)),
-        ("reqAck", RA_T1, RA_T2, ((3, 965), (5, 963), (3, 985)), (672, 686, 664)),
-        ("popAck", PO_T1, PO_T2, ((3, 961), (4, 942), (3, 954)), (684, 667, 662))):
+        ("pushAck", PA_T1, PA_T2, ((2, 939), (5, 936), (4, 938)), (659, 679, 675)),
+        ("notifyAck", NA_T1, NA_T2, ((4, 980), (5, 982), (2, 906)), (664, 657, 655)),
+        ("reqAck", RA_T1, RA_T2, ((3, 928), (5, 952), (3, 969)), (658, 660, 665)),
+        ("popAck", PO_T1, PO_T2, ((3, 978), (4, 976), (3, 946)), (689, 672, 660))):
     acks = [ignored(f"{prefix}Relay.{prefix}Rcv_relayRcv{x}_ack", HDL_COMPLETES) for x in "ABC"]
     t1.update(delay_rows(lanes(ABC, "transfers 256 first 6 last 1536"),
                          each(ABC, [f"transfers 256 first {f} last {l}" for f, l in r1])))
@@ -2677,9 +2712,9 @@ for prefix, t1, t2, r1, r2 in (
 AB = ("uLaneA", "uLaneB")
 apb_done = [ignored(f"apbRelay.apbRcv_relayRcv{x}_data", HDL_COMPLETES) for x in "AB"]
 AP_T1.update(delay_rows(lanes(AB, "transfers 256 first 7 last 1792"),
-                        each(AB, ("transfers 256 first 7 last 1143", "transfers 256 first 4 last 1127"))))
+                        each(AB, ("transfers 256 first 4 last 1168", "transfers 256 first 4 last 1162"))))
 AP_T2.update(delay_rows(apb_done + lanes(AB, "transfers 256 first 2 last 1022"),
-                        apb_done + each(AB, ("transfers 256 first 2 last 686", "transfers 256 first 2 last 659"))))
+                        apb_done + each(AB, ("transfers 256 first 2 last 677", "transfers 256 first 2 last 686"))))
 
 # ahb: the model subordinate's sendResp() shows as wait states (T1). The
 # model manager's sendAddr() shows as idle clocks before the address phase
@@ -2687,10 +2722,10 @@ AP_T2.update(delay_rows(apb_done + lanes(AB, "transfers 256 first 2 last 1022"),
 # phase, and behind ahb_dst_bfm the response sub-channel ignores the delay.
 ahb_resp = [ignored(f"ahbRelay.ahbRcv_relayRcv{x}resp", HDL_COMPLETES) for x in "AB"]
 AH_T1.update(delay_rows(lanes(AB, "transfers 1680 first 7 last 10144"),
-                        each(AB, ("transfers 1680 first 6 last 6366", "transfers 1680 first 5 last 6304")),
+                        each(AB, ("transfers 1680 first 6 last 6373", "transfers 1680 first 5 last 6358")),
                         limit=ahb_time_limit(N_DEFAULT)))
 AH_T2.update(delay_rows(ahb_resp + lanes(AB, "transfers 1680 last 6742"),
-                        ahb_resp + each(AB, ("transfers 1680 last 4640", "transfers 1680 last 4669")),
+                        ahb_resp + each(AB, ("transfers 1680 last 4609", "transfers 1680 last 4585")),
                         limit=ahb_time_limit(N_DEFAULT)))
 
 # AXI: the model's receive calls hold ready low and its sends hold valid low,
@@ -2700,16 +2735,16 @@ AH_T2.update(delay_rows(ahb_resp + lanes(AB, "transfers 1680 last 6742"),
 # the model's ready, held low for the delay, moves one clock later.
 AXI_D25 = 2 * axi_time_limit(N_DEFAULT)
 AR_T1.update(delay_rows(lanes(AB, "beats 6950 first 5 last 20853"),
-                        each(AB, ("beats 6950 first 3 last 11298", "beats 6950 first 3 last 11382")), limit=AXI_D25))
+                        each(AB, ("beats 6950 first 3 last 11440", "beats 6950 first 3 last 11358")), limit=AXI_D25))
 AR_T2.update(delay_rows(lanes(("uLaneA.ar", "uLaneB.ar"), "transfers 256 first 1 last 26696"),
                         each(("uLaneA.ar", "uLaneB.ar"),
-                             ("transfers 256 first 1 last 15106", "transfers 256 first 1 last 15217")), limit=AXI_D25))
+                             ("transfers 256 first 1 last 15035", "transfers 256 first 1 last 15099")), limit=AXI_D25))
 AW_T1.update(delay_rows(lanes(("uLaneA.b", "uLaneB.b"), "transfers 256 first 5 last 27801"),
                         each(("uLaneA.b", "uLaneB.b"),
-                             ("transfers 256 first 4 last 15855", "transfers 256 first 2 last 15640")), limit=AXI_D25))
+                             ("transfers 256 first 4 last 15849", "transfers 256 first 2 last 15814")), limit=AXI_D25))
 AW_T2.update(delay_rows(lanes(("uLaneA.b", "uLaneB.b"), "transfers 256 last 20850"),
-                        each(("uLaneA.b", "uLaneB.b"), ("transfers 256 last 11395", "transfers 256 last 11396"))
-                        + [xfer("uLaneA.b", 36, 3), xfer("uLaneB.b", 1065, 25)],
+                        each(("uLaneA.b", "uLaneB.b"), ("transfers 256 last 11357", "transfers 256 last 11358"))
+                        + [xfer("uLaneA.b", 32, 3), xfer("uLaneB.b", 1094, 25)],
                         limit=AXI_D25))
 
 # Fixed timing: every channel ignores the delay, and each lane keeps the
@@ -2748,7 +2783,7 @@ regr = {
     "build": {"command": "make -j8 all VL_DUT=1", "timeout": 600},
     "run": {
         "command": "build/run bfmBench",
-        "args": "+seed=${RL_SEED}",
+        "args": "+seed=${RL_SEED} --seed ${RL_SEED}",
         "timeout": 120,
         "rules": ["default.json"],
         "count": len(SEEDS),
