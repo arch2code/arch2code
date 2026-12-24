@@ -197,7 +197,10 @@ migrateLevel: 1
   (`arch2code.py --migrating`) and the top project's low level only warns.
   The db rule honours `A2C_MIGRATING` only on a sub-make's command line
   (`MAKELEVEL` above 0), never from the environment or from `make db
-  A2C_MIGRATING=1` typed at the top level; do not set it yourself. It does not affect the yamlFormat gate, a child project or a level
+  A2C_MIGRATING=1` typed at the top level; do not set it yourself. A make
+  run from a wrapper makefile with `A2C_MIGRATING=1` on the outer command
+  line passes it through `MAKEFLAGS` and relaxes the gate, so never set it
+  yourself, even in a wrapper. It does not affect the yamlFormat gate, a child project or a level
   above the builder's.
 - Step 10 writes the stamp only when the whole recipe leaves no TODO and no
   migrate-level change still to make. It replaces the value of an existing
