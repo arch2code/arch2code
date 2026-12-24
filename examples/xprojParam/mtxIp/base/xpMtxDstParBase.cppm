@@ -23,6 +23,7 @@ public:
     // External->miDstParIf: Consumer port interface, parameterized payload
     push_ack_in< miDstParSt<Config> > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxDstParBase(std::string name, const char * variant) :
         in("in")

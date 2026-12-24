@@ -21,6 +21,7 @@ public:
     // External->miDstLitIf: Consumer port interface, literal payload
     push_ack_in< miDstLitSt > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxDstLitBase(std::string name, const char * variant) :
         in("in")
