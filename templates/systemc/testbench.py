@@ -3,7 +3,7 @@ import textwrap
 
 from pysrc.processYaml import getPortChannelName
 from pysrc.arch2codeHelper import printError, warningAndErrorReport
-from pysrc.intf_gen_utils import sc_gen_block_channels, sc_channel_init, sc_connect_channels, sc_instance_includes, sc_declare_channels, get_intf_type, get_intf_defs, inverse_portdir, resolve_dut_variant_selection, sc_declare_thunkers, sc_thunker_protocols, _resolve_cross_interface_ends, _thunker_member_name, cpp_base_module_name, cpp_tb_module_name, cpp_tb_external_module_name, cpp_context_include_lines, cpp_config_arg, cpp_own_config_import, sc_channel_header_includes, cpp_container_typed_instance_arg, sc_instance_config_imports, BLOCK_CONFIG_PARAM, sc_multicycle_ctor_args, sc_thunker_backpressure_arg
+from pysrc.intf_gen_utils import sc_gen_block_channels, sc_channel_init, sc_connect_channels, sc_instance_includes, sc_declare_channels, get_intf_type, get_intf_defs, inverse_portdir, resolve_dut_variant_selection, sc_declare_thunkers, sc_thunker_protocols, _resolve_cross_interface_ends, _thunker_member_name, cpp_base_module_name, cpp_tb_module_name, cpp_tb_external_module_name, cpp_context_include_lines, cpp_config_arg, cpp_own_config_import, sc_channel_header_includes, cpp_container_typed_instance_arg, sc_instance_config_imports, BLOCK_CONFIG_PARAM, sc_multicycle_ctor_args, sc_thunker_backpressure_arg, sc_reset_decl, sc_reset_bind
 
 from jinja2 import Template
 
@@ -62,6 +62,33 @@ def _ext_holds_peers(data):
     # instance members, channels, thunkers or connectionMap locals and all
     # stimulus is hand-written in its user region.
     return bool(data['excludedInstances'])
+
+
+def _ext_resets(data):
+    # The resets the External declares and drives. It stands for the DUT's
+    # container, so with peers it has every reset of that container, and in
+    # block mode one for each input reset of the DUT.
+    return [reset['reset'] for reset in data['resets']
+            if _ext_holds_peers(data) or reset['direction'] == 'input']
+
+
+def _ext_reset_binds(data):
+    # (binds within the External, binds that need the DUT), as statements.
+    # Peers are listed as they are among the container's children.
+    if not _ext_holds_peers(data):
+        return [], [f'dut->{reset}.bind(this->{reset});' for reset in _ext_resets(data)]
+    dutInst = _ext_dut_instance(data)
+    peerBinds = []
+    dutBinds = [sc_reset_bind(dutInst['instance'], bind) for bind in dutInst['resetBinds']]
+    for value in data['subBlockInstances'].values():
+        for bind in value['resetBinds']:
+            binds = dutBinds if bind['srcInstance'] == dutInst['instance'] else peerBinds
+            binds.append(sc_reset_bind(value['instance'], bind))
+    return peerBinds, dutBinds
+
+
+def _ext_dut_instance(data):
+    return next(iter(data['excludedInstances'].values()))
 
 
 # args from generator line
@@ -169,6 +196,7 @@ def tb_sec_init(args, prj, data):
                  is_parameterizable=isParameterizable, cfg=sel['cfg'],
                  default_config=sel['configName'],
                  factory_variant=sel['factoryVariant'],
+                 dut_has_resets=bool(data['resets']),
                  projectname=prj.config.getConfig('PROJECTNAME'))
     return s
 
@@ -447,6 +475,11 @@ def ext_sec_body(args, prj, data):
         out += prunedConnections
         out += cm_binds
 
+    peerResetBinds, _ = _ext_reset_binds(data)
+    if peerResetBinds:
+        out.append(indent + '// resets: each is bound to the reset that drives its net')
+        out += [indent + line for line in peerResetBinds]
+
     out.append('\n' + indent +'SC_THREAD(eotThread);')
 
     return "\n".join(out)
@@ -503,6 +536,13 @@ def ext_sec_header(args, prj, data):
         # complete binding during elaboration.
         ext_thunker_decl_s = sc_declare_thunkers(data, prj, ' '*4, data)
 
+    if _ext_holds_peers(data):
+        dutInst = _ext_dut_instance(data)
+        dutHasResets, dutPointer = dutInst['instanceTypeHasResets'], dutInst['instance']
+    else:
+        dutHasResets, dutPointer = bool(data['resets']), 'dut'
+    _, dutResetBinds = _ext_reset_binds(data)
+
     t = Template(sec_tb_external_header_template)
     s = t.render(
         blockname=data['blockName'],
@@ -511,7 +551,11 @@ def ext_sec_header(args, prj, data):
         cfg=cfg,
         ext_inst_decl='\n'.join(ext_inst_decl_s),
         ext_chnl_decl='\n'.join(ext_chnl_decl_s),
-        ext_thunker_decl='\n'.join(ext_thunker_decl_s)
+        ext_thunker_decl='\n'.join(ext_thunker_decl_s),
+        ext_reset_decl=[sc_reset_decl(reset, 'A2C_RESET_OUTPUT') for reset in _ext_resets(data)],
+        dut_has_resets=dutHasResets,
+        dut_pointer=dutPointer,
+        dut_reset_binds=dutResetBinds
     )
     return _tb_bind_container_config(s, data, sel)
 
@@ -521,7 +565,7 @@ and avoid channel name clashes
 """
 def refactor_tbExternal(args, prj, data):
     if _ext_holds_peers(data):
-        dutInst = data['excludedInstances'][next(iter(data['excludedInstances']))]
+        dutInst = _ext_dut_instance(data)
         blockname = dutInst['instanceType']
         # The External pseudo-block inherits `<DUT>Inverted<Config>`. When the
         # DUT is an excluded instance of a separate testbench-top block, the
@@ -587,6 +631,9 @@ namespace {
         ,{{extinstname}}("{{extinstname}}")
 {
     bind({{dutinstname}}.get(), &{{extinstname}});
+{%- if dut_has_resets %}
+    {{extinstname}}.bindResets({{dutinstname}}.get());
+{%- endif %}
 }
 """
 
@@ -618,6 +665,23 @@ public:
 
     // cross-interface thunkers
 {{ ext_thunker_decl }}
+{%- endif %}
+{%- if ext_reset_decl %}
+
+    // resets the testbench drives
+{%- for line in ext_reset_decl %}
+    {{ line }}
+{%- endfor %}
+{%- endif %}
+{%- if dut_has_resets %}
+
+    // Called by the Testbench constructor: the reset binds that need the DUT.
+    void bindResets({{blockname}}Base{{cfg}} *{{dut_pointer}})
+    {
+{%- for line in dut_reset_binds %}
+        {{ line }}
+{%- endfor %}
+    }
 {%- endif %}
 
     // Thread monitoring the end of test event to stop simulation

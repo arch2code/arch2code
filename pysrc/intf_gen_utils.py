@@ -324,6 +324,21 @@ def sc_channel_bind(conn_data, end_data, port_ref, channel_ref):
         return f'{port_ref}.bind({channel_ref})'
     return f'{port_ref}({channel_ref}[{end_data["indexValue"]}])'
 
+def sc_reset_decl(name, direction):
+    """Member declaration of one model reset (spec-model-reset.md)."""
+    return f'a2cReset {name}{{ "{name}", {direction} }};'
+
+def sc_reset_bind(instance, bind):
+    """One getBDInstanceResetBinds entry of the child `instance`, as a statement
+    of the class that stands for its container.
+    """
+    child = f'{instance}->{bind["port"]}'
+    if bind['srcInstance']:
+        return f'{child}.bind({bind["srcInstance"]}->{bind["srcPort"]});'
+    if bind['srcPort']:
+        return f'{child}.bind(this->{bind["srcPort"]});'
+    return f'this->{bind["signal"]}.bind({child});'
+
 def sc_channel_init(member, name_expr, array_count, channel_type, srcs, ctor_args):
     # Member initializer of a channel. srcs holds the source name expression
     # of each element, one entry for a scalar channel. ctor_args follows the

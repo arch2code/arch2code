@@ -152,6 +152,14 @@ def renderClass(args, prj, data, blockName, ifMapping, isParameterizable=False):
 
     out.append(textwrap.indent(gen_sc_ports_decl(args, prj, data), indent))
 
+    # Either kind of member marks the module as a block to the reset factory.
+    # Only the Base class is part of the block itself.
+    if ifMapping['classNamePostfix'] == 'Base':
+        for reset in data['resets']:
+            out.append(indent + intf_gen_utils.sc_reset_decl(reset['reset'], f'A2C_RESET_{reset["direction"].upper()}'))
+        if not data['resets']:
+            out.append(indent + 'a2cNoReset noReset;')
+
     out.append('')
     # Param constants are static constexpr (see above), so they carry no
     # mem-initialiser; only ports are constructed here.
