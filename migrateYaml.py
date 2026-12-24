@@ -116,11 +116,15 @@ from pysrc.processYaml import CURRENT_MIGRATE_LEVEL, CURRENT_YAML_FORMAT, projec
 # -> text). The contract a pass keeps:
 # - Input: prj, a projectOpen() of the built database, opened read-only. The
 #   pass reads the project from it and edits files only when write is True.
-#   The project root is prj.projectLayout[<PROJECTNAME>]["root"]; the build
-#   manifest (source and include directories) is
-#   prj.config.getConfig("BUILDMANIFEST"), read from the database. Derive both
-#   from prj, never from REPO_ROOT or the working directory. (This tree has no
-#   createBuildManifest.create(); the database holds the manifest.)
+#   The project root is prj.projectLayout[<PROJECTNAME>]["root"]. The build
+#   manifest is prj.config.getConfig("BUILDMANIFEST"), the dict make db stores
+#   in the database and writes to .gen/build.mk; for example its "svGenFiles"
+#   key holds the paths make gets as A2C_SV_GEN_FILES, which a pass that
+#   renames SV names reads as prj.config.getConfig("BUILDMANIFEST")["svGenFiles"].
+#   Derive both from prj, never from REPO_ROOT or the working directory.
+#   config/createBuildManifest.py create(prj) builds that dict during
+#   projectCreate; it needs projectCreate's flatData, so it does not run on the
+#   read-only database (AttributeError), and a pass reads the stored dict.
 # - When it runs: in make migrate, in --sweep after the sweep's other phases,
 #   which is after make db and before newmodule, --port-tb, gen and --port; then
 #   again with --level-passes --write after --port, so code the porters move

@@ -239,7 +239,7 @@ $(A2C_SQLDB_FILE): $(YAML_FILES)
 	@# means a missing manifest afterwards shows that dirs: root and REPO_ROOT
 	@# name different directories.
 	rm -f $(GEN_BUILD_DIR)/build.mk
-	$(A2C_ROOT)/arch2code.py -y $(A2C_PRJ_YAML) --db $(A2C_SQLDB_FILE) $(if $(filter-out environment%,$(origin A2C_MIGRATING)),$(if $(A2C_MIGRATING),--migrating)) $(EXTRA_GEN_OPTS)
+	$(A2C_ROOT)/arch2code.py -y $(A2C_PRJ_YAML) --db $(A2C_SQLDB_FILE) $(if $(and $(filter-out 0,$(MAKELEVEL)),$(filter command line,$(origin A2C_MIGRATING)),$(A2C_MIGRATING)),--migrating) $(EXTRA_GEN_OPTS)
 	@[ -f $(GEN_BUILD_DIR)/build.mk ] || echo "warning: $(GEN_BUILD_DIR)/build.mk stays stale: the db build wrote no manifest under REPO_ROOT $(REPO_ROOT). REPO_ROOT and the project's dirs: root in $(A2C_PRJ_YAML) name different directories, so every make rebuilds the db." >&2
 	touch $(A2C_SQLDB_DOTFILE)
 
@@ -289,14 +289,28 @@ db : $(A2C_SQLDB_FILE)
 # moved from a .h/.cpp pair into a .cppm is migrated in the same run.
 # Only a run that exits 0 stamps migrateLevel: in the project file. Until then
 # the project's migrateLevel: is below the builder's, so the sub-makes pass
-# A2C_MIGRATING=1 and the db build warns instead of stopping. A2C_MIGRATING is
-# internal to this recipe: the db rule ignores it from the environment. A run
-# that ends without the stamp deletes the database it built that way, so the
-# next make db rebuilds it and the gate stops the build again.
+# A2C_MIGRATING=1 on their command line and the db build warns instead of
+# stopping. A2C_MIGRATING is internal to this recipe: the db rule honours it
+# only from the command line of a sub-make (MAKELEVEL above 0), never from the
+# environment or a top-level command line. A run that ends without the stamp,
+# whether a step failed, an item remains or it was interrupted (INT, TERM,
+# HUP; /bin/sh may be dash, which runs no EXIT trap on a signal), deletes the
+# project database, whichever build made it, so the next make db rebuilds it
+# and the gate stops the build again.
+# make migrate runs on its own: another goal on the same command line would
+# use the build manifest make read before the migration rebuilt it.
+ifneq ($(filter migrate,$(MAKECMDGOALS)),)
+ifneq ($(filter-out migrate,$(MAKECMDGOALS)),)
+$(error make migrate must run on its own, not with "$(filter-out migrate,$(MAKECMDGOALS))": run make migrate, then the other goals)
+endif
+endif
 migrate:
 	$(A2C_ROOT)/migrateYaml.py --write $(A2C_PRJ_YAML)
-	$(MAKE) db A2C_MIGRATING=1
 	trap 'rm -f $(A2C_SQLDB_FILE)' EXIT; \
+	trap 'rm -f $(A2C_SQLDB_FILE); exit 130' INT; \
+	trap 'rm -f $(A2C_SQLDB_FILE); exit 143' TERM; \
+	trap 'rm -f $(A2C_SQLDB_FILE); exit 129' HUP; \
+	$(MAKE) db A2C_MIGRATING=1 || exit $$?; \
 	$(A2C_ROOT)/migrateYaml.py --sweep --write --db $(A2C_SQLDB_FILE); src=$$?; \
 	case $$src in 0|1) rc=0 ;; 3) rc=1 ;; *) exit $$src ;; esac; \
 	if [ $$src -ne 0 ]; then echo "Later phases of this run may resolve TODO items reported above." \
@@ -310,7 +324,8 @@ migrate:
 	{ $(A2C_ROOT)/migrateYaml.py --level-passes --write --db $(A2C_SQLDB_FILE) || rc=1; } && \
 	echo "=== pending after all phases (read-only sweep) ===" && \
 	{ $(A2C_ROOT)/migrateYaml.py --sweep --db $(A2C_SQLDB_FILE) || rc=1; } && \
-	if [ $$rc -eq 0 ]; then $(A2C_ROOT)/migrateYaml.py --stamp-level $(A2C_PRJ_YAML) || exit $$?; trap - EXIT; fi && \
+	if [ $$rc -eq 0 ]; then $(A2C_ROOT)/migrateYaml.py --stamp-level $(A2C_PRJ_YAML) || exit $$?; \
+	  trap - EXIT INT TERM HUP; fi && \
 	exit $$rc
 
 

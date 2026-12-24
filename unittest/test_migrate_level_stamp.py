@@ -15,9 +15,11 @@ stub pass.
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 from _addrctl_helpers import base_dir, test_dir
 from _tmp_helpers import remove_tree
@@ -113,9 +115,10 @@ def test_read_only_change_blocks():
 
 
 def _make(project, target, root=base_dir, env=None):
+    """target may hold several words (goals and VAR=value)."""
     env = dict(os.environ if env is None else env, NO_COLOR='1')
     return subprocess.run(['make', '-C', os.path.join(project, 'rundir'), f'REPO_ROOT={project}',
-                           f'A2C_ROOT={root}', '-j8', target],
+                           f'A2C_ROOT={root}', '-j8', *target.split()],
                           capture_output=True, text=True, timeout=600, env=env)
 
 
@@ -194,6 +197,60 @@ def test_recipe():
         result = _make(project, 'db', env=env)
         check(result.returncode != 0 and "is at migrateLevel: 0, but this builder" in result.stdout,
               "A2C_MIGRATING=1 exported from the environment does not relax the gate")
+        result = _make(project, 'db A2C_MIGRATING=1')
+        check(result.returncode != 0 and "is at migrateLevel: 0, but this builder" in result.stdout,
+              "make db A2C_MIGRATING=1 typed at the top level does not relax the gate")
+
+        result = _make(project, 'migrate run')
+        out = result.stdout + result.stderr
+        check(result.returncode != 0 and "make migrate must run on its own" in out
+              and "migrateYaml.py" not in out and not os.path.exists(os.path.join(project, 'helloWorld.db')),
+              "make migrate run stops before anything runs, asking for make migrate on its own")
+    finally:
+        remove_tree(tmp)
+
+
+# Printed by the first sweep, which runs after the recipe set its traps.
+TRAPPED = "=== setCycleTransaction() sites"
+
+
+def test_recipe_interrupted():
+    """Ctrl-C or SIGTERM to make migrate's process group, after its first
+    sweep: the database goes, no stamp is written, and make db stops."""
+    tmp = tempfile.mkdtemp(prefix='migrate_level_signal_', dir=test_dir)
+    try:
+        project, prjFile = _copyHelloWorld(tmp)
+        with open(prjFile) as f:
+            stamped = f.read()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            _unstamp(prjFile, stamped)
+            log = os.path.join(tmp, f'migrate_{sig.name}.log')
+            with open(log, 'w') as out:
+                proc = subprocess.Popen(['make', '-C', os.path.join(project, 'rundir'),
+                                         f'REPO_ROOT={project}', f'A2C_ROOT={base_dir}', 'migrate'],
+                                        stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                                        env=dict(os.environ, NO_COLOR='1'))
+                hit = False
+                for _ in range(1200):
+                    with open(log) as f:
+                        if TRAPPED in f.read():
+                            hit = True
+                            break
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.05)
+                if proc.poll() is None:
+                    os.killpg(proc.pid, sig)
+                rc = proc.wait(timeout=600)
+            with open(log) as f:
+                text = f.read()
+            with open(prjFile) as f:
+                after = f.read()
+            check(hit and rc != 0 and "STAMPED" not in text and "migrateLevel" not in after,
+                  f"{sig.name} during make migrate stops it with no stamp (rc {rc}, reached the sweep: {hit})")
+            check(not os.path.exists(os.path.join(project, 'helloWorld.db')),
+                  f"{sig.name}: the database is deleted")
+            check(_gateStops(project), f"{sig.name}: make db then stops at the gate")
     finally:
         remove_tree(tmp)
 
@@ -316,6 +373,7 @@ if __name__ == '__main__':
     test_stamp_text()
     test_read_only_change_blocks()
     test_recipe()
+    test_recipe_interrupted()
     test_recipe_ports_then_moves()
     test_recipe_stub_pass()
     print(f"\n{len(FAILURES)} failure(s)" if FAILURES else "\nall migrateLevel stamp checks passed")
