@@ -251,6 +251,14 @@ def test_thread_rule():
           "SC_MODULE(blk)\n{\n    blk(sc_module_name n);\n    void run(void)\n    {\n"
           "        out->setCycleTransaction(PORTTYPE_OUT);\n    }\n};\n", "neither registered as a thread nor called")
     _todo("registered twice", INLINE.replace(ctor, ctor + ctor), "registered more than once")
+    early = "can return, throw or jump before it registers run()"
+    _todo("an early return before the registration", INLINE.replace(ctor, "        if (!en) return;\n" + ctor), early)
+    _todo("an early return in braces before the registration",
+          INLINE.replace(ctor, "        if (!en) {\n            return;\n        }\n" + ctor), early)
+    _todo("a throw before the registration", INLINE.replace(ctor, "        if (!en) throw 1;\n" + ctor), early)
+    _todo("a goto before the registration", INLINE.replace(ctor, "        if (!en) goto done;\n" + ctor + "    done:;\n"), early)
+    check(migrateFile(INLINE.replace(ctor, ctor + "        if (!en) return;\n"))[1] != [],
+          "a return after the registration does not stop the move")
 
 
 def test_preprocessor_and_ports():
@@ -282,6 +290,11 @@ def test_bases():
     allowed = INLINE.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public blockBase, public blkBase\n")
     _moves("sc_module, blockBase and blkBase", allowed,
            INLINE_MOVED.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public blockBase, public blkBase\n"))
+    param = "template<typename CFG>\n" + INLINE.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public blockBase, public blkBase<CFG>\n")
+    _moves("the generated parameterized base blkBase<CFG>", param,
+           "template<typename CFG>\n" + INLINE_MOVED.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public blockBase, public blkBase<CFG>\n"))
+    _todo("another template base named like it", INLINE.replace("SC_MODULE(blk)\n", "SC_MODULE(blk), public blkBaseX<int>\n"),
+          "derives from blkBaseX<int>")
     plain = INLINE.replace("SC_MODULE(blk)\n", "class blk : public sc_core::sc_module\n").replace("    SC_CTOR(blk)\n", "public:\n    SC_CTOR(blk)\n")
     _moves("a qualified sc_module base", plain,
            INLINE_MOVED.replace("SC_MODULE(blk)\n", "class blk : public sc_core::sc_module\n").replace("    SC_CTOR(blk)\n", "public:\n    SC_CTOR(blk)\n"))
@@ -290,6 +303,40 @@ def test_bases():
     check(new is not None and applied and not todos and
           "        base::end_of_elaboration();\n        out->setCycleTransaction(PORTTYPE_OUT);\n" in new,
           f"an existing override in a derived class gets the call appended ({todos})")
+
+
+def _eoeBody(text):
+    f = _File(text)
+    (o, c), = [(o, c) for o, c in f.blocks if f.heads[o].kind == "function"
+               and f.heads[o].name.rsplit("::", 1)[-1] == "end_of_elaboration"]
+    return _statements(text[o + 1:c].splitlines())
+
+
+def test_order():
+    """Moved calls land in the order they run: threads in registration order,
+    then each thread's statements and helper calls in order."""
+    helperFirst = ("SC_MODULE(blk)\n{\n    SC_CTOR(blk) { SC_THREAD(run); }\n"
+                   "    void init(void)\n    {\n        p->setCycleTransaction(PORTTYPE_OUT);\n    }\n"
+                   "    void run(void)\n    {\n        q->setCycleTransaction(PORTTYPE_IN);\n"
+                   "        init();\n        wait();\n    }\n};\n")
+    new, applied, todos = migrateFile(helperFirst)
+    check(new is not None and not todos and _eoeBody(new) == [
+        "q->setCycleTransaction(PORTTYPE_IN);", "p->setCycleTransaction(PORTTYPE_OUT);"],
+          f"a helper defined above its thread: the thread's call, then the helper's ({applied})")
+    twoThreads = ("SC_MODULE(blk)\n{\n    SC_CTOR(blk) { SC_THREAD(b); SC_THREAD(a); }\n"
+                  "    void a(void)\n    {\n        x->setCycleTransaction(PORTTYPE_IN);\n        wait();\n    }\n"
+                  "    void b(void)\n    {\n        y->setCycleTransaction(PORTTYPE_OUT);\n        wait();\n    }\n};\n")
+    new, applied, todos = migrateFile(twoThreads)
+    check(new is not None and not todos and _eoeBody(new) == [
+        "y->setCycleTransaction(PORTTYPE_OUT);", "x->setCycleTransaction(PORTTYPE_IN);"],
+          f"SC_THREAD(b); SC_THREAD(a); with a defined first: b's call, then a's ({applied})")
+    check(migrateFile(new) == (None, [], []), "idempotent: the reordered file changes nothing more")
+    staysFirst = helperFirst.replace("        q->setCycleTransaction(PORTTYPE_IN);\n",
+                                     "        q->setCycleTransaction(PORTTYPE_IN);\n").replace(
+        "    void init(void)\n", "    void bind() { q = other; }\n    void init(void)\n")
+    new, applied, todos = migrateFile(staysFirst)
+    check(new is None and not applied and len(todos) == 2 and "runs before it cannot be moved" in todos[0][2] + todos[1][2],
+          f"a helper's call that runs after a call that stays in the thread is not moved ({todos})")
 
 
 def test_more_todo_reasons():
@@ -325,7 +372,7 @@ def test_more_todo_reasons():
           and "not at the start" in todos[1][2], f"TODO: a call after one that stays is not moved ({todos})")
     new, applied, todos = migrateFile(body("    out->setCycleTransaction(PORTTYPE_OUT); /* x */\n"
                                            "    in->setCycleTransaction(PORTTYPE_IN);\n"))
-    check(new is None and not applied and len(todos) == 2 and "same function cannot be moved" in todos[1][2],
+    check(new is None and not applied and len(todos) == 2 and "runs before it cannot be moved" in todos[1][2],
           f"TODO: a movable call after a TODO in the same function stays, keeping their order ({todos})")
     _leaves("a call in an SC_CTOR body",
             "SC_MODULE(blk)\n{\n    SC_CTOR(blk)\n    {\n        chan->setCycleTransaction(PORTTYPE_OUT);\n"
@@ -431,6 +478,7 @@ if __name__ == "__main__":
     test_thread_rule()
     test_preprocessor_and_ports()
     test_bases()
+    test_order()
     test_more_todo_reasons()
     test_pre_269_examples()
     test_repository_projects_are_clean()

@@ -19,14 +19,17 @@ A thread is a member function that the one constructor of the same class, in
 this file, registers with SC_THREAD or SC_CTHREAD: once, directly in the
 constructor body (not inside a condition, loop, lambda or block), with no
 preprocessor line between the body's '{' and the registration, and with no
-dont_initialize() after it. "At the start" means only other such moves come
+dont_initialize() after it, and the constructor has no return, throw or goto
+before the registration. Moved calls land in the order they run: threads in
+registration order, then each thread's statements and helper calls in order.
+"At the start" means only other such moves come
 before it in the body. A movable call is a statement alone on its line,
 `<member>->setCycleTransaction(<arg>);`, whose member is a plain identifier that
 this file neither declares as a pointer nor assigns, and whose argument is
 empty or a PORTTYPE_ literal. A call inside an #if, #ifdef or #ifndef region
 (an include guard excepted) is reported. The pass creates end_of_elaboration()
 only in a class whose bases are sc_module, blockBase or the generated
-<class>Base, because the override does not chain to a base's.
+<class>Base (<class>Base<...> when parameterized), because the override does not chain to a base's.
 
 The pass is lexical. It blanks comments and literals, matches brackets, and
 reads each brace block's head. It does not expand macros, resolve overloads or
@@ -493,6 +496,8 @@ def _threadReason(f, cls, fn):
     reg = regs[0]
     if f.enclosing(reg.start())[0] != ctor:
         return f"{fn}() is registered inside a condition, loop, lambda or block of the constructor"
+    if re.search(r"\b(?:return|throw|goto)\b", f.code[ctor[0] + 1:reg.start()]):
+        return f"the constructor can return, throw or jump before it registers {fn}()"
     regLine = f.lineOf(reg.start())
     if any(f.lineOf(ctor[0]) <= i <= regLine for i in f.directives) or regLine in f.conditional:
         return f"a preprocessor line comes before the registration of {fn}()"
@@ -501,6 +506,12 @@ def _threadReason(f, cls, fn):
     if re.search(r"\bdont_initialize\s*\(", after[:nextReg.start() if nextReg else len(after)]):
         return f"{fn}() is registered with dont_initialize(), so it does not start at time 0"
     return None
+
+
+def _registration(f, cls, fn):
+    """Offset of the registration of thread fn in the constructor of cls."""
+    ctor = f.constructors(cls)[0]
+    return [m for m in f.registered(fn) if ctor[0] < m.start() < ctor[1]][0].start()
 
 
 def _portReason(f, port):
@@ -525,8 +536,9 @@ def _braceless(f, stmtStart):
 
 
 def _site(f, call):
-    """Where call sits: ('leave',), ('move', cls, functionBlock) or
-    ('todo', reason)."""
+    """Where call sits: ('leave',), ('todo', reason) or ('move', cls,
+    functionBlock, threadBlock, offset in the thread), where the offset is the
+    call's own or that of the helper call that reaches it."""
     blocks = f.enclosing(call.stmtStart)
     fnBlock = _fnBlockOf(f, call.stmtStart)
     if fnBlock is None:
@@ -559,7 +571,7 @@ def _site(f, call):
         return ("todo", f"it is not at the start of {fn}(): other code runs before it")
     if f.registered(fn):
         reason = _threadReason(f, cls, fn)
-        return ("todo", reason) if reason else ("move", cls, fnBlock)
+        return ("todo", reason) if reason else ("move", cls, fnBlock, fnBlock, call.stmtStart)
     return _helperSite(f, cls, fn, fnBlock)
 
 
@@ -601,7 +613,7 @@ def _helperSite(f, cls, fn, fnBlock):
             or _threadReason(f, cls, callerFn) is not None
             or not _bodyPrefixClean(f, callerBlocks[0], start)):
         return ("todo", f"it is in the helper {fn}(), which is not called at the start of a thread")
-    return ("move", cls, fnBlock)
+    return ("move", cls, fnBlock, callerBlocks[0], start)
 
 
 def _indent(line):
@@ -680,7 +692,7 @@ def _plan(f, cls, moves):
     for c_ in classBlocks:
         if re.search(r"\bend_of_elaboration\s*\(", f.code[c_[0]:c_[1]]):
             return None, "end_of_elaboration() is declared in the class but defined in another file"
-    first = moves[0][1]
+    first = min((b for _, b in moves), key=lambda b: b[0])     # first in the file
     firstHead = f.heads[first[0]]
     start = _definitionStart(f, first)
     if f.inGenerated(start) or (start > 0 and f.inGenerated(start - 1) and "GENERATED_CODE_END" not in f.lines[start - 1]):
@@ -718,7 +730,8 @@ _ALLOWED_BASE_WORDS = ("public", "protected", "private", "virtual")
 def _baseReason(f, classBlock, cls):
     """Why an end_of_elaboration() created in this class would hide a base
     class's, or None. Only sc_module, blockBase and the generated <cls>Base
-    are known not to need it chained."""
+    (<cls>Base<...> for a parameterized block) are known not to need it
+    chained."""
     head = f.heads[classBlock[0]]
     rest = f.code[head.namePos + len(head.name):classBlock[0]]
     rest = re.sub(r"\bfinal\b", "", rest).strip()
@@ -742,7 +755,8 @@ def _baseReason(f, classBlock, cls):
     for b in bases:
         words = [w for w in b.split() if w not in _ALLOWED_BASE_WORDS]
         name = " ".join(words).rsplit("::", 1)[-1].strip()
-        if name not in allowed:
+        # The generated base of a parameterized block is <cls>Base<config>.
+        if name not in allowed and not re.fullmatch(re.escape(cls) + r"Base\s*<.*>", name):
             return (f"class {cls} derives from {' '.join(words)}, whose end_of_elaboration() "
                     f"a created override would hide; declare the calls by hand and chain to the base")
     return None
@@ -794,20 +808,25 @@ def migrateFile(text):
             todos.append((line + 1, call.port, site[1]))
             todoAt.setdefault(_fnBlockOf(f, m.start()), m.start())
             continue
-        byClass.setdefault(site[1], []).append((call, site[2]))
+        byClass.setdefault(site[1], []).append((call, site[2], site[3], site[4]))
     for cls in list(byClass):
-        # A call moved ahead of one that stays would change their order.
+        # A call moved ahead of one that stays, in its own function or in the
+        # thread that reaches it, would change their order.
         keep = []
-        for c, b in byClass[cls]:
-            if b in todoAt and todoAt[b] < c.stmtStart:
-                todos.append((c.line + 1, c.port, "an earlier setCycleTransaction() call in the "
-                                                  "same function cannot be moved"))
+        for c, b, thread, at in byClass[cls]:
+            if (b in todoAt and todoAt[b] < c.stmtStart) or (thread in todoAt and todoAt[thread] < at):
+                todos.append((c.line + 1, c.port, "an earlier setCycleTransaction() call that "
+                                                  "runs before it cannot be moved"))
             else:
-                keep.append((c, b))
-        if keep:
-            byClass[cls] = keep
-        else:
+                keep.append((c, b, thread, at))
+        if not keep:
             del byClass[cls]
+            continue
+        # The order the calls run in: threads in registration order, then each
+        # thread's statements and helper calls in order.
+        threadName = lambda t: f.heads[t[0]].name.rsplit("::", 1)[-1]
+        keep.sort(key=lambda m: (_registration(f, cls, threadName(m[2])), m[3], m[0].stmtStart))
+        byClass[cls] = [(c, b) for c, b, _, _ in keep]
     plans = []
     for cls, moves in byClass.items():
         plan, reason = _plan(f, cls, moves)
