@@ -13,6 +13,7 @@
 class VerilatedVcdC;
 #endif
 #include "timedDelay.h"
+#include "a2cReset.h"
 
 enum blockBaseMode {
     BLOCKBASEMODE_NORMAL,
@@ -34,6 +35,7 @@ class blockBase : public virtual blockPortBase
 public:
     virtual ~blockBase() = default;
     logBlock log_;
+    a2cBlockReset reset; // see a2cReset.h
     bool tandem = false;
     std::string tandemName_; // hierarchical name that removes the tandem level
     blockBase(const char* loggingName_, const char* hierarchyName_, blockBaseMode bbMode_=BLOCKBASEMODE_NOFACTORY);

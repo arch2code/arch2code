@@ -858,14 +858,19 @@ Out of scope, stated so that nothing is assumed:
 
 ### 4.11 Model boundary
 
-Block clocks and resets are RTL boundary facts. The SystemC model carries no
-clock or reset ports and is untimed with respect to block clocks; the
-SystemC simulation kernel's own notion of time is not a clock in this
-specification (§2). An `output` block clock or reset has no SystemC-model
-counterpart: nothing in model space produces or observes one. The
-co-simulation wrapper drives every clock and reset to the RTL side of the DUT
-it wraps and compares data ports only; no clock or reset is compared between
-the SystemC model and the RTL (R26).
+Block clocks are RTL boundary facts. The SystemC model carries no clock port
+and is untimed with respect to block clocks; the SystemC simulation kernel's
+own notion of time is not a clock in this specification (§2). An `output` block
+clock has no SystemC-model counterpart: nothing in model space produces or
+observes one.
+
+A block reset has a model side, bound along the same reset maps as the RTL
+port. It is not a SystemC port or signal: it says when the model of the block
+returns to its starting state (`spec-model-reset.md`).
+
+The co-simulation wrapper drives every clock and reset to the RTL side of the
+DUT it wraps and compares data ports only; no clock or reset is compared
+between the SystemC model and the RTL (R26).
 
 ## 5. Functional requirements
 
@@ -1028,8 +1033,9 @@ the emitted design rather than by a diagnostic.
   instance of the block resolves to the same clock port and the same reset
   port (V26). A `registerPorts:` entry naming `clock:` or `reset:` stays
   authoritative and must agree with the bound bus clock and reset (V14).
-- **R26.** The SystemC model carries no clock or reset ports. Co-simulation
-  drives clocks and resets to the RTL side only and compares data ports.
+- **R26.** The SystemC model carries no clock ports. Each block reset has a
+  model side, bound by the reset maps (`spec-model-reset.md`). Co-simulation
+  compares data ports only.
 
 ## 6. Validation requirements
 
