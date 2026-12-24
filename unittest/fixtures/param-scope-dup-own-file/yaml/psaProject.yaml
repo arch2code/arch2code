@@ -1,6 +1,7 @@
 # A params: name declared in a block's own file and in a file it includes is
 # rejected; the own-file declaration shadows nothing.
 yamlFormat: 2
+migrateLevel: 1
 projectName: psaScope
 
 projectFiles:

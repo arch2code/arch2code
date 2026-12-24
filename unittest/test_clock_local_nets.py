@@ -209,6 +209,7 @@ TWO_CLOCK_CONSUMER_PREAMBLE = PREAMBLE.replace(
             rstAlt_n: {{ clock: clkAlt }}''')
 
 PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: {name}
 topInstance: top_tb
 
@@ -977,6 +978,7 @@ connections:
 
 
 PROJECT_REG = """yamlFormat: 2
+migrateLevel: 1
 projectName: {name}
 topInstance: uTop
 

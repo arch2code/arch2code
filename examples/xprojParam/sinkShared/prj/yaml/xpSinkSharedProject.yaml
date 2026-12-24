@@ -2,6 +2,7 @@
 # upstream stage project so the shared declarations stay owned by their author.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpSinkShared
 
 projectFiles:

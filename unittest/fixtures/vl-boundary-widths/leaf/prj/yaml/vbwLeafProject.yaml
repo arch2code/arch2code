@@ -2,6 +2,7 @@
 # instantiates fLeaf at variants of its own.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: vbwLeaf
 
 projectFiles:

@@ -593,6 +593,7 @@ def expect_db_failure(label, files, projectFile, expected):
 def single_project(projectName, design, designFile='design.yaml'):
     return {
         'yaml/project.yaml': f"""yamlFormat: 2
+migrateLevel: 1
 projectName: {projectName}
 projectFiles:
     - {designFile}
@@ -609,6 +610,7 @@ def check_config_name_collision():
     # would be foo_bar (foo_barVariantConfig.cppm, foo_barV0Config).
     files = {
         'lib/yaml/libProject.yaml': """projectName: libp
+migrateLevel: 1
 projectFiles:
     - lib.yaml
 dirs:
@@ -624,6 +626,7 @@ blocks:
     foo_bar: { desc: "parameterized foo_bar", params: [LIB_W] }
 """,
         'top/yaml/fooProject.yaml': """yamlFormat: 2
+migrateLevel: 1
 projectName: foo
 projectFiles:
     - ../../lib/yaml/libProject.yaml
@@ -754,6 +757,7 @@ instances:
                            single_project('wraptwin', wrapperTwin), 'yaml/project.yaml')
     twoCpus = {
         'lib/yaml/libProject.yaml': """projectName: libp
+migrateLevel: 1
 projectFiles:
     - lib.yaml
 dirs:
@@ -765,6 +769,7 @@ fileGeneration:
     cpu: { desc: "model-only cpu of libp", hasRtl: false }
 """,
         'top/yaml/topProject.yaml': """yamlFormat: 2
+migrateLevel: 1
 projectName: topp
 projectFiles:
     - ../../lib/yaml/libProject.yaml
@@ -933,7 +938,7 @@ def check_wrapper_body_name():
 
 
 def check_scaffold_keys():
-    text = projectFileTemplate.format(name='demo', copyright='c', fileMap='')
+    text = projectFileTemplate.format(name='demo', copyright='c', fileMap='', migrateLevel=1)
     ok = True
     for key, desc in (('svFilePrefix', 'Prefix for generated SystemVerilog filenames and matching module names'),
                       ('scFilePrefix', 'Prefix for generated SystemC filenames'),
@@ -957,8 +962,8 @@ def check_scaffold_reg_addresses():
         return yaml.safe_load(lines[0].lstrip()[1:])['regAddresses'] if lines else None
 
     withFw = projectFileTemplate.format(name='demo', copyright='c',
-                                        fileMap=firmwareFileMapTemplate.format())
-    withoutFw = projectFileTemplate.format(name='demo', copyright='c', fileMap='')
+                                        fileMap=firmwareFileMapTemplate.format(), migrateLevel=1)
+    withoutFw = projectFileTemplate.format(name='demo', copyright='c', fileMap='', migrateLevel=1)
     with open(os.path.join(base_dir, 'config', 'project.yaml')) as f:
         baseEntry = commentedEntry(f.read())
     if baseEntry is None:

@@ -30,6 +30,13 @@ from pysrc.regAccessTypes import ACCESS_TYPES
 # build until `make migrate` (migrate-project skill) brings it current.
 CURRENT_YAML_FORMAT = 2
 
+# Current migrate level. `make migrate` stamps a top-level `migrateLevel:` in
+# project.yaml once every pass up to this level has run clean
+# (migrateYaml.MIGRATE_LEVEL_PASSES). A builder change that needs edits only
+# `make migrate` can make raises this value, so projectCreate stops a project
+# that has not run it since. A missing `migrateLevel:` counts as 0.
+CURRENT_MIGRATE_LEVEL = 1
+
 # Bytes the register bus moves per access. The model's cpu_write is 32 bits wide
 # to match.
 REG_BUS_WIDTH_BYTES = 4
@@ -5103,7 +5110,7 @@ class projectCreate:
     customSections = {"connections", "ipParameters"}
     # any section inbetween has a per entry handler
     # schemaExtensions is listed because a child project file may carry it when the root does not
-    ignoreSections = {"include", "flows", "includeName", "blockDir", "svFilePrefix", "scFilePrefix", "fwFilePrefix", "schemaExtensions" } # note all project file field are added later
+    ignoreSections = {"include", "flows", "includeName", "blockDir", "svFilePrefix", "scFilePrefix", "fwFilePrefix", "schemaExtensions", "migrateLevel" } # note all project file field are added later
     generatorTemplates = {"cppConfig", "svConfig", "docConfig" }
     dontValidate = {'_topInstance'} # list of keys that should not be validated if validator is present
     stdFields = {"context"}
@@ -5161,7 +5168,7 @@ class projectCreate:
                              'default': True}},
     }
 
-    def __init__(self, projFile, dbFile):
+    def __init__(self, projFile, dbFile, migrating=False):
 
         # Start each projectCreate with an empty YAML byte cache so a stale hit
         # never leaks across multiple projectCreate calls in one process (unit
@@ -5251,6 +5258,7 @@ class projectCreate:
         # Refuse to build an un-migrated project before any address or eval
         # processing runs. This is the sole detector of a pre-migration project.
         self._gateYamlFormat()
+        self._gateMigrateLevel(migrating)
         # save the global base path referenced by project file location
         g.yamlBasePath = os.path.dirname(os.path.abspath(projFile))
         os.chdir(os.path.dirname(os.path.abspath(projFile)))
@@ -7987,6 +7995,7 @@ class projectCreate:
                         'raw': raw,
                         'projectFileDir': os.path.abspath(os.path.dirname(f)),
                     }
+                    self._gateChildMigrateLevel(projName, f, raw)
                     # A child project's own projectOverrides extend the inherited
                     # map for its subtree (ancestor entries still win).
                     nextOverrides = self._mergeOverrides(raw, os.path.dirname(f),
@@ -9549,6 +9558,98 @@ class projectCreate:
                 f"Project '{self.projFile}' declares yamlFormat: {yamlFormat}, "
                 f"but this generator expects yamlFormat: {CURRENT_YAML_FORMAT}. "
                 f"Update the project to the current authoring format."
+            )
+        exit(warningAndErrorReport())
+
+    def _gateMigrateLevel(self, migrating):
+        """Stop the build unless the project has run `make migrate` at this
+        builder's migrate level. readRaw gates each child project the same way
+        (_gateChildMigrateLevel).
+
+        `make migrate` builds its database before it can stamp the level, so it
+        passes `migrating` (arch2code.py --migrating, internal to the make
+        migrate recipe), and a level below the builder's then only warns. The
+        yamlFormat gate has no such bypass.
+        """
+        level = self._migrateLevelOf(self.proj, f"Project '{self.projFile}'")
+        if level == CURRENT_MIGRATE_LEVEL:
+            return
+        if level > CURRENT_MIGRATE_LEVEL:
+            printError(
+                f"Project '{self.projFile}' declares migrateLevel: {level}, but "
+                f"this builder's migrate level is {CURRENT_MIGRATE_LEVEL}. The "
+                f"project needs a newer builder."
+            )
+            exit(warningAndErrorReport())
+        if migrating:
+            printWarning(
+                f"Project '{self.projFile}' is at migrateLevel: {level}; this "
+                f"make migrate run brings it to {CURRENT_MIGRATE_LEVEL}."
+            )
+            return
+        printError(
+            f"Project '{self.projFile}' is at migrateLevel: {level}, but this "
+            f"builder's migrate level is {CURRENT_MIGRATE_LEVEL}.\n"
+            f"       Run the migration, then rebuild:\n\n"
+            f"           make migrate\n"
+            f"           make clean && make gen\n"
+        )
+        exit(warningAndErrorReport())
+
+    @staticmethod
+    def _migrateLevelOf(raw, where):
+        """The project file's migrateLevel: (missing counts as 0); stop on a
+        value that is not a plain whole number."""
+        if 'migrateLevel' not in raw:
+            return 0
+        level = raw['migrateLevel']
+        # ruamel.yaml loads some integers as an int subclass (ScalarInt); bool
+        # is an int subclass too and is refused.
+        if not isinstance(level, int) or isinstance(level, bool) or level < 0:
+            printError(
+                f"{where} has migrateLevel: {level!r}. It must be a whole number "
+                f"of 0 or more; make migrate writes it, so do not edit it by hand."
+            )
+            exit(warningAndErrorReport())
+        return int(level)
+
+    def _gateChildMigrateLevel(self, projName, f, raw):
+        """Stop the build when a child project is not at this builder's
+        migrate level. make migrate migrates one project, so the remedy is a
+        run in the child's own tree; --migrating does not apply here. A child
+        project file with no yamlFormat: line cannot be built, or migrated, on
+        its own, so its message names the stamp command instead."""
+        childFile = os.path.abspath(f)
+        level = self._migrateLevelOf(raw, f"Child project '{projName}' ({childFile})")
+        if level == CURRENT_MIGRATE_LEVEL:
+            return
+        if level < CURRENT_MIGRATE_LEVEL and 'yamlFormat' not in raw:
+            migrateYaml = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                       "migrateYaml.py")
+            printError(
+                f"Child project '{projName}' ({childFile}) is at migrateLevel: "
+                f"{level}, but this builder's migrate level is "
+                f"{CURRENT_MIGRATE_LEVEL}.\n"
+                f"       It has no yamlFormat: line, so make migrate cannot run in it. "
+                f"Apply each level's\n"
+                f"       changes to its files by hand (migrate-project skill, "
+                f"migrateLevel), then stamp it:\n\n"
+                f"           {migrateYaml} --stamp-level {childFile}\n"
+            )
+            exit(warningAndErrorReport())
+        if level > CURRENT_MIGRATE_LEVEL:
+            printError(
+                f"Child project '{projName}' ({childFile}) declares migrateLevel: "
+                f"{level}, but this builder's migrate level is "
+                f"{CURRENT_MIGRATE_LEVEL}. The project needs a newer builder."
+            )
+        else:
+            printError(
+                f"Child project '{projName}' ({childFile}) is at migrateLevel: "
+                f"{level}, but this builder's migrate level is "
+                f"{CURRENT_MIGRATE_LEVEL}.\n"
+                f"       Run make migrate in that child project's rundir/ first, "
+                f"then rebuild this project.\n"
             )
         exit(warningAndErrorReport())
 

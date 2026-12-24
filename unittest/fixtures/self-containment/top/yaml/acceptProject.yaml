@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Assembler composing both root-declaration idioms as children. Neither child's
 # own root row is rewritten, so both reach the self-containment walk verbatim

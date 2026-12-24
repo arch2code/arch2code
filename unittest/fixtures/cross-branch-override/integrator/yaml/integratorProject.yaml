@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Cross-branch override fixture root (Tier-1 scan-all, Fix 1).
 # The integrator references two sub-projects. subA declares a projectOverride

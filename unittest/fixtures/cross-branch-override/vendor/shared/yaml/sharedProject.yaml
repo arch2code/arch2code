@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Standalone vendored copy of the shared types-only project. Reached ONLY by
 # subA's projectOverride (no projectFiles:/include: edge names it). Carries the
 # full project sentinel set so the master-discovery pass opens it as the `shared`

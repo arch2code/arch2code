@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Intermediate child project (projectName midProj) that reaches the shared
 # provider through its own vendored symlink (mid/ip -> ../provider). This second
 # lexically-distinct path to projectName sharedIp is what the root's

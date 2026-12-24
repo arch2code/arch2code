@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Vendored copy of the shared types-only project. Carries the full project
 # sentinel set (projectName + dirs + fileGeneration) so it opens as a child
 # project, and references its own types file so the copy's closure owns it.

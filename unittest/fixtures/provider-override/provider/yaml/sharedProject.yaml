@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Shared provider child project (projectName sharedIp). Carries the full
 # project sentinel set so it is opened as a child project through a
 # projectFiles: slot. Its block is definition-only (not instantiated).

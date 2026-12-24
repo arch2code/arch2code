@@ -41,6 +41,7 @@ base_dir = os.path.dirname(test_dir)
 ARCH2CODE = os.path.join(base_dir, 'arch2code.py')
 
 CHILD_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: childProj
 
 topInstance: childTop_tb
@@ -78,6 +79,7 @@ instances:
 """
 
 ROOT_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: rootProj
 {topInstance}
 projectFiles:

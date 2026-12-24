@@ -195,6 +195,7 @@ connections:
 
 PROJECT_YAML = """projectName: hdlXcheck
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

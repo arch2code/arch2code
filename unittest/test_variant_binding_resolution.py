@@ -53,7 +53,7 @@ def _header(name):
 def _project_yaml(name, files, top=None):
     topLine = f"topInstance: {top}\n" if top else ""
     entries = ''.join(f"  - {f}\n" for f in files)
-    return (f"projectName: {name}\nyamlFormat: 2\n{topLine}"
+    return (f"projectName: {name}\nyamlFormat: 2\nmigrateLevel: 1\n{topLine}"
             f"dirs:\n  root: .\nfileGeneration:\n  fileCopyrightStatement: \"\"\n"
             f"projectFiles:\n{entries}")
 

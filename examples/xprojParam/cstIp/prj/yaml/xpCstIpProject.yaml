@@ -3,6 +3,7 @@
 # the assembler.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpCstIp
 
 projectFiles:

@@ -4,6 +4,7 @@
 # and xprojParam's "Reference depth decides context ownership").
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpDpTop
 
 projectFiles:

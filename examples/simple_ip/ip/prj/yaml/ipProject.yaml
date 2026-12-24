@@ -6,6 +6,7 @@
 # implementation files (Q-C10 composition).
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: ip
 
 projectFiles:

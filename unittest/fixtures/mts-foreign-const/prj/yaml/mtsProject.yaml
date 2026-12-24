@@ -3,6 +3,7 @@
 # generated channel constructor spells by name.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: mts
 
 projectFiles:

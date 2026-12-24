@@ -1,3 +1,4 @@
+migrateLevel: 1
 # projCShared PROJECT file. Sink IP sharing projA's declaration set, declaring
 # no ipParameters of its own.
 projectName: projCShared

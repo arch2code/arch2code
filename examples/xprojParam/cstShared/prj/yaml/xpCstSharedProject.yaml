@@ -2,6 +2,7 @@
 # unrelated including files at a non-default bound value.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpCstShared
 
 projectFiles:

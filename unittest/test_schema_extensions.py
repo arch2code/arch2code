@@ -97,7 +97,7 @@ def _project(tmp_dir, project_name, extensions, arch_yaml=None, extra=''):
     tmp_dir or None, text); a None path writes nothing. Returns (project, db,
     fragment paths)."""
     ext_paths = [_write(tmp_dir, path, text) if path else None for _, path, text in extensions]
-    lines = [f"projectName: {project_name}", "yamlFormat: 2", "", "dirs:", "  root: .", "",
+    lines = [f"projectName: {project_name}", "yamlFormat: 2", "migrateLevel: 1", "", "dirs:", "  root: .", "",
              "schemaExtensions:"]
     lines += [f"  - {entry}" for entry, _, _ in extensions]
     if arch_yaml is not None:
@@ -276,9 +276,9 @@ def _child_tree(tmp_dir, root_entries):
     _write(tmp_dir, 'ip/frag.yaml', TOP_SECTION_EXT)
     _write(tmp_dir, 'ip/arch.yaml', 'fwNotes:\n  hello: {text: "a note"}\n')
     child_path = _write(tmp_dir, 'ip/ipProject.yaml', '\n'.join([
-        "projectName: ipPrj", "yamlFormat: 2", "dirs:", "  root: .", "fileGeneration:", "  template: none",
+        "projectName: ipPrj", "yamlFormat: 2", "migrateLevel: 1", "dirs:", "  root: .", "fileGeneration:", "  template: none",
         "projectFiles:", "  - arch.yaml", "schemaExtensions:", "  - frag.yaml"]) + '\n')
-    lines = ["projectName: rootPrj", "yamlFormat: 2", "dirs:", "  root: .", "projectFiles:", "  - ip/ipProject.yaml"]
+    lines = ["projectName: rootPrj", "yamlFormat: 2", "migrateLevel: 1", "dirs:", "  root: .", "projectFiles:", "  - ip/ipProject.yaml"]
     if root_entries:
         lines += ["schemaExtensions:"] + [f"  - {entry}" for entry in root_entries]
     return _write(tmp_dir, 'project.yaml', '\n'.join(lines) + '\n'), child_path

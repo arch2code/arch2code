@@ -3,6 +3,7 @@
 # only this project's own blocks are generated here.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpCppAxis
 
 projectFiles:

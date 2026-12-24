@@ -2,6 +2,7 @@
 # is required to pass here. Single project, so nothing here is built.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpInfPort
 
 projectFiles:

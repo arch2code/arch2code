@@ -501,7 +501,7 @@ def _make_fixture(design, top_instance='uTop', child=None, files=None):
             with open(os.path.join(fixture, 'ip', 'yaml', 'childIp.yaml'), 'w') as f:
                 f.write(child)
             with open(os.path.join(fixture, 'ip', 'prj', 'yaml', 'childProject.yaml'), 'w') as f:
-                f.write("yamlFormat: 2\n"
+                f.write("yamlFormat: 2\nmigrateLevel: 1\n"
                         "projectName: childIp\n"
                         "\n"
                         "projectFiles:\n"
@@ -519,7 +519,7 @@ def _make_fixture(design, top_instance='uTop', child=None, files=None):
 
         project_path = os.path.join(fixture, 'prj', 'yaml', 'project.yaml')
         with open(project_path, 'w') as f:
-            f.write("yamlFormat: 2\n"
+            f.write("yamlFormat: 2\nmigrateLevel: 1\n"
                     "projectName: regClk\n"
                     f"topInstance: {top_instance}\n"
                     "\n"

@@ -2,6 +2,7 @@
 # values become the block's default Config instead of a synthetic entry built
 # from each parameter's declared value.
 yamlFormat: 2
+migrateLevel: 1
 projectName: dvIdentity
 
 projectFiles:

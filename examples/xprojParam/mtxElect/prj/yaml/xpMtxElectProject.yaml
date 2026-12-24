@@ -1,6 +1,7 @@
 # Assembler project for matrix row C=1 (parameterized channel, Config elected from an unadapted end).
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpMtxElect
 
 projectFiles:

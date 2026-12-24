@@ -198,7 +198,7 @@ def _synthProject(root):
     yamlRoot = os.path.join(root, "arch", "yaml")
     proj = os.path.join(yamlRoot, "project.yaml")
     _write(proj,
-           "yamlFormat: 2\n"
+           "yamlFormat: 2\nmigrateLevel: 1\n"
            "projectName: demo\n"
            "dirs:\n"
            "  root: ../..\n"
@@ -455,7 +455,7 @@ def test_source_userregion_rewrite(ok):
         yamlRoot = os.path.join(root, "arch", "yaml")
         proj = os.path.join(yamlRoot, "project.yaml")
         _write(proj,
-               "yamlFormat: 2\n"
+               "yamlFormat: 2\nmigrateLevel: 1\n"
                "projectName: demo\n"
                "dirs:\n  root: ../..\n  model: $root/model\n"
                "fileGeneration:\n  layout: hierarchical\n"
@@ -497,7 +497,7 @@ def test_unrewritable_reported(ok):
         yamlRoot = os.path.join(root, "arch", "yaml")
         proj = os.path.join(yamlRoot, "project.yaml")
         _write(proj,
-               "yamlFormat: 2\n"
+               "yamlFormat: 2\nmigrateLevel: 1\n"
                "projectName: demo\n"
                "dirs:\n  root: ../..\n"
                "fileGeneration:\n  layout: hierarchical\n"
@@ -536,7 +536,7 @@ def test_quoted_yaml_rewrite(ok):
         yamlRoot = os.path.join(root, "arch", "yaml")
         proj = os.path.join(yamlRoot, "project.yaml")
         _write(proj,
-               "yamlFormat: 2\n"
+               "yamlFormat: 2\nmigrateLevel: 1\n"
                "projectName: demo\n"
                "dirs:\n  root: ../..\n"
                "fileGeneration:\n  layout: hierarchical\n"
@@ -651,7 +651,7 @@ def run_all_tests():
     # Opted in, still functional on disk, yamlFormat: 2 -> migration candidate,
     # nothing manual (this bare stub has no source to relocate; the map content
     # is covered by the decomposed / orphan tests below).
-    cand = _writeTemp("yamlFormat: 2\nprojectName: foo\n"
+    cand = _writeTemp("yamlFormat: 2\nmigrateLevel: 1\nprojectName: foo\n"
                       "dirs:\n  root: .\n"
                       "fileGeneration:\n  layout: hierarchical\n")
     try:

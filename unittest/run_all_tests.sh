@@ -299,6 +299,26 @@ echo "------------------------------------------------------------------------"
 python3 test_gate_yaml_format.py || FAILED=1
 
 echo ""
+echo "Test Suite 19i2: migrateLevel gate (projectCreate, child projects)"
+echo "------------------------------------------------------------------------"
+python3 test_gate_migrate_level.py || FAILED=1
+
+echo ""
+echo "Test Suite 19i3: migrateLevel stamp (make migrate)"
+echo "------------------------------------------------------------------------"
+python3 test_migrate_level_stamp.py || FAILED=1
+
+echo ""
+echo "Test Suite 19i4: setCycleTransaction() site pass (migrate level 1)"
+echo "------------------------------------------------------------------------"
+python3 test_migrate_cycle_transaction_site.py || FAILED=1
+
+echo ""
+echo "Test Suite 19i5: setCycleTransaction() site pass on a built model"
+echo "------------------------------------------------------------------------"
+python3 test_migrate_cycle_transaction_build.py || FAILED=1
+
+echo ""
 echo "Test Suite 19j: addressControl -> addressBlock Converter"
 echo "------------------------------------------------------------------------"
 python3 test_migrate_address_control.py || FAILED=1

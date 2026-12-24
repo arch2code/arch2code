@@ -61,7 +61,7 @@ def _project(rootDir, includeExt):
     projectYaml = os.path.join(archDir, "project.yaml")
     with open(projectYaml, "w") as fh:
         fh.write(
-            "yamlFormat: 2\n"
+            "yamlFormat: 2\nmigrateLevel: 1\n"
             "projectName: t\n"
             "projectFiles:\n"
             "  - top.yaml\n"

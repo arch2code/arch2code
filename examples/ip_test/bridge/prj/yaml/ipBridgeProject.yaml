@@ -5,6 +5,7 @@
 # project owns generation of ip's implementation files.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: ipBridge
 
 projectFiles:

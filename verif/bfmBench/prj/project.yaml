@@ -3,6 +3,7 @@
 # on its pins. See interfaces/<type>/<type>_testplan.md for each type's rows.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: bfmBench
 
 topInstance: bfmBench_tb

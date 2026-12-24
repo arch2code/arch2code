@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 # Example project file that defines project level information
 projectName: inAndOut
 

@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Negative-case project file: carries the full project sentinel key set
 # (projectName + dirs + fileGeneration). Under the strict invariant a project
 # file may only be reached through the projectFiles: slot; referencing it via
