@@ -66,5 +66,6 @@ simple_ipTestbench::simple_ipTestbench(sc_module_name blockName, const char * va
         ,external("external")
 {
     bind(simple_ip.get(), &external);
+    external.bindResets(simple_ip.get());
 }
 // GENERATED_CODE_END

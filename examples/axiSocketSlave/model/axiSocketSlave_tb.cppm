@@ -67,6 +67,9 @@ axiSocketSlave_tb::axiSocketSlave_tb(sc_module_name blockName, const char * vari
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    u_producer->rst_n.bind(this->rst_n);
+    u_axiSocket->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     u_producer->axiRd0(axiRd0);
     u_axiSocket->axiRd0(axiRd0);

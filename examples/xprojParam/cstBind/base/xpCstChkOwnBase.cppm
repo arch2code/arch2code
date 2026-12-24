@@ -25,6 +25,7 @@ public:
     // uDutB->csOwnIf: Own-knob supporting blocks' own parameterized pixel push/ack stream
     push_ack_in< csOwnSt<Config> > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCstChkOwnBase(std::string name, const char * variant) :
         in("in")

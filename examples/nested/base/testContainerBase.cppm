@@ -21,6 +21,7 @@ public:
     // test->uNestedL1: Test interface
     rdy_vld_out< test_st > test;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     testContainerBase(std::string name, const char * variant) :
         test("test")

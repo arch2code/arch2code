@@ -27,6 +27,7 @@ public:
     // bndNestIf->uWrap: Literal-width boundary stream into the wrapper's nested port
     push_ack_out< bndNestSt > nestOut;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     cppDriverBase(std::string name, const char * variant) :
         eqOut("eqOut")

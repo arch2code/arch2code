@@ -84,6 +84,11 @@ ipStdTop::ipStdTop(sc_module_name blockName, const char * variant, blockBaseMode
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uIpStdMaster->rst_n.bind(this->rst_n);
+    uIpStdDriver->rst_n.bind(this->rst_n);
+    uIpStdDecode->rst_n.bind(this->rst_n);
+    uIp->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uIpStdMaster->apbOut(apbOut);
     uIpStdDecode->ipReg(apbOut);

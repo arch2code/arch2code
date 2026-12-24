@@ -64,5 +64,6 @@ bridgeStdTopTestbench::bridgeStdTopTestbench(sc_module_name blockName, const cha
         ,external("external")
 {
     bind(bridgeStdTop.get(), &external);
+    external.bindResets(bridgeStdTop.get());
 }
 // GENERATED_CODE_END

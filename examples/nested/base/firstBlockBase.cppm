@@ -25,6 +25,7 @@ public:
     // uLast->gamma: Test interface gamma
     rdy_vld_in< test_st > response;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     firstBlockBase(std::string name, const char * variant) :
         primary("primary")

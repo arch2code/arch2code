@@ -23,6 +23,7 @@ public:
     // External->leafSignIf: Signed parameterizable stream
     push_ack_in< leafSignSt<Config> > signIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCppLeafSignBase(std::string name, const char * variant) :
         signIn("signIn")

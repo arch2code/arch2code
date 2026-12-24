@@ -127,6 +127,12 @@ ip_top::ip_top(sc_module_name blockName, const char * variant, blockBaseMode bbM
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uAPBDecode->cpu_main(cpu_main);
+    // resets: each is bound to the reset that drives its net
+    uAPBDecode->rst_n.bind(this->rst_n);
+    uSrc->rst_n.bind(this->rst_n);
+    uIp0->rst_n.bind(this->rst_n);
+    uIp1->rst_n.bind(this->rst_n);
+    uBridge->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uAPBDecode->apbReg_uBridge(apbReg_uBridge);
     uBridge->apbReg(apbReg_uBridge);

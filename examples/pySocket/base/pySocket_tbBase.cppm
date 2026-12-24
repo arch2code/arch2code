@@ -23,6 +23,7 @@ export class pySocket_tbBase : public virtual blockPortBase
 public:
     virtual ~pySocket_tbBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     pySocket_tbBase(std::string name, const char * variant)
     {};

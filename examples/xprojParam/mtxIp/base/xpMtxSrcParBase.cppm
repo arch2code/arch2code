@@ -23,6 +23,7 @@ public:
     // miSrcParIf->External: Producer port interface, parameterized payload
     push_ack_out< miSrcParSt<Config> > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxSrcParBase(std::string name, const char * variant) :
         out("out")

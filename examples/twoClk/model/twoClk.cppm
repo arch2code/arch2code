@@ -86,6 +86,14 @@ twoClk::twoClk(sc_module_name blockName, const char * variant, blockBaseMode bbM
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uDecode->twoClkReg(twoClkReg);
+    // resets: each is bound to the reset that drives its net
+    uIpSrc->rst_n.bind(this->rst_n);
+    uSink->rst_n.bind(this->rst_n);
+    uSlowTick->rstTick_n.bind(this->rstSlow_n);
+    uSlowSink->rstSlow_n.bind(this->rstSlow_n);
+    uDecode->rst_n.bind(this->rst_n);
+    uTable->rst_n.bind(this->rst_n);
+    uTable->rstSlow_n.bind(this->rstSlow_n);
     // instance to instance connections via channel
     uIpSrc->out(out_0);
     uSink->in(out_0);

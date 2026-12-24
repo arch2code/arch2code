@@ -21,6 +21,7 @@ public:
     // apbReg->uSomeRapper: CPU access to SoC registers in the design
     apb_out< apbAddrSt, apbDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     cpuBase(std::string name, const char * variant) :
         apbReg("apbReg")

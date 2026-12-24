@@ -60,5 +60,6 @@ xpMtxLitTopTestbench::xpMtxLitTopTestbench(sc_module_name blockName, const char 
         ,external("external")
 {
     bind(xpMtxLitTop.get(), &external);
+    external.bindResets(xpMtxLitTop.get());
 }
 // GENERATED_CODE_END

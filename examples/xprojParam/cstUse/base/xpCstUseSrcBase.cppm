@@ -23,6 +23,7 @@ public:
     // csDutIf->uDut: The IP's own parameterized pixel push/ack stream
     push_ack_out< csDutSt<Config> > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCstUseSrcBase(std::string name, const char * variant) :
         out("out")

@@ -87,6 +87,12 @@ xpTwoCtxWrap::xpTwoCtxWrap(sc_module_name blockName, const char * variant, block
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uSrc->rst_n.bind(this->rst_n);
+    uDut->rst_n.bind(this->rst_n);
+    uSnk->rst_n.bind(this->rst_n);
+    uLitSrc->rst_n.bind(this->rst_n);
+    uBare->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uSrc->out(out);
     uDut->in(out);

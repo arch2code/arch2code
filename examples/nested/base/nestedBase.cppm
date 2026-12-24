@@ -18,6 +18,7 @@ export class nestedBase : public virtual blockPortBase
 public:
     virtual ~nestedBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     nestedBase(std::string name, const char * variant)
     {};

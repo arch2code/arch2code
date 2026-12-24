@@ -65,5 +65,6 @@ uvmReuseChainTestbench::uvmReuseChainTestbench(sc_module_name blockName, const c
         ,external("external")
 {
     bind(uvmReuseChain.get(), &external);
+    external.bindResets(uvmReuseChain.get());
 }
 // GENERATED_CODE_END

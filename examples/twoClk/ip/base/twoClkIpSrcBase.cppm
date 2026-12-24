@@ -21,6 +21,7 @@ public:
     // twoClkDataIf->External: twoClkIpSrc -> assembler sink data stream
     rdy_vld_out< twoClkDataSt > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     twoClkIpSrcBase(std::string name, const char * variant) :
         out("out")

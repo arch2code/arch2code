@@ -20,6 +20,7 @@ export class xpMtxLitWrapBase : public virtual blockPortBase
 public:
     virtual ~xpMtxLitWrapBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxLitWrapBase(std::string name, const char * variant)
     {};

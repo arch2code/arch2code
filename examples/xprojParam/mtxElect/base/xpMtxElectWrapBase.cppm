@@ -18,6 +18,7 @@ export class xpMtxElectWrapBase : public virtual blockPortBase
 public:
     virtual ~xpMtxElectWrapBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxElectWrapBase(std::string name, const char * variant)
     {};

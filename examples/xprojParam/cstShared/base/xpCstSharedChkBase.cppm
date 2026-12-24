@@ -23,6 +23,7 @@ public:
     // uSrc->cshIf: Shared parameterized pixel push/ack stream
     push_ack_in< cshSt<Config> > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCstSharedChkBase(std::string name, const char * variant) :
         in("in")

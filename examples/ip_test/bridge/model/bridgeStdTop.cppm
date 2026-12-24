@@ -75,6 +75,10 @@ bridgeStdTop::bridgeStdTop(sc_module_name blockName, const char * variant, block
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uCpu->rst_n.bind(this->rst_n);
+    uBridgeDriver->rst_n.bind(this->rst_n);
+    uBridge->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uBridgeDriver->out8(out8);
     uBridge->data8In(out8);

@@ -62,5 +62,6 @@ xpDpTopTestbench::xpDpTopTestbench(sc_module_name blockName, const char * varian
         ,external("external")
 {
     bind(xpDpTop.get(), &external);
+    external.bindResets(xpDpTop.get());
 }
 // GENERATED_CODE_END

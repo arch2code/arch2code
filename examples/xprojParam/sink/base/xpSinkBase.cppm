@@ -23,6 +23,7 @@ public:
     // External->videoIf: Parameterized pixel push/ack stream
     push_ack_in< videoSt<Config> > videoIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpSinkBase(std::string name, const char * variant) :
         videoIn("videoIn")

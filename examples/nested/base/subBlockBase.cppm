@@ -25,6 +25,7 @@ public:
     // uSubBlock0->test: Test interface
     rdy_vld_in< test_st > dst;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     subBlockBase(std::string name, const char * variant) :
         src("src")

@@ -110,6 +110,16 @@ xpDpWrap<Config>::xpDpWrap(sc_module_name blockName, const char * variant, block
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uSrc->rst_n.bind(this->rst_n);
+    uMid->rst_n.bind(this->rst_n);
+    uChk->rst_n.bind(this->rst_n);
+    uMid2->rst_n.bind(this->rst_n);
+    uLeafX->rst_n.bind(this->rst_n);
+    uChkX->rst_n.bind(this->rst_n);
+    uChk2->rst_n.bind(this->rst_n);
+    uMid3->rst_n.bind(this->rst_n);
+    uChk3->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uSrc->out(out_0);
     uMid->midIn(out_0);

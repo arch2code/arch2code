@@ -25,6 +25,7 @@ public:
     // uCpu->apbReg: Register bus
     apb_in< uvmReuseAddrSt, uvmReuseDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmReuseLeafRouterBase(std::string name, const char * variant) :
         apbReg_u_uvmReuseLeaf("apbReg_u_uvmReuseLeaf")

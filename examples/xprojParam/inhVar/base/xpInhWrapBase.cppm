@@ -18,6 +18,7 @@ export class xpInhWrapBase : public virtual blockPortBase
 public:
     virtual ~xpInhWrapBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpInhWrapBase(std::string name, const char * variant)
     {};

@@ -37,6 +37,15 @@ public:
 
     axi4sDemoExternal(sc_module_name modulename);
 
+    // resets the testbench drives
+    a2cReset rst_n{ "rst_n", A2C_RESET_OUTPUT };
+
+    // Called by the Testbench constructor: the reset binds that need the DUT.
+    void bindResets(axi4sDemoBase *u_axi4sDemo)
+    {
+        u_axi4sDemo->rst_n.bind(this->rst_n);
+    }
+
     // Thread monitoring the end of test event to stop simulation
     void eotThread(void) {
         wait((endOfTestState::GetInstance().eotEvent));
@@ -62,6 +71,9 @@ axi4sDemoExternal::axi4sDemoExternal(sc_module_name modulename) :
     // instance to instance connections via channel
     u_axi4s_m_drv->axis4_t1(axis4_t1);
     u_axi4s_s_drv->axis4_t2(axis4_t2);
+    // resets: each is bound to the reset that drives its net
+    u_axi4s_m_drv->rst_n.bind(this->rst_n);
+    u_axi4s_s_drv->rst_n.bind(this->rst_n);
 
     SC_THREAD(eotThread);
     // GENERATED_CODE_END

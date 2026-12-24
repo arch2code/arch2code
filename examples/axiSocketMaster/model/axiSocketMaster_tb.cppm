@@ -84,6 +84,11 @@ axiSocketMaster_tb::axiSocketMaster_tb(sc_module_name blockName, const char * va
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    u_axiSocket0->rst_n.bind(this->rst_n);
+    u_consumer0->rst_n.bind(this->rst_n);
+    u_axiSocket1->rst_n.bind(this->rst_n);
+    u_consumer1->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     u_axiSocket0->axiRd0(axiRd0_0);
     u_consumer0->axiRd0(axiRd0_0);

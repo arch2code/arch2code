@@ -32,6 +32,7 @@ public:
     // srcOut1If->uBridge: src out1 push/ack stream
     push_ack_out< srcOut1St<Config> > out3;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     srcBase(std::string name, const char * variant) :
         out0("out0")

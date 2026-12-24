@@ -60,5 +60,6 @@ xpMtxCompTopTestbench::xpMtxCompTopTestbench(sc_module_name blockName, const cha
         ,external("external")
 {
     bind(xpMtxCompTop.get(), &external);
+    external.bindResets(xpMtxCompTop.get());
 }
 // GENERATED_CODE_END

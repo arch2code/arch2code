@@ -102,6 +102,13 @@ uvmRegs::uvmRegs(sc_module_name blockName, const char * variant, blockBaseMode b
     uScale0->in(in);
     uStat->out(out);
     uRouter->apbReg(apbReg);
+    // resets: each is bound to the reset that drives its net
+    uRouter->rst_n.bind(this->rst_n);
+    uScale0->rst_n.bind(this->rst_n);
+    uScale1->rst_n.bind(this->rst_n);
+    uStat->rst_n.bind(this->rst_n);
+    uBridge->rst_n.bind(this->rst_n);
+    uWrap->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uScale0->out(scaled0);
     uScale1->in(scaled0);

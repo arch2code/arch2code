@@ -21,6 +21,7 @@ public:
     // simpleDataIf->uIp: Non-parameterized producer -> uIp.ipDataIf boundary
     push_ack_out< simpleData8St > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     dataGenBase(std::string name, const char * variant) :
         out("out")

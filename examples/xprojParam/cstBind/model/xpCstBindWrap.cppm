@@ -107,6 +107,13 @@ xpCstBindWrap::xpCstBindWrap(sc_module_name blockName, const char * variant, blo
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uSrcA->rst_n.bind(this->rst_n);
+    uDutA->rst_n.bind(this->rst_n);
+    uChkA->rst_n.bind(this->rst_n);
+    uSrcB->rst_n.bind(this->rst_n);
+    uDutB->rst_n.bind(this->rst_n);
+    uChkB->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uDutA->in(out_0);
     uDutA->out(out_1);

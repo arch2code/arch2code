@@ -21,6 +21,7 @@ public:
     static constexpr auto CUST_ALGO = Config::CUST_ALGO;
     static constexpr auto DP_WIDTH = Config::DP_WIDTH;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpDpWrapBase(std::string name, const char * variant)
     {};

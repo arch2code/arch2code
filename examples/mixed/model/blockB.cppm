@@ -162,6 +162,12 @@ blockB::blockB(sc_module_name blockName, const char * variant, blockBaseMode bbM
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uBlockD->btod(btod);
     uBlockBRegs->apbReg(apbReg);
+    // resets: each is bound to the reset that drives its net
+    uBlockD->rst_n.bind(this->rst_n);
+    uBlockF0->rst_n.bind(this->rst_n);
+    uBlockF1->rst_n.bind(this->rst_n);
+    uThreeCs->rst_n.bind(this->rst_n);
+    uBlockBRegs->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uBlockD->cStuffIf(cStuffIf);
     uThreeCs->see0(cStuffIf);

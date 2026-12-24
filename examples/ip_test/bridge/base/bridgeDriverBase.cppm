@@ -23,6 +23,7 @@ public:
     // data70If->uBridge: Non-parameterized 70-bit bridge data interface
     push_ack_out< data70St > out70;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     bridgeDriverBase(std::string name, const char * variant) :
         out8("out8")

@@ -34,6 +34,7 @@ public:
     // uProducer->test_rdy_vld: Ready Valid Test interface
     rdy_vld_in< data_st > test_rdy_vld_arb1;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     consumerBase(std::string name, const char * variant) :
         test_rdy_vld("test_rdy_vld")

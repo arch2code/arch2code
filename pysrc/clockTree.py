@@ -481,7 +481,7 @@ class ClockTree:
     def rows(self):
         """The five persisted tables' rows, in their existing column order:
         blockClocksResets, instanceClockResetBinds, memoryClocks, portDomains,
-        containerLocalNets.
+        containerLocalNets. The reset columns close each bind row.
         """
         blockClocksResetsRows = list()
         memoryClocksRows = list()
@@ -524,23 +524,24 @@ class ClockTree:
             for instanceKey, childKey in container.instances.items():
                 child = self.blocks[childKey]
                 binds = list()
+                noReset = (0, '', '')
                 # Every child, a router or handler included, is bound by its
                 # own declared clock/reset port names.
                 for name, clockDecl in child.clocks.items():
                     net = (consumerNet if clockDecl.direction == 'input' else driverNet).get((instanceKey, name))
                     if net is not None:
-                        binds.append((name, net))
+                        binds.append((name, net, noReset))
                     elif (instanceKey, name) in container.unconnectedOutputs:
-                        binds.append((name, ''))
+                        binds.append((name, '', noReset))
                 for name, resetDecl in child.resets.items():
                     net = (consumerNet if resetDecl.direction == 'input' else driverNet).get((instanceKey, name))
                     if net is not None:
-                        binds.append((name, net))
+                        binds.append((name, net, self._resetBind(resetDecl, container.nets[net])))
                     elif (instanceKey, name) in container.unconnectedOutputs:
-                        binds.append((name, ''))
-                for orderIndex, (childPort, parentSignal) in enumerate(binds):
+                        binds.append((name, '', noReset))
+                for orderIndex, (childPort, parentSignal, resetBind) in enumerate(binds):
                     instanceClockResetBindsRows.append(
-                        (instanceKey, childPort, parentSignal, orderIndex))
+                        (instanceKey, childPort, parentSignal, orderIndex, *resetBind))
 
             for orderIndex, netName in enumerate(
                     name for name, net in container.nets.items() if net.kind == 'local'):
@@ -548,6 +549,23 @@ class ClockTree:
 
         return (blockClocksResetsRows, instanceClockResetBindsRows,
                memoryClocksRows, self.portDomainRows, containerLocalNetsRows)
+
+    @staticmethod
+    def _resetBind(resetDecl, net):
+        """(resetBind, resetSrcInstance, resetSrcPort) of one child reset bind,
+        for the model. An input takes the net's driver: a sibling's output
+        (instance, port), or the container's own reset ('', net). An output on
+        one of the container's declared resets is its export (1, '', '').
+        Otherwise (0, '', ''): an output on a local net, and an input the
+        testbench root drives.
+        """
+        if resetDecl.direction == 'output':
+            return (int(net.kind == 'declared'), '', '')
+        if net.driver.kind == 'childOutput':
+            return (1, net.driver.instanceKey, net.driver.blockPort)
+        if net.driver.kind == 'environment':
+            return (0, '', '')
+        return (1, '', net.name)
 
 
 def build(blocks, instances, connections, memories, registers, memoryConnections,

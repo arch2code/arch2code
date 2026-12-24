@@ -20,6 +20,7 @@ export class xpTwoCtxWrapBase : public virtual blockPortBase
 public:
     virtual ~xpTwoCtxWrapBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpTwoCtxWrapBase(std::string name, const char * variant)
     {};

@@ -25,6 +25,7 @@ public:
     // uSecondSubA->test: Test interface
     rdy_vld_in< test_st > test;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     secondSubBBase(std::string name, const char * variant) :
         beta("beta")

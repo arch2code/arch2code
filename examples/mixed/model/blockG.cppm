@@ -64,6 +64,9 @@ blockG<Config>::blockG(sc_module_name blockName, const char * variant, blockBase
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uBlockGRegs->apbReg(this->apbReg);
+    // resets: each is bound to the reset that drives its net
+    uBlockGLeaf->rst_n.bind(this->rst_n);
+    uBlockGRegs->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uBlockGLeaf->rwG(rwG);
     uBlockGRegs->rwG(rwG);

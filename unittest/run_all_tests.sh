@@ -1725,6 +1725,12 @@ python3 test_model_reset_core.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: the generated containers and testbench bind each reset to the one that drives its net"
+echo "------------------------------------------------------------------------"
+python3 test_model_reset_wiring.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "========================================================================"
 if [ $FAILED -eq 0 ]; then
     echo "✅ ALL TEST SUITES PASSED!"

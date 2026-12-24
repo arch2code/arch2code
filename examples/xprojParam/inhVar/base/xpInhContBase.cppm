@@ -28,6 +28,7 @@ public:
     // uDrv->inhIf: Parameterized pixel push/ack stream
     push_ack_in< inhSt<Config> > contIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpInhContBase(std::string name, const char * variant) :
         contOut("contOut")

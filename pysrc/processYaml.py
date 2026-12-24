@@ -1944,6 +1944,22 @@ class projectOpen:
         return [{'port': row['childPort'], 'signal': row['parentSignal']}
                 for row in self.data['instanceClockResetBinds'].get(instanceKey, [])]
 
+    def getBDInstanceResetBinds(self, instanceKey):
+        # The model-side reset binds a container emits for one child instance.
+        # 'port' is the child's reset. An input is bound to the reset that
+        # drives its net: 'srcPort' of 'srcInstance' (a sibling's instance
+        # name), or the container's own reset 'srcPort' when 'srcInstance' is
+        # empty. An output with an empty 'srcPort' is exported on the
+        # container's own reset 'signal'.
+        binds = list()
+        for row in self.data['instanceClockResetBinds'].get(instanceKey, []):
+            if not row['resetBind']:
+                continue
+            srcInstance = self.data['instances'][row['resetSrcInstance']]['instance'] if row['resetSrcInstance'] else ''
+            binds.append({'port': row['childPort'], 'signal': row['parentSignal'],
+                          'srcInstance': srcInstance, 'srcPort': row['resetSrcPort']})
+        return binds
+
     def getBDMemoryClock(self, memoryBlockKey):
         # The clock of the memory's block-side port, from the memoryClocks
         # table. It is always one the owning block declares, so the emitted
@@ -2874,6 +2890,7 @@ class projectOpen:
             instInfo['svInstanceParams'] = self._resolveSvInstanceParams(
                 instInfo, parentParamNames, ret['temp']['consts'])
             instInfo['clockResetBinds'] = self.getBDInstanceClockResetBinds(inst)
+            instInfo['resetBinds'] = self.getBDInstanceResetBinds(inst)
             if childTypeKey not in ret['subBlockTypes']:
                 bundle = self.getBlockConfigView(childTypeKey)
                 ret['subBlockTypes'][childTypeKey] = {
@@ -2945,6 +2962,10 @@ class projectOpen:
             # (instanceType stays the lookup key). The tbExternal template's
             # `<DUT>.base` import must match the DUT's own qualified export.
             instInfo['instanceTypeModuleName'] = self.blockModuleName[instInfo['instanceTypeKey']]
+            instInfo['resetBinds'] = self.getBDInstanceResetBinds(inst)
+            instInfo['instanceTypeHasResets'] = any(
+                row['kind'] == 'reset'
+                for row in self.data['blockClocksResets'].get(instInfo['instanceTypeKey'], []))
         ret['excludedInstances'] = excluded
 
     def getBDRegistersMemories(self, qualBlock, ret):
@@ -9184,10 +9205,12 @@ class projectCreate:
         g.cur.execute("DROP TABLE IF EXISTS instanceClockResetBinds")
         g.cur.execute("CREATE TABLE instanceClockResetBinds "
                       "(instanceKey TEXT, childPort TEXT, parentSignal TEXT, "
-                      "orderIndex INTEGER)")
+                      "orderIndex INTEGER, resetBind INTEGER, resetSrcInstance TEXT, "
+                      "resetSrcPort TEXT)")
         g.cur.executemany("INSERT INTO instanceClockResetBinds "
-                          "(instanceKey, childPort, parentSignal, orderIndex) "
-                          "VALUES (?, ?, ?, ?)", instanceClockResetBindsRows)
+                          "(instanceKey, childPort, parentSignal, orderIndex, "
+                          "resetBind, resetSrcInstance, resetSrcPort) "
+                          "VALUES (?, ?, ?, ?, ?, ?, ?)", instanceClockResetBindsRows)
 
         g.cur.execute("DROP TABLE IF EXISTS memoryClocks")
         g.cur.execute("CREATE TABLE memoryClocks (memoryBlockKey TEXT, clock TEXT)")

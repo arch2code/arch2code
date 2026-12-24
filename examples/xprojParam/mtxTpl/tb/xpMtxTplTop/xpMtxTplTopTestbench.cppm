@@ -62,5 +62,6 @@ xpMtxTplTopTestbench::xpMtxTplTopTestbench(sc_module_name blockName, const char 
         ,external("external")
 {
     bind(xpMtxTplTop.get(), &external);
+    external.bindResets(xpMtxTplTop.get());
 }
 // GENERATED_CODE_END

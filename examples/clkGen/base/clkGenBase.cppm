@@ -16,6 +16,7 @@ export class clkGenBase : public virtual blockPortBase
 public:
     virtual ~clkGenBase() = default;
 
+    a2cReset rstRef_n{ "rstRef_n", A2C_RESET_INPUT };
 
     clkGenBase(std::string name, const char * variant)
     {};

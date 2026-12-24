@@ -62,5 +62,6 @@ xpCstBindTopTestbench::xpCstBindTopTestbench(sc_module_name blockName, const cha
         ,external("external")
 {
     bind(xpCstBindTop.get(), &external);
+    external.bindResets(xpCstBindTop.get());
 }
 // GENERATED_CODE_END

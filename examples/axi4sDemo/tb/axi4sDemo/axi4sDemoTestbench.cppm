@@ -62,5 +62,6 @@ axi4sDemoTestbench::axi4sDemoTestbench(sc_module_name blockName, const char * va
         ,external("external")
 {
     bind(axi4sDemo.get(), &external);
+    external.bindResets(axi4sDemo.get());
 }
 // GENERATED_CODE_END

@@ -21,6 +21,7 @@ export class helloWorldBase : public virtual blockPortBase
 public:
     virtual ~helloWorldBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     helloWorldBase(std::string name, const char * variant)
     {};

@@ -18,6 +18,7 @@ export class xpCstSharedWrapBase : public virtual blockPortBase
 public:
     virtual ~xpCstSharedWrapBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCstSharedWrapBase(std::string name, const char * variant)
     {};

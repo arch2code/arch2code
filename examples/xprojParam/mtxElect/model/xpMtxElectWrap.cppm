@@ -83,6 +83,11 @@ xpMtxElectWrap::xpMtxElectWrap(sc_module_name blockName, const char * variant, b
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uSrcPP->rst_n.bind(this->rst_n);
+    uDstPP->rst_n.bind(this->rst_n);
+    uSrcPL->rst_n.bind(this->rst_n);
+    uDstPL->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uSrcPP->out(out_0);
     uSrcPL->out(out_1);

@@ -16,6 +16,8 @@ export class rstSyncBase : public virtual blockPortBase
 public:
     virtual ~rstSyncBase() = default;
 
+    a2cReset rstIn_n{ "rstIn_n", A2C_RESET_INPUT };
+    a2cReset rstOut_n{ "rstOut_n", A2C_RESET_OUTPUT };
 
     rstSyncBase(std::string name, const char * variant)
     {};

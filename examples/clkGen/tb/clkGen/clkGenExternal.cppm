@@ -36,6 +36,15 @@ public:
 
     clkGenExternal(sc_module_name modulename);
 
+    // resets the testbench drives
+    a2cReset rstRef_n{ "rstRef_n", A2C_RESET_OUTPUT };
+
+    // Called by the Testbench constructor: the reset binds that need the DUT.
+    void bindResets(clkGenBase *dut)
+    {
+        dut->rstRef_n.bind(this->rstRef_n);
+    }
+
     // Thread monitoring the end of test event to stop simulation
     void eotThread(void) {
         wait((endOfTestState::GetInstance().eotEvent));

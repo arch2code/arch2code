@@ -37,6 +37,17 @@ public:
 
     twoClkExternal(sc_module_name modulename);
 
+    // resets the testbench drives
+    a2cReset rst_n{ "rst_n", A2C_RESET_OUTPUT };
+    a2cReset rstSlow_n{ "rstSlow_n", A2C_RESET_OUTPUT };
+
+    // Called by the Testbench constructor: the reset binds that need the DUT.
+    void bindResets(twoClkBase *u_twoClk)
+    {
+        u_twoClk->rst_n.bind(this->rst_n);
+        u_twoClk->rstSlow_n.bind(this->rstSlow_n);
+    }
+
     // Thread monitoring the end of test event to stop simulation
     void eotThread(void) {
         wait((endOfTestState::GetInstance().eotEvent));
@@ -78,6 +89,8 @@ twoClkExternal::twoClkExternal(sc_module_name modulename) :
 {
     // instance to instance connections via channel
     uCpu->twoClkReg(twoClkReg);
+    // resets: each is bound to the reset that drives its net
+    uCpu->rst_n.bind(this->rst_n);
 
     SC_THREAD(eotThread);
     // GENERATED_CODE_END

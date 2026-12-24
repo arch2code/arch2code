@@ -62,5 +62,6 @@ hierVlDemoTestbench::hierVlDemoTestbench(sc_module_name blockName, const char * 
         ,external("external")
 {
     bind(hierVlDemo.get(), &external);
+    external.bindResets(hierVlDemo.get());
 }
 // GENERATED_CODE_END

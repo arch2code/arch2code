@@ -27,6 +27,7 @@ public:
     // uSrc->dutStreamIf: Parameterized DUT stream (also the connection interface A)
     push_ack_in< streamSt<Config> > streamIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     dutBase(std::string name, const char * variant) :
         streamOut("streamOut")

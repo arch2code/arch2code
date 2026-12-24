@@ -92,6 +92,11 @@ xpCppWrap<Config>::xpCppWrap(sc_module_name blockName, const char * variant, blo
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
+    // resets: each is bound to the reset that drives its net
+    uLeafEq->rst_n.bind(this->rst_n);
+    uLeafOrder->rst_n.bind(this->rst_n);
+    uLeafSign->rst_n.bind(this->rst_n);
+    uLeafNest->rst_n.bind(this->rst_n);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

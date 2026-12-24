@@ -18,6 +18,7 @@ export class xpCstBindTopBase : public virtual blockPortBase
 public:
     virtual ~xpCstBindTopBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCstBindTopBase(std::string name, const char * variant)
     {};

@@ -64,5 +64,6 @@ mixedTestbench::mixedTestbench(sc_module_name blockName, const char * variant, b
         ,external("external")
 {
     bind(mixed.get(), &external);
+    external.bindResets(mixed.get());
 }
 // GENERATED_CODE_END

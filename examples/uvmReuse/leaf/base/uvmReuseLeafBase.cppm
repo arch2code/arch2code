@@ -30,6 +30,7 @@ public:
     // uRouter->apbReg: Register bus
     apb_in< uvmReuseAddrSt, uvmReuseDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmReuseLeafBase(std::string name, const char * variant) :
         out("out")

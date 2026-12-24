@@ -96,6 +96,9 @@ axiDemo::axiDemo(sc_module_name blockName, const char * variant, blockBaseMode b
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uProducer->rst_n.bind(this->rst_n);
+    uConsumer->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uProducer->axiRd0(axiRd0);
     uConsumer->axiRd0(axiRd0);

@@ -21,6 +21,7 @@ public:
     // miSrcLitIf->External: Producer port interface, literal payload
     push_ack_out< miSrcLitSt > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxSrcLitBase(std::string name, const char * variant) :
         out("out")

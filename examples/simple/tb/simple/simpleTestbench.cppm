@@ -62,5 +62,6 @@ simpleTestbench::simpleTestbench(sc_module_name blockName, const char * variant,
         ,external("external")
 {
     bind(simple.get(), &external);
+    external.bindResets(simple.get());
 }
 // GENERATED_CODE_END

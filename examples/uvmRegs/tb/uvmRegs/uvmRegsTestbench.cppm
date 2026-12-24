@@ -62,5 +62,6 @@ uvmRegsTestbench::uvmRegsTestbench(sc_module_name blockName, const char * varian
         ,external("external")
 {
     bind(uvmRegs.get(), &external);
+    external.bindResets(uvmRegs.get());
 }
 // GENERATED_CODE_END

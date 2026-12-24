@@ -33,6 +33,7 @@ public:
     // External->apbReg: Register bus
     apb_in< uvmRegsAddrSt, uvmRegsDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmRegsRouterBase(std::string name, const char * variant) :
         apbReg_uScale0("apbReg_uScale0")

@@ -64,5 +64,6 @@ xpRtInhTopTestbench::xpRtInhTopTestbench(sc_module_name blockName, const char * 
         ,external("external")
 {
     bind(xpRtInhTop.get(), &external);
+    external.bindResets(xpRtInhTop.get());
 }
 // GENERATED_CODE_END

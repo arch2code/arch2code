@@ -48,6 +48,7 @@ public:
     // blockB->reg(roFArr) A Read Only register array with one element per blockF instance
     sc_vector< status_in< dRegSt > > roFArr;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     blockBRegsBase(std::string name, const char * variant) :
         rwD("rwD")

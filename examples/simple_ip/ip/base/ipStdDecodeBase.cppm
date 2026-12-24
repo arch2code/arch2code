@@ -25,6 +25,7 @@ public:
     // uIpStdMaster->ipReg: Register bus the ip block consumes
     apb_in< ipRegAddrSt, ipRegDataSt > ipReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     ipStdDecodeBase(std::string name, const char * variant) :
         ipReg_uIp("ipReg_uIp")

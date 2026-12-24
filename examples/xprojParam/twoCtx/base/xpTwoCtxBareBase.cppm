@@ -26,6 +26,7 @@ public:
     // uLitSrc->litIf: Literal, non-parameterizable stream
     push_ack_in< litSt > litIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpTwoCtxBareBase(std::string name, const char * variant) :
         litIn("litIn")

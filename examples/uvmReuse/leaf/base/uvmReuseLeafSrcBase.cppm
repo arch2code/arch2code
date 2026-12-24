@@ -21,6 +21,7 @@ public:
     // uvmReuseStreamIf->u_uvmReuseLeaf: Packets, one word per beat
     rdy_vld_out< uvmReuseBeatSt > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmReuseLeafSrcBase(std::string name, const char * variant) :
         out("out")

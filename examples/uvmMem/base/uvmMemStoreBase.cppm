@@ -23,6 +23,7 @@ public:
     // u_uvmMem->uvmMemPortIf: One port of the shared memory
     memory_in< uvmMemAddrSt, uvmMemWordSt > rd;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmMemStoreBase(std::string name, const char * variant) :
         wr("wr")

@@ -33,6 +33,8 @@ public:
     // uDrv->apbReg: Register bus
     apb_in< uvmReuseAddrSt, uvmReuseDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
+    a2cReset rstAux_n{ "rstAux_n", A2C_RESET_INPUT };
 
     uvmReuseChainBase(std::string name, const char * variant) :
         out("out")

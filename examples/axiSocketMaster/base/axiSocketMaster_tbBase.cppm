@@ -19,6 +19,7 @@ export class axiSocketMaster_tbBase : public virtual blockPortBase
 public:
     virtual ~axiSocketMaster_tbBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     axiSocketMaster_tbBase(std::string name, const char * variant)
     {};

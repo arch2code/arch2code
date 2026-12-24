@@ -98,6 +98,12 @@ mixed::mixed(sc_module_name blockName, const char * variant, blockBaseMode bbMod
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uAPBDecode->cpu_main(cpu_main);
+    // resets: each is bound to the reset that drives its net
+    uBlockA->rst_n.bind(this->rst_n);
+    uAPBDecode->rst_n.bind(this->rst_n);
+    uBlockC->rst_n.bind(this->rst_n);
+    uBlockB->rst_n.bind(this->rst_n);
+    uBlockG->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uBlockA->aStuffIf(aStuffIf);
     uBlockB->btod(aStuffIf);

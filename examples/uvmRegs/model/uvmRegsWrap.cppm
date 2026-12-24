@@ -60,6 +60,8 @@ uvmRegsWrap::uvmRegsWrap(sc_module_name blockName, const char * variant, blockBa
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uInner->apbReg(apbReg);
+    // resets: each is bound to the reset that drives its net
+    uInner->rst_n.bind(this->rst_n);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

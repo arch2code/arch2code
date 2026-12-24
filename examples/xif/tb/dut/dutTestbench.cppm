@@ -63,5 +63,6 @@ dutTestbench::dutTestbench(sc_module_name blockName, const char * variant, block
         ,external("external")
 {
     bind(dut.get(), &external);
+    external.bindResets(dut.get());
 }
 // GENERATED_CODE_END

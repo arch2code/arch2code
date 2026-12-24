@@ -64,5 +64,6 @@ xpCppAxisTopTestbench::xpCppAxisTopTestbench(sc_module_name blockName, const cha
         ,external("external")
 {
     bind(xpCppAxisTop.get(), &external);
+    external.bindResets(xpCppAxisTop.get());
 }
 // GENERATED_CODE_END

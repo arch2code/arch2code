@@ -29,6 +29,7 @@ public:
     // External->apbReg: CPU access to SoC registers in the design
     apb_in< apbAddrSt, apbDataSt > cpu_main;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     apbDecodeBase(std::string name, const char * variant) :
         apbReg_uBlockA("apbReg_uBlockA")

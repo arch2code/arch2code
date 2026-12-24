@@ -104,6 +104,9 @@ pySocket_tb::pySocket_tb(sc_module_name blockName, const char * variant, blockBa
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    u_pySocket->rst_n.bind(this->rst_n);
+    u_dut->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     u_pySocket->test_req_ack(test_req_ack);
     u_dut->test_req_ack(test_req_ack);

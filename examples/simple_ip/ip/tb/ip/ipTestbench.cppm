@@ -63,5 +63,6 @@ ipTestbench::ipTestbench(sc_module_name blockName, const char * variant, blockBa
         ,external("external")
 {
     bind(ip.get(), &external);
+    external.bindResets(ip.get());
 }
 // GENERATED_CODE_END

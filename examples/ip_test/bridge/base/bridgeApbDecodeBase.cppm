@@ -27,6 +27,7 @@ public:
     // External->apbReg: CPU access to registers via APB
     apb_in< apbAddrSt, apbDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     bridgeApbDecodeBase(std::string name, const char * variant) :
         apbReg_uBridgeIp0("apbReg_uBridgeIp0")

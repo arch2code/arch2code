@@ -62,5 +62,6 @@ xpSharedTopTestbench::xpSharedTopTestbench(sc_module_name blockName, const char 
         ,external("external")
 {
     bind(xpSharedTop.get(), &external);
+    external.bindResets(xpSharedTop.get());
 }
 // GENERATED_CODE_END

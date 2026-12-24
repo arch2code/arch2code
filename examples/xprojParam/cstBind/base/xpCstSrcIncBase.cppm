@@ -25,6 +25,7 @@ public:
     // csIncIf->uDutA: Include-scope supporting blocks' own parameterized pixel push/ack stream
     push_ack_out< csIncSt<Config> > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCstSrcIncBase(std::string name, const char * variant) :
         out("out")

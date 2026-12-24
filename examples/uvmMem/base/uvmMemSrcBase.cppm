@@ -21,6 +21,7 @@ public:
     // uvmMemCmdIf->u_uvmMem: Copy commands
     rdy_vld_out< uvmMemCmdSt > cmd;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmMemSrcBase(std::string name, const char * variant) :
         cmd("cmd")

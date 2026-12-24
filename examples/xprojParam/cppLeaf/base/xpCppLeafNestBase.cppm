@@ -23,6 +23,7 @@ public:
     // External->leafNestIf: Flat parameterizable stream matching the wrapper's nested layout
     push_ack_in< leafNestSt<Config> > nestIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCppLeafNestBase(std::string name, const char * variant) :
         nestIn("nestIn")

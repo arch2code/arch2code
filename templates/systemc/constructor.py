@@ -410,6 +410,11 @@ def constructorBody(args, prj, data):
             continue
         out.append(f'    { value["instance"] }->{ value["instancePortName"]}({ parentPortName });')
 
+    resetBinds = [intf_gen_utils.sc_reset_bind(value['instance'], bind)
+                  for value in data['subBlockInstances'].values() for bind in value['resetBinds']]
+    if resetBinds:
+        out.append(f'    // resets: each is bound to the reset that drives its net')
+        out += [f'    {line}' for line in resetBinds]
 
     connections = intf_gen_utils.sc_connect_channels(data, ' '*4, data, prj=prj)
     if connections:
@@ -438,6 +443,7 @@ def constructorBody(args, prj, data):
 
     if data['addressDecode']['isRegBusRouter']:
         out.append(f'    SC_THREAD(routerDecode);')
+        out.append(f'    reset.noState();')
     if registerDecode:
         out.append(f'    SC_THREAD(regHandler);')
     out.append(f'    log_.logPrint(std::format("Instance {{}} initialized.", this->name()), LOG_IMPORTANT );')

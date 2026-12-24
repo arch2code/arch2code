@@ -21,6 +21,7 @@ public:
     static constexpr auto LEAF_DATA_WIDTH = Config::LEAF_DATA_WIDTH;
     static constexpr auto LEAF_MEM_DEPTH = Config::LEAF_MEM_DEPTH;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     ipLeafBase(std::string name, const char * variant)
     {};
