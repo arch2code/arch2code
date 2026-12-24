@@ -85,6 +85,12 @@ xpInhWrap::xpInhWrap(sc_module_name blockName, const char * variant, blockBaseMo
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uDrv->rst_n.bind(this->rst_n);
+    uContDef->rst_n.bind(this->rst_n);
+    uContAlt->rst_n.bind(this->rst_n);
+    uChkDef->rst_n.bind(this->rst_n);
+    uChkAlt->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uDrv->out(out);
     uContDef->contIn(out);

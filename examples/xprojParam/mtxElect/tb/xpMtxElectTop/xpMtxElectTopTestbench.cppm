@@ -60,5 +60,6 @@ xpMtxElectTopTestbench::xpMtxElectTopTestbench(sc_module_name blockName, const c
         ,external("external")
 {
     bind(xpMtxElectTop.get(), &external);
+    external.bindResets(xpMtxElectTop.get());
 }
 // GENERATED_CODE_END

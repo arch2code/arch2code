@@ -29,6 +29,7 @@ public:
     // dpIf->uMid3: The leaf IP's own parameterized pixel push/ack stream
     push_ack_out< dpSt<Config> > out3;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpDpSrcBase(std::string name, const char * variant) :
         out("out")

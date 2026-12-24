@@ -21,6 +21,7 @@ public:
     // uRouter->apbReg: Register bus
     apb_in< uvmRegsAddrSt, uvmRegsDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmRegsWrapBase(std::string name, const char * variant) :
         apbReg("apbReg")

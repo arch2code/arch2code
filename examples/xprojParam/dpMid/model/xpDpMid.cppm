@@ -73,6 +73,9 @@ xpDpMid<Config>::xpDpMid(sc_module_name blockName, const char * variant, blockBa
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uLeafA->in(this->midIn);
     uLeafB->out(this->midOut);
+    // resets: each is bound to the reset that drives its net
+    uLeafA->rst_n.bind(this->rst_n);
+    uLeafB->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uLeafA->out(out);
     uLeafB->in(out);

@@ -62,5 +62,6 @@ xpTwoCtxTopTestbench::xpTwoCtxTopTestbench(sc_module_name blockName, const char 
         ,external("external")
 {
     bind(xpTwoCtxTop.get(), &external);
+    external.bindResets(xpTwoCtxTop.get());
 }
 // GENERATED_CODE_END

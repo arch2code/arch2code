@@ -57,6 +57,7 @@ public:
     // blockB->reg(extArr) An External register array
     sc_vector< external_reg_in< dRegSt > > extArr;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     blockDBase(std::string name, const char * variant) :
         cStuffIf("cStuffIf")

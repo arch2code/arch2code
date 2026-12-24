@@ -29,6 +29,7 @@ public:
     // External->apbReg: CPU access to registers via APB
     apb_in< apbAddrSt, apbDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpRtNestDecodeBase(std::string name, const char * variant) :
         apbReg_uLeaf("apbReg_uLeaf")

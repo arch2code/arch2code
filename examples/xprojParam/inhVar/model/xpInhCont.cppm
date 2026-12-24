@@ -72,6 +72,9 @@ xpInhCont<Config>::xpInhCont(sc_module_name blockName, const char * variant, blo
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uLeafA->in(this->contIn);
     uLeafB->out(this->contOut);
+    // resets: each is bound to the reset that drives its net
+    uLeafA->rst_n.bind(this->rst_n);
+    uLeafB->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uLeafA->out(out);
     uLeafB->in(out);

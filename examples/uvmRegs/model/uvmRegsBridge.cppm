@@ -68,6 +68,9 @@ uvmRegsBridge::uvmRegsBridge(sc_module_name blockName, const char * variant, blo
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uBridgeRouter->apbReg(apbReg);
+    // resets: each is bound to the reset that drives its net
+    uBridgeRouter->rst_n.bind(this->rst_n);
+    uDeep->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uBridgeRouter->apbReg_uDeep(apbReg_uDeep);
     uDeep->apbReg(apbReg_uDeep);

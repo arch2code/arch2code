@@ -58,6 +58,8 @@ xpDpTop::xpDpTop(sc_module_name blockName, const char * variant, blockBaseMode b
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uWrap->rst_n.bind(this->rst_n);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

@@ -21,6 +21,7 @@ public:
     // u_uvmRegs->uvmRegsDataIf: Datapath words
     rdy_vld_in< uvmRegsWordSt > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmRegsSinkBase(std::string name, const char * variant) :
         in("in")

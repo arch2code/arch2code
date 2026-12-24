@@ -24,6 +24,7 @@ public:
     // u_producer->axiWrIf: AXI Write channels; Address, Data, and Response
     axi_write_in< axiAddrSt, axiDataSt, axiStrobeSt > axiWr0;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     axiSocketBase(std::string name, const char * variant) :
         axiRd0("axiRd0")

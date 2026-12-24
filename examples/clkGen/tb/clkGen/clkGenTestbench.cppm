@@ -60,5 +60,6 @@ clkGenTestbench::clkGenTestbench(sc_module_name blockName, const char * variant,
         ,external("external")
 {
     bind(clkGen.get(), &external);
+    external.bindResets(clkGen.get());
 }
 // GENERATED_CODE_END

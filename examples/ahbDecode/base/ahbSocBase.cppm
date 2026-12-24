@@ -21,6 +21,7 @@ public:
     // uCPU->ahbReg: CPU access to the registers in the design
     ahb_in< ahbRegAddrSt, ahbRegDataSt > ahbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     ahbSocBase(std::string name, const char * variant) :
         ahbReg("ahbReg")

@@ -22,6 +22,7 @@ public:
     virtual ~xpMtxTplWrapBase() = default;
     static constexpr auto MTX_CH_WIDTH = Config::MTX_CH_WIDTH;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxTplWrapBase(std::string name, const char * variant)
     {};

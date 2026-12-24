@@ -62,5 +62,6 @@ axiDemoTestbench::axiDemoTestbench(sc_module_name blockName, const char * varian
         ,external("external")
 {
     bind(axiDemo.get(), &external);
+    external.bindResets(axiDemo.get());
 }
 // GENERATED_CODE_END

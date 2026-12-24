@@ -16,6 +16,7 @@ export class clkConsumerBase : public virtual blockPortBase
 public:
     virtual ~clkConsumerBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     clkConsumerBase(std::string name, const char * variant)
     {};

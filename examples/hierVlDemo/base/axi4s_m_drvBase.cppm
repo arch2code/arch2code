@@ -21,6 +21,7 @@ public:
     // axi4str_t1->u_hierVlDemo: AXI4 Stream Interface Type 1 (256 bits data)
     axi4_stream_out< data_t1_t, tid_t1_t, tdest_t1_t, tuser_t1_t > axis4_t1;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     axi4s_m_drvBase(std::string name, const char * variant) :
         axis4_t1("axis4_t1")

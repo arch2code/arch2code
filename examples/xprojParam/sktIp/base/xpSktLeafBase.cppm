@@ -23,6 +23,7 @@ public:
     // skSampleIf->External: The IP's parameterized sample push/ack stream
     push_ack_out< skSampleSt<Config> > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpSktLeafBase(std::string name, const char * variant) :
         out("out")

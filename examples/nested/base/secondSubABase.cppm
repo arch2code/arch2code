@@ -25,6 +25,7 @@ public:
     // External->alpha: Test interface alpha
     rdy_vld_in< test_st > primary;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     secondSubABase(std::string name, const char * variant) :
         test("test")

@@ -21,6 +21,7 @@ public:
     // u_uvmReuseChain->uvmReuseStreamIf: Packets, one word per beat
     rdy_vld_in< uvmReuseBeatSt > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmReuseSinkBase(std::string name, const char * variant) :
         in("in")

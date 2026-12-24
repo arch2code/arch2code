@@ -60,5 +60,6 @@ xpDpMidStdTopTestbench::xpDpMidStdTopTestbench(sc_module_name blockName, const c
         ,external("external")
 {
     bind(xpDpMidStdTop.get(), &external);
+    external.bindResets(xpDpMidStdTop.get());
 }
 // GENERATED_CODE_END

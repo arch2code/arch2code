@@ -65,6 +65,9 @@ subBlockContainer::subBlockContainer(sc_module_name blockName, const char * vari
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uSubBlock0->dst(in);
     uSubBlock1->src(out);
+    // resets: each is bound to the reset that drives its net
+    uSubBlock0->rst_n.bind(this->rst_n);
+    uSubBlock1->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uSubBlock0->src(src);
     uSubBlock1->dst(src);

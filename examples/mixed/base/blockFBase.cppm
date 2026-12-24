@@ -44,6 +44,7 @@ public:
     // blockB->reg(extFArr) An External register array with one element per blockF instance
     external_reg_in< dRegSt > extFArr;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     blockFBase(std::string name, const char * variant) :
         cStuffIf("cStuffIf")

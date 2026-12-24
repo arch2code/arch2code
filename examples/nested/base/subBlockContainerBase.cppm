@@ -25,6 +25,7 @@ public:
     // uTestBlock0->test: Test interface
     rdy_vld_in< test_st > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     subBlockContainerBase(std::string name, const char * variant) :
         out("out")

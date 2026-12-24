@@ -18,6 +18,7 @@ export class xpMtxTplTopBase : public virtual blockPortBase
 public:
     virtual ~xpMtxTplTopBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpMtxTplTopBase(std::string name, const char * variant)
     {};

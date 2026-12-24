@@ -64,5 +64,6 @@ twoClkTestbench::twoClkTestbench(sc_module_name blockName, const char * variant,
         ,external("external")
 {
     bind(twoClk.get(), &external);
+    external.bindResets(twoClk.get());
 }
 // GENERATED_CODE_END

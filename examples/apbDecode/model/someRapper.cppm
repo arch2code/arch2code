@@ -71,6 +71,10 @@ someRapper::someRapper(sc_module_name blockName, const char * variant, blockBase
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uAPBDecode->apbReg(apbReg);
+    // resets: each is bound to the reset that drives its net
+    uAPBDecode->rst_n.bind(this->rst_n);
+    uBlockA->rst_n.bind(this->rst_n);
+    uBlockB->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uAPBDecode->apbReg_uBlockA(apbReg_uBlockA);
     uBlockA->apbReg(apbReg_uBlockA);

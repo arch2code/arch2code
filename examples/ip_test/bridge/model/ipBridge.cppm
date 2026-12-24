@@ -89,6 +89,10 @@ ipBridge::ipBridge(sc_module_name blockName, const char * variant, blockBaseMode
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uBridgeAPBDecode->apbReg(apbReg);
+    // resets: each is bound to the reset that drives its net
+    uBridgeAPBDecode->rst_n.bind(this->rst_n);
+    uBridgeIp0->rst_n.bind(this->rst_n);
+    uBridgeIp1->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uBridgeAPBDecode->apbReg_uBridgeIp0(apbReg_uBridgeIp0);
     uBridgeAPBDecode->apbReg_uBridgeIp1(apbReg_uBridgeIp1);

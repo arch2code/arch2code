@@ -75,6 +75,10 @@ xpSharedTop::xpSharedTop(sc_module_name blockName, const char * variant, blockBa
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uGain->rst_n.bind(this->rst_n);
+    uFilter->rst_n.bind(this->rst_n);
+    uSink->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uGain->videoOut(videoOut_0);
     uFilter->videoIn(videoOut_0);

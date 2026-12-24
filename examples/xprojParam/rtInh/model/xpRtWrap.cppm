@@ -73,6 +73,9 @@ xpRtWrap<Config>::xpRtWrap(sc_module_name blockName, const char * variant, block
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uNestDecode->apbReg(this->apbReg);
+    // resets: each is bound to the reset that drives its net
+    uNestDecode->rst_n.bind(this->rst_n);
+    uLeaf->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uNestDecode->apbReg_uLeaf(apbReg_uLeaf);
     uLeaf->apbReg(apbReg_uLeaf);

@@ -21,6 +21,7 @@ public:
     // uSlowTick->twoClkDataIf: twoClkIpSrc -> assembler sink data stream
     rdy_vld_in< twoClkDataSt > in;
 
+    a2cReset rstSlow_n{ "rstSlow_n", A2C_RESET_INPUT };
 
     twoClkSlowSinkBase(std::string name, const char * variant) :
         in("in")

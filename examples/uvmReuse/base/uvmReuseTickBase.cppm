@@ -21,6 +21,7 @@ public:
     // uvmReuseTickIf->uTock: Tick counts
     push_ack_out< uvmReuseCountSt > out;
 
+    a2cReset rstTick_n{ "rstTick_n", A2C_RESET_INPUT };
 
     uvmReuseTickBase(std::string name, const char * variant) :
         out("out")

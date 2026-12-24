@@ -71,6 +71,9 @@ xpRtInhTop::xpRtInhTop(sc_module_name blockName, const char * variant, blockBase
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uPrimeDecode->cpu_main(cpu_main);
+    // resets: each is bound to the reset that drives its net
+    uPrimeDecode->rst_n.bind(this->rst_n);
+    uWrap->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uPrimeDecode->apbReg_uWrap(apbReg_uWrap);
     uWrap->apbReg(apbReg_uWrap);

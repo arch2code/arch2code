@@ -70,5 +70,6 @@ ip_topTestbench::ip_topTestbench(sc_module_name blockName, const char * variant,
         ,external("external")
 {
     bind(ip_top.get(), &external);
+    external.bindResets(ip_top.get());
 }
 // GENERATED_CODE_END

@@ -28,6 +28,7 @@ public:
     // uLeafA->inhIf: Parameterized pixel push/ack stream
     push_ack_in< inhSt<Config> > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpInhLeafBase(std::string name, const char * variant) :
         out("out")

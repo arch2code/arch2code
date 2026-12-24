@@ -62,5 +62,6 @@ xpCstUseTopTestbench::xpCstUseTopTestbench(sc_module_name blockName, const char 
         ,external("external")
 {
     bind(xpCstUseTop.get(), &external);
+    external.bindResets(xpCstUseTop.get());
 }
 // GENERATED_CODE_END

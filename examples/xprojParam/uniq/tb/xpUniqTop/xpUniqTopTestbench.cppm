@@ -68,5 +68,6 @@ xpUniqTopTestbench::xpUniqTopTestbench(sc_module_name blockName, const char * va
         ,external("external")
 {
     bind(xpUniqTop.get(), &external);
+    external.bindResets(xpUniqTop.get());
 }
 // GENERATED_CODE_END

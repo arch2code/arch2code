@@ -68,6 +68,9 @@ xpCstSharedWrap::xpCstSharedWrap(sc_module_name blockName, const char * variant,
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uSrc->rst_n.bind(this->rst_n);
+    uChk->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uSrc->out(out);
     uChk->in(out);

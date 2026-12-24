@@ -21,6 +21,7 @@ public:
     // uBlockA->cStuffIf: An interface for C
     rdy_vld_in< seeSt > see;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     blockCBase(std::string name, const char * variant) :
         see("see")

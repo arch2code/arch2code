@@ -30,6 +30,15 @@ public:
 
     xpMtxCompTopExternal(sc_module_name modulename);
 
+    // resets the testbench drives
+    a2cReset rst_n{ "rst_n", A2C_RESET_OUTPUT };
+
+    // Called by the Testbench constructor: the reset binds that need the DUT.
+    void bindResets(xpMtxCompTopBase *u_xpMtxCompTop)
+    {
+        u_xpMtxCompTop->rst_n.bind(this->rst_n);
+    }
+
     // Thread monitoring the end of test event to stop simulation
     void eotThread(void) {
         wait((endOfTestState::GetInstance().eotEvent));

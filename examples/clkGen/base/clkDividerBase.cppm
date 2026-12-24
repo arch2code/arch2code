@@ -16,6 +16,8 @@ export class clkDividerBase : public virtual blockPortBase
 public:
     virtual ~clkDividerBase() = default;
 
+    a2cReset rstRef_n{ "rstRef_n", A2C_RESET_INPUT };
+    a2cReset rstDivRaw_n{ "rstDivRaw_n", A2C_RESET_OUTPUT };
 
     clkDividerBase(std::string name, const char * variant)
     {};

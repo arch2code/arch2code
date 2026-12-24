@@ -27,6 +27,7 @@ public:
     // External->flVideoIf: Parameterized pixel push/ack stream
     push_ack_in< flVideoSt<Config> > videoIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpFilterUniqBase(std::string name, const char * variant) :
         videoOut("videoOut")

@@ -25,6 +25,7 @@ public:
     // uSecond->beta: Test interface beta
     rdy_vld_in< test_st > beta;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     lastBlockBase(std::string name, const char * variant) :
         response("response")

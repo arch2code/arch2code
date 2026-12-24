@@ -129,6 +129,17 @@ testContainer::testContainer(sc_module_name blockName, const char * variant, blo
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uTestBlock0->rst_n.bind(this->rst_n);
+    uTestBlock1->rst_n.bind(this->rst_n);
+    uSubBlockContainer0->rst_n.bind(this->rst_n);
+    uSubBlockContainer1->rst_n.bind(this->rst_n);
+    uSubBlockContainer2->rst_n.bind(this->rst_n);
+    uFirst->rst_n.bind(this->rst_n);
+    uSecond->rst_n.bind(this->rst_n);
+    uLast->rst_n.bind(this->rst_n);
+    uProducer->rst_n.bind(this->rst_n);
+    uConsumer->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uTestBlock0->loop1src(loop1a);
     uTestBlock1->loop1dst(loop1a);

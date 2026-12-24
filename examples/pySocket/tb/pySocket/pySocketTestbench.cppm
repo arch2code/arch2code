@@ -62,5 +62,6 @@ pySocketTestbench::pySocketTestbench(sc_module_name blockName, const char * vari
         ,external("external")
 {
     bind(pySocket.get(), &external);
+    external.bindResets(pySocket.get());
 }
 // GENERATED_CODE_END

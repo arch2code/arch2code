@@ -21,6 +21,7 @@ export class bridgeStdTopBase : public virtual blockPortBase
 public:
     virtual ~bridgeStdTopBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     bridgeStdTopBase(std::string name, const char * variant)
     {};

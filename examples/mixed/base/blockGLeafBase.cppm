@@ -21,6 +21,7 @@ public:
     // blockG->reg(rwG) A Read Write register owned by parameterized container blockG and forwarded to a leaf
     status_in< dRegSt > rwG;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     blockGLeafBase(std::string name, const char * variant) :
         rwG("rwG")

@@ -21,6 +21,7 @@ public:
     // External->test: Test interface
     rdy_vld_in< test_st > nested4;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     nestedL4Base(std::string name, const char * variant) :
         nested4("nested4")

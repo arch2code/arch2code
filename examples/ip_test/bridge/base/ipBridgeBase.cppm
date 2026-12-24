@@ -30,6 +30,7 @@ public:
     // uCpu->apbReg: CPU access to registers via APB
     apb_in< apbAddrSt, apbDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     ipBridgeBase(std::string name, const char * variant) :
         data8In("data8In")

@@ -31,6 +31,7 @@ public:
     // testrvSize->uConsumer: Data path test interface
     rdy_vld_out< testDataSt > src_trans_dest_clock_rv_size;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     producerBase(std::string name, const char * variant) :
         src_trans_dest_trans_rv_tracker("src_trans_dest_trans_rv_tracker")

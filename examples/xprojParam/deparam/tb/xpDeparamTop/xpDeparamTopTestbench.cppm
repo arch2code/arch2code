@@ -68,5 +68,6 @@ xpDeparamTopTestbench::xpDeparamTopTestbench(sc_module_name blockName, const cha
         ,external("external")
 {
     bind(xpDeparamTop.get(), &external);
+    external.bindResets(xpDeparamTop.get());
 }
 // GENERATED_CODE_END

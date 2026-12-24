@@ -57,6 +57,8 @@ nestedL2::nestedL2(sc_module_name blockName, const char * variant, blockBaseMode
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uNestedL3->nested3(nested2);
+    // resets: each is bound to the reset that drives its net
+    uNestedL3->rst_n.bind(this->rst_n);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

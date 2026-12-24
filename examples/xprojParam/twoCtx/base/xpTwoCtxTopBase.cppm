@@ -18,6 +18,7 @@ export class xpTwoCtxTopBase : public virtual blockPortBase
 public:
     virtual ~xpTwoCtxTopBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpTwoCtxTopBase(std::string name, const char * variant)
     {};

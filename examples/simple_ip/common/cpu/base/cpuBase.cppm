@@ -21,6 +21,7 @@ public:
     // apbReg->External: CPU access to registers via APB
     apb_out< apbAddrSt, apbDataSt > cpu_main;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     cpuBase(std::string name, const char * variant) :
         cpu_main("cpu_main")

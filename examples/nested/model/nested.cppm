@@ -67,6 +67,9 @@ nested::nested(sc_module_name blockName, const char * variant, blockBaseMode bbM
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uTestTop->rst_n.bind(this->rst_n);
+    uNestedL1->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uTestTop->test(test);
     uNestedL1->nested1(test);

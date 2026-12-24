@@ -39,6 +39,15 @@ public:
 
     uvmMemExternal(sc_module_name modulename);
 
+    // resets the testbench drives
+    a2cReset rst_n{ "rst_n", A2C_RESET_OUTPUT };
+
+    // Called by the Testbench constructor: the reset binds that need the DUT.
+    void bindResets(uvmMemBase *u_uvmMem)
+    {
+        u_uvmMem->rst_n.bind(this->rst_n);
+    }
+
     // Thread monitoring the end of test event to stop simulation
     void eotThread(void) {
         wait((endOfTestState::GetInstance().eotEvent));
@@ -67,6 +76,10 @@ uvmMemExternal::uvmMemExternal(sc_module_name modulename) :
     uSink->in(out);
     uStore->wr(wr);
     uStore->rd(rd);
+    // resets: each is bound to the reset that drives its net
+    uSrc->rst_n.bind(this->rst_n);
+    uSink->rst_n.bind(this->rst_n);
+    uStore->rst_n.bind(this->rst_n);
 
     SC_THREAD(eotThread);
     // GENERATED_CODE_END

@@ -24,6 +24,8 @@ public:
     // uCpu->twoClkReg: twoClkCpu access to twoClkTable's tbl memory
     apb_in< twoClkRegAddrSt, twoClkRegDataSt > twoClkReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
+    a2cReset rstSlow_n{ "rstSlow_n", A2C_RESET_INPUT };
 
     twoClkBase(std::string name, const char * variant) :
         twoClkReg("twoClkReg")

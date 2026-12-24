@@ -23,6 +23,7 @@ public:
     // uLeaf->skSampleIf: The IP's parameterized sample push/ack stream
     push_ack_in< skSampleSt<Config> > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpSktChkBase(std::string name, const char * variant) :
         in("in")

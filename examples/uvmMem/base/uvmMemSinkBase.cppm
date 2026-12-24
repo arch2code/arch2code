@@ -21,6 +21,7 @@ public:
     // u_uvmMem->uvmMemWordIf: Words read back
     rdy_vld_in< uvmMemWordSt > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmMemSinkBase(std::string name, const char * variant) :
         in("in")

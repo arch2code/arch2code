@@ -93,6 +93,12 @@ uvmReuseChain<Config>::uvmReuseChain(sc_module_name blockName, const char * vari
     uLeafA->in(this->in);
     uLeafB->out(this->out);
     uRouter->apbReg(this->apbReg);
+    // resets: each is bound to the reset that drives its net
+    uRouter->rst_n.bind(this->rst_n);
+    uLeafA->rst_n.bind(this->rst_n);
+    uLeafB->rst_n.bind(this->rst_n);
+    uTick->rstTick_n.bind(this->rstAux_n);
+    uTock->rstTock_n.bind(this->rstAux_n);
     // instance to instance connections via channel
     uLeafA->out(mid);
     uLeafB->in(mid);

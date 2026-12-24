@@ -59,6 +59,15 @@ public:
     push_ack_port_thunker<xif_ns::streamSt<xif_dutDutV0Config>, xif_ns::streamBndrySt, false> thunker_out_uSrc;
     push_ack_port_thunker<xif_ns::streamSt<xif_dutDutV0Config>, xif_ns::streamBndrySt, false> thunker_streamOut_uSink;
 
+    // resets the testbench drives
+    a2cReset rst_n{ "rst_n", A2C_RESET_OUTPUT };
+
+    // Called by the Testbench constructor: the reset binds that need the DUT.
+    void bindResets(dutBase<xif_dutDutV0Config> *uDut)
+    {
+        uDut->rst_n.bind(this->rst_n);
+    }
+
     // Thread monitoring the end of test event to stop simulation
     void eotThread(void) {
         wait((endOfTestState::GetInstance().eotEvent));
@@ -92,6 +101,11 @@ dutExternal::dutExternal(sc_module_name modulename) :
     // instance to instance connections via channel
     uTbPeerB->in(out_0);
     uTbPeerA->in(out_1);
+    // resets: each is bound to the reset that drives its net
+    uTbPeerA->rst_n.bind(this->rst_n);
+    uTbPeerB->rst_n.bind(this->rst_n);
+    uSrc->rst_n.bind(this->rst_n);
+    uSink->rst_n.bind(this->rst_n);
 
     SC_THREAD(eotThread);
     // GENERATED_CODE_END

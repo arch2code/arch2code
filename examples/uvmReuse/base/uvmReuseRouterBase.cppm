@@ -27,6 +27,7 @@ public:
     // External->apbReg: Register bus
     apb_in< uvmReuseAddrSt, uvmReuseDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmReuseRouterBase(std::string name, const char * variant) :
         apbReg_uLeafA("apbReg_uLeafA")

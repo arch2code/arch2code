@@ -77,6 +77,10 @@ xpCstUseWrap::xpCstUseWrap(sc_module_name blockName, const char * variant, block
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uSrc->rst_n.bind(this->rst_n);
+    uDut->rst_n.bind(this->rst_n);
+    uChk->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uSrc->out(out_0);
     uDut->in(out_0);

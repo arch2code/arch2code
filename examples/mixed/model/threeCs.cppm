@@ -63,6 +63,10 @@ threeCs::threeCs(sc_module_name blockName, const char * variant, blockBaseMode b
     uBlockC0->see(see0);
     uBlockC1->see(see1);
     uBlockC2->see(see2);
+    // resets: each is bound to the reset that drives its net
+    uBlockC0->rst_n.bind(this->rst_n);
+    uBlockC1->rst_n.bind(this->rst_n);
+    uBlockC2->rst_n.bind(this->rst_n);
     log_.logPrint(std::format("Instance {} initialized.", this->name()), LOG_IMPORTANT );
     // GENERATED_CODE_END
 };

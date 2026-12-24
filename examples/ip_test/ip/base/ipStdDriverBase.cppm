@@ -21,6 +21,7 @@ public:
     // ipStdData8If->uIp: Non-parameterized container boundary interface for uIp.ipDataIf
     push_ack_out< ipStdData8St > out0;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     ipStdDriverBase(std::string name, const char * variant) :
         out0("out0")

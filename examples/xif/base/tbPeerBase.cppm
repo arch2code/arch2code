@@ -29,6 +29,7 @@ public:
     // uTbPeerA->dutStreamIf: Parameterized DUT stream (also the connection interface A)
     push_ack_in< streamSt<Config> > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     tbPeerBase(std::string name, const char * variant) :
         out("out")

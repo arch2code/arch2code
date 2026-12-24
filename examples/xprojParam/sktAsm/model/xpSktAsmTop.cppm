@@ -74,6 +74,9 @@ xpSktAsmTop::xpSktAsmTop(sc_module_name blockName, const char * variant, blockBa
 // GENERATED_CODE_END
 // GENERATED_CODE_BEGIN --template=constructor --section=body
 {
+    // resets: each is bound to the reset that drives its net
+    uLeaf->rst_n.bind(this->rst_n);
+    uChk->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uLeaf->out(out);
     uChk->in(out);

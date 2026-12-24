@@ -64,5 +64,6 @@ xpSktAsmTopTestbench::xpSktAsmTopTestbench(sc_module_name blockName, const char 
         ,external("external")
 {
     bind(xpSktAsmTop.get(), &external);
+    external.bindResets(xpSktAsmTop.get());
 }
 // GENERATED_CODE_END

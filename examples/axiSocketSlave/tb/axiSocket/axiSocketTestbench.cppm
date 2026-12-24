@@ -62,5 +62,6 @@ axiSocketTestbench::axiSocketTestbench(sc_module_name blockName, const char * va
         ,external("external")
 {
     bind(axiSocket.get(), &external);
+    external.bindResets(axiSocket.get());
 }
 // GENERATED_CODE_END

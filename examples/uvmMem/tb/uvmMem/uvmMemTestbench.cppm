@@ -62,5 +62,6 @@ uvmMemTestbench::uvmMemTestbench(sc_module_name blockName, const char * variant,
         ,external("external")
 {
     bind(uvmMem.get(), &external);
+    external.bindResets(uvmMem.get());
 }
 // GENERATED_CODE_END

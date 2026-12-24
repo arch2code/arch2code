@@ -20,6 +20,7 @@ export class xpSktAsmTopBase : public virtual blockPortBase
 public:
     virtual ~xpSktAsmTopBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpSktAsmTopBase(std::string name, const char * variant)
     {};

@@ -20,6 +20,7 @@ export class axiDemoBase : public virtual blockPortBase
 public:
     virtual ~axiDemoBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     axiDemoBase(std::string name, const char * variant)
     {};

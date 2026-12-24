@@ -31,6 +31,7 @@ public:
     // uDrive->wrapNestIf: Nested wrapper stream against the IP's flat one
     push_ack_in< wrapNestSt<Config> > nestIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCppWrapBase(std::string name, const char * variant) :
         eqIn("eqIn")

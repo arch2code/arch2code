@@ -62,5 +62,6 @@ ahbSocTestbench::ahbSocTestbench(sc_module_name blockName, const char * variant,
         ,external("external")
 {
     bind(ahbSoc.get(), &external);
+    external.bindResets(ahbSoc.get());
 }
 // GENERATED_CODE_END

@@ -28,6 +28,7 @@ public:
     // uTbPeerA->dpIf: The leaf IP's own parameterized pixel push/ack stream
     push_ack_in< dpSt<Config> > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpDpTbPeerBase(std::string name, const char * variant) :
         out("out")

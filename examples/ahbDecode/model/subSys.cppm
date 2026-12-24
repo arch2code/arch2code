@@ -68,6 +68,9 @@ subSys::subSys(sc_module_name blockName, const char * variant, blockBaseMode bbM
 {
 // hierarchical connections: instance port->parent port (dst->dst, src-src without channels)
     uSubRouter->ahbReg(ahbReg);
+    // resets: each is bound to the reset that drives its net
+    uSubRouter->rst_n.bind(this->rst_n);
+    uLeafC->rst_n.bind(this->rst_n);
     // instance to instance connections via channel
     uSubRouter->ahbReg_uLeafC(ahbReg_uLeafC);
     uLeafC->ahbReg(ahbReg_uLeafC);

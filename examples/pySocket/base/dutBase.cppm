@@ -52,6 +52,7 @@ public:
     // u_pySocket->test_axi4_stream: Python-initiated AXI4-Stream into the DUT
     axi4_stream_in< p2s_message_st, axis_tid_st, axis_tdest_st > test_axi4_stream;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     dutBase(std::string name, const char * variant) :
         dut2Python_req_ack("dut2Python_req_ack")

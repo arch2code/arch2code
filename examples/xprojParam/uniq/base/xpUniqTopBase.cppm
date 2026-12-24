@@ -24,6 +24,7 @@ export class xpUniqTopBase : public virtual blockPortBase
 public:
     virtual ~xpUniqTopBase() = default;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpUniqTopBase(std::string name, const char * variant)
     {};

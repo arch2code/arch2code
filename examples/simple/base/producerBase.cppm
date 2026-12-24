@@ -23,6 +23,7 @@ public:
     // tag->u_consumer: tag interface
     push_ack_out< tag_st > tag1;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     producerBase(std::string name, const char * variant) :
         tag0("tag0")

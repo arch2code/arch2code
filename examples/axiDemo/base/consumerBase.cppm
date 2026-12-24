@@ -41,6 +41,7 @@ public:
     // uProducer->axiStreamIf: AXI stream channel
     axi4_stream_in< axiDataSt, axiAddrSt, axiAddrSt, axiAddrSt > axiStr1;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     consumerBase(std::string name, const char * variant) :
         axiRd0("axiRd0")

@@ -25,6 +25,7 @@ public:
     // streamBndryIf->uDut: Non-parameterized boundary interface B (differing name) declared on the edge ports
     push_ack_out< streamBndrySt > out;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     srcBase(std::string name, const char * variant) :
         out("out")

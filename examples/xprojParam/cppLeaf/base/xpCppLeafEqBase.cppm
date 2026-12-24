@@ -23,6 +23,7 @@ public:
     // External->leafEqIf: Parameterizable stream whose members correspond to the wrapper's
     push_ack_in< leafEqSt<Config> > eqIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCppLeafEqBase(std::string name, const char * variant) :
         eqIn("eqIn")

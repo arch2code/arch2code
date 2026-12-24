@@ -30,6 +30,7 @@ public:
     // uCPU->apbReg: CPU access to registers via APB
     apb_in< apbAddrSt, apbDataSt > cpu_main;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     ip_topBase(std::string name, const char * variant) :
         cpu_main("cpu_main")

@@ -24,6 +24,7 @@ public:
     // apbReg->u_uvmRegs: Register bus
     apb_out< uvmRegsAddrSt, uvmRegsDataSt > apbReg;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     uvmRegsDrvBase(std::string name, const char * variant) :
         out("out")

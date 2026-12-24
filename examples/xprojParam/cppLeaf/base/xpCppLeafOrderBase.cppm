@@ -23,6 +23,7 @@ public:
     // External->leafOrderIf: Parameterizable stream whose member storage order is the wrapper's reversed
     push_ack_in< leafOrderSt<Config> > orderIn;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     xpCppLeafOrderBase(std::string name, const char * variant) :
         orderIn("orderIn")

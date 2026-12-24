@@ -21,6 +21,7 @@ public:
     // uIpSrc->twoClkDataIf: twoClkIpSrc -> assembler sink data stream
     rdy_vld_in< twoClkDataSt > in;
 
+    a2cReset rst_n{ "rst_n", A2C_RESET_INPUT };
 
     twoClkSinkBase(std::string name, const char * variant) :
         in("in")
