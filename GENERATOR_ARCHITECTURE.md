@@ -307,7 +307,9 @@ checks it, and persists only its results. The model itself is never stored.
   `containerLocalNets`. `projectOpen` loads them grouped by key, and the
   `getBD*` clock views (`getBDClocksResets`, `getBDInstanceClockResetBinds`,
   `getBDMemoryClock`, `getBDLocalNets`, `getBDPortDomain` and their siblings)
-  read them for the templates.
+  read them for the templates. The RTL binds a child reset to a net by name
+  (`getBDInstanceClockResetBinds`). The SystemC model binds it to the reset that
+  drives the net (`getBDInstanceResetBinds`, `specs/spec-model-reset.md`).
 
 The requirements are in `specs/spec-clock-reset-requirements.md`.
 

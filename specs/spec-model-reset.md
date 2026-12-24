@@ -91,7 +91,9 @@ uSync->rstRaw_n.bind(uDivider->rstDivRaw_n);     // a sibling's output
 this->rstDiv_n.bind(uDivider->rstDiv_n);         // a child's output, exported
 ```
 
-A chain of binds ends at an output reset of a block or of the testbench.
+A chain of binds ends at an output reset of a block or of the testbench. An
+output bound to `~` or to a local net has no bind of its own, and neither has a
+container output that the container's own code drives.
 
 - **N1.** An output reset is asserted while the block that drives it is in
   reset, and while the block holds it asserted with `assertReset()`. A
@@ -100,6 +102,32 @@ A chain of binds ends at an output reset of a block or of the testbench.
 - **N2.** Nets are independent. The driver of a power-good reset also asserts
   the warm reset, as in RTL.
 - **N3.** Only the driver can assert or release a reset.
+
+### The testbench
+
+The generated External drives the resets of the DUT, so a test calls
+`assertReset()` and `releaseReset()` on a member of the External.
+
+- With `--excludeInst`, the External stands for the DUT's container. It has an
+  output reset for each reset the container declares, of the same name, and
+  its constructor binds the DUT's peers as a container binds its children.
+- Without it, the External has an output reset for each input reset of the DUT,
+  of the same name.
+
+`bindResets()` of the External makes the binds that need the DUT. The Testbench
+constructor calls it, because the External is built without a pointer to the
+DUT:
+
+```cpp
+void bindResets(twoClkBase *u_twoClk)
+{
+    u_twoClk->rst_n.bind(this->rst_n);           // the External drives it
+    u_twoClk->rstWarm_n.bind(uPmu->rstWarm_n);   // a peer drives it
+    uMonitor->rstDut_n.bind(u_twoClk->rstOut_n); // the DUT drives a peer
+}
+```
+
+A DUT that declares no reset has no `bindResets()`.
 
 ## The start of a run
 
