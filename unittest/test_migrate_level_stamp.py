@@ -114,9 +114,19 @@ def test_read_only_change_blocks():
         migrateYaml.MIGRATE_LEVEL_PASSES = saved
 
 
+def _topLevelEnv(env=None):
+    """The environment of a make typed at a shell: make unittest runs the
+    suites under make, whose MAKELEVEL and MAKEFLAGS would make each make
+    below a sub-make."""
+    env = dict(os.environ if env is None else env, NO_COLOR='1')
+    for name in ('MAKELEVEL', 'MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES'):
+        env.pop(name, None)
+    return env
+
+
 def _make(project, target, root=base_dir, env=None):
     """target may hold several words (goals and VAR=value)."""
-    env = dict(os.environ if env is None else env, NO_COLOR='1')
+    env = _topLevelEnv(env)
     return subprocess.run(['make', '-C', os.path.join(project, 'rundir'), f'REPO_ROOT={project}',
                            f'A2C_ROOT={root}', '-j8', *target.split()],
                           capture_output=True, text=True, timeout=600, env=env)
@@ -229,7 +239,7 @@ def test_recipe_interrupted():
                 proc = subprocess.Popen(['make', '-C', os.path.join(project, 'rundir'),
                                          f'REPO_ROOT={project}', f'A2C_ROOT={base_dir}', 'migrate'],
                                         stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
-                                        env=dict(os.environ, NO_COLOR='1'))
+                                        env=_topLevelEnv())
                 hit = False
                 for _ in range(1200):
                     with open(log) as f:
