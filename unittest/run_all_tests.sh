@@ -1077,6 +1077,12 @@ python3 test_register_access_types.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: the CMSIS-SVD file holds every register, address, field, reset value and access type of the register map view"
+echo "------------------------------------------------------------------------"
+python3 test_svd.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: generated model declares a read-only register read-only"
 echo "------------------------------------------------------------------------"
 python3 test_hw_register_ro_render.py || FAILED=1

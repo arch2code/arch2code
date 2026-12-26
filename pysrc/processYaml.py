@@ -1268,6 +1268,50 @@ class projectOpen:
                 'baseDefinePattern': self.baseAddrDefine('<instance>'),
                 'windows': windows, 'blocks': blocks}
 
+    def getRegisterMapView(self):
+        """The design's firmware-visible address map as one entry per window
+        of getRegSpecView, for a register description file. Each entry holds
+        its instance's registers and memories with the layout its parameter
+        values select, and the headerPath whose base defines the firmware
+        header adds up to the base address. An entry whose block and layouts
+        repeat an earlier entry gives that entry's index in sameAs. A
+        memory-decoded register is listed with the memories. Windows and
+        objects keep declaration order.
+        """
+        spec = self.getRegSpecView()
+        blocks = {b['blockKey']: b for b in spec['blocks']}
+        layoutAt = dict()
+        for block in spec['blocks']:
+            for kind in ('registers', 'memories'):
+                for obj in block[kind]:
+                    for number, layout in enumerate(obj['layouts']):
+                        for inst in layout['instances']:
+                            layoutAt[(tuple(inst['path']), kind, obj['name'])] = (number, layout)
+
+        instances, firstOf = list(), dict()
+        for w in spec['windows']:
+            block = blocks[w['blockKey']]
+            path = tuple(w['path'])
+            registers, memories, picked = list(), list(), list()
+            for r in block['registers']:
+                number, layout = layoutAt[(path, 'registers', r['name'])]
+                picked.append(number)
+                if r['accessType'] == 'memory':
+                    memories.append({'offset': r['offset'], 'size': r['decodeSize']})
+                    continue
+                registers.append({'name': r['name'], 'desc': r['desc'], 'accessType': r['accessType'],
+                                  'offset': r['offset'], 'count': r['count'], 'stride': r['stride'],
+                                  'width': layout['width'], 'reset': layout['reset'], 'fields': layout['fields']})
+            for m in block['memories']:
+                picked.append(layoutAt[(path, 'memories', m['name'])][0])
+                memories.append({'offset': m['offset'], 'size': m['size']})
+            signature = (w['blockKey'], tuple(picked))
+            instances.append({'headerPath': w['headerPath'], 'block': block['block'], 'desc': block['desc'],
+                              'base': w['base'], 'sameAs': firstOf.get(signature), 'registers': registers,
+                              'memories': memories})
+            firstOf.setdefault(signature, len(instances) - 1)
+        return {'project': spec['project'], 'desc': spec['top']['desc'], 'instances': instances}
+
     def registerArrayValue(self, row, field):
         """The integer a register's count or a registerConnections row's index
         resolves to, or None when the row leaves the field out."""
@@ -7180,6 +7224,21 @@ class projectCreate:
                     visit(child, path, base, slot, values)
 
         visit(top, [], 0, None, dict())
+        # The CMSIS-SVD file names each window's peripheral by its headerPath
+        # joined with '_' in upper case, as the C headers spell BASE_ADDR_
+        # defines, so two windows must not get the same name.
+        named = dict()
+        for w in windows:
+            name = '_'.join(w['headerPath']).upper()
+            if name in named:
+                inst = instances[w['instanceKey']]
+                self.logError(
+                    f"In {self.diagnosticLocation(inst['_context'], inst.get('lc'))}, the register windows of "
+                    f"instances {'.'.join(named[name]['path'])} and {'.'.join(w['path'])} get the same name "
+                    f"'{name}'. A window is named by the routed instances its base address adds up "
+                    f"({' + '.join(named[name]['headerPath'])} and {' + '.join(w['headerPath'])}) joined with "
+                    f"'_' in upper case. Rename one of the instances.")
+            named[name] = w
         self.config.setConfig('REGISTERSPEC', {'top': top['instanceKey'], 'windows': windows}, bin=True)
 
     def validateSvDesignUnitNames(self):

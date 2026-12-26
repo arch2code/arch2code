@@ -19,6 +19,7 @@ from pysrc.documentGenerator import documentGenerator
 from pysrc.newModule import newModule
 from pysrc.newProject import newProject
 from pysrc.regSpec import regSpec
+from pysrc.svdGen import svdGen
 
 title=('Arch2Code is a tool to describe an architecture in yaml. The architecture includes structures, '
        'interfaces, instances of modules and connectivity between instances. From the description generate output '
@@ -46,6 +47,7 @@ parser.add_argument('--newmodule', action='store_true', help='create all the bas
 parser.add_argument('--vlBoundary', action='store_true', help='write the per-top HDL boundary files (VCS port map, Xcelium and Questa shells) under .gen/vl')
 parser.add_argument('--newproject', action='store_true', help='create a new project')
 parser.add_argument('--regspec', action='store_true', help='write the register specification site source (Antora) to --regspecOut')
+parser.add_argument('--svd', action='store_true', help='write the CMSIS-SVD file of the address map to --svdOut')
 
 # diagram options
 parser.add_argument('--drawStructure', type=str, help='Takes the path to a structure in the form context.structureName')
@@ -74,6 +76,9 @@ parser.add_argument('--depth', type=int, help='Depth to document, 1=instance blo
 
 # register specification options
 parser.add_argument('--regspecOut', type=str, help='Output directory of the register specification site source')
+
+# CMSIS-SVD options
+parser.add_argument('--svdOut', type=str, help='Output directory of the CMSIS-SVD file')
 
 # systemc options
 parser.add_argument('--instances', type=str, help='A list of instances in the design to be used with --systemc or --systemVerilogGenerator. If omitted, all instance are used')
@@ -150,6 +155,11 @@ if (args.regspec):
         printError("Must specify --regspecOut with --regspec")
         exit(warningAndErrorReport())
     regSpec(prj, args.regspecOut)
+if (args.svd):
+    if not args.svdOut:
+        printError("Must specify --svdOut with --svd")
+        exit(warningAndErrorReport())
+    svdGen(prj, args.svdOut)
 if (args.systemc):
     genSystemC(prj, args)
 if (args.systemVerilogGenerator):

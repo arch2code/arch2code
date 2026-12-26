@@ -1,0 +1,151 @@
+= CMSIS-SVD export
+
+`make svd` writes a CMSIS-SVD file of a design's address map. The file holds one device with one peripheral per instance that owns registers. Firmware teams run `svd2rust` or another SVD reader on it. Arch2Code writes no Rust itself. Every value in the file comes from the project database.
+
+== Target
+
+Run the target from the project directory, the one that holds the project `Makefile`.
+
+[source, bash]
+----
+make svd
+----
+
+`svd` runs:
+
+[source, bash]
+----
+arch2code.py --db <project>.db -r --svd \
+    --svdOut $(SVD_DIR) $(EXTRA_GEN_OPTS)
+----
+
+It writes `SVD_DIR/<project>.svd`, named by `projectName` in the project file, and replaces the file on each run.
+
+== Options
+
+[cols="1,3"]
+|===
+| Variable | Meaning
+
+| `SVD_DIR`
+| Output folder. The default is `.gen/svd`. `make clean` removes `.gen`, so it removes an `SVD_DIR` inside `.gen` and leaves one outside it in place.
+
+| `EXTRA_GEN_OPTS`
+| Extra `arch2code.py` options, passed to `svd` as to the database build, `gen`, `newmodule` and `regspec`.
+|===
+
+== What the file holds
+
+* The address map is the design tree from the top instance named by `topInstance` in the project file, the same map the xref:registerSpecification.adoc[register specification] shows. `--svd` stops with an error on a definitions-only project and on a design with no firmware-visible register.
+* Each peripheral is named after the base address defines the firmware header adds up for the instance, `BASE_ADDR_<NAME>` each, with `<NAME>` in upper case as the header spells it, joined with `_`. An instance behind a nested router, `uDeep` behind `uBridge` for example, is `UBRIDGE_UDEEP`, and its base address is `BASE_ADDR_UBRIDGE + BASE_ADDR_UDEEP`. An instance inside a container without a router takes the name of the instance the router serves, so the `uInner` in each of two `uWrap` instances is `UWRAP` and `UWRAP2`. `make db` stops with an error when two instances get the same name, for example an instance `uBridge_uDeep` or `UBridge_uDeep` beside `uDeep` behind `uBridge`. The peripheral's `groupName` is the block, its `description` the block description, and its `baseAddress` the absolute base of the instance.
+* An instance of the same block at the same layout as an earlier one, for example a second instance at the same parameter values, is a peripheral with `derivedFrom` set to the name of the earlier instance. It gives only its name and base address. An instance at another layout gets its own registers.
+* A register up to 32 bits wide is a 32-bit SVD register. A wider register, 64-bit ones included, becomes 32-bit registers named `<register>_0`, `<register>_1`, and so on, at 4-byte steps from the register offset, the word order of the register bus. On a 32-bit CPU a 64-bit access is two 32-bit accesses in no guaranteed order, which is unsafe on a register with side effects, so the file gives firmware one access per word. Each word's `resetValue` is its part of the register's `defaultValue`. A field split across two words appears in each word, and each part keeps the field's name. Its description gives the bits of the field the part holds.
+* A register array (`count`) is a dim list named `<register>%s`, with `dim` set to the count and `dimIncrement` to the stride. Its elements are `<register>0`, `<register>1`, and so on, and `svd2rust` gives them one indexed accessor. An array of registers wider than 32 bits is one dim list per word, `<register>%s_0`, `<register>%s_1` and so on, each with the array's `dim` and `dimIncrement`. Its elements are `<register>0_0`, `<register>0_1`, `<register>1_0`, and so on, and `svd2rust` gives each word one indexed accessor, `<register>_0(n)` and `<register>_1(n)`. A dim array (`<register>[%s]`) would need a stride equal to the register size, which SVDConv checks, and arrays are spaced at the register alignment.
+* Each field takes its name from the structure. A nested structure member or an array element is written with `_` in place of `.` and `[n]`, so `cfg.mode` becomes `cfg_mode` and `arr[1]` becomes `arr_1`. Reserved fields are left out. A field whose type has enumerated values lists them with their names, values and descriptions, unless the field is split across words.
+* `resetValue` is the register's `defaultValue`, and `resetMask` covers every bit of the SVD register.
+* A memory with `regAccess` and a register of `regType: memory` are each an `addressBlock` with `usage` `buffer`, at their offset and size, in the peripheral of an instance that also owns registers. They have no registers. The registers between two memories share one `addressBlock` with `usage` `registers`.
+* An instance that owns only memories gets no peripheral, because an SVD peripheral must hold a register. The file has an XML comment in its place, and the C headers still give its base address. A design whose instances own only memories, such as the `twoClk` example, has no SVD file, and `--svd` stops with an error.
+* The file has no `cpu` section and no interrupts. Run `svd2rust` with `--target none`.
+
+== Access types
+
+Each register's `regType`, as written in the YAML, sets the `access` of the register and its fields, and for some types `modifiedWriteValues` and `readAction` on each field. The table is `ACCESS` in `templates/svd/svd.py`.
+
+[cols="1,2,2,1,3"]
+|===
+| `regType` | `access` | `modifiedWriteValues` | `readAction` | Note
+
+| `rw` | `read-write` | | |
+| `ro` | `read-only` | | |
+| `ext` | `read-write` | | |
+| `wo` | `write-only` | | |
+| `w1c` | `read-write` | `oneToClear` | |
+| `w1s` | `read-write` | `oneToSet` | |
+| `w1t` | `read-write` | `oneToToggle` | |
+| `w0c` | `read-write` | `zeroToClear` | |
+| `w0s` | `read-write` | `zeroToSet` | |
+| `w0t` | `read-write` | `zeroToToggle` | |
+| `wc` | `read-write` | `clear` | |
+| `ws` | `read-write` | `set` | |
+| `rc` | `read-only` | | `clear` | Behavior in the description
+| `rs` | `read-only` | | `set` | Behavior in the description
+| `wrc` | `read-write` | | `clear` | Behavior in the description
+| `wrs` | `read-write` | | `set` | Behavior in the description
+| `w1` | `read-writeOnce` | | |
+| `wo1` | `writeOnce` | | |
+| `w1p` | `write-only` | | | `resetValue` is 0. Behavior in the description
+|===
+
+For a type marked "Behavior in the description", the register description ends with a line that names the type and its behavior as `pysrc/regAccessTypes.py` gives it, for example `rc: read returns the value, then clears it.`
+
+The file states the declared behavior. The generators build every type but `rw`, `ro`, `ext` and `memory` as `ext`, so the owning block implements it. `rc`, `rs`, `wrc` and `wrs` cannot clear or set on read, because `external_reg_if` has no read strobe and a read never reaches the owning block.
+
+`svd2rust` reads `modifiedWriteValues`. A one-bit `w1c` field gets a `clear_bit_by_one()` writer, and `modify()` writes 0 to every `w1c` bit, so a read-modify-write of the register clears no bit it did not mean to.
+
+== Example
+
+A `w1c` register of 16 bits, from the copy of the `uvmRegs` example with one register of each access type that `unittest/test_svd.py` builds:
+
+[source, xml]
+----
+<register>
+  <name>acc_w1c</name>
+  <description>Register declared w1c</description>
+  <addressOffset>0xE8</addressOffset>
+  <size>32</size>
+  <access>read-write</access>
+  <resetValue>0x0</resetValue>
+  <resetMask>0xFFFFFFFF</resetMask>
+  <fields>
+    <field>
+      <name>value</name>
+      <description>Scratch value</description>
+      <bitOffset>0</bitOffset>
+      <bitWidth>16</bitWidth>
+      <access>read-write</access>
+      <modifiedWriteValues>oneToClear</modifiedWriteValues>
+    </field>
+  </fields>
+</register>
+----
+
+The same copy has a 34-bit register `svd_mid` with `defaultValue: 0x240000001`. It is the words `svd_mid_0` at 0x168 with `resetValue` 0x40000001 and `svd_mid_1` at 0x16C with `resetValue` 0x2. Its 4-bit field `op` is bits [33:30], so it appears in both words:
+
+[source, xml]
+----
+<field>
+  <name>op</name>
+  <description>Opcode across a word boundary
+Bits [3:2] of field op.</description>
+  <bitOffset>0</bitOffset>
+  <bitWidth>2</bitWidth>
+  <access>read-write</access>
+</field>
+----
+
+The copy's instance `uMemOnly` owns only a memory, so the file has a comment in place of a peripheral:
+
+[source, xml]
+----
+<!-- UMEMONLY at 0x7000 holds only memories and has no peripheral; the C headers give its base address. -->
+----
+
+The `ip_test` example has two instances of block `ip` at each of two parameter variants. The second instance at each variant derives from the first. `uBridgeIp0` sits behind the nested router in `uBridge`, so its name joins both instances:
+
+[source, xml]
+----
+<peripheral derivedFrom="UIP0">
+  <name>UBRIDGE_UBRIDGEIP0</name>
+  <baseAddress>0x2000000</baseAddress>
+</peripheral>
+----
+
+To check the file and build a Rust crate from it:
+
+[source, bash]
+----
+svdconv uvmRegs.svd --strict
+svd2rust --target none -i uvmRegs.svd -o src
+----
+
+SVDConv reports an error when the file name, without `.svd`, differs from the device `name`, which is the project name. Keep the file name `<project>.svd` that `--svd` writes. It warns that the file has no CPU section, and that a peripheral with one register has only one register. Neither is an error.

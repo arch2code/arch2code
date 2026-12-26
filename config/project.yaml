@@ -74,6 +74,8 @@ templates:
   socket: $a2c/templates/systemc/classDeclSocket.py
   socketConstructor: $a2c/templates/systemc/constructorSocket.py
   socketCatalog: $a2c/templates/systemc/socketCatalog.py
+  # Register description templates
+  svd: $a2c/templates/svd/svd.py
 
 dirs: # this is list of locations that can be referenced as base path in fileMap section
   #root: ../..                  # project root directory relative to project file - required to be supplied by
