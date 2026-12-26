@@ -23,8 +23,12 @@
 // type VL_ID_T sits after the USER bridge types, defaulting to the 4-bit
 // vector the SystemVerilog interface declares when id_t is left unbound; the
 // ID payload type and its bit width sit last, defaulting to _axiIdT and 4.
+// AWQOS is on the boundary only when awqos_t is bound, so its bridge type
+// VL_AWQOS_T and its payload type AWQ come after everything else, both
+// std::monostate when it is not: then the bridge has no awqos signal.
 template<typename VL_ADDR_T, typename VL_DATA_T, typename VL_STRB_T,
-typename VL_AWUSER_T = bool, typename VL_WUSER_T = bool, typename VL_BUSER_T = bool, typename VL_ID_T = sc_bv<4>>
+typename VL_AWUSER_T = bool, typename VL_WUSER_T = bool, typename VL_BUSER_T = bool, typename VL_ID_T = sc_bv<4>,
+typename VL_AWQOS_T = std::monostate>
 struct axi_write_hdl_if: public sc_interface {
 
     static constexpr unsigned int lenWidth   = 8;
@@ -38,6 +42,7 @@ struct axi_write_hdl_if: public sc_interface {
     sc_signal<sc_bv<sizeWidth>> awsize;
     sc_signal<sc_bv<burstWidth>> awburst;
     sc_signal<VL_AWUSER_T> awuser;
+    [[no_unique_address]] optionalSignal<VL_AWQOS_T> awqos;
     sc_signal<bool> awvalid;
     sc_signal<bool> awready;
 
@@ -73,13 +78,15 @@ struct axi_write_hdl_if: public sc_interface {
 // burst's first beat goes on the pins.
 template<typename ADDR_T, typename DATA_T, typename STRB_T, typename VL_ADDR_T, typename VL_DATA_T, typename VL_STRB_T,
          typename VL_AWUSER_T = bool, typename VL_WUSER_T = bool, typename VL_BUSER_T = bool, typename VL_ID_T = sc_bv<4>,
-         typename AWU = std::monostate, typename WU = std::monostate, typename BU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
+         typename AWU = std::monostate, typename WU = std::monostate, typename BU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4,
+         typename VL_AWQOS_T = std::monostate, typename AWQ = std::monostate>
 class axi_write_src_bfm: public sc_module {
 
 public:
 
-    axi_write_out<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> if_p;
-    sc_port<axi_write_hdl_if<VL_ADDR_T, VL_DATA_T, VL_STRB_T, VL_AWUSER_T, VL_WUSER_T, VL_BUSER_T, VL_ID_T>> hdl_if_p;
+    static_assert(hasOptionalPayload<AWQ> == hasOptionalPayload<VL_AWQOS_T>, "awqos_t and its bridge type are bound together");
+    axi_write_out<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW, AWQ> if_p;
+    sc_port<axi_write_hdl_if<VL_ADDR_T, VL_DATA_T, VL_STRB_T, VL_AWUSER_T, VL_WUSER_T, VL_BUSER_T, VL_ID_T, VL_AWQOS_T>> hdl_if_p;
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
@@ -100,7 +107,7 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW, AWQ> *>(if_p.get_interface());
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi_write_channel");
         if_p->setCycleTransaction(PORTTYPE_OUT);
         m_b = dynamic_cast<rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> *>(m_chnl->m_resp_in.get_interface());
@@ -117,6 +124,7 @@ public:
             aw_data.awsize = (_axiSizeT) hdl_if_p->awsize.read().to_uint();
             aw_data.awburst = (_axiBurstT) hdl_if_p->awburst.read().to_uint();
             if constexpr (hasOptionalPayload<AWU>) { aw_data.user.sc_unpack(hdl_if_p->awuser); }
+            if constexpr (hasOptionalPayload<AWQ>) { aw_data.qos.sc_unpack(hdl_if_p->awqos); }
         });
         m_wDriver.emplace(*m_w, clk, rst_n, hdl_if_p->wvalid, hdl_if_p->wready, m_clock, [this](wT &w_data) {
             w_data.wid = (ID) hdl_if_p->wid.read().to_uint();
@@ -241,10 +249,10 @@ public:
 
 private:
 
-    using awT = axiWriteAddressSt<ADDR_T, AWU, ID, IDW>;
+    using awT = axiWriteAddressSt<ADDR_T, AWU, ID, IDW, AWQ>;
     using wT = axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>;
 
-    axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> * m_chnl = nullptr;
+    axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW, AWQ> * m_chnl = nullptr;
     rdy_vld_channel<axiWriteRespSt<BU, ID, IDW>> * m_b = nullptr;
     rdy_vld_channel<awT> * m_aw = nullptr;
     rdy_vld_channel<wT> * m_w = nullptr;
@@ -262,13 +270,15 @@ private:
 
 template<typename ADDR_T, typename DATA_T, typename STRB_T, typename VL_ADDR_T, typename VL_DATA_T, typename VL_STRB_T,
          typename VL_AWUSER_T = bool, typename VL_WUSER_T = bool, typename VL_BUSER_T = bool, typename VL_ID_T = sc_bv<4>,
-         typename AWU = std::monostate, typename WU = std::monostate, typename BU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4>
+         typename AWU = std::monostate, typename WU = std::monostate, typename BU = std::monostate, typename ID = _axiIdT, unsigned IDW = 4,
+         typename VL_AWQOS_T = std::monostate, typename AWQ = std::monostate>
 class axi_write_dst_bfm: public sc_module {
 
 public:
 
-    axi_write_in<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> if_p;
-    sc_port<axi_write_hdl_if<VL_ADDR_T, VL_DATA_T, VL_STRB_T, VL_AWUSER_T, VL_WUSER_T, VL_BUSER_T, VL_ID_T>> hdl_if_p;
+    static_assert(hasOptionalPayload<AWQ> == hasOptionalPayload<VL_AWQOS_T>, "awqos_t and its bridge type are bound together");
+    axi_write_in<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW, AWQ> if_p;
+    sc_port<axi_write_hdl_if<VL_ADDR_T, VL_DATA_T, VL_STRB_T, VL_AWUSER_T, VL_WUSER_T, VL_BUSER_T, VL_ID_T, VL_AWQOS_T>> hdl_if_p;
 
     sc_in<bool> clk;
     sc_in<bool> rst_n;
@@ -289,10 +299,10 @@ public:
     }
 
     virtual void end_of_elaboration() {
-        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> *>(if_p.get_interface());
+        m_chnl = dynamic_cast<axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW, AWQ> *>(if_p.get_interface());
         Q_ASSERT_CTX(m_chnl != nullptr, name(), "BFM is bound to an interface that is not an axi_write_channel");
         if_p->setCycleTransaction(PORTTYPE_IN);
-        m_aw = dynamic_cast<rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW>> *>(m_chnl->m_addr_in.get_interface());
+        m_aw = dynamic_cast<rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW, AWQ>> *>(m_chnl->m_addr_in.get_interface());
         Q_ASSERT_CTX(m_aw != nullptr, name(), "axi_write channel does not carry AW on a rdy_vld_channel");
         m_aw->setExternalEvent(&m_awOffer);
         m_w = dynamic_cast<rdy_vld_channel<axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>> *>(m_chnl->m_data_in.get_interface());
@@ -314,7 +324,7 @@ public:
     // A reset takes the AW off the pins until the first edge out of it
     // (bfmDrivenBeat).
     void bfm_driver_aw_thread() {
-        axiWriteAddressSt<ADDR_T, AWU, ID, IDW> aw_data;
+        axiWriteAddressSt<ADDR_T, AWU, ID, IDW, AWQ> aw_data;
         bfmDrivenBeat beat(m_clock, clk, rst_n, [this] {
             hdl_if_p->awvalid = 0;
             hdl_if_p->awid = VL_ID_T(0);
@@ -323,6 +333,7 @@ public:
             hdl_if_p->awsize = 0;
             hdl_if_p->awburst = 0;
             if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = VL_AWUSER_T(0); }
+            if constexpr (hasOptionalPayload<AWQ>) { hdl_if_p->awqos = VL_AWQOS_T(0); }
         }, [this, &aw_data] {
             hdl_if_p->awvalid = 1;
             hdl_if_p->awid = aw_data.awid;
@@ -331,6 +342,7 @@ public:
             hdl_if_p->awsize = aw_data.awsize;
             hdl_if_p->awburst = aw_data.awburst;
             if constexpr (hasOptionalPayload<AWU>) { hdl_if_p->awuser = aw_data.user.sc_pack(); }
+            if constexpr (hasOptionalPayload<AWQ>) { hdl_if_p->awqos = aw_data.qos.sc_pack(); }
         });
         wait(SC_ZERO_TIME);
         do { wait(clk.posedge_event()); } while (!rst_n);
@@ -425,8 +437,8 @@ private:
 
     using bT = axiWriteRespSt<BU, ID, IDW>;
 
-    axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW> * m_chnl = nullptr;
-    rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW>> * m_aw = nullptr;
+    axi_write_channel<ADDR_T, DATA_T, STRB_T, AWU, WU, BU, ID, IDW, AWQ> * m_chnl = nullptr;
+    rdy_vld_channel<axiWriteAddressSt<ADDR_T, AWU, ID, IDW, AWQ>> * m_aw = nullptr;
     rdy_vld_channel<axiWriteDataSt<DATA_T, STRB_T, WU, ID, IDW>> * m_w = nullptr;
     rdy_vld_channel<bT> * m_b = nullptr;
     std::optional<rdyVldSrcDriver<bT>> m_bDriver;

@@ -46,21 +46,22 @@
 template <class UpA, class UpD, class DownA, class DownD,
           bool DirectAddr = false, bool DirectData = false,
           class UpARU = std::monostate, class UpRU = std::monostate, class UpID = _axiIdT, unsigned UpIDW = 4,
-          class DownARU = std::monostate, class DownRU = std::monostate, class DownID = _axiIdT, unsigned DownIDW = 4>
+          class DownARU = std::monostate, class DownRU = std::monostate, class DownID = _axiIdT, unsigned DownIDW = 4,
+          class UpARQ = std::monostate, class DownARQ = std::monostate>
 class axi_read_port_thunker
 {
     static_assert(UpIDW == DownIDW, "a cross-interface bind must carry the same id_t width on both ends");
     static_assert(!DirectAddr || sizeof(UpA) == sizeof(DownA), "direct copy requires equal payload size");
     static_assert(!DirectData || sizeof(UpD) == sizeof(DownD), "direct copy requires equal payload size");
 
-    using UpAddr = axiReadAddressSt<UpA, UpARU, UpID, UpIDW>;
-    using DownAddr = axiReadAddressSt<DownA, DownARU, DownID, DownIDW>;
+    using UpAddr = axiReadAddressSt<UpA, UpARU, UpID, UpIDW, UpARQ>;
+    using DownAddr = axiReadAddressSt<DownA, DownARU, DownID, DownIDW, DownARQ>;
     using UpResp = axiReadRespSt<UpD, UpRU, UpID, UpIDW>;
     using DownResp = axiReadRespSt<DownD, DownRU, DownID, DownIDW>;
-    using UpIn = axi_read_in_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW>;
-    using UpOut = axi_read_out_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW>;
-    using DownIn = axi_read_in_if<DownA, DownD, DownARU, DownRU, DownID, DownIDW>;
-    using DownOut = axi_read_out_if<DownA, DownD, DownARU, DownRU, DownID, DownIDW>;
+    using UpIn = axi_read_in_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW, UpARQ>;
+    using UpOut = axi_read_out_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW, UpARQ>;
+    using DownIn = axi_read_in_if<DownA, DownD, DownARU, DownRU, DownID, DownIDW, DownARQ>;
+    using DownOut = axi_read_out_if<DownA, DownD, DownARU, DownRU, DownID, DownIDW, DownARQ>;
 
     static constexpr bool kDirectData = DirectData && std::is_same_v<UpRU, DownRU> && std::is_same_v<UpID, DownID>;
     static_assert(!kDirectData || sizeof(UpResp) == sizeof(DownResp), "a shared burst buffer requires equal envelope size");
@@ -69,8 +70,8 @@ class axi_read_port_thunker
 public:
     // connectionMap shape: parent port reference.
     axi_read_port_thunker( const char* name_,
-                           axi_read_in<UpA, UpD, UpARU, UpRU, UpID, UpIDW>&     upPort,
-                           axi_read_in<DownA, DownD, DownARU, DownRU, DownID, DownIDW>& downPort,
+                           axi_read_in<UpA, UpD, UpARU, UpRU, UpID, UpIDW, UpARQ>&     upPort,
+                           axi_read_in<DownA, DownD, DownARU, DownRU, DownID, DownIDW, DownARQ>& downPort,
                            std::string block_ )
     {
         m_in = std::make_unique<inAdapter>( name_, upPort );
@@ -79,8 +80,8 @@ public:
 
     // connections shape: parent-side channel bound by its interface base.
     axi_read_port_thunker( const char* name_,
-                           axi_read_in_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW>&  upInIface,
-                           axi_read_in<DownA, DownD, DownARU, DownRU, DownID, DownIDW>& downPort,
+                           axi_read_in_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW, UpARQ>&  upInIface,
+                           axi_read_in<DownA, DownD, DownARU, DownRU, DownID, DownIDW, DownARQ>& downPort,
                            std::string block_ )
     {
         m_in = std::make_unique<inAdapter>( name_, upInIface );
@@ -90,8 +91,8 @@ public:
     // producer (out) shape: the child producer port drives the parent-side
     // channel's axi_read_out_if<UpA, UpD>.
     axi_read_port_thunker( const char* name_,
-                           axi_read_out_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW>&  upOutIface,
-                           axi_read_out<DownA, DownD, DownARU, DownRU, DownID, DownIDW>& downPort,
+                           axi_read_out_if<UpA, UpD, UpARU, UpRU, UpID, UpIDW, UpARQ>&  upOutIface,
+                           axi_read_out<DownA, DownD, DownARU, DownRU, DownID, DownIDW, DownARQ>& downPort,
                            std::string block_ )
     {
         m_out = std::make_unique<outAdapter>( name_, upOutIface );
@@ -100,8 +101,8 @@ public:
 
     // producer (out) port shape: the parent side is a parent OUT port.
     axi_read_port_thunker( const char* name_,
-                           axi_read_out<UpA, UpD, UpARU, UpRU, UpID, UpIDW>&     upPort,
-                           axi_read_out<DownA, DownD, DownARU, DownRU, DownID, DownIDW>& downPort,
+                           axi_read_out<UpA, UpD, UpARU, UpRU, UpID, UpIDW, UpARQ>&     upPort,
+                           axi_read_out<DownA, DownD, DownARU, DownRU, DownID, DownIDW, DownARQ>& downPort,
                            std::string block_ )
     {
         m_out = std::make_unique<outAdapter>( name_, upPort );
@@ -119,6 +120,9 @@ private:
         out.arburst = in.arburst;
         if constexpr (hasOptionalPayload<decltype(out.user)> && hasOptionalPayload<decltype(in.user)>) {
             copyPayload<false>( out.user, in.user );
+        }
+        if constexpr (hasOptionalPayload<decltype(out.qos)> && hasOptionalPayload<decltype(in.qos)>) {
+            copyPayload<false>( out.qos, in.qos );
         }
     }
 

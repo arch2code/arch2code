@@ -480,7 +480,7 @@ def sc_payload_type_name(payload, prj, config_override=None):
         return sc_struct_type_name(payload['structure'], payload['structureKey'], prj,
                                    config_override=config_override)
     if payload['isNull']:
-        return f"{SC_NULL_PAYLOAD_TYPE}, {payload['defaultWidth']}"
+        return f"{payload['defaultType'] or SC_NULL_PAYLOAD_TYPE}, {payload['defaultWidth']}"
     return sc_type_payload_name(payload, prj, config_override=config_override)
 
 def sc_hdl_bridge_type(row, prj):
@@ -1017,7 +1017,7 @@ def sc_gen_modport_signal_blast(port_data, prj, block_data, swap_dir=False):
 
     hdl_if_bv_types = bridge_prefix + [sc_hdl_bridge_type(prj.intfBindingClass(binding), prj)
                                        for binding in optional_params
-                                       if binding['typesSignal']]
+                                       if binding['typesSignal'] and not binding['isAbsent']]
 
     hdl_if_params = ', '.join(hdl_if_bv_types)
 
@@ -1034,16 +1034,23 @@ def sc_gen_modport_signal_blast(port_data, prj, block_data, swap_dir=False):
     # keep using the trimmed run instead.
     bfm_bridge_types = bridge_prefix + [sc_hdl_bridge_type(prj.intfBindingClass(binding), prj)
                                         for binding in param_bindings
-                                        if binding['isOptional'] and binding['typesSignal']]
+                                        if binding['isOptional'] and binding['typesSignal']
+                                        and not binding['presentWhenBound']]
 
     # BFM arguments: the payload list split at its required/optional boundary,
     # with the whole Verilated bridge group spliced in between, because that is
-    # the order the hand-written BFM template declares.
+    # the order the hand-written BFM template declares. A presentWhenBound
+    # parameter, declared last, follows as its own (bridge type, payload) pair,
+    # so an unbound one, trailing, is left out with nothing shifting.
     chnl_params = ', '.join([sc_payload_type_name(binding, prj)
                              for binding in required_params]
                             + bfm_bridge_types
                             + [sc_payload_type_name(binding, prj)
-                               for binding in optional_params])
+                               for binding in optional_params
+                               if not binding['presentWhenBound']]
+                            + [arg for binding in optional_params if binding['presentWhenBound']
+                               for arg in (sc_hdl_bridge_type(prj.intfBindingClass(binding), prj),
+                                           sc_payload_type_name(binding, prj))])
 
     chnl_dir = intf_modp
     chnl_type = intf_def['sc_channel']['type'] + '_' + chnl_dir + '_bfm'
@@ -1060,7 +1067,8 @@ def sc_gen_modport_signal_blast(port_data, prj, block_data, swap_dir=False):
     # Blasted interface ports, one flat pin set per array element
     out['dut_ports_decl'] = []
     for pin_prefix, hdl_ref in sv_pin_prefixes(port_data, hdl_intf_name):
-        for intf_sig in intf_def['signals']:
+        for row in rows:
+            intf_sig = row['signal']
             out['dut_ports_decl'].append(f"dut_hdl->{pin_prefix}_{intf_sig}({hdl_ref}.{intf_sig});")
 
     # The SystemC port each boundary pin has on the HDL module that takes this
@@ -1295,8 +1303,13 @@ def _thunker_member_type(flagged, prj):
     # still holds its slot and no payload shifts into another's; drop the
     # trailing unbound run and let the template's defaults supply the sentinel,
     # exactly as the channel and BFM declarations do.
+    # presentWhenBound payloads come after both optional groups, up then down,
+    # as the template declares them.
+    tail = ([payload for payload in up_optional + down_optional if not payload['presentWhenBound']]
+            + [payload for payload in up_optional if payload['presentWhenBound']]
+            + [payload for payload in down_optional if payload['presentWhenBound']])
     args += [_qualified_payload_type_name(payload, prj)
-             for payload in sc_payload_params(up_optional + down_optional)]
+             for payload in sc_payload_params(tail)]
     return f"{channel_type}_port_thunker<{', '.join(args)}>"
 
 

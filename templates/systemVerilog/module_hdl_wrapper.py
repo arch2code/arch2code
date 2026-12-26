@@ -197,9 +197,9 @@ def xcheck_instances(prj, data):
             intf_def = data['interface_defs'][intf_type]
             if not intf_def['uvmAgent']:
                 continue
+            bindings = prj.getIntfParamBindings(intf_def, intf_data['structures'])
             bound = {binding['structureType']: not binding['isNull']
-                     for binding in prj.getIntfParamBindings(intf_def, intf_data['structures'])
-                     if binding['isOptional']}
+                     for binding in bindings if binding['isOptional'] and not binding['isAbsent']}
             checks = [f".CHECK_{signal.upper()}(1'b{int(bound[signalDef['signalType']])})"
                       for signal, signalDef in intf_def['signals'].items()
                       if signalDef['signalType'] in bound]

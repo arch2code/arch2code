@@ -17,7 +17,12 @@ interface_defs:
       # AXI4 transaction ID, shared by the address and data channels. Optional:
       # an interface that binds none carries the companion templates'
       # default, _axiIdT storage at the 4-bit width this parameter declares.
-      id_t : { datatype : type, optional : true, defaultWidth : 4 }
+      id_t : { datatype : type, optional : true, defaultWidth : 4, defaultType : _axiIdT }
+      # AXI4 QoS identifier (IHI 0022 Issue L A4.8.1, Table A4.17: ARQOS, 4
+      # bits, default 0x0). Present only when bound, the property QOS_Present
+      # of Table A4.18: an interface that binds none has no arqos pin, and its
+      # spelling and boundary are those it had before this parameter existed.
+      arqos_t : { datatype : struct, optional : true, defaultWidth : 4, presentWhenBound : true }
     signals:
       araddr : addr_t
       arid : id_t
@@ -25,6 +30,7 @@ interface_defs:
       arsize : _axiSizeT
       arburst : _axiBurstT
       aruser : aruser_t
+      arqos : arqos_t
       arvalid : bool
       arready : bool
       rdata : data_t
@@ -37,9 +43,9 @@ interface_defs:
     modports :
       src : 
         inputs : ['arready', 'rid', 'rdata', 'rresp', 'rlast', 'ruser', 'rvalid']
-        outputs: ['arid', 'araddr', 'arlen', 'arsize', 'arburst', 'aruser', 'arvalid', 'rready']
+        outputs: ['arid', 'araddr', 'arlen', 'arsize', 'arburst', 'aruser', 'arqos', 'arvalid', 'rready']
       dst : 
-        inputs : ['arid', 'araddr', 'arlen', 'arsize', 'arburst', 'aruser', 'arvalid', 'rready']
+        inputs : ['arid', 'araddr', 'arlen', 'arsize', 'arburst', 'aruser', 'arqos', 'arvalid', 'rready']
         outputs: ['arready', 'rid', 'rdata', 'rresp', 'rlast', 'ruser', 'rvalid']
     sc_channel :
       type : 'axi_read'

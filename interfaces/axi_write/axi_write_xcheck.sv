@@ -1,7 +1,7 @@
 // Fails the run on the first X or Z at an axi_write port of an HDL wrapper.
 // awvalid, awready, wvalid, wready, bvalid and bready are always checked, the
 // AW signals while awvalid is high, the W signals while wvalid is high and the
-// B signals while bvalid is high. awid, awuser, wid, wuser, bid and buser are
+// B signals while bvalid is high. awid, awuser, awqos, wid, wuser, bid and buser are
 // typed by optional payloads, so each is checked only under its CHECK_
 // parameter, which the wrapper sets for a port that binds the payload. A port
 // that leaves a payload unbound, id_t included, gets no check on its signals
@@ -10,6 +10,7 @@
 module axi_write_xcheck #(
     parameter bit CHECK_AWID   = 1'b0,
     parameter bit CHECK_AWUSER = 1'b0,
+    parameter bit CHECK_AWQOS  = 1'b0,
     parameter bit CHECK_WID    = 1'b0,
     parameter bit CHECK_WUSER  = 1'b0,
     parameter bit CHECK_BID    = 1'b0,
@@ -20,6 +21,10 @@ module axi_write_xcheck #(
     axi_write_if intf
 );
 `include "a2c_xcheck.svh"
+
+    // AWQOS is 4 bits (AMBA AXI IHI 0022 Issue L A4.8.1, Table A4.17).
+    initial if (CHECK_AWQOS && $bits(intf.awqos) != 4)
+        $fatal(1, "axi_write_xcheck: awqos is %0d bits; AXI4 AWQOS is 4", $bits(intf.awqos));
 
     always @(negedge clk) begin
         if (xzCheckEnabled()) begin
@@ -47,6 +52,8 @@ module axi_write_xcheck #(
                 xzFail("awid");
             end else if (intf.awvalid && CHECK_AWUSER && $isunknown(intf.awuser)) begin
                 xzFail("awuser");
+            end else if (intf.awvalid && CHECK_AWQOS && $isunknown(intf.awqos)) begin
+                xzFail("awqos");
             end else if (intf.wvalid && $isunknown(intf.wdata)) begin
                 xzFail("wdata");
             end else if (intf.wvalid && $isunknown(intf.wstrb)) begin
