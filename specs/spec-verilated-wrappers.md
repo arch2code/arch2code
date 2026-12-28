@@ -318,7 +318,9 @@ file name with `$(notdir)` or a pattern.
   Xcelium and Questa, because VCS needs that delta delay inside the wrapper and a delay
   at the port map is not equivalent. It is empty under Verilator, because
   under `--timing` a `#0` keeps a combinational output's update from reaching
-  SystemC (measured on 5.052 and on master `a55d6c698`).
+  SystemC (measured on 5.052 and on master `a55d6c698`). It is empty under
+  `SYNTHESIS` too: synthesis ignores a delay, and synthesis and lint tools
+  that read the wrapper with `SYNTHESIS` defined report it, once per wrapper.
   `unittest/fixtures/vl-timing` drives `out.data` combinationally from its
   stamp, so a wrapper `#0` makes the checker read 0 instead of 2000.
 - `include/make/a2c-systemc.mk` adds `-I$(A2C_VL_BUILD_DIR)/obj_dir/<top>` for
