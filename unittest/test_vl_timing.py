@@ -16,8 +16,9 @@ Checks:
   stamp leaves the RTL combinationally, so a delay in the generated wrapper
   assigns makes the checker read 0;
 - the generated wrapper's port assigns preprocess to `assign #0` with
-  VERILATOR undefined (VCS, Xcelium, Questa) and to a bare `assign` under
-  Verilator;
+  VERILATOR undefined (VCS, Xcelium, Questa), to a bare `assign` under
+  Verilator, and to a bare `assign` with SYNTHESIS defined (synthesis, and
+  lint run on the synthesis view);
 - a repeat build with the same setting verilates nothing and relinks nothing;
 - VL_TIMING=0 re-verilates with --no-timing, and the Verilated leaf, its delay
   now ignored, stamps 0.
@@ -102,6 +103,10 @@ def main():
         assigns = wrapper_assigns(wrapper)
         check(assigns and not any('#' in a for a in assigns),
               f"under Verilator no wrapper assign has a delay ({len(assigns)} assigns)",
+              '\n'.join(assigns))
+        assigns = wrapper_assigns(wrapper, '-UVERILATOR', '-DSYNTHESIS')
+        check(assigns and not any('#' in a for a in assigns),
+              f"with SYNTHESIS defined no wrapper assign has a delay ({len(assigns)} assigns)",
               '\n'.join(assigns))
 
         lint = make(project, 'lint', 'VL_TIMING=1', directory=rtl)
