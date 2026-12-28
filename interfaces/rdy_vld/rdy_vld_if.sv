@@ -14,9 +14,11 @@
 interface rdy_vld_if #(
         parameter type data_t = logic
     );
+    /* verilator lint_off UNUSEDSIGNAL */
     logic  vld;
     data_t data;
     logic  rdy;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src  (output vld, data, input rdy);

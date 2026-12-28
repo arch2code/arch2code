@@ -14,6 +14,7 @@ interface axi_write_if #(
     );
 
     // Address Channel
+    /* verilator lint_off UNUSEDSIGNAL */
     id_t            awid;
     addr_t          awaddr;
     logic [7:0]     awlen;
@@ -38,6 +39,7 @@ interface axi_write_if #(
     buser_t         buser;
     logic           bvalid;
     logic           bready;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src (

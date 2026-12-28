@@ -16,9 +16,11 @@ interface push_ack_if #(
         parameter type data_t = logic
     );
 
+    /* verilator lint_off UNUSEDSIGNAL */
     logic  push;
     data_t data;
     logic  ack;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src (output push, data, input ack);

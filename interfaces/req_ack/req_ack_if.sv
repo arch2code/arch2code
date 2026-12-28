@@ -16,10 +16,12 @@ interface req_ack_if #(
         parameter type rdata_t = logic
     );
 
+    /* verilator lint_off UNUSEDSIGNAL */
     logic   req;
     data_t  data;
     logic   ack;
     rdata_t rdata;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src  (output req, data, input ack, rdata);

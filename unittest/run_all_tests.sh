@@ -1671,6 +1671,12 @@ python3 test_vl_timing.py || FAILED=1
 idx=$((idx+1))
 
 echo ""
+echo "Test Suite ${idx}: generated packages and library files lint clean under Verilator -Wall"
+echo "------------------------------------------------------------------------"
+python3 test_lint_library_pragmas.py || FAILED=1
+idx=$((idx+1))
+
+echo ""
 echo "Test Suite ${idx}: make db resolves the tandem: status-compare policy and rejects its misuse"
 echo "------------------------------------------------------------------------"
 python3 test_tandem_status_policy.py || FAILED=1
