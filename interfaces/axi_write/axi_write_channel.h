@@ -540,6 +540,7 @@ public:
     // data, and a new burst would start with no address queued.
     bool sendDataCycleWaitsForAddr() const
     {
+        a2c_mt::guard lk(m_mt_lock);
         return !m_receiver_cycle_transaction && m_data_sender_new_transaction && m_send_transactions.empty();
     }
     virtual void setExternalEvent( sc_event *event ) override { m_addr_in->setExternalEvent(event); }
@@ -610,6 +611,7 @@ private:
     bool m_sender_cycle_transaction = false;
     bool m_receiver_cycle_transaction = false;
     bool m_data_sender_new_transaction = true;
+    mutable a2c_mt::spinlock m_mt_lock;
     // disabled
     axi_write_channel( const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>& );
     axi_write_channel& operator = ( const axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>& );
@@ -654,9 +656,10 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::register_port( sc_
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
 inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendDataTransaction(const axiWriteDataSt<D, S, WU, ID, IDW> & data_)
 {
+    a2c_mt::guard lk(m_mt_lock);
     if (m_send_transactions.empty() || !m_send_transaction_are_addr) {
         // if there are no transactions in the queue, then data is first so create a new transaction
-        m_current_send_data_transaction = _axi_transaction_st(0, 0, 0, transactionNo++, std::nullopt);
+        m_current_send_data_transaction = _axi_transaction_st(0, 0, 0, a2c_mt::next_counter(transactionNo), std::nullopt);
         m_send_transactions.emplace(m_current_send_data_transaction);
         m_send_transaction_are_addr = false;
     } else {
@@ -682,7 +685,9 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::handleSendTransact
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
 inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::manageSendRespTransaction(const axiWriteRespSt<BU, ID, IDW> & resp_)
 {
+    a2c_mt::guard lk(m_mt_lock);
     if (m_resp_transactions[resp_.bid].empty()) {
+        lk.unlock();
         m_resp_channel.log_.logPrint(std::format("transaction id not valid: {}", resp_.prt()));
         Q_ASSERT(false, "B id matches no write burst waiting for a response");
     }
@@ -725,16 +730,24 @@ template <class A, class D, class S, class AWU, class WU, class BU, class ID, un
 inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendAddr( const axiWriteAddressSt<A, AWU, ID, IDW>& addr_, std::optional<std::string> str )
 {
     uint64_t txn;
-    if (m_send_transactions.empty() || m_send_transaction_are_addr) {
-        // if there are no transactions in the queue, then address is first so create a new transaction
-        txn = transactionNo++;
-        m_send_transactions.emplace(addr_.awid, addr_.awlen, addr_.awsize, txn, std::move(str));
-        m_send_transaction_are_addr = true;
-    } else {
-        // data is first so use the transaction from the queue and push to the response queue
-        txn = m_send_transactions.front().transactionNo; // data only fills the transaction number
-        m_send_transactions.pop();
-        m_resp_transactions[addr_.awid].emplace(addr_.awid, addr_.awlen, addr_.awsize, txn, std::move(str));
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_send_transactions.empty() || m_send_transaction_are_addr) {
+            // if there are no transactions in the queue, then address is first so create a new transaction
+            txn = a2c_mt::next_counter(transactionNo);
+            m_send_transactions.emplace(addr_.awid, addr_.awlen, addr_.awsize, txn, std::move(str));
+            m_send_transaction_are_addr = true;
+        } else {
+            // data is first so use the transaction from the queue and push to the response queue
+            txn = m_send_transactions.front().transactionNo; // data only fills the transaction number
+            m_send_transactions.pop();
+            m_resp_transactions[addr_.awid].emplace(addr_.awid, addr_.awlen, addr_.awsize, txn, std::move(str));
+        }
+        if (m_sender_cycle_transaction && !m_receiver_cycle_transaction) {
+            // as the sender is cycle based we need to pretend that the reader is providing the context for the multicycle data transfer
+            m_data_in->push_context((addr_.awlen + 1) * sizeof(axiWriteDataSt<D, S, WU, ID, IDW>));
+            m_address_synch_event.notify(); // incase the sender is waiting for the address
+        }
     }
     if (m_addr_channel.log_.isMatch(LOG_NORMAL)) {
         if (str) {
@@ -742,11 +755,6 @@ inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendAddr( const ax
         } else {
             m_logQueueAddr->push(std::format("WTX#{:x} ",txn));
         }
-    }
-    if (m_sender_cycle_transaction && !m_receiver_cycle_transaction) {
-        // as the sender is cycle based we need to pretend that the reader is providing the context for the multicycle data transfer
-        m_data_in->push_context((addr_.awlen + 1) * sizeof(axiWriteDataSt<D, S, WU, ID, IDW>));
-        m_address_synch_event.notify(); // incase the sender is waiting for the address
     }
     m_addr_out->write(addr_);
 }
@@ -770,9 +778,14 @@ void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendData( const axiWriteD
 template <class A, class D, class S, class AWU, class WU, class BU, class ID, unsigned IDW>
 inline void axi_write_channel<A, D, S, AWU, WU, BU, ID, IDW>::sendDataCycle( const axiWriteDataSt<D, S, WU, ID, IDW>& data_)
 {
-    if (sendDataCycleWaitsForAddr()) {
-        // A transactional receiver takes its size context from the address.
-        wait(m_address_synch_event);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_receiver_cycle_transaction && m_data_sender_new_transaction && m_send_transactions.empty()) {
+            // A transactional receiver takes its size context from the address.
+            lk.unlock();
+            wait(m_address_synch_event);
+            lk.relock(m_mt_lock);
+        }
     }
     if (m_data_sender_new_transaction) {
         manageSendDataTransaction(data_);

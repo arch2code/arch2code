@@ -225,6 +225,7 @@ protected:
     bool m_mirror_valid = false;
     bool m_cmd_pending = false; // m_write_data holds a command read() has not taken
     bool m_cmd_open = false;    // a command is posted and not yet completed
+    mutable a2c_mt::spinlock m_mt_lock;
 
     void cmd_done(void);
 
@@ -267,6 +268,7 @@ template <class T>
 inline void external_reg_channel<T>::reg_read( T& val_ )
 {
     wait(*m_channel_update_event_ptr);
+    a2c_mt::guard lk(m_mt_lock);
     val_ = m_status_value;
 }
 
@@ -275,6 +277,7 @@ template <class T>
 inline T external_reg_channel<T>::reg_read()
 {
     wait(*m_channel_update_event_ptr);
+    a2c_mt::guard lk(m_mt_lock);
     return m_status_value;
 }
 
@@ -282,32 +285,45 @@ inline T external_reg_channel<T>::reg_read()
 template <class T>
 inline void external_reg_channel<T>::write( const T& val_ )
 {
-    if (m_status_value_written && val_ == m_status_value ) {
-        return;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_status_value_written && val_ == m_status_value ) {
+            return;
+        }
+        m_status_value_written = true;
     }
-    m_status_value_written = true;
     interfaceBase::delay(false);
-    m_status_value = val_;
-    m_channel_update_event_ptr->notify(SC_ZERO_TIME);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_status_value = val_;
+        m_channel_update_event_ptr->notify(SC_ZERO_TIME);
+    }
 }
 
 template <class T>
 inline void external_reg_channel<T>::reg_write( const T& val_ )
 {
-    Q_ASSERT_CTX(!m_cmd_open, name(), "external_reg reg_write() while a firmware write is open: both use the one "
-                 "command slot, so the owner publishes with update_mirror()");
-    m_write_data = val_;
-    m_cmd_pending = true;
-    const bool mirror_changed = !m_mirror_valid || !(m_mirror == val_);
-    m_mirror = val_;
-    m_mirror_valid = true;
+    bool mirror_changed;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        Q_ASSERT_CTX(!m_cmd_open, name(), "external_reg reg_write() while a firmware write is open: both use the one "
+                     "command slot, so the owner publishes with update_mirror()");
+        m_write_data = val_;
+        m_cmd_pending = true;
+        mirror_changed = !m_mirror_valid || !(m_mirror == val_);
+        m_mirror = val_;
+        m_mirror_valid = true;
+    }
     interfaceBase::delay(false);
-    m_reg_write_event.notify(SC_ZERO_TIME);
-    if (mirror_changed) {
-        m_mirror_event.notify(SC_ZERO_TIME);
-        if (m_mirror_hook) {
-            m_mirror_hook(val_);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_reg_write_event.notify(SC_ZERO_TIME);
+        if (mirror_changed) {
+            m_mirror_event.notify(SC_ZERO_TIME);
         }
+    }
+    if (mirror_changed && m_mirror_hook) {
+        m_mirror_hook(val_);
     }
 }
 
@@ -315,20 +331,29 @@ template <class T>
 inline void external_reg_channel<T>::reg_write_cmd( const T& val_ )
 {
     post_cmd(val_);
+    a2c_mt::guard lk(m_mt_lock);
     while (m_cmd_open) {
+        lk.unlock();
         wait(m_cmd_done_event);
+        lk.relock(m_mt_lock);
     }
 }
 
 template <class T>
 inline void external_reg_channel<T>::post_cmd( const T& val_ )
 {
-    Q_ASSERT_CTX(!m_cmd_open, name(), "external_reg command issued before the owner completed the previous one");
-    m_write_data = val_;
-    m_cmd_pending = true;
-    m_cmd_open = true;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        Q_ASSERT_CTX(!m_cmd_open, name(), "external_reg command issued before the owner completed the previous one");
+        m_write_data = val_;
+        m_cmd_pending = true;
+        m_cmd_open = true;
+    }
     interfaceBase::delay(false);
-    m_reg_write_event.notify(SC_ZERO_TIME);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_reg_write_event.notify(SC_ZERO_TIME);
+    }
     if (m_command_hook) {
         m_command_hook(val_);
     }
@@ -337,16 +362,26 @@ inline void external_reg_channel<T>::post_cmd( const T& val_ )
 template <class T>
 inline void external_reg_channel<T>::complete_cmd(void)
 {
-    Q_ASSERT_CTX(m_cmd_open, name(), "external_reg complete_cmd() with no command open");
-    m_cmd_pending = false;
-    cmd_done();
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        Q_ASSERT_CTX(m_cmd_open, name(), "external_reg complete_cmd() with no command open");
+        m_cmd_pending = false;
+        m_cmd_open = false;
+        m_cmd_done_event.notify(SC_ZERO_TIME);
+    }
+    if (m_done_hook) {
+        m_done_hook();
+    }
 }
 
 template <class T>
 inline void external_reg_channel<T>::cmd_done(void)
 {
-    m_cmd_open = false;
-    m_cmd_done_event.notify(SC_ZERO_TIME);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_cmd_open = false;
+        m_cmd_done_event.notify(SC_ZERO_TIME);
+    }
     if (m_done_hook) {
         m_done_hook();
     }
@@ -355,12 +390,15 @@ inline void external_reg_channel<T>::cmd_done(void)
 template <class T>
 inline void external_reg_channel<T>::update_mirror( const T& val_ )
 {
-    if (m_mirror_valid && m_mirror == val_) {
-        return;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_mirror_valid && m_mirror == val_) {
+            return;
+        }
+        m_mirror = val_;
+        m_mirror_valid = true;
+        m_mirror_event.notify(SC_ZERO_TIME);
     }
-    m_mirror = val_;
-    m_mirror_valid = true;
-    m_mirror_event.notify(SC_ZERO_TIME);
     if (m_mirror_hook) {
         m_mirror_hook(val_);
     }
@@ -376,11 +414,23 @@ inline void external_reg_channel<T>::wait_mirror(void)
 template <class T>
 inline void external_reg_channel<T>::read( T& val_ )
 {
-    if (m_cmd_open && !m_cmd_pending) {
-        cmd_done();
+    bool call_done_hook = false;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_cmd_open && !m_cmd_pending) {
+            m_cmd_open = false;
+            m_cmd_done_event.notify(SC_ZERO_TIME);
+            call_done_hook = (bool)m_done_hook;
+        }
     }
+    if (call_done_hook) {
+        m_done_hook();
+    }
+    a2c_mt::guard lk(m_mt_lock);
     while (!m_cmd_pending) {
+        lk.unlock();
         wait(m_reg_write_event);
+        lk.relock(m_mt_lock);
     }
     m_cmd_pending = false;
     val_ = m_write_data;
@@ -390,12 +440,14 @@ inline void external_reg_channel<T>::read( T& val_ )
 template <class T>
 inline void external_reg_channel<T>::readNonBlocking( T& val_ )
 {
+    a2c_mt::guard lk(m_mt_lock);
     val_ = m_mirror;
 }
 
 template <class T>
 inline T external_reg_channel<T>::readNonBlocking( )
 {
+    a2c_mt::guard lk(m_mt_lock);
     return m_mirror;
 }
 

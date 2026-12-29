@@ -12,6 +12,7 @@
 #include <iomanip>
 #include <atomic>
 #include <format>
+#include "a2cMtSync.h"
 
 const int unsigned MAX_DUMP_HALF_LIMIT = 5;
 
@@ -234,7 +235,7 @@ private:
 
     }; //singleton pattern
     std::unordered_map<std::string, verbosity_e> dontLogBlockMap;
-    spinlock lockOut;
+    a2c_mt::spinlock lockOut;
     std::vector<std::pair<std::string, std::function<void(void)> > > statusList;
     std::vector<std::pair<std::string, std::function<void(void)> > > interfaceStatusList;
     std::vector<std::pair<std::string, std::function<void(void)> > > lockStatusList;

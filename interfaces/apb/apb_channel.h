@@ -98,6 +98,7 @@ public:
     // the request on the HDL pins and take it on the edge the HDL completes it.
     bool offered( bool &isWrite, R &req, D &data ) const
     {
+        a2c_mt::guard lk(this->m_mt_lock);
         if (this->m_req_pending) {
             isWrite = this->m_req_is_write;
             req = this->m_req_data;

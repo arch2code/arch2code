@@ -150,8 +150,8 @@ public:
     // completer interface
     virtual void reqReceive(bool &isWrite, A&, D& ) override;
     virtual void complete(const D&) override ;
-    virtual bool isActive() override { return(m_req_pending); }
-    virtual bool isNotActive() override { return(!m_req_pending); }
+    virtual bool isActive() override { a2c_mt::guard lk(m_mt_lock); return(m_req_pending); }
+    virtual bool isNotActive() override { return(!isActive()); }
     virtual void setExternalEvent( sc_event *event ) override
     {
         m_external_event_ptr = event;
@@ -228,6 +228,7 @@ protected:
     sc_event* m_external_event_ptr = nullptr;
     std::function<void(bool isWrite)> m_request_observer;
     uint32_t m_prestamped = 0; // relayed requests already observed
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -270,22 +271,28 @@ template <class A, class D>
 inline void memory_channel<A, D>::reqReceive(bool &isWrite, A &addr, D &data)
 {
     bool waited = false;
-    while (!m_req_pending)
     {
-        sc_core::wait(m_channel_req_event);
-        waited = true;
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_req_pending)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_req_event);
+            waited = true;
+            lk.relock(m_mt_lock);
+        }
+        isWrite = m_req_is_write;
+        addr = m_addr;
+        if (isWrite) {
+            data = m_data;
+        }
     }
     if (waited && m_hdl_peer) {
         bfmClockPaced::hdlWokeModel();
     }
 
-    isWrite = m_req_is_write;
-
-    if (m_req_is_write)
+    if (isWrite)
     {
         // write: capture request payload and generate an ack (hwMemory does not call complete() on writes)
-        data = m_data;
-        addr = m_addr;
         uint64_t tag = addr.getStructValue();
         if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
             req_interfaceBase.interfaceLog(std::string("write " ) + addr.prt(req_interfaceBase.isDebugLog), tag);
@@ -296,14 +303,16 @@ inline void memory_channel<A, D>::reqReceive(bool &isWrite, A &addr, D &data)
         }
         req_interfaceBase.delay();
 
-        m_value_written = false;
-        m_req_pending = false;
-        m_channel_comp_event.notify();
+        {
+            a2c_mt::guard lk(m_mt_lock);
+            m_value_written = false;
+            m_req_pending = false;
+            m_channel_comp_event.notify();
+        }
         return;
     }
 
     // read: capture address; response will arrive later via complete()
-    addr = m_addr;
     uint64_t tag = addr.getStructValue();
     if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
         req_interfaceBase.interfaceLog(std::string("read " ) + addr.prt(req_interfaceBase.isDebugLog), tag);
@@ -315,22 +324,30 @@ inline void memory_channel<A, D>::reqReceive(bool &isWrite, A &addr, D &data)
 template <class A, class D>
 inline void memory_channel<A, D>::complete(const D& data )
 {
-    Q_ASSERT(m_req_is_write==false && m_req_pending==true, "complete only valid on read");
+    A addr_copy;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        Q_ASSERT(m_req_is_write==false && m_req_pending==true, "complete only valid on read");
+        addr_copy = m_addr;
+    }
 
     data_interfaceBase.delay();
-    m_data = data;
-    m_resp_pending = true;
 
-    uint64_t tag = m_data.getStructValue();
+    uint64_t tag = data.getStructValue();
     if (data_interfaceBase.log_.isMatch(LOG_NORMAL)) {
         std::ostringstream oss;
-        oss << "read addr:" << m_addr.prt(req_interfaceBase.isDebugLog)
-            << " data:" << m_data.prt(data_interfaceBase.isDebugLog);
+        oss << "read addr:" << addr_copy.prt(req_interfaceBase.isDebugLog)
+            << " data:" << data.prt(data_interfaceBase.isDebugLog);
         data_interfaceBase.interfaceLog(oss.str(), tag);
     }
 
-    m_req_pending = false;
-    m_channel_comp_event.notify();
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_data = data;
+        m_resp_pending = true;
+        m_req_pending = false;
+        m_channel_comp_event.notify();
+    }
 }
 
 
@@ -349,25 +366,33 @@ inline void memory_channel<A, D>::request(bool isWrite, const A& address, D& dat
 
     // Single outstanding transaction per channel.
     bool waited = false;
-    if (m_req_pending) {
-        Q_ASSERT(m_req_is_write==true, "read in progress!");
-        while (m_req_pending) {
-            sc_core::wait(m_channel_comp_event);
-            waited = true;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_req_pending) {
+            Q_ASSERT(m_req_is_write==true, "read in progress!");
+            while (m_req_pending) {
+                lk.unlock();
+                sc_core::wait(m_channel_comp_event);
+                waited = true;
+                lk.relock(m_mt_lock);
+            }
         }
     }
 
     req_interfaceBase.delay();
 
     if (isWrite) {
-        m_req_pending = true;
-        m_req_is_write = true;
-        m_value_written = true;
-        m_data = data;
-        m_addr = address;
-        m_channel_req_event.notify();
-        if (m_external_arb) {
-            m_external_event_ptr->notify(SC_ZERO_TIME);
+        {
+            a2c_mt::guard lk(m_mt_lock);
+            m_req_pending = true;
+            m_req_is_write = true;
+            m_value_written = true;
+            m_data = data;
+            m_addr = address;
+            m_channel_req_event.notify();
+            if (m_external_arb) {
+                m_external_event_ptr->notify(SC_ZERO_TIME);
+            }
         }
         m_multi_writer = false;
         if (waited && m_hdl_peer) {
@@ -377,21 +402,26 @@ inline void memory_channel<A, D>::request(bool isWrite, const A& address, D& dat
     }
 
     // read
-    m_req_pending = true;
-    m_req_is_write = false;
-    m_resp_pending = false;
-    m_addr = address;
-    m_channel_req_event.notify();
-    if (m_external_arb) {
-        m_external_event_ptr->notify(SC_ZERO_TIME);
-    }
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_req_pending = true;
+        m_req_is_write = false;
+        m_resp_pending = false;
+        m_addr = address;
+        m_channel_req_event.notify();
+        if (m_external_arb) {
+            m_external_event_ptr->notify(SC_ZERO_TIME);
+        }
 
-    while (!m_resp_pending) {
-        sc_core::wait(m_channel_comp_event);
-    }
+        while (!m_resp_pending) {
+            lk.unlock();
+            sc_core::wait(m_channel_comp_event);
+            lk.relock(m_mt_lock);
+        }
 
-    data = m_data;
-    m_resp_pending = false;
+        data = m_data;
+        m_resp_pending = false;
+    }
     m_multi_writer = false;
     if (m_hdl_peer) {
         bfmClockPaced::hdlWokeModel();
@@ -410,17 +440,23 @@ inline void memory_channel<A, D>::requestNonBlocking(bool isWrite, const A& addr
         m_request_observer(isWrite);
     }
 
-    if (m_req_pending) {
-        Q_ASSERT(m_req_is_write==true, "read in progress!");
-        while (m_req_pending)
-        {
-            sc_core::wait(m_channel_comp_event);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_req_pending) {
+            Q_ASSERT(m_req_is_write==true, "read in progress!");
+            while (m_req_pending)
+            {
+                lk.unlock();
+                sc_core::wait(m_channel_comp_event);
+                lk.relock(m_mt_lock);
+            }
         }
     }
 
     req_interfaceBase.delay();
 
     if (isWrite) {
+        a2c_mt::guard lk(m_mt_lock);
         m_req_pending = true;
         m_req_is_write = true;
         m_value_written = true;
@@ -434,13 +470,16 @@ inline void memory_channel<A, D>::requestNonBlocking(bool isWrite, const A& addr
     }
 
     // read
-    m_req_pending = true;
-    m_req_is_write = false;
-    m_resp_pending = false;
-    m_addr = address;
-    m_channel_req_event.notify();
-    if (m_external_arb) {
-        m_external_event_ptr->notify(SC_ZERO_TIME);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_req_pending = true;
+        m_req_is_write = false;
+        m_resp_pending = false;
+        m_addr = address;
+        m_channel_req_event.notify();
+        if (m_external_arb) {
+            m_external_event_ptr->notify(SC_ZERO_TIME);
+        }
     }
 }
 
@@ -449,20 +488,27 @@ template <class A, class D>
 inline void memory_channel<A, D>::waitComplete(D& data )
 {
     // Complete the most recently issued non-blocking transaction.
+    a2c_mt::guard lk(m_mt_lock);
 
     if (m_req_is_write) {
         while (m_req_pending) {
+            lk.unlock();
             sc_core::wait(m_channel_comp_event);
+            lk.relock(m_mt_lock);
         }
+        lk.unlock();
         m_multi_writer = false;
         return;
     }
 
     while (!m_resp_pending) {
+        lk.unlock();
         sc_core::wait(m_channel_comp_event);
+        lk.relock(m_mt_lock);
     }
 
     data = m_data;
+    lk.unlock();
     // Leave m_resp_pending asserted so a subsequent waitComplete() (used by some adapters)
     // can return immediately without deadlocking.
     m_multi_writer = false;

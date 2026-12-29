@@ -63,8 +63,8 @@ public:
     virtual void reqReceive(bool &isWrite, R&, D& ) override;
     virtual void complete(const D&, bool slverr = false) override;
     virtual bool receivedWantsResponse() override { return m_received_wants_response; }
-    virtual bool isActive() override { return(m_req_pending); }
-    virtual bool isNotActive() override { return(!m_req_pending); }
+    virtual bool isActive() override { a2c_mt::guard lk(m_mt_lock); return(m_req_pending); }
+    virtual bool isNotActive() override { return(!isActive()); }
     virtual void setExternalEvent( sc_event *event ) override
     {
         m_external_event_ptr = event;
@@ -132,6 +132,7 @@ protected:
     bool m_multi_writer = false;  //detect multiple writers
     bool m_external_arb = false;
     sc_event* m_external_event_ptr = nullptr;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -173,18 +174,26 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::register_port( sc_port_base& por
 template <class R, class D, class IN_IF, class OUT_IF>
 inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req, D &data)
 {
-    while (!m_req_pending)
+    bool wait_response;
     {
-        sc_core::wait(m_channel_req_event);
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_req_pending)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_req_event);
+            lk.relock(m_mt_lock);
+        }
+        isWrite = m_req_is_write;
+        wait_response = m_req_wait_response;
+        req = m_req_data;
+        if (isWrite) {
+            data = m_data;
+        }
     }
 
-    isWrite = m_req_is_write;
-
-    if (m_req_is_write)
+    if (isWrite)
     {
         // Legacy writes acknowledge here; response-aware writes wait for complete().
-        data = m_data;
-        req = m_req_data;
         if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
             req_interfaceBase.interfaceLog(std::string("write " ) + req.prt(req_interfaceBase.isDebugLog), req.getStructValue());
         }
@@ -193,20 +202,22 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req
         }
         data_interfaceBase.delay();
 
-        m_value_written = false;
-        m_received_wants_response = m_req_wait_response;
-        m_received_posted_write = !m_req_wait_response;
-        if (!m_req_wait_response) {
-            m_req_pending = false;
-            m_channel_comp_event.notify(SC_ZERO_TIME);
+        {
+            a2c_mt::guard lk(m_mt_lock);
+            m_value_written = false;
+            m_received_wants_response = wait_response;
+            m_received_posted_write = !wait_response;
+            if (!wait_response) {
+                m_req_pending = false;
+                m_channel_comp_event.notify(SC_ZERO_TIME);
+            }
         }
         return;
     }
 
     // read: capture request fields; response arrives via complete()
-    m_received_wants_response = m_req_wait_response;
+    m_received_wants_response = wait_response;
     m_received_posted_write = false;
-    req = m_req_data;
     if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
         req_interfaceBase.interfaceLog(std::string("read " ) + req.prt(req_interfaceBase.isDebugLog), req.getStructValue());
     }
@@ -217,29 +228,42 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::reqReceive(bool &isWrite, R &req
 template <class R, class D, class IN_IF, class OUT_IF>
 inline void regBusChannel<R, D, IN_IF, OUT_IF>::complete(const D& data, bool slverr)
 {
-    if (m_received_posted_write) {
-        m_received_posted_write = false;
-        return;
+    bool is_write;
+    R req_copy;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_received_posted_write) {
+            m_received_posted_write = false;
+            return;
+        }
+        Q_ASSERT(m_req_pending, "complete without an outstanding request");
+        is_write = m_req_is_write;
+        if (!is_write) {
+            req_copy = m_req_data;
+        }
     }
-    Q_ASSERT(m_req_pending, "complete without an outstanding request");
 
-    if (!m_req_is_write) {
+    if (!is_write) {
         data_interfaceBase.delay();
-        m_data = data;
-    }
-    m_slverr = slverr;
-    m_resp_pending = true;
-
-    if (!m_req_is_write && data_interfaceBase.log_.isMatch(LOG_NORMAL)) {
-        uint64_t tag = m_data.getStructValue();
-        std::ostringstream oss;
-        oss << "read req:" << m_req_data.prt(req_interfaceBase.isDebugLog)
-            << " data:" << m_data.prt(data_interfaceBase.isDebugLog);
-        data_interfaceBase.interfaceLog(oss.str(), tag);
+        if (data_interfaceBase.log_.isMatch(LOG_NORMAL)) {
+            uint64_t tag = data.getStructValue();
+            std::ostringstream oss;
+            oss << "read req:" << req_copy.prt(req_interfaceBase.isDebugLog)
+                << " data:" << data.prt(data_interfaceBase.isDebugLog);
+            data_interfaceBase.interfaceLog(oss.str(), tag);
+        }
     }
 
-    m_req_pending = false;
-    m_channel_comp_event.notify(SC_ZERO_TIME);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (!is_write) {
+            m_data = data;
+        }
+        m_slverr = slverr;
+        m_resp_pending = true;
+        m_req_pending = false;
+        m_channel_comp_event.notify(SC_ZERO_TIME);
+    }
 }
 
 
@@ -251,12 +275,17 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::request(bool isWrite, const R& r
     m_multi_writer = true;
 
     // Single outstanding transaction per channel.
-    if (m_req_pending)
     {
-        Q_ASSERT(m_req_is_write==true, "read in progress!");
-        while (m_req_pending)
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_req_pending)
         {
-            sc_core::wait(m_channel_comp_event);
+            Q_ASSERT(m_req_is_write==true, "read in progress!");
+            while (m_req_pending)
+            {
+                lk.unlock();
+                sc_core::wait(m_channel_comp_event);
+                lk.relock(m_mt_lock);
+            }
         }
     }
 
@@ -264,36 +293,44 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::request(bool isWrite, const R& r
 
     if (isWrite)
     {
-        m_req_pending = true;
-        m_req_is_write = true;
-        m_value_written = true;
-        m_data = data;
-        m_req_data = request;
-        m_channel_req_event.notify(SC_ZERO_TIME);
-        if (m_external_arb) {
-            m_external_event_ptr->notify(SC_ZERO_TIME);
+        {
+            a2c_mt::guard lk(m_mt_lock);
+            m_req_pending = true;
+            m_req_is_write = true;
+            m_value_written = true;
+            m_data = data;
+            m_req_data = request;
+            m_channel_req_event.notify(SC_ZERO_TIME);
+            if (m_external_arb) {
+                m_external_event_ptr->notify(SC_ZERO_TIME);
+            }
         }
         m_multi_writer = false;
         return;
     }
 
     // read
-    m_req_pending = true;
-    m_req_is_write = false;
-    m_resp_pending = false;
-    m_req_data = request;
-    m_channel_req_event.notify(SC_ZERO_TIME);
-    if (m_external_arb) {
-        m_external_event_ptr->notify(SC_ZERO_TIME);
-    }
-
-    while (!m_resp_pending)
     {
-        sc_core::wait(m_channel_comp_event);
-    }
+        a2c_mt::guard lk(m_mt_lock);
+        m_req_pending = true;
+        m_req_is_write = false;
+        m_resp_pending = false;
+        m_req_data = request;
+        m_channel_req_event.notify(SC_ZERO_TIME);
+        if (m_external_arb) {
+            m_external_event_ptr->notify(SC_ZERO_TIME);
+        }
 
-    data = m_data;
-    m_resp_pending = false;
+        while (!m_resp_pending)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_comp_event);
+            lk.relock(m_mt_lock);
+        }
+
+        data = m_data;
+        m_resp_pending = false;
+    }
     m_multi_writer = false;
 }
 
@@ -304,43 +341,54 @@ inline bool regBusChannel<R, D, IN_IF, OUT_IF>::requestWithResponse(bool isWrite
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface");
     m_multi_writer = true;
 
-    if (m_req_pending)
     {
-        Q_ASSERT(m_req_is_write==true, "read in progress!");
-        while (m_req_pending)
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_req_pending)
         {
-            sc_core::wait(m_channel_comp_event);
+            Q_ASSERT(m_req_is_write==true, "read in progress!");
+            while (m_req_pending)
+            {
+                lk.unlock();
+                sc_core::wait(m_channel_comp_event);
+                lk.relock(m_mt_lock);
+            }
         }
     }
 
     req_interfaceBase.delay();
 
-    m_req_pending = true;
-    m_req_is_write = isWrite;
-    m_req_wait_response = true;
-    m_resp_pending = false;
-    m_slverr = false;
-    m_req_data = request;
-    if (isWrite) {
-        m_value_written = true;
-        m_data = data;
-    }
-    m_channel_req_event.notify(SC_ZERO_TIME);
-    if (m_external_arb) {
-        m_external_event_ptr->notify(SC_ZERO_TIME);
-    }
-
-    while (!m_resp_pending)
+    bool slverr;
     {
-        sc_core::wait(m_channel_comp_event);
-    }
+        a2c_mt::guard lk(m_mt_lock);
+        m_req_pending = true;
+        m_req_is_write = isWrite;
+        m_req_wait_response = true;
+        m_resp_pending = false;
+        m_slverr = false;
+        m_req_data = request;
+        if (isWrite) {
+            m_value_written = true;
+            m_data = data;
+        }
+        m_channel_req_event.notify(SC_ZERO_TIME);
+        if (m_external_arb) {
+            m_external_event_ptr->notify(SC_ZERO_TIME);
+        }
 
-    if (!isWrite) {
-        data = m_data;
+        while (!m_resp_pending)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_comp_event);
+            lk.relock(m_mt_lock);
+        }
+
+        if (!isWrite) {
+            data = m_data;
+        }
+        slverr = m_slverr;
+        m_resp_pending = false;
+        m_req_wait_response = false;
     }
-    const bool slverr = m_slverr;
-    m_resp_pending = false;
-    m_req_wait_response = false;
     m_multi_writer = false;
     return slverr;
 }
@@ -352,12 +400,17 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::requestNonBlocking(bool isWrite,
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface");
     m_multi_writer = true;
 
-    if (m_req_pending)
     {
-        Q_ASSERT(m_req_is_write==true, "read in progress!");
-        while (m_req_pending)
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_req_pending)
         {
-            sc_core::wait(m_channel_comp_event);
+            Q_ASSERT(m_req_is_write==true, "read in progress!");
+            while (m_req_pending)
+            {
+                lk.unlock();
+                sc_core::wait(m_channel_comp_event);
+                lk.relock(m_mt_lock);
+            }
         }
     }
 
@@ -365,6 +418,7 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::requestNonBlocking(bool isWrite,
 
     if (isWrite)
     {
+        a2c_mt::guard lk(m_mt_lock);
         m_req_pending = true;
         m_req_is_write = true;
         m_value_written = true;
@@ -378,13 +432,16 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::requestNonBlocking(bool isWrite,
     }
 
     // read
-    m_req_pending = true;
-    m_req_is_write = false;
-    m_resp_pending = false;
-    m_req_data = request;
-    m_channel_req_event.notify(SC_ZERO_TIME);
-    if (m_external_arb) {
-        m_external_event_ptr->notify(SC_ZERO_TIME);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_req_pending = true;
+        m_req_is_write = false;
+        m_resp_pending = false;
+        m_req_data = request;
+        m_channel_req_event.notify(SC_ZERO_TIME);
+        if (m_external_arb) {
+            m_external_event_ptr->notify(SC_ZERO_TIME);
+        }
     }
 }
 
@@ -392,22 +449,29 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::requestNonBlocking(bool isWrite,
 template <class R, class D, class IN_IF, class OUT_IF>
 inline void regBusChannel<R, D, IN_IF, OUT_IF>::waitComplete(D& data )
 {
+    a2c_mt::guard lk(m_mt_lock);
     if (m_req_is_write)
     {
         while (m_req_pending)
         {
+            lk.unlock();
             sc_core::wait(m_channel_comp_event);
+            lk.relock(m_mt_lock);
         }
+        lk.unlock();
         m_multi_writer = false;
         return;
     }
 
     while (!m_resp_pending)
     {
+        lk.unlock();
         sc_core::wait(m_channel_comp_event);
+        lk.relock(m_mt_lock);
     }
 
     data = m_data;
+    lk.unlock();
     // Leave m_resp_pending asserted so a subsequent waitComplete() (used by some adapters)
     // can return immediately without deadlocking.
     m_multi_writer = false;
@@ -419,46 +483,60 @@ inline void regBusChannel<R, D, IN_IF, OUT_IF>::requestNonBlockingWithResponse(b
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface");
     m_multi_writer = true;
 
-    if (m_req_pending)
     {
-        Q_ASSERT(m_req_is_write==true, "read in progress!");
-        while (m_req_pending)
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_req_pending)
         {
-            sc_core::wait(m_channel_comp_event);
+            Q_ASSERT(m_req_is_write==true, "read in progress!");
+            while (m_req_pending)
+            {
+                lk.unlock();
+                sc_core::wait(m_channel_comp_event);
+                lk.relock(m_mt_lock);
+            }
         }
     }
 
     req_interfaceBase.delay();
 
-    m_req_pending = true;
-    m_req_is_write = isWrite;
-    m_req_wait_response = true;
-    m_resp_pending = false;
-    m_slverr = false;
-    m_req_data = request;
-    if (isWrite) {
-        m_value_written = true;
-        m_data = data;
-    }
-    m_channel_req_event.notify(SC_ZERO_TIME);
-    if (m_external_arb) {
-        m_external_event_ptr->notify(SC_ZERO_TIME);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_req_pending = true;
+        m_req_is_write = isWrite;
+        m_req_wait_response = true;
+        m_resp_pending = false;
+        m_slverr = false;
+        m_req_data = request;
+        if (isWrite) {
+            m_value_written = true;
+            m_data = data;
+        }
+        m_channel_req_event.notify(SC_ZERO_TIME);
+        if (m_external_arb) {
+            m_external_event_ptr->notify(SC_ZERO_TIME);
+        }
     }
 }
 
 template <class R, class D, class IN_IF, class OUT_IF>
 inline bool regBusChannel<R, D, IN_IF, OUT_IF>::waitCompleteWithResponse(D& data )
 {
-    while (!m_resp_pending)
+    bool slverr;
     {
-        sc_core::wait(m_channel_comp_event);
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_resp_pending)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_comp_event);
+            lk.relock(m_mt_lock);
+        }
+        if (!m_req_is_write) {
+            data = m_data;
+        }
+        slverr = m_slverr;
+        m_resp_pending = false;
+        m_req_wait_response = false;
     }
-    if (!m_req_is_write) {
-        data = m_data;
-    }
-    const bool slverr = m_slverr;
-    m_resp_pending = false;
-    m_req_wait_response = false;
     m_multi_writer = false;
     return slverr;
 }

@@ -210,17 +210,17 @@ public:
 
     virtual void peek( T& ) override;
     virtual bool get_rdy() const override
-    { return m_ready || directThisDelta(); }
-    virtual const sc_event& readEnteredEvent() const override { m_bfm_watched = true; return m_read_entered_event; }
+    { a2c_mt::guard lk(m_mt_lock); return m_ready || directThisDelta(); }
+    virtual const sc_event& readEnteredEvent() const override { a2c_mt::guard lk(m_mt_lock); m_bfm_watched = true; return m_read_entered_event; }
     // Notified one delta after a transfer lowers get_rdy(), its only fall,
     // once a BFM has asked for it here: the BFM takes the event before it
     // arms its wait, so a channel nobody watches skips the notify.
-    const sc_event& readyFellEvent() const { m_ready_fell_watched = true; m_bfm_watched = true; return m_ready_fell_event; }
-    void setBfmWatched() const { m_bfm_watched = true; }
+    const sc_event& readyFellEvent() const { a2c_mt::guard lk(m_mt_lock); m_ready_fell_watched = true; m_bfm_watched = true; return m_ready_fell_event; }
+    void setBfmWatched() const { a2c_mt::guard lk(m_mt_lock); m_bfm_watched = true; }
     virtual void offer( const T& ) override;
     virtual void withdraw( void ) override;
 
-    virtual bool isActive() override { return m_valid || directThisDelta(); }
+    virtual bool isActive() override { a2c_mt::guard lk(m_mt_lock); return m_valid || directThisDelta(); }
     virtual bool isNotActive() override { return !isActive(); }
     // The value a writer offers and no reader has taken yet. Its write still
     // blocks, so a BFM can show the value on the HDL pins and take it with
@@ -229,6 +229,7 @@ public:
     bool offered( T& val_ ) const
     {
         Q_ASSERT(m_multicycle == nullptr, "offered() is for single-value channels, not bursts");
+        a2c_mt::guard lk(m_mt_lock);
         m_bfm_watched = true;
         if (m_valid) {
             val_ = m_value;
@@ -363,6 +364,7 @@ protected:
     const int m_pingpong_size;
     int cycleTransactionCount = 0;
     std::unique_ptr<multiCycleBase> m_multicycle;
+    mutable a2c_mt::spinlock m_mt_lock;
 
     // Primary channel override base class implementation
     void update() override {
@@ -423,62 +425,80 @@ inline void rdy_vld_channel<T>::read( T& val_ )
     // The direct rendezvous runs on a single-beat channel with no BFM,
     // external arbiter or peek observer. It keeps the delta +1 rendezvous and
     // assigns val_ after the sync, as the full path does.
-    if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
-        if (m_valid && !m_offered) {
-            m_transferred = m_value;
-            m_transferred_on_delay_end = m_value_delayed && !bfmClocks::all().empty() && m_value_delay_end == sc_time_stamp();
-            m_direct_delta = sc_delta_count();
-            m_valid = false;
-            m_value_written = false;
-            m_channel_sync_event.notify(SC_ZERO_TIME);
-            sc_core::wait(m_channel_sync_event);
-            val_ = m_transferred;
-            if (m_transferred_on_delay_end) {
-                bfmClockPaced::hdlWokeModel();
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
+            if (m_valid && !m_offered) {
+                m_transferred = m_value;
+                m_transferred_on_delay_end = m_value_delayed && !bfmClocks::all().empty() && m_value_delay_end == sc_time_stamp();
+                m_direct_delta = sc_delta_count();
+                m_valid = false;
+                m_value_written = false;
+                m_channel_sync_event.notify(SC_ZERO_TIME);
+                lk.unlock();
+                sc_core::wait(m_channel_sync_event);
+                val_ = m_transferred;
+                if (m_transferred_on_delay_end) {
+                    bfmClockPaced::hdlWokeModel();
+                }
+            } else {
+                m_ready = true;
+                lk.unlock();
+                sc_core::wait(m_channel_sync_event);
+                lk.relock(m_mt_lock);
+                val_ = m_transferred;
+                const bool on_delay_end = m_transferred_on_delay_end;
+                lk.unlock();
+                if (on_delay_end && !bfmClocks::all().empty()) {
+                    bfmClockPaced::hdlWokeModel();
+                }
             }
-        } else {
-            m_ready = true;
-            sc_core::wait(m_channel_sync_event);
-            val_ = m_transferred;
-            m_value_written = false;
-            if (m_transferred_on_delay_end && !bfmClocks::all().empty()) {
-                bfmClockPaced::hdlWokeModel();
+            if (log_.isMatch(LOG_NORMAL)) {
+                int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
+                interfaceLog(val_.prt(isDebugLog), tag);
             }
+            return;
         }
-        if (log_.isMatch(LOG_NORMAL)) {
-            int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
-            interfaceLog(val_.prt(isDebugLog), tag);
+        if (m_bfm_watched) {
+            m_read_entered_time = sc_time_stamp();
+            m_read_entered_delta = sc_delta_count();
+            m_read_entered_process = sc_get_current_process_handle().get_process_object();
         }
-        return;
-    }
-
-    if (m_bfm_watched) {
-        m_read_entered_time = sc_time_stamp();
-        m_read_entered_delta = sc_delta_count();
-        m_read_entered_process = sc_get_current_process_handle().get_process_object();
     }
     if (m_delay_before_ready) {
         interfaceBase::delay();
     }
-    m_ready = true;
-    if (m_bfm_watched) {
-        m_read_entered_event.notify();
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_ready = true;
+        if (m_bfm_watched) {
+            m_read_entered_event.notify();
+        }
+        {
+            a2c_mt::guard ulk(a2c_mt::update_registry_lock());
+            sc_prim_channel::request_update();
+        }
     }
-    sc_prim_channel::request_update();
     sc_core::wait(m_channel_sync_event);
+    bool transferred_on_delay_end;
+    int64_t read_ctx;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        transferred_on_delay_end = m_transferred_on_delay_end;
+        val_ = m_transferred;
+        read_ctx = m_read_context;
+    }
     // A writer's timed delay that ended on a clock edge brings the reader
     // back in that edge's first deltas, as a wait on the clock would. The
     // clock-paced check does not count the reader's next calls there.
-    if (m_transferred_on_delay_end && !bfmClocks::all().empty()) {
+    if (transferred_on_delay_end && !bfmClocks::all().empty()) {
         bfmClockPaced::hdlWokeModel();
     }
-    val_ = m_transferred;
-    m_value_written = false;
     int64_t tag;
     if (m_get_struct_value) {
         tag = val_.getStructValue();
     } else {
-        tag = m_read_context;
+        tag = read_ctx;
     }
     if (m_multicycle == nullptr) {
         if (log_.isMatch(LOG_NORMAL)) {
@@ -492,9 +512,19 @@ inline void rdy_vld_channel<T>::read( T& val_ )
             interfaceLog( std::format("{} transferSize:0x{:0x}", val_.prt(isDebugLog), buffer_size) , tag);
         }
     }
-    if (m_writer_waiting) {
-        // the next write is already waiting so we need to notify it
-        m_channel_sync_event.notify(SC_ZERO_TIME);
+    bool wake_writer = false;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (!m_valid) {
+            m_value_written = false;
+        }
+        if (m_writer_waiting) {
+            // the next write is already waiting so we need to notify it
+            m_channel_sync_event.notify(SC_ZERO_TIME);
+            wake_writer = true;
+        }
+    }
+    if (wake_writer) {
         wait(SC_ZERO_TIME);
     }
 }
@@ -526,51 +556,72 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     // external arbiter or peek observer. A write checks again after its timed
     // delay, so an observer that subscribed during the delay gets the full
     // update() path.
-    if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
+    bool try_direct;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        try_direct = (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr);
+    }
+    if (try_direct) {
         m_multi_writer = true;
+        bool value_delayed = false;
+        sc_time value_delay_end;
         if (hasActiveDelay()) {
             const sc_time enterTime = sc_time_stamp();
-            interfaceBase::delay(m_value_written == true);
-            const sc_time afterTime = sc_time_stamp();
-            m_value_delayed = afterTime > enterTime;
-            m_value_delay_end = afterTime;
-        } else {
-            m_value_delayed = false;
+            bool vw;
+            {
+                a2c_mt::guard lk(m_mt_lock);
+                vw = m_value_written;
+            }
+            interfaceBase::delay(vw == true);
+            value_delay_end = sc_time_stamp();
+            value_delayed = value_delay_end > enterTime;
         }
-        if (!m_bfm_watched && !m_external_arb && !m_peek_watched) {
-            if (m_ready) {
-                m_transferred = val_;
-                m_transferred_on_delay_end = m_value_delayed && m_value_delay_end == sc_time_stamp();
-                m_direct_delta = sc_delta_count();
-                m_ready = false;
-                m_value_written = false;
-                m_channel_sync_event.notify(SC_ZERO_TIME);
+        {
+            a2c_mt::guard lk(m_mt_lock);
+            m_value_delayed = value_delayed;
+            if (value_delayed) {
+                m_value_delay_end = value_delay_end;
+            }
+            if (!m_bfm_watched && !m_external_arb && !m_peek_watched) {
+                if (m_ready) {
+                    m_transferred = val_;
+                    m_transferred_on_delay_end = m_value_delayed && m_value_delay_end == sc_time_stamp();
+                    m_direct_delta = sc_delta_count();
+                    m_ready = false;
+                    m_value_written = false;
+                    m_channel_sync_event.notify(SC_ZERO_TIME);
+                    lk.unlock();
+                    sc_core::wait(m_channel_sync_event);
+                    m_multi_writer = false;
+                    noteDelayedWriteReturn();
+                    return;
+                }
+                m_value_written = true;
+                m_value = val_;
+                m_valid = true;
+                m_offered = false;
+                lk.unlock();
                 sc_core::wait(m_channel_sync_event);
                 m_multi_writer = false;
                 noteDelayedWriteReturn();
                 return;
             }
+            // Observer appeared during delay(): complete via update() path.
             m_value_written = true;
             m_value = val_;
             m_valid = true;
             m_offered = false;
-            sc_core::wait(m_channel_sync_event);
-            m_multi_writer = false;
-            noteDelayedWriteReturn();
-            return;
+            if (m_peek_watched) {
+                m_valid_event.notify();
+            }
+            if (m_external_arb) {
+                m_external_event_ptr->notify(SC_ZERO_TIME);
+            }
+            {
+                a2c_mt::guard ulk(a2c_mt::update_registry_lock());
+                sc_prim_channel::request_update();
+            }
         }
-        // Observer appeared during delay(): complete via update() path.
-        m_value_written = true;
-        m_value = val_;
-        m_valid = true;
-        m_offered = false;
-        if (m_peek_watched) {
-            m_valid_event.notify();
-        }
-        if (m_external_arb) {
-            m_external_event_ptr->notify(SC_ZERO_TIME);
-        }
-        sc_prim_channel::request_update();
         sc_core::wait(m_channel_sync_event);
         m_multi_writer = false;
         noteDelayedWriteReturn();
@@ -578,39 +629,54 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     }
 
      // if we are reentering the write before the reader has had time to read the previous entry we need to block on the read event
-    if (m_bfm_watched) {
-        m_write_entered_time = sc_time_stamp();
-        m_write_entered_delta = sc_delta_count();
-        m_write_entered_process = sc_get_current_process_handle().get_process_object();
+    bool vw;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_bfm_watched) {
+            m_write_entered_time = sc_time_stamp();
+            m_write_entered_delta = sc_delta_count();
+            m_write_entered_process = sc_get_current_process_handle().get_process_object();
+        }
+        vw = m_value_written;
     }
     m_multi_writer = true;
     // Under setDelayBeforeReady() the delay ran in read(), before ready rose.
     const bool writeDelay = !m_delay_before_ready && hasActiveDelay();
     const sc_time preDelayTime = writeDelay ? sc_time_stamp() : SC_ZERO_TIME;
     if (!m_delay_before_ready) {
-        interfaceBase::delay(m_value_written == true);
-    } else if (m_value_written) {
+        interfaceBase::delay(vw == true);
+    } else if (vw) {
         wait(SC_ZERO_TIME);
     }
+    sc_time delay_end;
+    bool delayed = false;
     if (writeDelay) {
-        m_value_delay_end = sc_time_stamp();
-        m_value_delayed = m_value_delay_end > preDelayTime;
-    } else {
-        m_value_delayed = false;
+        delay_end = sc_time_stamp();
+        delayed = delay_end > preDelayTime;
     }
-    m_value_written = true;
-    m_value = val_;
-    m_valid = true;
-    m_offered = false;
-    if (m_peek_watched) {
-        m_valid_event.notify();
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_value_delayed = delayed;
+        if (delayed) {
+            m_value_delay_end = delay_end;
+        }
+        m_value_written = true;
+        m_value = val_;
+        m_valid = true;
+        m_offered = false;
+        if (m_peek_watched) {
+            m_valid_event.notify();
+        }
+        // for external arb case, the reader is scanning isActive() rather than
+        // waiting on m_channel_sync_event, so it must be notified separately
+        if (m_external_arb) {
+            m_external_event_ptr->notify(SC_ZERO_TIME);
+        }
+        {
+            a2c_mt::guard ulk(a2c_mt::update_registry_lock());
+            sc_prim_channel::request_update();
+        }
     }
-    // for external arb case, the reader is scanning isActive() rather than
-    // waiting on m_channel_sync_event, so it must be notified separately
-    if (m_external_arb) {
-        m_external_event_ptr->notify(SC_ZERO_TIME);
-    }
-    sc_prim_channel::request_update();
     sc_core::wait(m_channel_sync_event);
     m_multi_writer = false;
     noteDelayedWriteReturn();
@@ -624,10 +690,15 @@ inline void rdy_vld_channel<T>::write( const T& val_ , int context)
     if (isLocking()) { synchLock_->lock(val_.getStructValue()); }
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface, did you set multiwrite?");
     m_multicycle->setSourceTransactional();   // TODO A2C-154
-    while ( m_value_written == true) {
-        m_writer_waiting = true;
-        sc_core::wait(m_channel_sync_event);
-        m_writer_waiting = false;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        while ( m_value_written == true) {
+            m_writer_waiting = true;
+            lk.unlock();
+            sc_core::wait(m_channel_sync_event);
+            lk.relock(m_mt_lock);
+            m_writer_waiting = false;
+        }
     }
     m_multicycle->set_write_context(context); // note we have to delay calling this api until after m_value_written is cleared
                                               // context could be tag or length depending on use case
@@ -693,7 +764,10 @@ void rdy_vld_channel<T>::readClocked( T& val_)
     // detect if we need to perform a transaction
     if (m_multicycle->isNewReadTransaction()) {
         read(m_read_value); // perform transaction
-        m_value_written = true; //override the transactional read setting of value being valid to ensure writer waits
+        {
+            a2c_mt::guard lk(m_mt_lock);
+            m_value_written = true; //override the transactional read setting of value being valid to ensure writer waits
+        }
         if (m_get_struct_value) {
             tag = m_read_value.getStructValue();
         } else {
@@ -713,9 +787,16 @@ void rdy_vld_channel<T>::readClocked( T& val_)
     // move to next cycle. Returns true if its a new burst
     if (m_multicycle->nextReadCycle()) {
         // new burst
-        m_value_written = false; // ensure the write can now continue to next transaction
-        if (m_writer_waiting) {
-            m_channel_sync_event.notify(SC_ZERO_TIME); // notify the write that the read is complete
+        bool wake_writer = false;
+        {
+            a2c_mt::guard lk(m_mt_lock);
+            m_value_written = false; // ensure the write can now continue to next transaction
+            if (m_writer_waiting) {
+                m_channel_sync_event.notify(SC_ZERO_TIME); // notify the write that the read is complete
+                wake_writer = true;
+            }
+        }
+        if (wake_writer) {
             wait(SC_ZERO_TIME);
         }
     }
@@ -729,10 +810,13 @@ void rdy_vld_channel<T>::readClocked( T& val_)
 template <class T>
 void rdy_vld_channel<T>::peek( T& val_ )
 {
+    a2c_mt::guard lk(m_mt_lock);
     m_peek_watched = true;
     if (m_multicycle == nullptr) {
         while (!m_valid && !directThisDelta()) {
+            lk.unlock();
             sc_core::wait(m_valid_event);
+            lk.relock(m_mt_lock);
         }
         val_ = m_valid ? m_value : m_transferred;
         return;
@@ -743,7 +827,9 @@ void rdy_vld_channel<T>::peek( T& val_ )
         return;
     }
     while (!m_valid) {
+        lk.unlock();
         sc_core::wait(m_valid_event);
+        lk.relock(m_mt_lock);
     }
     val_ = m_value;
     if (m_offered) {
@@ -756,6 +842,7 @@ void rdy_vld_channel<T>::peek( T& val_ )
 template <class T>
 void rdy_vld_channel<T>::offer( const T& val_ )
 {
+    a2c_mt::guard lk(m_mt_lock);
     m_bfm_watched = true;
     m_value = val_;
     m_valid = true;
@@ -771,6 +858,7 @@ void rdy_vld_channel<T>::offer( const T& val_ )
 template <class T>
 void rdy_vld_channel<T>::withdraw( void )
 {
+    a2c_mt::guard lk(m_mt_lock);
     m_bfm_watched = true;
     if (m_offered) {
         m_valid = false;

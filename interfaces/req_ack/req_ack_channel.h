@@ -110,8 +110,8 @@ public:
     // target interface
     virtual void reqReceive( R& ) override;
     virtual void ack(const A&) override;
-    virtual bool isActive() override { return(m_active); }
-    virtual bool isNotActive() override { return(!m_active); }
+    virtual bool isActive() override { a2c_mt::guard lk(m_mt_lock); return(m_active); }
+    virtual bool isNotActive() override { a2c_mt::guard lk(m_mt_lock); return(!m_active); }
 
     // non-blocking variant for tee use case
     virtual void reqNonBlocking( const R& req_, uint64_t userMagic = (uint64_t)-1) override;
@@ -166,6 +166,7 @@ protected:
     bool m_value_written = false; // m_value contain valid data when true
     bool m_multi_writer = false; //detect multiple writers
     bool m_external_arb = false;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -207,15 +208,20 @@ inline void req_ack_channel<R, A>::register_port( sc_port_base& port_,
 template <class R, class A>
 inline void req_ack_channel<R, A>::reqReceive( R& req_ )
 {
-    m_waiting = true;
-    // A shared external event can wake this thread for another port.
-    while (!m_active)
     {
-        sc_core::wait(*m_channel_req_event_ptr);
+        a2c_mt::guard lk(m_mt_lock);
+        m_waiting = true;
+        // A shared external event can wake this thread for another port.
+        while (!m_active)
+        {
+            lk.unlock();
+            sc_core::wait(*m_channel_req_event_ptr);
+            lk.relock(m_mt_lock);
+        }
+        req_ = m_req_data;
+        m_value_written = false;
+        m_waiting = false;
     }
-    req_ = m_req_data;
-    m_value_written = false;
-    m_waiting = false;
     if (req_interfaceBase.log_.isMatch(LOG_NORMAL)) {
         req_interfaceBase.interfaceLog(req_.prt(req_interfaceBase.isDebugLog), req_.getStructValue());
     }
@@ -226,6 +232,7 @@ template <class R, class A>
 inline void req_ack_channel<R, A>::ack(const A& ack_ )
 {
     ack_interfaceBase.delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_active = false;
     m_ack_data = ack_;
     m_done = true;
@@ -255,16 +262,24 @@ inline void req_ack_channel<R, A>::req( const R& req_, A& ack_, uint64_t userMag
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface");
     m_multi_writer = true;
     req_interfaceBase.delay(false);
-    m_value_written = true;
-    m_req_data = req_;
-    m_active = true;
-    // for external arb case, we will not be in the read function so we need to unconditionally notify the event
-    if (m_waiting || m_external_arb)
     {
-        m_channel_req_event_ptr->notify(SC_ZERO_TIME);
+        a2c_mt::guard lk(m_mt_lock);
+        m_value_written = true;
+        m_req_data = req_;
+        m_active = true;
+        m_done = false;
+        // for external arb case, we will not be in the read function so we need to unconditionally notify the event
+        if (m_waiting || m_external_arb)
+        {
+            m_channel_req_event_ptr->notify(SC_ZERO_TIME);
+        }
+        while (!m_done) {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
+        ack_ = m_ack_data;
     }
-    sc_core::wait(m_channel_ack_event);
-    ack_ = m_ack_data;
     if (ack_interfaceBase.log_.isMatch(LOG_NORMAL)) {
         ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), ack_.getStructValue());
     }
@@ -297,6 +312,7 @@ inline void req_ack_channel<R, A>::reqNonBlocking( const R& req_, uint64_t userM
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface");
     m_multi_writer = true;
     req_interfaceBase.delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_value_written = true;
     m_req_data = req_;
     m_active = true;
@@ -312,11 +328,16 @@ inline void req_ack_channel<R, A>::reqNonBlocking( const R& req_, uint64_t userM
 template <class R, class A>
 inline void req_ack_channel<R, A>::waitAck( A& ack_  )
 {
-    if (!m_done)
     {
-        sc_core::wait(m_channel_ack_event);
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_done)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
+        ack_ = m_ack_data;
     }
-    ack_ = m_ack_data;
     if (ack_interfaceBase.log_.isMatch(LOG_NORMAL)) {
         ack_interfaceBase.interfaceLog(ack_.prt(ack_interfaceBase.isDebugLog), ack_.getStructValue());
     }

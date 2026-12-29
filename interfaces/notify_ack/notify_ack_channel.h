@@ -96,8 +96,8 @@ public:
     // blocking read
     virtual void waitNotify( void ) override;
     virtual void ack( void ) override;
-    virtual bool isActive() override { return(m_active); }
-    virtual bool isNotActive() override { return(!m_active); }
+    virtual bool isActive() override { a2c_mt::guard lk(m_mt_lock); return(m_active); }
+    virtual bool isNotActive() override { a2c_mt::guard lk(m_mt_lock); return(!m_active); }
 
     // blocking notify
     virtual void notify(int magicValue = 0) override;
@@ -148,6 +148,7 @@ protected:
     bool m_done = false; // done
     bool m_multi_writer = false; //detect multiple writers
     bool m_external_arb = false;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -189,12 +190,17 @@ inline void notify_ack_channel<T>::register_port( sc_port_base& port_,
 template <class T>
 inline void notify_ack_channel<T>::waitNotify( void )
 {
-    m_waiting = true;
-    // An external event set by setExternalEvent() may be shared with other channels, so it can fire for them
-    while (!m_active) {
-        sc_core::wait(*m_channel_notify_event_ptr);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_waiting = true;
+        // An external event set by setExternalEvent() may be shared with other channels, so it can fire for them
+        while (!m_active) {
+            lk.unlock();
+            sc_core::wait(*m_channel_notify_event_ptr);
+            lk.relock(m_mt_lock);
+        }
+        m_waiting = false;
     }
-    m_waiting = false;
     if (log_.isMatch(LOG_NORMAL)) {
         interfaceLog("notify", 0);
     }
@@ -205,6 +211,7 @@ template <class T>
 inline void notify_ack_channel<T>::ack( )
 {
     ack_interfaceBase.delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_done = true;
     m_active = false;
     m_channel_ack_event.notify(SC_ZERO_TIME);
@@ -220,14 +227,21 @@ inline void notify_ack_channel<T>::notify(int magicValue)
     Q_ASSERT(m_multi_writer==false, std::format("multiple threads driving {} interface, did you set multiwrite?", name() ));
     m_multi_writer = true;
     interfaceBase::delay(false);
-    m_active = true;
-    m_done = false;
-    // for external arb case, we will not be in the read function so we need to unconditionally notify the event
-    if (m_waiting || m_external_arb)
     {
-        m_channel_notify_event_ptr->notify(SC_ZERO_TIME);
+        a2c_mt::guard lk(m_mt_lock);
+        m_active = true;
+        m_done = false;
+        // for external arb case, we will not be in the read function so we need to unconditionally notify the event
+        if (m_waiting || m_external_arb)
+        {
+            m_channel_notify_event_ptr->notify(SC_ZERO_TIME);
+        }
+        while (!m_done) {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
     }
-    sc_core::wait(m_channel_ack_event);
     m_multi_writer = false;
     if (isLocking()) { synchLock_->unlock(); }
 }
@@ -241,6 +255,7 @@ inline void notify_ack_channel<T>::notifyNonBlocking(void)
     Q_ASSERT(m_multi_writer==false, std::format("multiple threads driving {} interface", name() ));
     m_multi_writer = true;
     interfaceBase::delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_active = true;
     m_done = false;
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
@@ -254,9 +269,14 @@ inline void notify_ack_channel<T>::notifyNonBlocking(void)
 template <class T>
 inline void notify_ack_channel<T>::waitAck( void )
 {
-    if (!m_done)
     {
-        sc_core::wait(m_channel_ack_event);
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_done)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
     }
     m_multi_writer = false;
 }

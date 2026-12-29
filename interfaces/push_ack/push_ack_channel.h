@@ -102,8 +102,8 @@ public:
     virtual void pushReceive( T& ) override;
     virtual T pushReceive() override;
     virtual void ack() override;
-    virtual bool isActive() override { return(m_active); }
-    virtual bool isNotActive() override { return(!m_active); }
+    virtual bool isActive() override { a2c_mt::guard lk(m_mt_lock); return(m_active); }
+    virtual bool isNotActive() override { a2c_mt::guard lk(m_mt_lock); return(!m_active); }
     virtual void setExternalEvent( sc_event *event ) override
     {
         m_channel_push_event_ptr = event;
@@ -162,6 +162,7 @@ protected:
     bool m_value_written = false; // m_value contain valid data when true
     bool m_multi_writer = false; //detect multiple writers
     bool m_external_arb = false;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -203,14 +204,19 @@ inline void push_ack_channel<T>::register_port( sc_port_base& port_,
 template <class T>
 inline void push_ack_channel<T>::pushReceive( T& val_ )
 {
-    m_waiting = true;
-    // as the event maybe external and probably shared in this case, we cannot guarentee that the event is for us
-    while (!m_active) {
-        sc_core::wait(*m_channel_push_event_ptr);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_waiting = true;
+        // as the event maybe external and probably shared in this case, we cannot guarentee that the event is for us
+        while (!m_active) {
+            lk.unlock();
+            sc_core::wait(*m_channel_push_event_ptr);
+            lk.relock(m_mt_lock);
+        }
+        val_ = m_value;
+        m_value_written = false;
+        m_waiting = false;
     }
-    val_ = m_value;
-    m_value_written = false;
-    m_waiting = false;
     if (log_.isMatch(LOG_NORMAL)) {
         interfaceLog(val_.prt(isDebugLog), val_.getStructValue());
     }
@@ -221,6 +227,7 @@ template <class T>
 inline void push_ack_channel<T>::ack( )
 {
     ack_interfaceBase.delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_active = false;
     m_done = true;
     m_channel_ack_event.notify(SC_ZERO_TIME);
@@ -257,15 +264,26 @@ inline void push_ack_channel<T>::push( const T& val_, uint64_t userMagic )
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface, did you set multiwrite?");
     m_multi_writer = true;
     interfaceBase::delay(false);
-    m_value_written = true;
-    m_value = val_;
-    m_active = true;
-    // for external arb case, we will not be in the read function so we need to unconditionally notify the event
-    if (m_waiting || m_external_arb)
     {
-        m_channel_push_event_ptr->notify(SC_ZERO_TIME);
+        a2c_mt::guard lk(m_mt_lock);
+        m_value_written = true;
+        m_value = val_;
+        m_active = true;
+        m_done = false;
+        // for external arb case, we will not be in the read function so we need to unconditionally notify the event
+        if (m_waiting || m_external_arb)
+        {
+            m_channel_push_event_ptr->notify(SC_ZERO_TIME);
+        }
     }
-    sc_core::wait(m_channel_ack_event);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_done) {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
+    }
     m_multi_writer = false;
     if (isLocking()) { synchLock_->unlock(); }
 }
@@ -294,6 +312,7 @@ inline void push_ack_channel<T>::pushNonBlocking( const T& val_, uint64_t userMa
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface, did you set multiwrite?");
     m_multi_writer = true;
     interfaceBase::delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_value_written = true;
     m_value = val_;
     m_active = true;
@@ -308,9 +327,14 @@ inline void push_ack_channel<T>::pushNonBlocking( const T& val_, uint64_t userMa
 template <class T>
 inline void push_ack_channel<T>::waitAck( void )
 {
-    if (!m_done)
     {
-        sc_core::wait(m_channel_ack_event);
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_done)
+        {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
     }
     m_multi_writer = false;
     if (isLocking()) { synchLock_->unlock(); }

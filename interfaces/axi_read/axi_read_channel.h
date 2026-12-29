@@ -499,6 +499,7 @@ private:
     bool receiverCycle() const { return m_receiver_cycle_transaction || (m_sender_cycle_transaction && !m_data_channel.isMultiCycle()); }
     std::vector<int> m_read_cycle;
     std::vector<int> m_write_cycle;
+    mutable a2c_mt::spinlock m_mt_lock;
     // disabled
     axi_read_channel( const axi_read_channel<A, D, ARU, RU, ID, IDW>& );
     axi_read_channel& operator = ( const axi_read_channel<A, D, ARU, RU, ID, IDW>& );
@@ -542,7 +543,9 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::register_port( sc_port_bas
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::manageSendDataTransaction(const axiReadRespSt<D, RU, ID, IDW> & data_)
 {
+    a2c_mt::guard lk(m_mt_lock);
     if (m_transactions[data_.rid].empty()) {
+        lk.unlock();
         m_data_channel.log_.logPrint(std::format("transaction id not valid: {}", data_.prt()));
         Q_ASSERT(false, "transaction id not valid");
     }
@@ -553,7 +556,9 @@ inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::manageSendDataTransaction(
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::manageReceiveDataTransaction(const axiReadRespSt<D, RU, ID, IDW> & data_)
 {
+    a2c_mt::guard lk(m_mt_lock);
     if (m_transaction_pipeline[data_.rid].isEmpty()) {
+        lk.unlock();
         m_data_channel.log_.logPrint(std::format("transaction id not valid: {}", data_.prt()));
         Q_ASSERT(false, "transaction id not valid");
     }
@@ -628,14 +633,18 @@ void axi_read_channel<A, D, ARU, RU, ID, IDW>::receiveDataCycle(  axiReadRespSt<
 template <class A, class D, class ARU, class RU, class ID, unsigned IDW>
 inline void axi_read_channel<A, D, ARU, RU, ID, IDW>::sendAddr( const axiReadAddressSt<A, ARU, ID, IDW>& addr_, std::optional<std::string> str)
 {
+    uint64_t txn = a2c_mt::next_counter(transactionNo);
     if (m_addr_channel.log_.isMatch(LOG_NORMAL)) {
         if (str) {
             m_logQueueAddr->push(*str);
         } else {
-            m_logQueueAddr->push(std::format("RTX#{:x} ",transactionNo));
+            m_logQueueAddr->push(std::format("RTX#{:x} ",txn));
         }
     }
-    m_transactions[addr_.arid].emplace(addr_.arid, addr_.arlen, addr_.arsize, transactionNo++, std::move(str));
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_transactions[addr_.arid].emplace(addr_.arid, addr_.arlen, addr_.arsize, txn, std::move(str));
+    }
     m_addr_out->write(addr_);
 }
 

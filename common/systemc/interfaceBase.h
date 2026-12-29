@@ -7,6 +7,7 @@
 #include <string>
 #include "timedDelay.h"
 #include "stringPingPong.h"
+#include "a2cMtSync.h"
 
 enum INTERFACE_AUTO_MODE { INTERFACE_AUTO_OFF, INTERFACE_AUTO_ALLOC, INTERFACE_AUTO_DEALLOC };
 // Whether the consumer of a channel whose protocol lets a design turn the

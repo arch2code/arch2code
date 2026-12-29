@@ -19,14 +19,18 @@ uint64_t watchDog::enableVotes = 0;
 bool watchDog::stallCheckDisabledByUvm = false;
 
 
+static a2c_mt::spinlock g_watchDogLock;
+
 void watchDog::enableWatchdog(void)
 {
+    a2c_mt::guard lk(g_watchDogLock);
     enableVotes++;
     Q_ASSERT_CTX_NODUMP (enableVotes <= enablers, "watchDog", "Watchdog enable overflow, did you forget to register an enabler?");
     enabled = (enableVotes == enablers);
 };
 void watchDog::disableWatchdog(void)
 {
+    a2c_mt::guard lk(g_watchDogLock);
     enabled = false;
     enableVotes--;
 };
@@ -142,9 +146,18 @@ void watchDogHandler(void)
     while(true)
     {
         wait(watchDog::timeout); // use a large timeout so if we are busy the watchdog isnt using up much time
-        if (watchDog::tickled || watchDog::enabled == false || watchDog::stallCheckDisabledByUvm)
+        bool wasTickled;
+        bool isEnabled;
         {
-            watchDog::tickled = false;
+            a2c_mt::guard lk(g_watchDogLock);
+            wasTickled = __atomic_load_n(&watchDog::tickled, __ATOMIC_RELAXED);
+            isEnabled = watchDog::enabled;
+            if (wasTickled || isEnabled == false || watchDog::stallCheckDisabledByUvm) {
+                __atomic_store_n(&watchDog::tickled, false, __ATOMIC_RELAXED);
+            }
+        }
+        if (wasTickled || isEnabled == false || watchDog::stallCheckDisabledByUvm)
+        {
             timerRunning = false;
         }
         else

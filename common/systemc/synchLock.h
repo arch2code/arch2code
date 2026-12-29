@@ -11,6 +11,7 @@
 #include "logging.h"
 #include <type_traits>
 #include "instanceFactory.h"
+#include "a2cMtSync.h"
 #include <queue>
 
 extern std::string systemC_safe_string(const std::string &str);
@@ -250,23 +251,28 @@ public:
         while (!locked)
         {
             m_mutex.lock();
-            if (!m_mutexes[row]) {
-                m_mutexes[row] = true;
-                locked = true;
-                m_mutex.unlock();
-            } else {
-                m_mutex.unlock();
+            {
+                a2c_mt::guard lk(m_mt_lock);
+                if (!m_mutexes[row]) {
+                    m_mutexes[row] = true;
+                    locked = true;
+                }
+            }
+            m_mutex.unlock();
+            if (!locked) {
                 wait(m_event);
             }
         }
     }
     void unlock(uint64_t row)
     {
+        a2c_mt::guard lk(m_mt_lock);
         m_mutexes[row] = false;
         m_event.notify();
     }
     bool isLocked(uint64_t row)
     {
+        a2c_mt::guard lk(m_mt_lock);
         return m_mutexes[row];
     }
 private:
@@ -278,6 +284,7 @@ private:
 
     sc_event m_event;
     sc_mutex m_mutex;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 
 };

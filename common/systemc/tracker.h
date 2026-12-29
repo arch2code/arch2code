@@ -78,6 +78,7 @@ public:
     // for debug use cases set noassert to true to avoid asserts
     std::string prt(const int tag, bool noAssert=false) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         if (noAssert && !valid_[tag]) {
             return "{Invalid Tag}";
         }
@@ -94,6 +95,7 @@ public:
     }
     std::string prt(const int tag, const std::string &s) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x} [{}]", tag, s ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x} [{}]", tag, s ));
         uint64_t seq = sequenceNo_[tag];
@@ -110,6 +112,7 @@ public:
     }
     std::string prt(const int tag, const std::string &s, const std::string &lastPrefix) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x} [{}]", tag, s ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x} [{}]", tag, s ));
         uint64_t seq = sequenceNo_[tag];
@@ -127,6 +130,7 @@ public:
     // version of prt that uses [] instead of {} to simplify parsing output
     std::string getString(const int tag) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         uint64_t seq = sequenceNo_[tag];
@@ -140,6 +144,7 @@ public:
     }
     std::string getString(const int tag, const std::string &s) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x} [{}]", tag, s));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x} [{}]", tag, s));
         uint64_t seq = sequenceNo_[tag];
@@ -153,56 +158,62 @@ public:
     }
     void saveLastString(bool val) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         saveLastString_ = val;
     }
     std::string getLastString(const int tag) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         return lastString_[tag];
     }
     void alloc(const int tag, std::shared_ptr<T> element, const int useCount=2)
     {
-        Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
-        allocCount_[tag] += useCount;
-        Q_ASSERT_NODUMP(allocCount_[tag] <= 3, std::format("Too many allocs tag 0x{:x}", tag ));
-        // override the existing tracker info with the programatic one
-        if (element != nullptr) {
-            tags_[tag] = element;
-        }
-        if (!valid_[tag])
+        std::string logMsg;
         {
-            valid_[tag] = true;
-            sequenceNo_[tag] = (*pSequenceCounter_)++;
-            count_++;
-            std::stringstream ss;
-            ss << "tagAlloc:" << prefix_ << std::hex << sequenceNo_[tag] << "{" << tags_[tag]->prt() << "}" << prtTag_(tag);
-            log_.logPrint(ss.str(), LOG_IMPORTANT);
+            a2c_mt::guard lk(m_mt_lock);
+            allocLocked(tag, std::move(element), useCount, logMsg);
+        }
+        if (!logMsg.empty()) {
+            log_.logPrint(logMsg, LOG_IMPORTANT);
         }
     }
     void autoAlloc(const int tag, const std::string &trackerString, const int useCount) override
     {
-        if (!valid_[tag])
+        std::string logMsg;
         {
-            alloc(tag, std::make_shared<T>(trackerString), useCount);
-        } else {
-            alloc(tag, nullptr, useCount);
+            a2c_mt::guard lk(m_mt_lock);
+            std::shared_ptr<T> element = (!valid_[tag]) ? std::make_shared<T>(trackerString) : nullptr;
+            allocLocked(tag, std::move(element), useCount, logMsg);
+        }
+        if (!logMsg.empty()) {
+            log_.logPrint(logMsg, LOG_IMPORTANT);
         }
     }
     void dealloc(const int tag, const int useCount=2)
     {
-        Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
-        Q_ASSERT_NODUMP((allocCount_[tag]-useCount) >= 0, std::format("Too many deallocs tag 0x{:x}", tag ));
-        // in case interface already deallocated the tag
-        allocCount_[tag] -= useCount;
-        if (allocCount_[tag] == 0)
+        std::string logMsg;
         {
-            std::stringstream ss;
-            ss << "tagDealloc:" << prefix_ << std::hex << sequenceNo_[tag] << "{" << tags_[tag]->prt() << "}" << prtTag_(tag) ;
-            log_.logPrint(ss.str(), LOG_IMPORTANT);
-            tags_[tag].reset();
-            valid_[tag] = false;
-            count_--;
+            a2c_mt::guard lk(m_mt_lock);
+            Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
+            Q_ASSERT_NODUMP((allocCount_[tag]-useCount) >= 0, std::format("Too many deallocs tag 0x{:x}", tag ));
+            // in case interface already deallocated the tag
+            allocCount_[tag] -= useCount;
+            if (allocCount_[tag] == 0)
+            {
+                if (log_.isMatch(LOG_IMPORTANT)) {
+                    std::stringstream ss;
+                    ss << "tagDealloc:" << prefix_ << std::hex << sequenceNo_[tag] << "{" << tags_[tag]->prt() << "}" << prtTag_(tag) ;
+                    logMsg = ss.str();
+                }
+                tags_[tag].reset();
+                valid_[tag] = false;
+                count_--;
+            }
+        }
+        if (!logMsg.empty()) {
+            log_.logPrint(logMsg, LOG_IMPORTANT);
         }
     }
     void autoDealloc(const int tag, const int useCount) override
@@ -211,24 +222,28 @@ public:
     }
     inline std::shared_ptr<T> info(const int tag)
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         return(tags_[tag]);
     }
     uint64_t getLen(const int tag) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         return (lenBackdoor_[tag]);
     }
     void setLen(const int tag, const uint64_t len) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         lenBackdoor_[tag] = len;
     }
     uint8_t * getBackdoorPtr(const int tag) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         BOOST_ASSERT(valid_[tag] );
         return (dataBackdoor_[tag]);
     }
@@ -239,6 +254,7 @@ public:
     }
     void setBackdoorPtr(const int tag, uint8_t * ptr) override
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         dataBackdoor_[tag] = ptr;
@@ -258,6 +274,7 @@ public:
     }
     int getSequenceNo(const int tag)
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         return(sequenceNo_[tag]);
@@ -289,16 +306,39 @@ public:
     }
     bool is_valid(const int tag) const override
     {
+        a2c_mt::guard lk(m_mt_lock);
         return valid_[tag];
     }
     std::shared_ptr<T> getTagRef(const int tag)
     {
+        a2c_mt::guard lk(m_mt_lock);
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         return tags_[tag];
     }
 
 private:
+    void allocLocked(const int tag, std::shared_ptr<T> element, const int useCount, std::string &logMsg)
+    {
+        Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
+        allocCount_[tag] += useCount;
+        Q_ASSERT_NODUMP(allocCount_[tag] <= 3, std::format("Too many allocs tag 0x{:x}", tag ));
+        // override the existing tracker info with the programatic one
+        if (element != nullptr) {
+            tags_[tag] = std::move(element);
+        }
+        if (!valid_[tag])
+        {
+            valid_[tag] = true;
+            sequenceNo_[tag] = a2c_mt::next_counter(*pSequenceCounter_);
+            count_++;
+            if (log_.isMatch(LOG_IMPORTANT)) {
+                std::stringstream ss;
+                ss << "tagAlloc:" << prefix_ << std::hex << sequenceNo_[tag] << "{" << tags_[tag]->prt() << "}" << prtTag_(tag);
+                logMsg = ss.str();
+            }
+        }
+    }
     // for use cases where the buffer size is common for all tags
     void initInternalBuffers(int internalBufferSize)
     {
@@ -330,6 +370,7 @@ private:
     std::function<std::string(const int tag)> prtTag_;
     logBlock log_;
     bool saveLastString_=false;
+    mutable a2c_mt::spinlock m_mt_lock;
 };
 
 class trackerCollection {
@@ -471,9 +512,12 @@ public:
         if (list_mode)
         {
             // in list use case we rely on the list of sizes created by the interface user on the read side for the write
-            Q_ASSERT(transaction_context.size() > 0, "Write attempting to perform transaction without setting transaction size. Make sure the read code issues push_context() prior to writer writing");
-            m_write_tag = transaction_context.front();
-            transaction_context.pop_front();
+            {
+                a2c_mt::guard lk(m_ctx_lock);
+                Q_ASSERT(transaction_context.size() > 0, "Write attempting to perform transaction without setting transaction size. Make sure the read code issues push_context() prior to writer writing");
+                m_write_tag = transaction_context.front();
+                transaction_context.pop_front();
+            }
             Q_ASSERT(api_mode == false || tag == (int)m_write_tag, "Read and write sources do not agree on the tag for this transaction");
         }
         // A beat structure with no tracker field gives -1 as its tag.

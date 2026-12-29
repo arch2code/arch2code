@@ -423,14 +423,14 @@ public:
     // out interfaces
     virtual void sendAddr( const ahbAddrSt<A>&, const D&, std::optional<std::string> str ) override;
     virtual void receiveResp( ahbRespSt<D>& ) override;
-    virtual void hmastLock() override { m_lock_req = true; }
+    virtual void hmastLock() override { a2c_mt::guard lk(m_mt_lock); m_lock_req = true; }
     virtual void hmastUnlock() override;
 
     // in interfaces
     using ahb_in_if<A, D>::receiveAddr;
     virtual void receiveAddr( ahbAddrSt<A>&, D&, bool& hmastlock ) override;
     virtual void sendResp( const ahbRespSt<D>& ) override;
-    virtual bool hmastLocked() override { return m_locked; }
+    virtual bool hmastLocked() override { a2c_mt::guard lk(m_mt_lock); return m_locked; }
     virtual const sc_event& hmastUnlockEvent() override { return m_unlock_event; }
     virtual bool isActive() override { return m_addr_in->isActive(); }
     virtual bool isNotActive() override { return m_addr_in->isNotActive(); }
@@ -451,13 +451,13 @@ public:
     }
     // receiveResp() calls counted and notified as each starts, so a BFM can
     // tell whether the manager was waiting for a response.
-    uint64_t respEntered() const { return m_resp_entered; }
+    uint64_t respEntered() const { a2c_mt::guard lk(m_mt_lock); return m_resp_entered; }
     const sc_event &respEnteredEvent() const { return m_resp_entered_event; }
     // sendAddr() calls counted as each starts, before its timed delay, and
     // transfers counted, stamped and notified as receiveAddr() takes each, so
     // a BFM can tell whether the manager has a sendAddr() outstanding.
-    uint64_t addrEntered() const { return m_addr_entered; }
-    uint64_t addrTaken() const { return m_addr_taken; }
+    uint64_t addrEntered() const { a2c_mt::guard lk(m_mt_lock); return m_addr_entered; }
+    uint64_t addrTaken() const { a2c_mt::guard lk(m_mt_lock); return m_addr_taken; }
     const sc_time &addrTakenTime() const { return m_addr_taken_time; }
     const sc_event &addrTakenEvent() const { return m_addr_taken_event; }
     // A BFM sends each response only after the RTL has ended its data phase,
@@ -514,6 +514,7 @@ private:
     // before it, which must all be taken before the release.
     std::queue<uint64_t> m_release_after;
     sc_event m_unlock_event;
+    mutable a2c_mt::spinlock m_mt_lock;
     void releaseTaken();
     // disabled
     ahb_channel( const ahb_channel<A, D>& );
@@ -570,16 +571,22 @@ inline void ahb_channel<A, D>::sendAddr( const ahbAddrSt<A>& addr_, const D& wda
 {
     // IDLE and BUSY carry no transfer, so they stay on the pins.
     Q_ASSERT(addr_.htrans == AHBTRANS_NONSEQ || addr_.htrans == AHBTRANS_SEQ, "ahb sendAddr htrans must be NONSEQ or SEQ");
-    m_addr_entered++;
-    _ahb_transfer_st txn{transactionNo++, std::move(str)};
+    _ahb_transfer_st txn{a2c_mt::next_counter(transactionNo), std::move(str)};
     pushTransactionLog(m_addr_channel, m_logQueueAddr, txn);
-    m_resp_transfers.push(std::move(txn));
-    m_addr_out->write(ahbXferSt<A, D>{addr_, wdata_, m_lock_req});
+    bool lock_req;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_addr_entered++;
+        lock_req = m_lock_req;
+        m_resp_transfers.push(std::move(txn));
+    }
+    m_addr_out->write(ahbXferSt<A, D>{addr_, wdata_, lock_req});
 }
 
 template <class A, class D>
 inline void ahb_channel<A, D>::hmastUnlock()
 {
+    a2c_mt::guard lk(m_mt_lock);
     if (!m_lock_req) {
         return;
     }
@@ -608,8 +615,11 @@ inline void ahb_channel<A, D>::releaseTaken()
 template <class A, class D>
 inline void ahb_channel<A, D>::receiveResp( ahbRespSt<D>& resp_ )
 {
-    m_resp_entered++;
-    m_resp_entered_event.notify();
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_resp_entered++;
+        m_resp_entered_event.notify();
+    }
     m_resp_in->read(resp_);
 }
 
@@ -618,13 +628,16 @@ inline void ahb_channel<A, D>::receiveAddr( ahbAddrSt<A> &addr_, D &wdata_, bool
 {
     ahbXferSt<A, D> xfer;
     m_addr_in->read(xfer);
-    m_addr_taken++;
-    m_addr_taken_time = sc_time_stamp();
-    m_addr_taken_event.notify();
-    if (xfer.hmastlock) {
-        m_locked = true;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_addr_taken++;
+        m_addr_taken_time = sc_time_stamp();
+        m_addr_taken_event.notify();
+        if (xfer.hmastlock) {
+            m_locked = true;
+        }
+        releaseTaken();
     }
-    releaseTaken();
     addr_ = xfer.addr;
     wdata_ = xfer.wdata;
     hmastlock_ = xfer.hmastlock;
@@ -633,12 +646,18 @@ inline void ahb_channel<A, D>::receiveAddr( ahbAddrSt<A> &addr_, D &wdata_, bool
 template <class A, class D>
 inline void ahb_channel<A, D>::sendResp( const ahbRespSt<D>& resp_ )
 {
-    if (m_resp_transfers.empty()) {
-        m_resp_channel.log_.logPrint(std::format("response without an address: {}", resp_.prt()));
-        Q_ASSERT(false, "ahb sendResp without an address");
+    _ahb_transfer_st txn{0, std::nullopt};
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_resp_transfers.empty()) {
+            lk.unlock();
+            m_resp_channel.log_.logPrint(std::format("response without an address: {}", resp_.prt()));
+            Q_ASSERT(false, "ahb sendResp without an address");
+        }
+        txn = std::move(m_resp_transfers.front());
+        m_resp_transfers.pop();
     }
-    pushTransactionLog(m_resp_channel, m_logQueueResp, m_resp_transfers.front());
-    m_resp_transfers.pop();
+    pushTransactionLog(m_resp_channel, m_logQueueResp, txn);
     m_resp_out->write(resp_);
 }
 

@@ -6,6 +6,7 @@
 #include <vector>
 #include <memory>
 #include "q_assert.h"
+#include "a2cMtSync.h"
 #include <list>
 
 // interfaces and base functionality for processing buffer in multi cycle channels
@@ -54,6 +55,7 @@ public:
     virtual int get_write_context(void) { return -1;}; // allow for additional functionality if needed
     virtual void push_context(uint32_t context)
     {
+        a2c_mt::guard lk(m_ctx_lock);
         list_mode = true; // we need to detect that this api was used, as it means the reader is transactional
         // if the writer is also transactional, we dont need to use the list at all as no one will be popping it
         // when A2C-154 is implemented we can simplify this
@@ -96,6 +98,7 @@ protected:
     bool api_mode = false; // indicates if the context is set in the src via api eg write(X, size_or_tag)
     bool list_mode = false; // indicates if the context is set in the dst via list eg push_context(X)
     std::list<uint32_t> transaction_context; // list of transaction sizes or tags
+    mutable a2c_mt::spinlock m_ctx_lock;
 };
 
 class multiCycleFactory

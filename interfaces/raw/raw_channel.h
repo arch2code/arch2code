@@ -152,6 +152,7 @@ protected:
     bool m_value_written = false; // m_value contain valid data when true
     bool m_multi_writer = false; //detect multiple writers
     bool m_external_arb = false;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -193,22 +194,27 @@ inline void raw_channel<T>::register_port( sc_port_base& port_,
 template <class T>
 inline void raw_channel<T>::read( T& val_ )
 {
-    m_waiting = true;
-    // as the event maybe external and probably shared in this case, we cannot guarentee that the event is for us
-    while (!m_value_written) {
-        sc_core::wait(*m_channel_sync_event_ptr);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_waiting = true;
+        // as the event maybe external and probably shared in this case, we cannot guarentee that the event is for us
+        while (!m_value_written) {
+            lk.unlock();
+            sc_core::wait(*m_channel_sync_event_ptr);
+            lk.relock(m_mt_lock);
+        }
+        val_ = m_value;
+        m_value_written = false;
+        m_waiting = false;
+        m_channel_sync_event_ptr->notify(SC_ZERO_TIME);
+        // write() waits on the channel's own event even when the reader uses an external one
+        if (m_channel_sync_event_ptr != &m_channel_sync_event) {
+            m_channel_sync_event.notify(SC_ZERO_TIME);
+        }
     }
-    val_ = m_value;
-    m_value_written = false;
-    m_waiting = false;
     uint64_t tag = val_.getStructValue();
     if (log_.isMatch(LOG_NORMAL)) {
         interfaceLog(val_.prt(isDebugLog), tag);
-    }
-    m_channel_sync_event_ptr->notify(SC_ZERO_TIME);
-    // write() waits on the channel's own event even when the reader uses an external one
-    if (m_channel_sync_event_ptr != &m_channel_sync_event) {
-        m_channel_sync_event.notify(SC_ZERO_TIME);
     }
 }
 
@@ -244,18 +250,23 @@ inline void raw_channel<T>::write( const T& val_, uint64_t userMagic )
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface, did you set multiwrite?");
     m_multi_writer = true;
     interfaceBase::delay(false);
-    m_value_written = true;
-    m_value = val_;
-    // for external arb case, we will not be in the read function so we need to unconditionally notify the event
-    if (m_waiting || m_external_arb)
     {
-        m_channel_sync_event_ptr->notify(SC_ZERO_TIME);
-    }
-    // Without an external event the notify that wakes the reader wakes this
-    // writer too. Return only once the reader has taken the value, or a writer
-    // scheduled ahead of the reader overwrites it on its next write.
-    while (m_value_written) {
-        sc_core::wait(m_channel_sync_event);
+        a2c_mt::guard lk(m_mt_lock);
+        m_value = val_;
+        m_value_written = true;
+        // for external arb case, we will not be in the read function so we need to unconditionally notify the event
+        if (m_waiting || m_external_arb)
+        {
+            m_channel_sync_event_ptr->notify(SC_ZERO_TIME);
+        }
+        // Without an external event the notify that wakes the reader wakes this
+        // writer too. Return only once the reader has taken the value, or a writer
+        // scheduled ahead of the reader overwrites it on its next write.
+        while (m_value_written) {
+            lk.unlock();
+            sc_core::wait(m_channel_sync_event);
+            lk.relock(m_mt_lock);
+        }
     }
     m_multi_writer = false;
     if (isLocking()) { synchLock_->unlock(); }

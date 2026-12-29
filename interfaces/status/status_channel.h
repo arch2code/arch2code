@@ -156,6 +156,7 @@ protected:
 
     bool m_value_written = false; // m_value contain valid data when true
     bool m_external_arb = false;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -196,6 +197,7 @@ template <class T>
 inline void status_channel<T>::read( T& val_ )
 {
     wait(*m_channel_update_event_ptr);
+    a2c_mt::guard lk(m_mt_lock);
     val_ = m_value;
 }
 
@@ -204,6 +206,7 @@ template <class T>
 inline T status_channel<T>::read()
 {
     wait(*m_channel_update_event_ptr);
+    a2c_mt::guard lk(m_mt_lock);
     return m_value;
 }
 
@@ -211,11 +214,15 @@ inline T status_channel<T>::read()
 template <class T>
 inline void status_channel<T>::write( const T& val_ )
 {
-    if (m_value_written && val_ == m_value ) {
-        return;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        if (m_value_written && val_ == m_value ) {
+            return;
+        }
     }
-    m_value_written = true;
     interfaceBase::delay(false);
+    a2c_mt::guard lk(m_mt_lock);
+    m_value_written = true;
     m_value = val_;
     m_channel_update_event_ptr->notify(SC_ZERO_TIME);
 }
@@ -223,7 +230,10 @@ inline void status_channel<T>::write( const T& val_ )
 template <class T>
 inline void status_channel<T>::reg_write( const T& val_ )
 {
-    m_value = val_;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_value = val_;
+    }
     interfaceBase::delay(false);
     //m_reg_write_event.notify(SC_ZERO_TIME);
 }
@@ -231,9 +241,13 @@ inline void status_channel<T>::reg_write( const T& val_ )
 template <class T>
 inline void status_channel<T>::reg_write_cmd( const T& val_ )
 {
-    m_value_written = true;
-    m_value = val_;
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        m_value_written = true;
+        m_value = val_;
+    }
     interfaceBase::delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_channel_update_event_ptr->notify(SC_ZERO_TIME);
 }
 
@@ -241,12 +255,14 @@ inline void status_channel<T>::reg_write_cmd( const T& val_ )
 template <class T>
 inline void status_channel<T>::readNonBlocking( T& val_ )
 {
+    a2c_mt::guard lk(m_mt_lock);
     val_ = m_value;
 }
 
 template <class T>
 inline T status_channel<T>::readNonBlocking( )
 {
+    a2c_mt::guard lk(m_mt_lock);
     return m_value;
 }
 

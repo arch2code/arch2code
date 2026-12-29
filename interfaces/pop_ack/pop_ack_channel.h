@@ -107,8 +107,8 @@ public:
     // target interface
     virtual void popReceive( ) override;
     virtual void ack(const A&) override;
-    virtual bool isActive() override { return(m_active); }
-    virtual bool isNotActive() override { return(!m_active); }
+    virtual bool isActive() override { a2c_mt::guard lk(m_mt_lock); return(m_active); }
+    virtual bool isNotActive() override { a2c_mt::guard lk(m_mt_lock); return(!m_active); }
     virtual void setExternalEvent( sc_event *event ) override
     {
         m_channel_pop_event_ptr = event;
@@ -157,6 +157,7 @@ protected:
     bool m_value_written = false; // m_value contain valid data when true
     bool m_multi_writer = false; //detect multiple writers
     bool m_external_arb = false;
+    mutable a2c_mt::spinlock m_mt_lock;
 
 private:
     // disabled
@@ -198,11 +199,14 @@ inline void pop_ack_channel<A>::register_port( sc_port_base& port_,
 template <class A>
 inline void pop_ack_channel<A>::popReceive( )
 {
+    a2c_mt::guard lk(m_mt_lock);
     m_waiting = true;
     // A shared external event can wake this thread for another port.
     while (!m_active)
     {
+        lk.unlock();
         sc_core::wait(*m_channel_pop_event_ptr);
+        lk.relock(m_mt_lock);
     }
     m_value_written = false;
     m_waiting = false;
@@ -213,6 +217,7 @@ template <class A>
 inline void pop_ack_channel<A>::ack(const A& ack_ )
 {
     ack_interfaceBase.delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_active = false;
     m_ack_data = ack_;
     m_done = true;
@@ -228,15 +233,23 @@ inline void pop_ack_channel<A>::pop(  A& ack_, int magicValue  )
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface, did you set multiwrite?");
     m_multi_writer = true;
     interfaceBase::delay(false);
-    m_value_written = true;
-    m_active = true;
-    // for external arb case, we will not be in the read function so we need to unconditionally notify the event
-    if (m_waiting || m_external_arb)
     {
-        m_channel_pop_event_ptr->notify(SC_ZERO_TIME);
+        a2c_mt::guard lk(m_mt_lock);
+        m_value_written = true;
+        m_active = true;
+        m_done = false;
+        // for external arb case, we will not be in the read function so we need to unconditionally notify the event
+        if (m_waiting || m_external_arb)
+        {
+            m_channel_pop_event_ptr->notify(SC_ZERO_TIME);
+        }
+        while (!m_done) {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
+        ack_ = m_ack_data;
     }
-    sc_core::wait(m_channel_ack_event);
-    ack_ = m_ack_data;
     uint64_t tag = ack_.getStructValue();
     if (log_.isMatch(LOG_NORMAL)) {
         interfaceLog(ack_.prt(isDebugLog), tag);
@@ -252,6 +265,7 @@ inline void pop_ack_channel<A>::popNonBlocking( void )
     Q_ASSERT(m_multi_writer==false, "multiple threads driving interface");
     m_multi_writer = true;
     interfaceBase::delay(false);
+    a2c_mt::guard lk(m_mt_lock);
     m_value_written = true;
     m_active = true;
     m_done = false;
@@ -264,10 +278,15 @@ inline void pop_ack_channel<A>::popNonBlocking( void )
 template <class A>
 inline void pop_ack_channel<A>::waitAck( A& ack_ )
 {
-    if (!m_done) {
-        sc_core::wait(m_channel_ack_event);
+    {
+        a2c_mt::guard lk(m_mt_lock);
+        while (!m_done) {
+            lk.unlock();
+            sc_core::wait(m_channel_ack_event);
+            lk.relock(m_mt_lock);
+        }
+        ack_ = m_ack_data;
     }
-    ack_ = m_ack_data;
     uint64_t tag = ack_.getStructValue();
     if (log_.isMatch(LOG_NORMAL)) {
         interfaceLog(ack_.prt(isDebugLog), tag);

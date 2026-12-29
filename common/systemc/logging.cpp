@@ -21,17 +21,20 @@ void logging::logDirect(const std::string &logmsg, const loglevel_e loglevel)
 {
     if ((disableLogging_ == false) && ((int)defaultVerbosity >= (int)loglevel ))
     {
+        a2c_mt::guard lk(lockOut);
         std::cout << logmsg << '\n';
     }
 }
 
 void logging::addBlock(std::string block, verbosity_e verbosity)
 {
+    a2c_mt::guard lk(lockOut);
     dontLogBlockMap[block] = verbosity;
 }
 
 verbosity_e logging::blockVerbosity(const std::string block)
 {
+    a2c_mt::guard lk(lockOut);
     verbosity_e tmpVerbosity;
     auto it = dontLogBlockMap.find(block);
     if ( it == dontLogBlockMap.end() )
@@ -45,6 +48,7 @@ verbosity_e logging::blockVerbosity(const std::string block)
 
 void logging::logPrint(const std::string &fname, const std::string &block, const std::string &logmsg, const loglevel_e loglevel)
 {
+    a2c_mt::guard lk(lockOut);
     auto it = dontLogBlockMap.find(block);
     bool printIt = false;
     if ( it == dontLogBlockMap.end() )
@@ -92,8 +96,10 @@ void logging::logPrintDirect(const std::string &logmsg)
             uint64_t useconds = (ts.tv_sec * 1000000LL + ts.tv_nsec / 1000LL) - startTime;
             sc_time current_time = sc_time_stamp();
             std::string timeStamp = std::format("{} {} ", useconds, current_time.to_string() );
+            a2c_mt::guard lk(lockOut);
             std::cout << timeStamp << logmsg << '\n';
         } else {
+            a2c_mt::guard lk(lockOut);
             std::cout << logmsg << '\n';
         }
     }
@@ -108,6 +114,7 @@ void logging::logPrintDirect(const std::string &logmsg)
 #define QWORD_PER_LINE_MASK (QWORD_PER_LINE-1)
 void logging::bufferDump(uint8_t *buff, int size)
 {
+    a2c_mt::guard lk(lockOut);
     if (size < BYTES_PER_LINE) {
         for (int i=0; i<size; i++)
         {
@@ -121,7 +128,6 @@ void logging::bufferDump(uint8_t *buff, int size)
     int back  = (size + (uint64_t)buff ) & BYTES_PER_LINE_MASK;        // bytes to process after aligned
     int middle = size - front - back;                // aligned data
     int line = 0;
-    lockOut.lock();
     uint8_t * current = buff;
     if (front > 0)
     {
@@ -190,7 +196,6 @@ void logging::bufferDump(uint8_t *buff, int size)
         }
         std::cout << std::setw(4) << line << ":" << s << '\n';
     }
-    lockOut.unlock();
 
 }
 

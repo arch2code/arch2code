@@ -141,9 +141,12 @@ public:
         if (list_mode)
         {
             // in list use case we rely on the list of sizes created by the interface user on the read side for the write
-            Q_ASSERT_CTX(transaction_context.size() > 0, m_name, "Write attempting to perform transaction without setting transaction size. Make sure the read code issues push_context() prior to writer writing");
-            m_write_size = transaction_context.front();
-            transaction_context.pop_front();
+            {
+                a2c_mt::guard lk(m_ctx_lock);
+                Q_ASSERT_CTX(transaction_context.size() > 0, m_name, "Write attempting to perform transaction without setting transaction size. Make sure the read code issues push_context() prior to writer writing");
+                m_write_size = transaction_context.front();
+                transaction_context.pop_front();
+            }
             m_pingpong_buffer.setBufferSize(m_write_size);
             Q_ASSERT_CTX(api_mode == false || m_write_size == length, m_name, "Read and write sources do not agree on the length of the transaction");
         }
