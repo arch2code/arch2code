@@ -7,6 +7,7 @@ package mixed_package;
 import mixedBlockC_package::*;
 import mixedNestedInclude_package::*;
 import mixedInclude_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned ASIZE = 32'h0000_0001;  // The size of A
 localparam int unsigned ASIZE2 = 32'h0000_0002;  // The size of A+1
 localparam int unsigned INTP = 32'hFFFF_FC00;  // Test constant for numbers of unsigned integer type 
@@ -33,6 +34,7 @@ localparam int unsigned OPCODEABASE_WRITE = 32'h0000_0040;  // base value for Wr
 localparam int unsigned OPCODEABASE_WAIT = 32'h0000_0080;  // base value for Wait command
 localparam int unsigned OPCODEABASE_EVICT = 32'h0000_00C0;  // base value for Evict command
 localparam int unsigned OPCODEABASE_TRIM = 32'h0000_0100;  // base value for Trim command
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[9-1:0] opcodeTagT; //opcode tag

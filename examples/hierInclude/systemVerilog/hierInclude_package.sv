@@ -4,8 +4,10 @@ package hierInclude_package;
 // Generated Import package statement(s)
 import hierIncludeNestedTop_package::*;
 import hierIncludeTop_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned ASIZE = 32'h0000_0007;  // The size of A
 localparam int unsigned ASIZE2 = 32'h0000_000B;  // The size of A + included constant another size
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[ASIZE-1:0] aSizeT; //type of width ASIZE

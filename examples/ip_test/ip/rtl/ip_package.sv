@@ -3,12 +3,14 @@
 // GENERATED_CODE_PARAM --project=ip --context=../../yaml/ip.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package ip_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned IP_FIXED_NIBBLE_COUNT = 32'h0000_0005;  // Fixed array length for non-parameterized type tests
 localparam int unsigned IP_FIXED_PAIR_COUNT = 32'h0000_0002;  // Fixed nested-structure array length
 localparam int unsigned IP_FIXED_WORD_COUNT = 32'h0000_0006;  // Derived fixed array length
 localparam int unsigned IP_FIXED_DEPTH = 32'h0000_0009;  // Fixed depth for widthLog2 and widthLog2minus1 tests
 localparam int unsigned IP_REG_ADDR_WIDTH = 32'h0000_0020;  // Leaf register-bus address width
 localparam int unsigned IP_REG_DATA_WIDTH = 32'h0000_0020;  // Leaf register-bus data width
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[1-1:0] enableT; //Single enable bit

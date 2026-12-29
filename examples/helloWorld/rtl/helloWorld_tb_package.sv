@@ -3,7 +3,9 @@
 // GENERATED_CODE_PARAM --project=helloWorld --context=helloWorld_tb.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package helloWorld_tb_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned BUFFER_SIZE = 32'h0000_0040;  // Buffer size
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[8-1:0] byteT; //Byte

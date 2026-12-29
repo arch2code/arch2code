@@ -5,8 +5,10 @@
 package mixedInclude_package;
 // Generated Import package statement(s)
 import mixedNestedInclude_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned BSIZE = 32'h0000_000A;  // The size of B, used for memory wordlines
 localparam int unsigned BSIZE_LOG2 = 32'h0000_0004;  // The size of B, used for memory wordlines log 2
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 

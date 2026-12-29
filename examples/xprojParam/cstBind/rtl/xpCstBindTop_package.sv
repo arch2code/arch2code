@@ -6,7 +6,9 @@ package xpCstBindTop_package;
 // Generated Import package statement(s)
 import xpCstIp_package::*;
 import xpCstSup_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned CS_USE_WIDTH = 32'h0000_0014;  // This assembler's use-case pixel width; the single place the value is stated
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 

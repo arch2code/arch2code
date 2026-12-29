@@ -3,8 +3,10 @@
 // GENERATED_CODE_PARAM --project=axi4sDemo --context=axi4sDemo_tb.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package axi4sDemo_tb_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned AXIS_T1_FRAME_BEATS = 32'h0000_0400;  // Beats in one axi4str_t1 frame, sent as one burst
 localparam int unsigned AXIS_T2_FRAME_BEATS = 32'h0000_1000;  // Beats in one axi4str_t2 frame: each 256-bit t1 beat splits into four 64-bit t2 beats
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[4-1:0] bv4_t; //Bit Vector 4 bits

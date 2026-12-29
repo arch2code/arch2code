@@ -5,6 +5,7 @@
 package twoClk_package;
 // Generated Import package statement(s)
 import twoClkIp_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned TWO_CLK_TICK_DIV = 32'h0000_0004;  // clkSlow cycles between consecutive tick words
 localparam int unsigned TWO_CLK_TICK_WORDS = 32'h0000_0004;  // Tick words the slow sink checks before voting end-of-test
 localparam int unsigned TWO_CLK_SLOW_PERIOD_NS = 32'h0000_0003;  // clkSlow period in ns; must equal clocks.clkSlow.period in prj/yaml/project.yaml
@@ -14,6 +15,7 @@ localparam int unsigned TWO_CLK_LUT_WORDS = 32'h0000_0004;  // Row count of twoC
 localparam int unsigned TWO_CLK_LUT_WORDS_LOG2 = 32'h0000_0002;  // lut and stats row address width in bits
 localparam int unsigned TWO_CLK_REG_ADDR_WIDTH = 32'h0000_0020;  // twoClkReg address bus width
 localparam int unsigned TWO_CLK_REG_DATA_WIDTH = 32'h0000_0020;  // twoClkReg data bus width
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[TWO_CLK_REG_ADDR_WIDTH-1:0] twoClkRegAddrT; //for addressing a register via twoClkReg

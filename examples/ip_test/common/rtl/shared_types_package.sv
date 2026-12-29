@@ -3,7 +3,9 @@
 // GENERATED_CODE_PARAM --project=common --context=../../yaml/shared_types.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package shared_types_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned DWORD = 32'h0000_0020;  // Width of an APB dword
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[DWORD-1:0] apbAddrT; //APB address

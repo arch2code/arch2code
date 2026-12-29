@@ -3,6 +3,7 @@
 // GENERATED_CODE_PARAM --project=nested --context=../../yaml/nested.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package nested_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned NUM_COMMANDS = 32'h0000_0400;  // Number of Commands
 localparam int unsigned NUM_COMMANDS_LOG2 = 32'h0000_000A;  // Number of Commands log2
 localparam int unsigned BIG_WIDTH = 32'h0000_0060;  // big width test case
@@ -17,6 +18,7 @@ localparam int unsigned NUM_TAGS_LOG2 = 32'h0000_000C;  // Num Tags Log2
 localparam int unsigned TAGBASE_SECONDTAG = 32'h0000_0000;  // base value for Tag type 2
 localparam int unsigned TAGBASE_THIRDTAG = 32'h0000_0400;  // base value for Tag type 3
 localparam int unsigned TAGBASE_FIRSTTAG = 32'h0000_0800;  // base value for Tag type 1
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[NUM_TAGS_LOG2-1:0] tagT; //Read Tag
