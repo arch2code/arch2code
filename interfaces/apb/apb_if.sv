@@ -4,6 +4,7 @@ interface apb_if #(
         parameter type addr_t = logic
     );
 
+    /* verilator lint_off UNUSEDSIGNAL */
     addr_t paddr;
     logic  psel;
     logic  penable;
@@ -12,6 +13,7 @@ interface apb_if #(
     logic  pready;
     data_t prdata;
     logic  pslverr;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src (output paddr, psel, penable, pwrite, pwdata, input  pready, prdata, pslverr);

@@ -9,8 +9,10 @@
 
 interface notify_ack_if #();
 
+    /* verilator lint_off UNUSEDSIGNAL */
     logic notify;
     logic ack;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src (output notify, input ack);

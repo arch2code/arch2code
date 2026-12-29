@@ -5,7 +5,9 @@
 package xpSktAsmTop_package;
 // Generated Import package statement(s)
 import xpSktIp_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned SK_ASM_WIDTH = 32'h0000_000C;  // This assembler's pixel width, distinct from the IP's default of 8
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 

@@ -8,6 +8,7 @@ interface ahb_if #(
     );
 
     // Address phase
+    /* verilator lint_off UNUSEDSIGNAL */
     addr_t          haddr;
     logic           hsel;
     logic [1:0]     htrans;
@@ -23,6 +24,7 @@ interface ahb_if #(
     logic           hreadyout; // from the subordinate
     data_t          hrdata;
     logic           hresp; // one ERROR, zero OKAY
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src (

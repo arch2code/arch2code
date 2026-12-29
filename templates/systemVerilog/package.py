@@ -147,12 +147,17 @@ def render(args, prj, data):
     # Parameterizable declarations are emitted in module scope, not the
     # package (SV cannot parameterize packages), so they are skipped here.
     # Now put in everything at this context level
-    # Generate constants as localparam[s]
+    # Generate constants as localparam[s]. A package holds every constant of
+    # its context and each importer uses some of them, so Verilator's -Wall
+    # UNUSEDPARAM is off for them.
+    constLines = ''
     for unusedKey, value in data['constants'].items():
         if value['isParameterizable']:
             continue
         type_str, value_str = constantTypeValue(value)
-        out += f"localparam {type_str} {value['constant']} = {value_str};  // {value['desc']}\n"
+        constLines += f"localparam {type_str} {value['constant']} = {value_str};  // {value['desc']}\n"
+    if constLines:
+        out += "/* verilator lint_off UNUSEDPARAM */\n" + constLines + "/* verilator lint_on UNUSEDPARAM */\n"
     # Generate types
     out += f"\n// types\n"
     for unusedKey, value in data['types'].items():

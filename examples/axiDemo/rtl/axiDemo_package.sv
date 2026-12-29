@@ -5,9 +5,11 @@
 package axiDemo_package;
 // Generated Import package statement(s)
 import axiStd_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned AXI_ADDRESS_WIDTH = 32'h0000_0020;  // The width of the AXI address busses
 localparam int unsigned AXI_DATA_WIDTH = 32'h0000_0020;  // The width of the AXI data busses
 localparam int unsigned AXI_STROBE_WIDTH = 32'h0000_0004;  // The width of the AXI strobe signals
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[AXI_ADDRESS_WIDTH-1:0] axiAddrT; //Address Width

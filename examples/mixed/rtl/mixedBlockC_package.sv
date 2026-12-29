@@ -3,8 +3,10 @@
 // GENERATED_CODE_PARAM --project=mixed --context=mixedBlockC.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package mixedBlockC_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned CSIZE = 32'h0000_0002;  // The size of C
 localparam int unsigned CSIZE_PLUS = 32'h0000_0003;  // The size of C plus 1
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[CSIZE-1:0] cSizeT; //size of c

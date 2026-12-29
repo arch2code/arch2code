@@ -14,6 +14,7 @@ interface axi4_stream_if #(
 
     localparam int P_TDATA_WIDTH = $bits(tdata_t);
 
+    /* verilator lint_off UNUSEDSIGNAL */
     logic                       tvalid;
     logic                       tready;
     tdata_t                     tdata;
@@ -23,6 +24,7 @@ interface axi4_stream_if #(
     tid_t                       tid;
     tdest_t                     tdest;
     tuser_t                     tuser;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src (

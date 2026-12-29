@@ -5,10 +5,12 @@
 package uvmReuse_package;
 // Generated Import package statement(s)
 import uvmReuseLeaf_package::*;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned UVM_REUSE_PACKETS = 32'h0000_0004;  // Packets uDrv sends in the SystemC testbench
 localparam int unsigned UVM_REUSE_PACKET_WORDS = 32'h0000_0008;  // Words per packet uDrv sends in the SystemC testbench
 localparam int unsigned UVM_REUSE_TB_OFFSET_A = 32'h0000_0021;  // uLeafA offset uDrv programs
 localparam int unsigned UVM_REUSE_TB_OFFSET_B = 32'h0000_0003;  // uLeafB offset uDrv programs
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[8-1:0] uvmReuseCountT; //Tick count

@@ -72,11 +72,14 @@ module memory_dp #(
                     read_dataA <= mem[addrA];
                 end
                 // After port A, so port B wins a same-address double write.
+                // The second write to mem in this block is intended (SpyGlass W415a).
+                // spyglass disable_block W415a
                 if (mem_portB.enable && mem_portB.wr_en) begin
                     mem[addrB] <= write_dataB;
                 end else if (mem_portB.enable) begin
                     read_dataB <= mem[addrB];
                 end
+                // spyglass enable_block W415a
             end
         end else begin : g_rw_wo
             always @(posedge clk) begin
@@ -86,9 +89,12 @@ module memory_dp #(
                     read_dataA <= mem[addrA];
                 end
                 // After port A, so port B wins a same-address double write.
+                // The second write to mem in this block is intended (SpyGlass W415a).
+                // spyglass disable_block W415a
                 if (mem_portB.enable && mem_portB.wr_en) begin
                     mem[addrB] <= write_dataB;
                 end
+                // spyglass enable_block W415a
             end
             assign read_dataB = '0;
         end

@@ -3,6 +3,7 @@
 // GENERATED_CODE_PARAM --project=apbDecode --context=apbDecode.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package apbDecode_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned ASIZE = 32'h0000_001D;  // The size of A
 localparam int unsigned DWORD = 32'h0000_0020;  // size of a double word
 localparam int unsigned REGARR_N = 32'h0000_0004;  // Number of elements of the rwArr and roArr register arrays
@@ -12,6 +13,7 @@ localparam int unsigned MEMORYA_WORDS_LOG2 = 32'h0000_0005;  // Address wordline
 localparam int unsigned MEMORYA_WIDTH = 32'h0000_003F;  // Bit width of content for memory A, more than 32, less than 64
 localparam int unsigned MEMORYB_WORDS = 32'h0000_0015;  // Address wordlines for memory B
 localparam int unsigned MEMORYB_WORDS_LOG2 = 32'h0000_0005;  // Address wordlines for memory B log2
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[37-1:0] thirtySevenBitT; //Used as a thirty seven bit register structure

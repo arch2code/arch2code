@@ -12,6 +12,7 @@ interface axi_read_if #(
     );
 
     // Address Channel
+    /* verilator lint_off UNUSEDSIGNAL */
     id_t            arid;
     addr_t          araddr;
     logic [7:0]     arlen;
@@ -29,6 +30,7 @@ interface axi_read_if #(
     ruser_t         ruser;
     logic           rvalid;
     logic           rready;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Source
     modport src (

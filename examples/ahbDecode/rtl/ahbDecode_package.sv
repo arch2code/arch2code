@@ -3,8 +3,10 @@
 // GENERATED_CODE_PARAM --project=ahbDecode --context=ahbDecode.yaml
 // GENERATED_CODE_BEGIN --template=package --fileMapKey=package_sv
 package ahbDecode_package;
+/* verilator lint_off UNUSEDPARAM */
 localparam int unsigned DWORD = 32'h0000_0020;  // Register bus width
 localparam int unsigned TBL_WORDS = 32'h0000_0008;  // Rows in leafA's table
+/* verilator lint_on UNUSEDPARAM */
 
 // types
 typedef logic[DWORD-1:0] ahbAddrT; //AHB address
