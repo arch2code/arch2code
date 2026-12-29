@@ -1,5 +1,7 @@
 // copyright the arch2code project contributors, see https://bitbucket.org/arch2code/arch2code/src/main/LICENSE
 #include "logging.h"
+#include <cstdio>
+#include <cstring>
 #include <iostream>
 #include <iomanip>
 #include "tracker.h"
@@ -97,10 +99,60 @@ void logging::logPrintDirect(const std::string &logmsg)
             sc_time current_time = sc_time_stamp();
             std::string timeStamp = std::format("{} {} ", useconds, current_time.to_string() );
             a2c_mt::guard lk(lockOut);
-            std::cout << timeStamp << logmsg << '\n';
+            std::fwrite(timeStamp.data(), 1, timeStamp.size(), stdout);
+            std::fwrite(logmsg.data(), 1, logmsg.size(), stdout);
+            std::fputc('\n', stdout);
         } else {
+            const std::size_t n = logmsg.size();
+            if (n < 511) {
+                char buf[512];
+                std::memcpy(buf, logmsg.data(), n);
+                buf[n] = '\n';
+                a2c_mt::guard lk(lockOut);
+                std::fwrite(buf, 1, n + 1, stdout);
+            } else {
+                a2c_mt::guard lk(lockOut);
+                std::fwrite(logmsg.data(), 1, n, stdout);
+                std::fputc('\n', stdout);
+            }
+        }
+    }
+}
+
+void logging::logPrintDirect(const std::string &prefix, const std::string &logmsg)
+{
+    if (disableLogging_ == false)
+    {
+        if (enableTimeStamp)
+        {
+            struct timespec ts;
+
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            uint64_t useconds = (ts.tv_sec * 1000000LL + ts.tv_nsec / 1000LL) - startTime;
+            sc_time current_time = sc_time_stamp();
+            std::string timeStamp = std::format("{} {} ", useconds, current_time.to_string() );
             a2c_mt::guard lk(lockOut);
-            std::cout << logmsg << '\n';
+            std::fwrite(timeStamp.data(), 1, timeStamp.size(), stdout);
+            std::fwrite(prefix.data(), 1, prefix.size(), stdout);
+            std::fwrite(logmsg.data(), 1, logmsg.size(), stdout);
+            std::fputc('\n', stdout);
+        } else {
+            const std::size_t pn = prefix.size();
+            const std::size_t mn = logmsg.size();
+            const std::size_t tot = pn + mn + 1;
+            if (tot <= 512) {
+                char buf[512];
+                std::memcpy(buf, prefix.data(), pn);
+                std::memcpy(buf + pn, logmsg.data(), mn);
+                buf[pn + mn] = '\n';
+                a2c_mt::guard lk(lockOut);
+                std::fwrite(buf, 1, tot, stdout);
+            } else {
+                a2c_mt::guard lk(lockOut);
+                std::fwrite(prefix.data(), 1, pn, stdout);
+                std::fwrite(logmsg.data(), 1, mn, stdout);
+                std::fputc('\n', stdout);
+            }
         }
     }
 }

@@ -125,6 +125,7 @@ public:
     void addBlock(const std::string block, const verbosity_e verbosity);
     verbosity_e blockVerbosity(const std::string block);
     void logPrintDirect(const std::string &logmsg);
+    void logPrintDirect(const std::string &prefix, const std::string &logmsg);
     void logDirect(const std::string &logmsg, const loglevel_e loglevel=LOG_NORMAL);
     verbosity_e verbosityDecode(const std::string &verbosityStr);
     std::string verbosityNames(void);
@@ -192,12 +193,9 @@ public:
     }
     std::string getAddressString(uint64_t address)
     {
-        std::stringstream ss;
-
         if (enableAddresses)
         {
-            ss << "0x" << std::setfill('0') << std::setw(16) << std::hex << address;
-            return ss.str();
+            return std::format("0x{:016x}", address);
         }
         else
         {
@@ -281,7 +279,7 @@ public:
         // if this message is at the same or higher level than our current logging threshold for this block then log
         if (isMatch(logLevel))
         {
-            log_.logPrintDirect(prefix_ + logmsg);
+            log_.logPrintDirect(prefix_, logmsg);
         };
     }
     template <typename stringFunct, typename = std::enable_if_t<std::is_invocable_r_v<std::string, stringFunct>>>
@@ -290,7 +288,7 @@ public:
         // if this message is at the same or higher level than our current logging threshold for this block then log
         if (isMatch(logLevel))
         {
-            log_.logPrintDirect(prefix_ + messageFunct());
+            log_.logPrintDirect(prefix_, messageFunct());
         };
     }
 };

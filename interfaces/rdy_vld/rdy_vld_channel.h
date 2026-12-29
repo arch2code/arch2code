@@ -368,6 +368,7 @@ protected:
 
     // Primary channel override base class implementation
     void update() override {
+        a2c_mt::guard lk(m_mt_lock);
         if (m_ready && m_valid && !m_offered) {
             // The writer and the reader wake on the same event, in either
             // order. A BFM writer may offer its next beat before the reader
@@ -422,18 +423,25 @@ inline void rdy_vld_channel<T>::register_port( sc_port_base& port_,
 template <class T>
 inline void rdy_vld_channel<T>::read( T& val_ )
 {
-    // The direct rendezvous runs on a single-beat channel with no BFM,
-    // external arbiter or peek observer. It keeps the delta +1 rendezvous and
-    // assigns val_ after the sync, as the full path does.
+    // The direct rendezvous runs on any channel with no BFM, external arbiter
+    // or peek observer. It keeps the delta +1 rendezvous and assigns val_
+    // after the sync, as the full path does, without sc_prim_channel::update().
     {
         a2c_mt::guard lk(m_mt_lock);
-        if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
+        if (!m_bfm_watched && !m_external_arb && !m_peek_watched) {
+            const bool is_mc = (m_multicycle != nullptr);
             if (m_valid && !m_offered) {
                 m_transferred = m_value;
                 m_transferred_on_delay_end = m_value_delayed && !bfmClocks::all().empty() && m_value_delay_end == sc_time_stamp();
                 m_direct_delta = sc_delta_count();
                 m_valid = false;
-                m_value_written = false;
+                if (is_mc) {
+                    m_multicycle->update();
+                    m_read_context = m_write_context;
+                    m_write_context = -1;
+                } else {
+                    m_value_written = false;
+                }
                 m_channel_sync_event.notify(SC_ZERO_TIME);
                 lk.unlock();
                 sc_core::wait(m_channel_sync_event);
@@ -453,9 +461,37 @@ inline void rdy_vld_channel<T>::read( T& val_ )
                     bfmClockPaced::hdlWokeModel();
                 }
             }
+            if (!is_mc) {
+                if (log_.isMatch(LOG_NORMAL)) {
+                    int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
+                    interfaceLog(val_.prt(isDebugLog), tag);
+                }
+                return;
+            }
+            int64_t read_ctx;
+            {
+                a2c_mt::guard lk2(m_mt_lock);
+                read_ctx = m_read_context;
+            }
+            int64_t tag = m_get_struct_value ? val_.getStructValue() : read_ctx;
+            m_multicycle->copyReadData(tag, (uint8_t *)&val_);
             if (log_.isMatch(LOG_NORMAL)) {
-                int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
-                interfaceLog(val_.prt(isDebugLog), tag);
+                int buffer_size = m_multicycle->getReadBufferSize(tag);
+                interfaceLog(std::format("{} transferSize:0x{:0x}", val_.prt(isDebugLog), buffer_size), tag);
+            }
+            bool wake_writer = false;
+            {
+                a2c_mt::guard lk2(m_mt_lock);
+                if (!m_valid) {
+                    m_value_written = false;
+                }
+                if (m_writer_waiting) {
+                    m_channel_sync_event.notify(SC_ZERO_TIME);
+                    wake_writer = true;
+                }
+            }
+            if (wake_writer) {
+                wait(SC_ZERO_TIME);
             }
             return;
         }
@@ -559,7 +595,7 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
     bool try_direct;
     {
         a2c_mt::guard lk(m_mt_lock);
-        try_direct = (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr);
+        try_direct = (!m_bfm_watched && !m_external_arb && !m_peek_watched);
     }
     if (try_direct) {
         m_multi_writer = true;
@@ -588,7 +624,14 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
                     m_transferred_on_delay_end = m_value_delayed && m_value_delay_end == sc_time_stamp();
                     m_direct_delta = sc_delta_count();
                     m_ready = false;
-                    m_value_written = false;
+                    if (m_multicycle != nullptr) {
+                        m_value_written = true;
+                        m_multicycle->update();
+                        m_read_context = m_write_context;
+                        m_write_context = -1;
+                    } else {
+                        m_value_written = false;
+                    }
                     m_channel_sync_event.notify(SC_ZERO_TIME);
                     lk.unlock();
                     sc_core::wait(m_channel_sync_event);
