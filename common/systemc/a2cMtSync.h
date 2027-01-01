@@ -8,9 +8,10 @@
 #include <cstring>
 
 // Lightweight runtime-gated synchronization helpers for multithreaded SystemC
-// schedulers (e.g. Blood block-island scheduler when SC_BLOOD_THREADS > 1).
+// schedulers (e.g. pure-C++ MT / Blood scheduler when SC_MT_THREADS or
+// SC_BLOOD_THREADS > 1).
 //
-// In standard single-threaded SystemC runs (SC_BLOOD_THREADS unset or <= 1),
+// In standard single-threaded SystemC runs (threads unset or <= 1),
 // a2c_mt::enabled() returns false via a single predicted-not-taken branch on a
 // cached constant byte, executing ZERO atomic RMWs, fences, or locks.
 
@@ -19,7 +20,10 @@ namespace a2c_mt {
 inline bool enabled() noexcept
 {
     static const bool val = []() noexcept {
-        const char* env = std::getenv("SC_BLOOD_THREADS");
+        const char* env = std::getenv("SC_MT_THREADS");
+        if (!env || !env[0]) {
+            env = std::getenv("SC_BLOOD_THREADS");
+        }
         if (!env || !env[0]) {
             return false;
         }
@@ -27,6 +31,21 @@ inline bool enabled() noexcept
             return true;
         }
         return std::strtol(env, nullptr, 10) > 1;
+    }();
+    return val;
+}
+
+// Fast 1T behavioral channel notifications (immediate notify + zero-wait
+// direct rendezvous when no BFMs are attached). Enabled by default in 1T
+// runs; set A2C_FAST_1T=0 to restore strict delta-cycle channel stepping.
+inline bool fast_1t_enabled() noexcept
+{
+    static const bool val = []() noexcept {
+        if (enabled()) {
+            return false;
+        }
+        const char* env = std::getenv("A2C_FAST_1T");
+        return !(env && env[0] == '0');
     }();
     return val;
 }

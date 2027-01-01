@@ -226,21 +226,22 @@ public:
     // timed access without any locking
     MEM_DATA read(uint64_t index) {
         Q_ASSERT(index < rows, "Address out of range");
-        MEM_DATA val;
-        if (m_memType == HWMEMORYTYPE_NORMAL) {
+        if (m_delayActive && m_memType == HWMEMORYTYPE_NORMAL) {
             m_delay.delay();
         }
-        val = m_mem[index];
-        return val;
+        return m_mem[index];
     }
     // timed access without any locking
-    void write(uint64_t index, MEM_DATA val) {
+    void write(uint64_t index, const MEM_DATA& val) {
         Q_ASSERT(index < rows, "Address out of range");
         Q_ASSERT(m_memType == HWMEMORYTYPE_NORMAL, "write called on register memory - not allowed");
-        m_delay.delay(); m_mem[index] = val;
+        if (m_delayActive) {
+            m_delay.delay();
+        }
+        m_mem[index] = val;
     }
     // for use in datapath memories
-    void writeNoDelay(uint64_t index, MEM_DATA val) {
+    void writeNoDelay(uint64_t index, const MEM_DATA& val) {
         Q_ASSERT(index < rows, "Address out of range");
         Q_ASSERT(m_memType == HWMEMORYTYPE_NORMAL, "write called on register memory - not allowed");
         m_mem[index] = val;
@@ -248,6 +249,7 @@ public:
     // program the timing access parameters
     void setTimed(uint64_t nsec, timedDelayMode mode) override
     {
+        m_delayActive = (nsec != 0);
         m_delay.setTimed(nsec, mode);
     }
     // read-modify-write access with locking. This function will create a row lock on the memory as part of the read
@@ -258,11 +260,11 @@ public:
         Q_ASSERT(m_rowLock != nullptr, "missing call to configureSynch")
         Q_ASSERT(index < rows, "Address out of range");
         Q_ASSERT(m_memType == HWMEMORYTYPE_NORMAL, "readRMW called on register memory - not allowed");
-        MEM_DATA val;
-        m_delay.delay();
+        if (m_delayActive) {
+            m_delay.delay();
+        }
         m_rowLock->lock(index, magicNumber);
-        val = m_mem[index];
-        return val;
+        return m_mem[index];
     }
     void lock(uint64_t index, uint64_t magicNumber) {
         Q_ASSERT(m_synch, "lock called on non-synch memory");
@@ -272,11 +274,13 @@ public:
         m_rowLock->lock(index, magicNumber);
     }
     // read-modify-write access with locking. This function will release the lock created with the readRMW function
-    void writeRMW(uint64_t index, MEM_DATA val) {
+    void writeRMW(uint64_t index, const MEM_DATA& val) {
         Q_ASSERT(m_synch, "writeRMW called on non-synch memory");
         Q_ASSERT(index < rows, "Address out of range");
         Q_ASSERT(m_memType == HWMEMORYTYPE_NORMAL, "writeRMW called on register memory - not allowed");
-        m_delay.delay();
+        if (m_delayActive) {
+            m_delay.delay();
+        }
         m_mem[index] = val;
         m_rowLock->unlock(index);
     }
@@ -351,6 +355,7 @@ private:
     std::string m_name = "";
     std::string m_memName = "";
     timedDelay m_delay;
+    bool m_delayActive = false;
     bool m_synch = false;
     std::unique_ptr<synchArrayLock> m_rowLock;
     hwMemoryType m_memType;
