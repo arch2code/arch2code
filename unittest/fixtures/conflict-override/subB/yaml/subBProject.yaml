@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Sub-project subB. Overrides `shared` onto its OWN nested copy - a DIFFERENT
 # target than subA selects, at the same nesting depth. The conflict.
 projectName: subB

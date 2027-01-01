@@ -1,6 +1,7 @@
 # Single-project cell: a parameterized leaf instantiated with no Config selector.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: incTest
 
 projectFiles:

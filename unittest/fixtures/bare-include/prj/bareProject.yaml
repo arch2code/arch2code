@@ -10,6 +10,7 @@
 # ProjectScanner accumulates its own include-dependency map and therefore keys
 # the bare-basename include IDENTICALLY to the live projectCreate parse.
 yamlFormat: 2
+migrateLevel: 1
 projectName: bareProj
 projectFiles:
     - bareTop.yaml

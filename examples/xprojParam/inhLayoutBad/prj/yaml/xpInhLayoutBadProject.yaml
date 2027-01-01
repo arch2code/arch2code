@@ -4,6 +4,7 @@
 # here is built.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpInhLayoutBad
 
 projectFiles:

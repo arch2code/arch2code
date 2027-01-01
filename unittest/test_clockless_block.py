@@ -50,6 +50,7 @@ def _arch2code(*args, cwd):
 
 
 PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: {name}
 topInstance: {top}
 

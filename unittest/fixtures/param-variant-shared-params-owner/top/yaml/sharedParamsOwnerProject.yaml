@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Two projects each declare their own v0 of a shared leaf at different
 # widths; the leaf itself is owned by projIp, but its LEAF_W parameter is

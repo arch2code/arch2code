@@ -13,6 +13,7 @@
 # consumer selects this canonical provider.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: common
 
 projectFiles:

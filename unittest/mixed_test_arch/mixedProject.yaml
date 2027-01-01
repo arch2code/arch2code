@@ -2,6 +2,7 @@
 
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: mixed
 
 # project files can be regular input files, regular input files with additional projectFiles sections, or additional ProjectFiles.

@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Sub-project subB. Nests its OWN copy of the `shared` project and declares no
 # override, so subB's branch-local override map never contains `shared`. The
 # global effective map (fed by subA) still redirects `shared` to the vendor copy,

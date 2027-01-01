@@ -2,6 +2,7 @@
 # variant, whose registers live in a synthesised handler block.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: rcvTest
 
 projectFiles:

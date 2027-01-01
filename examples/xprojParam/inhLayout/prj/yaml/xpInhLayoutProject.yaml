@@ -2,6 +2,7 @@
 # accepting arm. Adjudicated at make db only; nothing here is built.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpInhLayout
 
 projectFiles:

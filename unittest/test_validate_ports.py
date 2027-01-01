@@ -20,6 +20,7 @@ def create_test_files(arch_content, project_extra=""):
 
     arch_basename = os.path.basename(arch_path)
     project_content = f"""yamlFormat: 2
+migrateLevel: 1
 projectName: validate_ports_test
 topInstance: top_tb
 

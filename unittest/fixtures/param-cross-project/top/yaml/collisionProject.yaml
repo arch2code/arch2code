@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Assembler that declares its own boundary interface under the SAME NAME as the
 # sub-projects' parameterized interface (dataIf) but with a different payload

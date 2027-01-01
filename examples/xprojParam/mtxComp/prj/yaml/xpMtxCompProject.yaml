@@ -5,6 +5,7 @@
 # project boundary.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpMtxComp
 
 projectFiles:

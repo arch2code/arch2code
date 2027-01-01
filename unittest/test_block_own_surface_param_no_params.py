@@ -62,7 +62,7 @@ def _create_project(arch_content):
 
     project_content = (
         "projectName: own_surface_param_test\n"
-        "yamlFormat: 2\n"
+        "yamlFormat: 2\nmigrateLevel: 1\n"
         "topInstance: uTop\n"
         "\n"
         "dirs:\n"

@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Sub-project subB. Like subA, a standalone sub-block that vendors its OWN
 # physically distinct copy of the shared project under subB/shared, reached
 # through its projectFiles: slot and its leaf's include: edge.

@@ -1,6 +1,7 @@
 # One constant declared in a definitions-only file (no blocks:) and named by
 # blocks in two including files builds; one declaration, two consumers.
 yamlFormat: 2
+migrateLevel: 1
 projectName: pscScope
 
 projectFiles:

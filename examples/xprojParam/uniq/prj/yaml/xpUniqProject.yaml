@@ -3,6 +3,7 @@
 # end to end.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpUniq
 
 projectFiles:

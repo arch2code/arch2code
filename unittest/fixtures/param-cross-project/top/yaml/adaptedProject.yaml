@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Assembler for the adapted-endpoint exemption: projA -> projC on projA's
 # parameterized dataIf, where projC's endpoint port carries projC's own

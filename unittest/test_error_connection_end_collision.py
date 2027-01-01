@@ -69,6 +69,7 @@ def build_project(connections):
     with open(project_path, 'w') as f:
         f.write(f"""projectName: conn_end_collision_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

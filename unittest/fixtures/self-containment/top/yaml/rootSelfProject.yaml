@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # The accepted composition plus one self-edge in the assembler's OWN yaml. The
 # assembler is the root project, so its top row is the rewritten one and this

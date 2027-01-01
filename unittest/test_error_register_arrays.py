@@ -274,7 +274,7 @@ def _run_project(label, files, needles, alignment='8', check=None):
                 f.write(content)
         project = os.path.join(project_dir, 'project.yaml')
         with open(project, 'w') as f:
-            f.write("yamlFormat: 2\nprojectName: regarray\ntopInstance: uTop\n\ndirs:\n    root: .\n\n"
+            f.write("yamlFormat: 2\nmigrateLevel: 1\nprojectName: regarray\ntopInstance: uTop\n\ndirs:\n    root: .\n\n"
                     "addressObjects:\n    registers:"
                     + (" {}" if alignment is None else f"\n        alignment: {alignment}")
                     + "\n\nprojectFiles:\n"

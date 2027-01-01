@@ -38,6 +38,7 @@ from _tmp_helpers import remove_tree
 ARCH2CODE = os.path.join(base_dir, 'arch2code.py')
 
 PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: memPorts
 topInstance: uTop
 

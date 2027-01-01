@@ -1,6 +1,7 @@
 # Assembler project for matrix row C=0 (literal channel).
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpMtxLit
 
 projectFiles:

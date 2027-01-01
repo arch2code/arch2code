@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 projectName: paramSameNamed
 
 projectFiles:

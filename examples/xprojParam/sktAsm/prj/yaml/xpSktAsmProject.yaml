@@ -2,6 +2,7 @@
 # declares its own variant of the IP's socket-enabled leaf.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpSktAsm
 
 projectFiles:

@@ -3,6 +3,7 @@
 # upstream declarations through include:.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpShared
 
 projectFiles:

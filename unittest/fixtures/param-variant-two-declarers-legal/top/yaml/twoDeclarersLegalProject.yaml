@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Two projects each declare their own v0 of a shared leaf at different
 # widths; each wrapper's boundary must check against its own declaration.

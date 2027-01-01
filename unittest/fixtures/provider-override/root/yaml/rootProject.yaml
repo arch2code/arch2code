@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Provider-override composition fixture root.
 # projectName sharedIp is reachable by two lexically-distinct projectFiles:

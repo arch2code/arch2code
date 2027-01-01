@@ -127,6 +127,7 @@ connections:
 
 PROJECT_YAML = """projectName: hdlparam_error_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

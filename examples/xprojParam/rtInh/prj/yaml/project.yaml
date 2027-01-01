@@ -2,6 +2,7 @@
 # (xpRtNestDecode) that inherits the wrapper's RT_WIDTH.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpRtInh
 
 # The vendored 'common' sub-project supplies the cpu master and shared_types

@@ -25,6 +25,7 @@ projectNamePattern = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
 
 projectFileTemplate = \
 """yamlFormat: 2
+migrateLevel: {migrateLevel}
 
 # Project file for {name}.
 #
@@ -249,7 +250,8 @@ class newProject:
                            firmware, rtl, copyright):
         fileMap = firmwareFileMapTemplate.format() if firmware else ""
         self._write(projFile, projectFileTemplate.format(
-            name=name, copyright=copyright, fileMap=fileMap))
+            name=name, copyright=copyright, fileMap=fileMap,
+            migrateLevel=processYaml.CURRENT_MIGRATE_LEVEL))
         self._write(designFile, designFileTemplate.format(
             name=name, hasRtl=str(rtl).lower(), hasVl=str(rtl).lower()))
 

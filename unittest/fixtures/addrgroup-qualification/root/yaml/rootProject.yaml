@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Composed fixture for addressGroup project qualification. The root pulls two
 # independently authored sibling sub-projects (childAProj, childBProj) plus the

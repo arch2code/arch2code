@@ -4,6 +4,7 @@
 # needs no reuse boundary to demonstrate.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: clkGen
 
 projectFiles:

@@ -47,6 +47,7 @@ parameters:
 """
 
 PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: paramDefaults
 topInstance: uTop
 projectFiles:

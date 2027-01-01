@@ -92,6 +92,7 @@ MEMORY_IF_DIR = os.path.join(base_dir, 'interfaces', 'memory')
 # declared order - clocks then resets - is what a port list reads, so the
 # blocks are authored default-first to keep the emitted order this suite pins.
 PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: emitTest
 topInstance: top_tb
 
@@ -134,6 +135,7 @@ fileGeneration:
 # instantiating it has to bind ipClk / ipRst_n to its own clk / rst_n.
 # No topInstance: the assembling project owns every instance.
 IP_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: emitIp
 
 projectFiles:
@@ -351,6 +353,7 @@ GENERATED = {
 # the only reset a generated handler or router in that domain can take: neither
 # can author a resets: list, so each takes the reset of the clock it carries.
 REGS_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: regsEmit
 topInstance: uTop
 
@@ -466,6 +469,7 @@ REGS_CONTAINER = 'rtl/top.sv'
 # named `clk`; the leaf authors `clk` as its SECOND clock (see
 # check_alias_clk_member_not_first_skips_alias).
 CLK_MEMBER_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: clkMember
 topInstance: leaf
 
@@ -531,6 +535,7 @@ CLK_MEMBER_PERIPH_LEAF = 'rtl/periphLeaf.sv'
 # declares no clocks:/resets:, so it derives the implicit clk/rst_n the
 # testbench binds to.
 NO_RESET_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: noResetCtorInit
 topInstance: topInst
 
@@ -2612,6 +2617,7 @@ def check_router_default_domain(emitted):
 # extra_reset the router also declares rstExtra_n, mapped onto the same
 # busRst_n net as rst_n: two ports on one net, each needing its own bind.
 ROUTER_PORTS_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: routerPorts
 topInstance: uTop
 

@@ -26,7 +26,18 @@ Two further DB-backed modes run the agent-driven source ports:
     migrateYaml.py --port    [--write] --db <project.db>   # block implementations
 
 `--port-tb` runs between `make newmodule` and `make gen`; `--port` runs after
-`make gen`. All of the DB-backed modes are disjoint from the text phases: they
+`make gen`. The --sweep mode also runs the MIGRATE_LEVEL_PASSES, and
+
+    migrateYaml.py --level-passes [--write] --db <project.db>
+
+runs them alone; `make migrate` runs it with --write after `--port`. `make
+migrate` ends with
+
+    migrateYaml.py --stamp-level --db <project.db> <project.yaml>
+
+which runs the level passes read-only and, when every one is clean, writes
+`migrateLevel: CURRENT_MIGRATE_LEVEL` into project.yaml. Other migrate items
+do not block it. All of the DB-backed modes are disjoint from the text phases: they
 run only their own phase (no text phases, no project.yaml), and the text/default
 path never opens the database.
 
@@ -51,6 +62,7 @@ genuinely clean.
 
 import argparse
 import os
+import re
 import sys
 import traceback
 from dataclasses import dataclass, field
@@ -84,6 +96,10 @@ from pysrc.migrateModuleEndlabel import (
     renderModuleEndlabelReport,
 )
 from pysrc.migrateStaleSvNames import reportStaleSvNames, renderStaleSvNameReport
+from pysrc.migrateCycleTransactionSite import (
+    moveCycleTransactionSites,
+    renderCycleDeclSiteReport,
+)
 from pysrc.migrateBlockModulePort import (
     portBlockModules,
     portTbExternals,
@@ -94,7 +110,47 @@ from pysrc.migrateTbConfig import (
     restructureTbConfigs,
     renderTbConfigReport,
 )
-from pysrc.processYaml import CURRENT_YAML_FORMAT, projectOpen
+from pysrc.processYaml import CURRENT_MIGRATE_LEVEL, CURRENT_YAML_FORMAT, projectOpen
+
+
+# The passes each migrate level adds, one list per level, each entry (phase
+# name, run(prj, write=...) -> report, render(report, write) -> text). A
+# released level never gains a pass: a project stamped at it by an earlier
+# builder would pass the gate without the new edit. Each later pass raises
+# CURRENT_MIGRATE_LEVEL and goes in the list of the new level. The contract a
+# pass keeps:
+# - Input: prj, a projectOpen() of the built database, opened read-only. The
+#   pass reads the project from it and edits files only when write is True.
+#   The project root is prj.projectLayout[<PROJECTNAME>]["root"]. The build
+#   manifest is prj.config.getConfig("BUILDMANIFEST"), the dict make db stores
+#   in the database and writes to .gen/build.mk; for example its "svGenFiles"
+#   key holds the paths make gets as A2C_SV_GEN_FILES, which a pass that
+#   renames SV names reads as prj.config.getConfig("BUILDMANIFEST")["svGenFiles"].
+#   Derive both from prj, never from REPO_ROOT or the working directory.
+#   config/createBuildManifest.py create(prj) builds that dict during
+#   projectCreate; it needs projectCreate's flatData, so it does not run on the
+#   read-only database (AttributeError), and a pass reads the stored dict.
+# - When it runs: in make migrate, in --sweep after the sweep's other phases,
+#   which is after make db and before newmodule, --port-tb, gen and --port; then
+#   again with --level-passes --write after --port, so code the porters move
+#   into .cppm files is migrated in the same run; then read-only in the final
+#   --sweep; then read-only once more by --stamp-level --db, which decides the
+#   stamp. A pass must be idempotent.
+# - Result: report.applied lists the changes made (with write) or that would
+#   be made (without). report.clean is False while the pass has a TODO, an item
+#   a person must resolve. Advisory items a pass renders, such as a name it
+#   cannot tell apart from third-party code, never make it unclean. A read-only
+#   run (write=False) with a non-empty report.applied counts as unclean too: a
+#   change still to make blocks the stamp exactly like a TODO.
+# make migrate stamps migrateLevel: CURRENT_MIGRATE_LEVEL when no level pass
+# leaves a TODO or a change still to make (and none raises). Items of the other
+# migrate steps, such as TODO_CURRENT_ARTIFACT, do not block the stamp; they
+# still print and still make make migrate exit non-zero.
+MIGRATE_LEVEL_PASSES = {
+    1: [
+        ("setCycleTransaction sites", moveCycleTransactionSites, renderCycleDeclSiteReport),
+    ],
+}
 
 
 # Exit statuses. `make migrate` runs the phases as a chain, and it needs to tell
@@ -627,6 +683,49 @@ def _renderRelocationMap(report, write, lines):
             lines.append(f"    {item.location}  {item.kind}  {item.message}")
 
 
+def _runLevelPasses(failures, prj, location, write, show=True):
+    """Run every MIGRATE_LEVEL_PASSES entry in level order, printing each
+    report when show is True. True when none leaves a TODO and, on a read-only
+    run, none would change a file."""
+    clean = True
+    for level in sorted(MIGRATE_LEVEL_PASSES):
+        for phase, run, render in MIGRATE_LEVEL_PASSES[level]:
+            report = _runPhase(failures, phase, location, run, prj, write=write)
+            if report is not None:
+                if show:
+                    print(render(report, write))
+                clean = clean and report.clean and (write or not report.applied)
+    return clean
+
+
+def _levelPassesClean(db):
+    """--stamp-level --db: run the level passes read-only, without their
+    reports (the read-only sweep before it printed them). RC_CLEAN when every
+    level pass is clean and would change nothing; only then may the stamp be
+    written. Other migrate items do not count."""
+    failures = []
+    prj = _runPhase(failures, "database open", db, projectOpen, db)
+    clean = prj is not None and _runLevelPasses(failures, prj, db, False, show=False)
+    _printPhaseFailures(failures)
+    if failures:
+        return RC_PHASE_FAILED
+    if not clean:
+        print(f"migrateLevel: not stamped: a level pass still has a TODO or a change "
+              f"to make (its report is above)")
+        return RC_TODO
+    return RC_CLEAN
+
+
+def _levelPasses(args, failures):
+    """The --level-passes mode: the level passes alone, after --port."""
+    prj = _runPhase(failures, "database open", args.db, projectOpen, args.db)
+    clean = prj is not None and _runLevelPasses(failures, prj, args.db, args.write)
+    _printPhaseFailures(failures)
+    if failures:
+        return RC_PHASE_FAILED
+    return RC_CLEAN if clean else RC_TODO
+
+
 def _sweep(args, failures):
     """The post-database --sweep mode: every phase, then its exit status.
     Phase failures accumulate in the caller's `failures`."""
@@ -679,6 +778,7 @@ def _sweep(args, failures):
                              reportStaleSvNames, prj)
     if svNameReport is not None:
         print(renderStaleSvNameReport(svNameReport))
+    levelClean = _runLevelPasses(failures, prj, args.db, args.write)
     _printPhaseFailures(failures)
     if failures:
         return RC_PHASE_FAILED
@@ -689,7 +789,48 @@ def _sweep(args, failures):
     return RC_CLEAN if (report.clean and paramReport.clean
                         and contextReport.clean
                         and endlabelReport.clean
-                        and svNameReport.clean) else RC_TODO
+                        and svNameReport.clean
+                        and levelClean) else RC_TODO
+
+
+# The top-level migrateLevel: line, with its value in group 2.
+_MIGRATE_LEVEL_LINE = re.compile(r"^(migrateLevel:[ \t]*)([^\s#]*)", re.M)
+_YAML_FORMAT_LINE = re.compile(r"^yamlFormat:.*(?:\n|$)", re.M)
+
+
+def stampMigrateLevel(projectYamlPath):
+    """Write migrateLevel: CURRENT_MIGRATE_LEVEL into project.yaml: replace the
+    value of the one top-level migrateLevel: line, or insert the line after
+    yamlFormat:, or first in a child-only project file that has no yamlFormat:.
+    A level above the builder's is never lowered. Nothing else in the file
+    changes. Returns an exit status."""
+    text = _read(projectYamlPath)
+    found = list(_MIGRATE_LEVEL_LINE.finditer(text))
+    if len(found) > 1:
+        print(f"{projectYamlPath}: {len(found)} top-level migrateLevel: lines; "
+              f"keep one, then re-run make migrate")
+        return RC_TODO
+    if found:
+        m = found[0]
+        if m.group(2).isdigit() and int(m.group(2)) > CURRENT_MIGRATE_LEVEL:
+            print(f"{projectYamlPath}: migrateLevel: {m.group(2)} is above this "
+                  f"builder's {CURRENT_MIGRATE_LEVEL}; not lowering it. The "
+                  f"project needs a newer builder")
+            return RC_TODO
+        new = text[:m.start(2)] + str(CURRENT_MIGRATE_LEVEL) + text[m.end(2):]
+    else:
+        m = _YAML_FORMAT_LINE.search(text)
+        if m is None:
+            # A child-only project file carries no yamlFormat: line; the key
+            # goes first, after a leading document marker.
+            m = re.match(r"---[ \t]*(?:\n|$)", text) or re.match(r"", text)
+        line = m.group(0) if m.group(0).endswith("\n") or not m.group(0) else m.group(0) + "\n"
+        new = (text[:m.start()] + line + f"migrateLevel: {CURRENT_MIGRATE_LEVEL}\n"
+               + text[m.end():])
+    if new != text:
+        _write(projectYamlPath, new)
+    print(f"STAMPED migrateLevel: {CURRENT_MIGRATE_LEVEL} in {projectYamlPath}")
+    return RC_CLEAN
 
 
 def main(argv=None):
@@ -724,6 +865,15 @@ def main(argv=None):
                              "database READ-ONLY; run AFTER `make newmodule` and "
                              "BEFORE `make gen` - both edits have to be in place "
                              "before gen renders the files.")
+    parser.add_argument("--stamp-level", action="store_true", dest="stampLevel",
+                        help="Write migrateLevel: %d into the project.yaml given. "
+                             "With --db, first run the level passes read-only and "
+                             "write it only when every one is clean; make migrate "
+                             "runs it last that way." % CURRENT_MIGRATE_LEVEL)
+    parser.add_argument("--level-passes", action="store_true", dest="levelPasses",
+                        help="Run only the MIGRATE_LEVEL_PASSES. Requires --db and "
+                             "opens the database READ-ONLY; make migrate runs it "
+                             "with --write after --port.")
     parser.add_argument("--db",
                         help="Path to the built project database (required with "
                              "--sweep, --port-tb or --port).")
@@ -731,6 +881,11 @@ def main(argv=None):
                         help="Path to the project's project.yaml (required unless "
                              "one of the DB-backed modes above is given).")
     args = parser.parse_args(argv)
+
+    if args.levelPasses:
+        if not args.db:
+            parser.error("--level-passes requires --db")
+        return _levelPasses(args, [])
 
     if args.sweep:
         if not args.db:
@@ -812,6 +967,13 @@ def main(argv=None):
     if not args.projectYaml:
         parser.error("projectYaml is required unless --sweep, --port-tb or --port "
                      "is given")
+
+    if args.stampLevel:
+        if args.db:
+            rc = _levelPassesClean(args.db)
+            if rc != RC_CLEAN:
+                return rc
+        return stampMigrateLevel(args.projectYaml)
 
     if args.toHierarchical:
         report = migrateLayoutInProject(args.projectYaml, write=args.write)

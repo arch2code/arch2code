@@ -4,6 +4,7 @@
 # cell is not composed.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: vlInh
 
 topInstance: vliTop_tb

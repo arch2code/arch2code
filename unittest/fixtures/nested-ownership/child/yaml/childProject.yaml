@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Child PROJECT file. Reached through the root's projectFiles: slot AND carries
 # the full project sentinel set (projectName + dirs + fileGeneration), so the
 # classifier opens it as a child project: its own projectName (childProj) owns

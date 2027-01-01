@@ -33,6 +33,7 @@ BUILDER_PARTS = ('arch2code.py', 'pysrc', 'templates', 'config', 'interfaces', '
 
 PROJECT_YAML = """\
 yamlFormat: 2
+migrateLevel: 1
 projectName: scaf
 projectFiles:
     - scaf.yaml

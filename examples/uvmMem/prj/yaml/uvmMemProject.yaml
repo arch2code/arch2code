@@ -5,6 +5,7 @@
 # 9.12).
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: uvmMem
 
 projectFiles:

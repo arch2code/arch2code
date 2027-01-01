@@ -136,10 +136,10 @@ fileGeneration:
     template: none
 """
 
-CHILD_PROJECT = ("yamlFormat: 2\nprojectName: childProj\ntopInstance: childDec\n"
+CHILD_PROJECT = ("yamlFormat: 2\nmigrateLevel: 1\nprojectName: childProj\ntopInstance: childDec\n"
                  "projectFiles:\n    - childArch.yaml\n" + PROJECT_TAIL)
 
-ROOT_PROJECT = ("yamlFormat: 2\nprojectName: rootProj\ntopInstance: root_tb\n"
+ROOT_PROJECT = ("yamlFormat: 2\nmigrateLevel: 1\nprojectName: rootProj\ntopInstance: root_tb\n"
                 "projectFiles:\n    - ../../child/yaml/childProject.yaml\n"
                 "    - rootArch.yaml\n" + PROJECT_TAIL)
 

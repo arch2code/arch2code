@@ -82,6 +82,7 @@ def _run():
     arch_path = _write_temp(ARCH_YAML, '.yaml', 'variant_incomplete_arch_')
     project_yaml = f"""projectName: variant_incomplete_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

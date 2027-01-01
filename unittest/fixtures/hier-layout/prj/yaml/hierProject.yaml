@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Green-field hierarchical-layout fixture. Proves the decomposition-outer inversion: each block's functional
 # segments (base/model/rtl/tb/fw) are generated beside its yaml/ dir, under the

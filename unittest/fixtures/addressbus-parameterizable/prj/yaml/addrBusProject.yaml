@@ -2,6 +2,7 @@
 # data structure.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: addrBusTest
 
 projectFiles:

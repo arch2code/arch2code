@@ -258,7 +258,7 @@ def build(archText):
         f.write(archText)
     projectPath = os.path.join(tmpdir, 'project.yaml')
     with open(projectPath, 'w') as f:
-        f.write("projectName: timing_intent\nyamlFormat: 2\ntopInstance: uTop\n\n"
+        f.write("projectName: timing_intent\nyamlFormat: 2\nmigrateLevel: 1\ntopInstance: uTop\n\n"
                 "dirs:\n  root: .\n\nprojectFiles:\n  - arch.yaml\n")
     dbPath = os.path.join(tmpdir, 'timing_intent.db')
     env = dict(os.environ, NO_COLOR='1')

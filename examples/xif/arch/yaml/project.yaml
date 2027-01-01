@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # BUG 7 fixture project: a subset-parameterized DUT driven over a differing-name
 # non-parameterized boundary interface, with the DUT excluded from its model

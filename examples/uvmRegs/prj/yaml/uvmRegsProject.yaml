@@ -3,6 +3,7 @@
 # instance on the way to them (SIMULATOR_INTEGRATION.md section 9.5).
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: uvmRegs
 
 projectFiles:

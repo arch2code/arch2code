@@ -2,6 +2,7 @@
 # parameter-typed channel between two parameterized hasVl children.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: transitVl
 
 projectFiles:

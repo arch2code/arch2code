@@ -11,6 +11,7 @@
 # sc_clocks and both reset drivers.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: twoClk
 
 # The child project file opens the child project (its own projectName bucket and

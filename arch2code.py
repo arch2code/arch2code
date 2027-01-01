@@ -33,6 +33,7 @@ parser = argparse.ArgumentParser(description=title, formatter_class=argparse.Arg
 parser.add_argument('-y', '--yaml', type=str, help='Path to input yaml file.', default="")
 parser.add_argument('--db', type=str, help='Path to db file.', default="")
 parser.add_argument('-r', '--readonly', action='store_true', help='Open db in read only mode')
+parser.add_argument('--migrating', action='store_true', help='Set by make migrate: a project.yaml migrateLevel below the builder\'s warns instead of stopping the db build')
 parser.add_argument('-d', '--debug', '--verbose', action='store_true', help='Increase verbosity of debug output.')
 parser.add_argument('--file', type=str, help='File for code generation (SystemC & Verilog)')
 parser.add_argument('-v', '--version', action='store_true', help='arch2code (a2c) version or revision.')
@@ -114,7 +115,7 @@ if args.readonly:
     printIfDebug("readonly")
     prj = projectOpen(args.db)
 else:
-    prj = projectCreate(args.yaml, args.db)
+    prj = projectCreate(args.yaml, args.db, migrating=args.migrating)
 
 if (args.diagram or args.diagramNoConnections or args.drawStructure):
     if (args.diagramOutFilename):

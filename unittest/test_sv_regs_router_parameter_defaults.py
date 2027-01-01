@@ -77,6 +77,7 @@ registers:
 """
 
 PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: regsParamDefaults
 topInstance: uTop
 projectFiles:

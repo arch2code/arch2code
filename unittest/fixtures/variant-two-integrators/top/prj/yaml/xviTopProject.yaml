@@ -11,6 +11,7 @@
 # premise before it asserts anything else.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xviTop
 
 topInstance: xviTop_tb

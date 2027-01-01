@@ -1,3 +1,4 @@
+migrateLevel: 1
 # projWrap PROJECT file. References projIp so the leaf stays owned by its
 # author, and owns wrapTop.yaml, which binds its own v0 of the leaf.
 projectName: projWrap

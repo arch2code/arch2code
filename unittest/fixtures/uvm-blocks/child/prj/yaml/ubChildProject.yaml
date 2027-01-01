@@ -1,3 +1,4 @@
+migrateLevel: 1
 # The IP project owning ubChildDut, which the uvmBlocksChild root instantiates.
 projectName: ubChild
 

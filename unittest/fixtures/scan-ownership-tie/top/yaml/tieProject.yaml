@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Two unrelated projects each include one shared definitions file that
 # neither owns; neither lists the other, so the file ties at equal depth.

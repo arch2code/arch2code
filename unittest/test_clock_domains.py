@@ -164,7 +164,7 @@ def _make_fixture(consumerDomains='', connectionClock='',
             f.write(design)
         project_path = os.path.join(fixture, 'prj', 'yaml', 'project.yaml')
         with open(project_path, 'w') as f:
-            f.write("yamlFormat: 2\n"
+            f.write("yamlFormat: 2\nmigrateLevel: 1\n"
                     "projectName: clkTest\n"
                     "topInstance: top_tb\n"
                     "\n"
@@ -7923,7 +7923,7 @@ def run_instance_and_connection_container_cases():
     loneInstances = ("    uLoneB: { container: loneA, instanceType: loneB, instGroup: top }\n"
                      "    uLoneA: { container: loneB, instanceType: loneA, instGroup: top }\n")
     # A child project's own instance may share the root topInstance's name.
-    childProject = ("yamlFormat: 2\n"
+    childProject = ("yamlFormat: 2\nmigrateLevel: 1\n"
                     "projectName: clkChild\n"
                     "\n"
                     "projectFiles:\n"

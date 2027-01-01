@@ -358,6 +358,7 @@ def check_project(name, project_yaml):
 
 
 COMPOSED_ROOT_PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: rootProj
 
 topInstance: root_tb

@@ -89,6 +89,7 @@ parameters:
 
 PROJECT = """projectName: param_signedness_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

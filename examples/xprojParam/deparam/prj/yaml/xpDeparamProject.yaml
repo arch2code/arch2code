@@ -4,6 +4,7 @@
 # boundary interface.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpDeparam
 
 projectFiles:

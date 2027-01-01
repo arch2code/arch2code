@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Sub-project subA. Overrides `shared` onto its OWN nested copy. Folds at the
 # same depth as subB's override of `shared` onto subB's copy - a contradiction.
 projectName: subA

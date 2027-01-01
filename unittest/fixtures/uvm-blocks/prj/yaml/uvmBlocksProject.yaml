@@ -2,6 +2,7 @@
 # router the CPU drives.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: uvmBlocks
 
 projectFiles:

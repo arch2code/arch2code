@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Assembler for the single-shared-declaration composition: three separate
 # projects (projA, projBShared, projCShared), one parameter identity, because

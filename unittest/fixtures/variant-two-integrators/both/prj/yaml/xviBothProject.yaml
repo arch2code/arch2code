@@ -1,6 +1,7 @@
 # A third project composing both integrators and declaring no xviLeaf variant of its own.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xviBoth
 
 topInstance: xviBoth_tb

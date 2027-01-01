@@ -2,6 +2,7 @@
 # rdy_vld BFMs.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: bfmVlHandover
 
 topInstance: bvhTop_tb

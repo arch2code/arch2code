@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Sub-project subA. A standalone sub-block that vendors its OWN copy of the
 # shared types-only project under subA/shared. It reaches that copy's project
 # file through its projectFiles: slot (opening the `shared` copy scope) and its

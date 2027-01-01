@@ -306,6 +306,7 @@ connections:
 
 PROJECT_YAML = """projectName: optional_intf_params_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -969,6 +970,7 @@ instances:
         with open(projectPath, 'w') as f:
             f.write("""projectName: badBind
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -1070,6 +1072,7 @@ def _build_param_type_project(tmpdir, producer_params, consumer_params):
     with open(projectPath, 'w') as f:
         f.write("""projectName: paramType
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -1194,6 +1197,7 @@ def _build_param_type_variant_project(tmpdir):
     with open(projectPath, 'w') as f:
         f.write("""projectName: paramTypeVariant
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -1284,6 +1288,7 @@ def test_param_type_payload_missing_backing_param():
         with open(projectPath, 'w') as f:
             f.write("""projectName: paramTypeMissing
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -1400,6 +1405,7 @@ def test_param_type_payload_connectionmap_missing_backing_param():
         with open(projectPath, 'w') as f:
             f.write("""projectName: paramTypeConnMap
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -1515,6 +1521,7 @@ def test_param_type_payload_thunker_spelling():
         with open(projectPath, 'w') as f:
             f.write("""projectName: paramTypeThunker
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -1633,6 +1640,7 @@ connections:
         with open(projectPath, 'w') as f:
             f.write("""projectName: kindMismatch
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:

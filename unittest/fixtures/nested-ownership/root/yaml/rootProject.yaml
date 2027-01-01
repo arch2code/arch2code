@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Minimal two-project fixture for the M-split ownership classifier.
 # The root project references a child PROJECT file through its projectFiles:

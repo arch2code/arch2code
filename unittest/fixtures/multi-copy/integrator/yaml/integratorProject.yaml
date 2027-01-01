@@ -1,4 +1,5 @@
 yamlFormat: 2
+migrateLevel: 1
 
 # Multi-copy projectOverride fixture root (Tier-1 scan-all).
 # The integrator references three standalone sub-projects (subA, subB, subC);

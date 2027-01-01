@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Definitions-only sub-project holding the shared register-bus definitions.
 # Reached through the root's projectFiles: slot and carrying the project
 # sentinel set (projectName + dirs + fileGeneration), so it owns sharedTypes.yaml

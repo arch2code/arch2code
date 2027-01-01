@@ -3,6 +3,7 @@
 # the assembler's wrapper.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpCppLeaf
 
 projectFiles:

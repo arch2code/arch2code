@@ -40,6 +40,7 @@ INTF_DIRS = [os.path.join(base_dir, 'interfaces', name) for name in ('apb', 'mem
 HARNESS = os.path.join(test_dir, 'fixtures', 'hw-memory-fw-access', 'hw_memory_fw_access.cpp')
 
 PROJECT = """yamlFormat: 2
+migrateLevel: 1
 projectName: fwAccess
 topInstance: uTop
 

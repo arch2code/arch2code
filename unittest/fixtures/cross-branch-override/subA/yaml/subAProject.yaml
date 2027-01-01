@@ -1,3 +1,4 @@
+migrateLevel: 1
 # Sub-project subA. Declares a projectOverride redirecting `shared` onto the
 # standalone vendor copy, but references NO `shared` copy of its own - so subA's
 # branch never opens a `shared` scope and the branch-local redirect never fires.

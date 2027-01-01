@@ -3,6 +3,7 @@
 # one owning project, so this cell is not composed.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: itrTest
 
 projectFiles:

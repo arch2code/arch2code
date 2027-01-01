@@ -1,6 +1,7 @@
 # Places one of the child project's two Verilated blocks.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: vtRoot
 
 projectFiles:

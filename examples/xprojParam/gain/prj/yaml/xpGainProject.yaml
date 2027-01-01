@@ -3,6 +3,7 @@
 # zero-instance render synthesises the block's port from ports:.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xpGain
 
 projectFiles:

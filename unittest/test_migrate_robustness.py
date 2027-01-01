@@ -194,6 +194,7 @@ _SWEEP_STUBS = {
     "renderProjectParamReport": lambda report, write, label=None: "",
     "restampModuleEndlabel": lambda prj, write=False: _CleanReport(),
     "renderModuleEndlabelReport": lambda report, write: "",
+    "MIGRATE_LEVEL_PASSES": {},
 }
 
 
@@ -284,6 +285,38 @@ def test_escaped_sweep_exception_is_a_phase_failure():
 
 class _BlockedReport(_CleanReport):
     clean = False
+
+
+class _AdvisoryReport(_CleanReport):
+    advisory = ["third-party name left as it is"]
+
+
+def test_level_pass_advisory_does_not_block():
+    """A migrate-level pass gets the open database. Only its TODO items make
+    the sweep exit RC_TODO, which is what keeps make migrate from stamping
+    migrateLevel:; an advisory-only report leaves the sweep RC_CLEAN."""
+    print("test_level_pass_advisory_does_not_block")
+    prj = object()
+    seen = []
+
+    def levelPass(report):
+        def run(p, write=False):
+            seen.append(p)
+            return report
+        return run
+
+    stale = {"reportStaleSvNames": lambda p: _CleanReport(),
+             "renderStaleSvNameReport": lambda report: ""}
+    render = lambda report, write: "advisory: " + " ".join(getattr(report, "advisory", []))
+    exc, rc, out = _sweepWith(prj, dict(stale, MIGRATE_LEVEL_PASSES={
+        1: [("advisory pass", levelPass(_AdvisoryReport()), render)]}))
+    check(exc is None and rc == migrateYaml.RC_CLEAN and "third-party name" in out,
+          f"an advisory-only level pass is reported and the sweep exits RC_CLEAN (rc {rc})")
+    check(seen == [prj], "the level pass runs with the open database")
+    exc, rc, out = _sweepWith(prj, dict(stale, MIGRATE_LEVEL_PASSES={
+        1: [("todo pass", levelPass(_BlockedReport()), render)]}))
+    check(exc is None and rc == migrateYaml.RC_TODO,
+          f"a level pass with a TODO makes the sweep exit RC_TODO (rc {rc})")
 
 
 def _raiser(message):
@@ -849,6 +882,7 @@ def main():
     test_failed_text_phase_does_not_stop_the_rest()
     test_failed_sweep_phase_does_not_stop_the_restamps()
     test_escaped_sweep_exception_is_a_phase_failure()
+    test_level_pass_advisory_does_not_block()
     test_raise_before_the_prefix_gate_is_blocked()
     test_escaped_raise_keeps_earlier_phase_failures()
     test_dry_run_escaped_raise_is_a_phase_failure()

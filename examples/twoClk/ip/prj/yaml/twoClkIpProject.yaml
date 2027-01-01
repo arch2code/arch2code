@@ -4,6 +4,7 @@
 # bucket, distinct from the assembling project's even where the names collide.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: twoClkIp
 
 projectFiles:

@@ -190,6 +190,7 @@ typeStructTest:
     # relative to this project file's own directory.
     project_yaml = f"""projectName: type_struct_field_test
 yamlFormat: 2
+migrateLevel: 1
 
 dirs:
   root: .
@@ -214,6 +215,7 @@ def _build_bad_schema_project(tmp_dir, section_yaml, project_name):
 
     project_yaml = f"""projectName: {project_name}
 yamlFormat: 2
+migrateLevel: 1
 
 dirs:
   root: .
@@ -247,6 +249,7 @@ typeStructListTest:
 
     project_yaml = f"""projectName: type_struct_list_test
 yamlFormat: 2
+migrateLevel: 1
 
 dirs:
   root: .

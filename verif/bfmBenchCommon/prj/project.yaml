@@ -5,6 +5,7 @@
 # run make gen here after editing yaml/bfmBenchTypes.yaml.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: bfmBenchCommon
 
 projectFiles:

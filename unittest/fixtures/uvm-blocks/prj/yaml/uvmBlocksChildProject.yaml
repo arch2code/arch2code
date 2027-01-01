@@ -1,6 +1,7 @@
 # A root around the child project's hasUvm DUT.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: uvmBlocksChild
 
 projectFiles:

@@ -27,6 +27,7 @@ def create_test_files(arch_content):
 
     project_content = f"""projectName: declared_ports_error_test
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 
 dirs:
@@ -576,6 +577,7 @@ interfaces:
 # a connection that repeats its ports: list.
 FOREIGN_TREE = {
     'ipProj/yaml/ipProject.yaml': """projectName: ipProj
+migrateLevel: 1
 projectFiles:
   - ip.yaml
 dirs:
@@ -591,6 +593,7 @@ blocks:
       inData: {interface: dataIf, direction: dst}
 """,
     'top/yaml/topProject.yaml': """yamlFormat: 2
+migrateLevel: 1
 projectName: topProj
 projectFiles:
   - ../../ipProj/yaml/ipProject.yaml
@@ -628,6 +631,7 @@ def test_foreign_block_does_not_warn():
 GLOBAL_TREE = {
     'project.yaml': f"""projectName: globalConn
 yamlFormat: 2
+migrateLevel: 1
 topInstance: uTop
 dirs:
   root: .

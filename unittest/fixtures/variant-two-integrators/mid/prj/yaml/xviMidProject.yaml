@@ -2,6 +2,7 @@
 # design file that both instantiates the leaf and binds label v0 at gain 7.
 
 yamlFormat: 2
+migrateLevel: 1
 projectName: xviMid
 
 topInstance: xviMidTop_tb
