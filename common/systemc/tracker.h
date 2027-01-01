@@ -10,11 +10,18 @@
 #include <map>
 #include "multiCycleBase.h"
 #include <cstring>
-#include <mutex>
+#include <charconv>
 #include "instanceFactory.h"
-#include <sstream>
-#include <iomanip>  // For std::hex
 #include <boost/assert.hpp>  // BOOST_ASSERT; not pulled in transitively by Boost 1.83
+
+namespace a2c_tracker_detail {
+inline void append_hex(std::string &out, uint64_t v)
+{
+    char buf[20];
+    auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), v, 16);
+    out.append(buf, ptr);
+}
+} // namespace a2c_tracker_detail
 
 // SFINAE helper to check if T has std::string prt(void) method
 template<typename T, typename = void>
@@ -84,45 +91,63 @@ public:
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         uint64_t seq = sequenceNo_[tag];
-        std::stringstream ss;
+        std::string out;
+        out.reserve(64);
+        out.append(prefix_);
+        a2c_tracker_detail::append_hex(out, seq);
         if (tags_[tag] != nullptr) {
-            ss << prefix_ << std::hex << seq << "{" << tags_[tag]->prt() << "}";
+            out.push_back('{');
+            out.append(tags_[tag]->prt());
+            out.push_back('}');
         } else {
-            ss << prefix_ << std::hex << seq << (valid_[tag]==true ? "valid tag" : "invalid tag" ) << "{nullptr}";
+            out.append(valid_[tag] ? "valid tag{nullptr}" : "invalid tag{nullptr}");
         }
-        return ss.str();
+        return out;
     }
     std::string prt(const int tag, const std::string &s) override
     {
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x} [{}]", tag, s ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x} [{}]", tag, s ));
         uint64_t seq = sequenceNo_[tag];
-        std::stringstream ss;
+        std::string out;
+        out.reserve(s.size() + 64);
+        out.append(s);
+        out.push_back(' ');
+        out.append(prefix_);
+        a2c_tracker_detail::append_hex(out, seq);
         if (tags_[tag] != nullptr) {
-            ss << s << " " << prefix_ << std::hex << seq << "{" << tags_[tag]->prt() << "}";
+            out.push_back('{');
+            out.append(tags_[tag]->prt());
+            out.push_back('}');
         } else {
-            ss << s << " "  << prefix_ << std::hex << seq << (valid_[tag]==true ? "valid tag" : "invalid tag" ) << "{nullptr}";
+            out.append(valid_[tag] ? "valid tag{nullptr}" : "invalid tag{nullptr}");
         }
         if (saveLastString_) {
-            lastString_[tag] = ss.str();
+            lastString_[tag] = out;
         }
-        return ss.str();
+        return out;
     }
     std::string prt(const int tag, const std::string &s, const std::string &lastPrefix) override
     {
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x} [{}]", tag, s ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x} [{}]", tag, s ));
         uint64_t seq = sequenceNo_[tag];
-        std::stringstream ss;
+        std::string out;
+        out.reserve(s.size() + 64);
+        out.append(prefix_);
+        a2c_tracker_detail::append_hex(out, seq);
         if (tags_[tag] != nullptr) {
-            ss << prefix_ << std::hex << seq << "{" << tags_[tag]->prt() << "}" << s;
+            out.push_back('{');
+            out.append(tags_[tag]->prt());
+            out.push_back('}');
         } else {
-            ss << prefix_ << std::hex << seq << (valid_[tag]==true ? "valid tag" : "invalid tag" ) << "{nullptr}" << s;
+            out.append(valid_[tag] ? "valid tag{nullptr}" : "invalid tag{nullptr}");
         }
+        out.append(s);
         if (saveLastString_) {
-            lastString_[tag] = lastPrefix + ss.str();
+            lastString_[tag] = lastPrefix + out;
         }
-        return ss.str();
+        return out;
     }
     // version of prt that uses [] instead of {} to simplify parsing output
     std::string getString(const int tag) override
@@ -130,26 +155,37 @@ public:
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x}", tag ));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x}", tag ));
         uint64_t seq = sequenceNo_[tag];
-        std::stringstream ss;
+        std::string out;
+        out.reserve(64);
+        out.append(prefix_);
+        a2c_tracker_detail::append_hex(out, seq);
         if (tags_[tag] != nullptr) {
-            ss << prefix_ << std::hex << seq << "[" << tags_[tag]->prt() << "]";
+            out.push_back('[');
+            out.append(tags_[tag]->prt());
+            out.push_back(']');
         } else {
-            ss << prefix_ << std::hex << seq << (valid_[tag]==true ? "valid tag" : "invalid tag" ) << "[nullptr]";
+            out.append(valid_[tag] ? "valid tag[nullptr]" : "invalid tag[nullptr]");
         }
-        return ss.str();
+        return out;
     }
     std::string getString(const int tag, const std::string &s) override
     {
         Q_ASSERT_NODUMP(tag < size_, std::format("Attempted to use out of range tag 0x{:x} [{}]", tag, s));
         Q_ASSERT_NODUMP(valid_[tag], std::format("Attempted to use unallocated tag 0x{:x} [{}]", tag, s));
         uint64_t seq = sequenceNo_[tag];
-        std::stringstream ss;
+        std::string out;
+        out.reserve(s.size() + 64);
+        out.append(prefix_);
+        a2c_tracker_detail::append_hex(out, seq);
         if (tags_[tag] != nullptr) {
-            ss << prefix_ << std::hex << seq << "[" << tags_[tag]->prt() << "]" << s;
+            out.push_back('[');
+            out.append(tags_[tag]->prt());
+            out.push_back(']');
         } else {
-            ss << prefix_ << std::hex << seq << (valid_[tag]==true ? "valid tag" : "invalid tag" ) << "[nullptr]" << s;
+            out.append(valid_[tag] ? "valid tag[nullptr]" : "invalid tag[nullptr]");
         }
-        return ss.str();
+        out.append(s);
+        return out;
     }
     void saveLastString(bool val) override
     {
@@ -175,9 +211,18 @@ public:
             valid_[tag] = true;
             sequenceNo_[tag] = (*pSequenceCounter_)++;
             count_++;
-            std::stringstream ss;
-            ss << "tagAlloc:" << prefix_ << std::hex << sequenceNo_[tag] << "{" << tags_[tag]->prt() << "}" << prtTag_(tag);
-            log_.logPrint(ss.str(), LOG_IMPORTANT);
+            if (log_.isMatch(LOG_IMPORTANT)) {
+                std::string logMsg;
+                logMsg.reserve(80);
+                logMsg.append("tagAlloc:");
+                logMsg.append(prefix_);
+                a2c_tracker_detail::append_hex(logMsg, sequenceNo_[tag]);
+                logMsg.push_back('{');
+                logMsg.append(tags_[tag]->prt());
+                logMsg.push_back('}');
+                logMsg.append(prtTag_(tag));
+                log_.logPrint(logMsg, LOG_IMPORTANT);
+            }
         }
     }
     void autoAlloc(const int tag, const std::string &trackerString, const int useCount) override
@@ -197,9 +242,18 @@ public:
         allocCount_[tag] -= useCount;
         if (allocCount_[tag] == 0)
         {
-            std::stringstream ss;
-            ss << "tagDealloc:" << prefix_ << std::hex << sequenceNo_[tag] << "{" << tags_[tag]->prt() << "}" << prtTag_(tag) ;
-            log_.logPrint(ss.str(), LOG_IMPORTANT);
+            if (log_.isMatch(LOG_IMPORTANT)) {
+                std::string logMsg;
+                logMsg.reserve(80);
+                logMsg.append("tagDealloc:");
+                logMsg.append(prefix_);
+                a2c_tracker_detail::append_hex(logMsg, sequenceNo_[tag]);
+                logMsg.push_back('{');
+                logMsg.append(tags_[tag]->prt());
+                logMsg.push_back('}');
+                logMsg.append(prtTag_(tag));
+                log_.logPrint(logMsg, LOG_IMPORTANT);
+            }
             tags_[tag].reset();
             valid_[tag] = false;
             count_--;
@@ -334,10 +388,8 @@ private:
 
 class trackerCollection {
 public:
-    // singleton pattern
+    // singleton pattern (C++11 magic static is already thread-safe)
     static trackerCollection &GetInstance() {
-        static std::mutex m_mutex;
-        std::lock_guard<std::mutex> lock(m_mutex);
         static trackerCollection instance;
         return instance;
     }

@@ -12,6 +12,7 @@
 #include "portBase.h"
 #include "interfaceBase.h"
 #include "synchLock.h"
+#include "bfmContractCheck.h"
 
 
 // push(T)
@@ -263,7 +264,11 @@ inline void push_ack_channel<T>::push( const T& val_, uint64_t userMagic )
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
     if (m_waiting || m_external_arb)
     {
-        m_channel_push_event_ptr->notify(SC_ZERO_TIME);
+        if (a2c_fast_1t_enabled() && !hasActiveDelay() && bfmClocks::all().empty()) {
+            m_channel_push_event_ptr->notify();
+        } else {
+            m_channel_push_event_ptr->notify(SC_ZERO_TIME);
+        }
     }
     sc_core::wait(m_channel_ack_event);
     m_multi_writer = false;

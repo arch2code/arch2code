@@ -15,6 +15,10 @@ public:
     ThreadSafeEvent(const char *name = ""): event(name), eventName(name) {} 
 
     void notify(sc_time delay_ = SC_ZERO_TIME) {
+        if (sc_core::sc_get_current_process_b() != nullptr) {
+            event.notify(delay_);
+            return;
+        }
         this->delay = delay_;
         //std::cout << "ThreadSafeNotify " << eventName << endl; //temp debug
         async_request_update();
