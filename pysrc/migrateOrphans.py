@@ -594,12 +594,11 @@ def sweepOrphans(prj, write=False):
     # report for the later agent-driven port. Never expanded for deletion.
     portOldForm = expandFileMap(prj, _dispositionMap(MIGRATE_PORT), report, contexts)
     currentForm = expandFileMap(prj, prj.filemap, report, contexts)
-    for path in sorted(portOldForm):
-        if os.path.exists(path) and path not in currentForm:
-            report.manual.append(ReportItem(
-                TODO_PORT, os.path.basename(path),
-                f"user-code file {path} awaits .cpp/.h->.cppm port; agent-driven, "
-                f"do not delete"))
+    for path in _legacyPortPaths(portOldForm, currentForm):
+        report.manual.append(ReportItem(
+            TODO_PORT, os.path.basename(path),
+            f"user-code file {path} awaits .cpp/.h->.cppm port; agent-driven, "
+            f"do not delete"))
 
     # Hand-off: user code that #includes a generated artifact the migration removed
     # must switch to the current artifact (import <module>; for a migrated
@@ -730,6 +729,22 @@ def _reportUnmanifestedSrcDirs(prj, report, rootDir):
             f"change clears this item. Do not add it by default, because that "
             f"compiles code that may never have been meant to build."
             f"{aliasNote}"))
+
+
+def _legacyPortPaths(portOldForm, currentForm):
+    """The old-form user files on disk that the current map produces in another
+    form (the sweep's TODO_PORT set, which the port steps convert), sorted."""
+    return sorted(p for p in portOldForm if os.path.exists(p) and p not in currentForm)
+
+
+def legacyPortFiles(prj):
+    """_legacyPortPaths for a caller outside the sweep, such as a migrate-level
+    pass; the notes the expansion collects are dropped."""
+    report = OrphansReport(projectName=prj.config.getConfig("PROJECTNAME"))
+    contexts = _reconstructContexts(prj, report)
+    portOldForm = expandFileMap(prj, _dispositionMap(MIGRATE_PORT), report, contexts)
+    currentForm = expandFileMap(prj, prj.filemap, report, contexts)
+    return set(_legacyPortPaths(portOldForm, currentForm))
 
 
 def _dispositionMap(disposition):

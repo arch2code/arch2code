@@ -245,9 +245,9 @@ migrateLevel: 1
   `end_of_elaboration()` stay. It does not move a call of a class that
   another class in the same file derives from, because the derived class's
   own `end_of_elaboration()` may not call the base's; a class in the file
-  whose base list it cannot read, or whose base names the class inside a
-  template argument, counts as such a derived class. A call that stays in a
-  `.cppm` function that nothing reaches (the `ADVISORY_CYCLE_DECL_SITE` row in
+  whose base list names the class, even inside a template argument or in a
+  base list it cannot read, counts as such a derived class. A call that stays in a
+  function that nothing reaches, outside a legacy block pair (the `ADVISORY_CYCLE_DECL_SITE` row in
   Section 2 says what counts as reaching), such as a helper only
   `end_of_elaboration()` calls, is `ADVISORY_CYCLE_DECL_SITE`. Any other call
   that stays, including one inside a lambda or an `#if` region, is
@@ -376,7 +376,7 @@ check is a phase failure and does block.
 | `KIND` | From | Meaning | Act on it when |
 | --- | --- | --- | --- |
 | `ADVISORY_LEAF_REGISTER_PORTS` | address phase | A routed leaf declares no `registerPorts:`, so it infers its register bus. | The leaf is reusable IP and its `<block>Base` must be self-contained. A top-down leaf is correct as is, and the advisory keeps saying so. |
-| `ADVISORY_CYCLE_DECL_SITE` | sweep, level 1 | A `setCycleTransaction()` call the pass leaves in a `.cppm` function that nothing in the same file reaches, such as a helper that only `end_of_elaboration()` calls. Reached, so a TODO instead: a thread, `SC_METHOD` or `sc_spawn()` the project registers (in any file) or `start_of_simulation()`, any function whose body names it (by short name), a name used in any lambda body, a function whose address is taken (`&name`, `&Cls::name`) or that is passed as an argument without a call, and a function object's `operator()`. Also a TODO: a call inside a lambda, every call in a legacy `.h` or `.cpp`, and every call in a file with a `#define` that mentions `SC_THREAD`, `SC_CTHREAD`, `SC_METHOD` or `sc_spawn`. Not detected: a call from another file, such as a helper in one file that a thread in another calls, stays an advisory; so does a call through a virtual function or function pointer set up in another file. The backstop is the channel's run-time assert on a late call. | Check that only a constructor, `before_end_of_elaboration()` or `end_of_elaboration()` calls the function. If anything that runs after elaboration can call it, move the declaration into `end_of_elaboration()`. |
+| `ADVISORY_CYCLE_DECL_SITE` | sweep, level 1 | A `setCycleTransaction()` call the pass leaves in a function that nothing in the same file reaches, in any user `.cppm`, `.h` or `.cpp` except a legacy block pair (below), such as a helper that only `end_of_elaboration()` calls. Reached, so a TODO instead: a thread, `SC_METHOD` or `sc_spawn()` the project registers (in any file) or `start_of_simulation()`, any function whose body names it (by short name), a name used in any lambda body, a function whose address is taken (`&name`, `&Cls::name`) or that is passed as an argument without a call, and a function object's `operator()`. Also a TODO: a call inside a lambda, every call in a legacy block pair (the `.h`/`.cpp` files the sweep reports as `TODO_PORT` and `--port` or `--port-tb` converts; an unported pair cannot stamp), and every call in a file with a `#define` that mentions `SC_THREAD`, `SC_CTHREAD`, `SC_METHOD` or `sc_spawn`. Not detected: a call from another file, such as a helper in one file that a thread in another calls, stays an advisory; so does a call through a virtual function or function pointer set up in another file. The backstop is the channel's run-time assert on a late call. | Check that only a constructor, `before_end_of_elaboration()` or `end_of_elaboration()` calls the function. If anything that runs after elaboration can call it, move the declaration into `end_of_elaboration()`. |
 
 Read the advisories even on a clean run. After the migrating run, this is the
 only place a leaf's top-down or reusable-IP answer is stated.

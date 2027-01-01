@@ -278,6 +278,50 @@ def test_recipe_other_todo():
         remove_tree(tmp)
 
 
+# A helper class whose member only end_of_elaboration() would call.
+HELPER = ("struct ports_t\n{\n    void declarePorts()\n    {\n"
+          "        rd->setCycleTransaction(PORTTYPE_IN);\n    }\n};\n")
+
+
+def test_project_level_advisory():
+    """Through moveCycleTransactionSites on a built database: a helper in a
+    user .h that nothing reaches is an advisory and the stamp check passes;
+    the same helper in a legacy block pair (the sweep's TODO_PORT files) is a
+    TODO and the stamp check fails."""
+    from pysrc.migrateCycleTransactionSite import moveCycleTransactionSites
+    from pysrc.processYaml import projectOpen
+    tmp = tempfile.mkdtemp(prefix='migrate_level_advisory_', dir=test_dir)
+    try:
+        project, prjFile = _copyHelloWorld(tmp)
+        result = _make(project, 'db')
+        db = os.path.join(project, 'helloWorld.db')
+        check(result.returncode == 0 and os.path.exists(db), f"make db on the copy ({result.stdout[-300:]})")
+        model = os.path.join(project, 'model')
+        with open(os.path.join(model, 'ports.h'), 'w') as f:
+            f.write("#pragma once\n" + HELPER)
+        report = moveCycleTransactionSites(projectOpen(db))
+        check(not report.manual and [a.location for a in report.advisories] == ["model/ports.h:6"]
+              and report.clean,
+              f"a user .h helper only end_of_elaboration() could call is an advisory ({report.manual} {report.advisories})")
+        check(migrateYaml._levelPassesClean(db) == migrateYaml.RC_CLEAN, "and the stamp check passes")
+
+        os.remove(os.path.join(model, 'ports.h'))
+        for ext in ('h', 'cpp'):
+            text = subprocess.run(['git', '-C', base_dir, 'show',
+                                   f'{LEGACY_PAIR_COMMIT}:examples/helloWorld/model/consumer.{ext}'],
+                                  capture_output=True, text=True, check=True).stdout
+            if ext == 'h':
+                text = HELPER + text
+            with open(os.path.join(model, f'consumer.{ext}'), 'w') as f:
+                f.write(text)
+        report = moveCycleTransactionSites(projectOpen(db))
+        check([m.location for m in report.manual] == ["model/consumer.h:5"] and not report.advisories,
+              f"the same helper in a legacy block pair is a TODO ({report.manual} {report.advisories})")
+        check(migrateYaml._levelPassesClean(db) == migrateYaml.RC_TODO, "and the stamp check fails")
+    finally:
+        remove_tree(tmp)
+
+
 # Printed by the first sweep, which runs after the recipe set its traps.
 TRAPPED = "=== setCycleTransaction() sites"
 
@@ -442,6 +486,7 @@ if __name__ == '__main__':
     test_read_only_change_blocks()
     test_recipe()
     test_recipe_other_todo()
+    test_project_level_advisory()
     test_recipe_interrupted()
     test_recipe_ports_then_moves()
     test_recipe_stub_pass()

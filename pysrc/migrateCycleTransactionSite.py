@@ -14,13 +14,14 @@ root, child project trees excluded) and sorts it by the function it sits in:
   start of a thread body: moved with --write into the class's
   end_of_elaboration(), which is created when the file has none;
 - anywhere else: reported as TODO_CYCLE_DECL_SITE, or as the advisory
-  ADVISORY_CYCLE_DECL_SITE when it is in a .cppm function that nothing
-  reaches: no thread, method, sc_spawn() or start_of_simulation() registered
+  ADVISORY_CYCLE_DECL_SITE when it is in a function that nothing reaches,
+  outside a legacy block pair the port steps will convert (the sweep's
+  TODO_PORT files): no thread, method, sc_spawn() or start_of_simulation() registered
   in the project names it, directly or through the functions whose bodies
   name it in this file (by short name, so it over-approximates), and no lambda
   body, address-of (&f, &C::f) or bare argument names it. A call inside a
-  lambda, in a legacy .h/.cpp, or in a file with a #define that registers a
-  process is always a TODO. A helper that only end_of_elaboration() calls is
+  lambda, in a legacy block pair, or in a file with a #define that registers
+  a process is always a TODO. A helper that only end_of_elaboration() calls is
   the usual advisory. Advisories never block the stamp.
 
 A thread is a member function that the one constructor of the same class, in
@@ -53,6 +54,7 @@ import re
 from dataclasses import dataclass, field
 
 from pysrc.migrateCommon import _read, _write, _regions, isSkippedDir
+from pysrc.migrateOrphans import legacyPortFiles
 
 
 CYCLE_DECL_MOVE = "CYCLE_DECL_MOVE"
@@ -265,10 +267,36 @@ def _classifyStatementHead(code, o):
     m = re.search(r"\bSC_MODULE\s*\(\s*([A-Za-z_]\w*)\s*\)", head)
     if m:
         return _Head("class", m.group(1), i + 1 + m.start(1))
-    found = list(re.finditer(r"\b(?:class|struct|union)\s+([A-Za-z_]\w*)", head))
+    found = list(re.finditer(r"\b(?:class|struct|union)\b", head))
     if found:
-        return _Head("class", found[-1].group(1), i + 1 + found[-1].start(1))
+        start = found[-1].end()
+        m = _className(head[start:])
+        if m is not None:
+            return _Head("class", m.group(), i + 1 + start + m.start())
     return _Head("other")
+
+
+_NOT_CLASS_NAMES = ("final", "alignas", "__attribute__", "__declspec")
+
+
+def _className(decl):
+    """The class name in the text after class/struct/union: the last name
+    before a base clause, past attributes ([[...]], alignas(...),
+    __attribute__((...))), an export macro (class A2C_API blk) and a
+    specialization's template arguments. A match object, or None."""
+    depth, cut, blank = 0, len(decl), list(decl)
+    for k, c in enumerate(decl):
+        if c in "([<":
+            depth += 1
+        if depth:
+            blank[k] = " "
+        if c in ")]>":
+            depth -= 1
+        elif c == ":" and not depth and decl[k + 1:k + 2] != ":" and decl[k - 1:k] != ":":
+            cut = k
+            break
+    names = [m for m in _IDENT.finditer("".join(blank)[:cut]) if m.group() not in _NOT_CLASS_NAMES]
+    return names[-1] if names else None
 
 
 class _File:
@@ -800,8 +828,11 @@ def _derivedReason(f, cls):
             continue
         bases = _bases(f, (o, c))
         if bases is None:
-            return (f"the bases of class {head.name} in this file cannot be read, so it may derive "
-                    f"from {cls} and hide the moved calls; declare them by hand")
+            rest = f.code[head.namePos + len(head.name):o]
+            if re.search(r"\b" + re.escape(cls) + r"\b", rest):
+                return (f"the bases of class {head.name} in this file cannot be read and name {cls}, "
+                        f"so it may derive from {cls} and hide the moved calls; declare them by hand")
+            continue
         for words in bases:
             if re.search(r"\b" + re.escape(cls) + r"\b", " ".join(words)):
                 return (f"class {head.name} in this file derives from {cls}; an "
@@ -1010,6 +1041,7 @@ def moveCycleTransactionSites(prj, write=False):
     projectName = prj.config.getConfig("PROJECTNAME")
     report = CycleDeclSiteReport(projectName=projectName)
     files = [(rootDir, path, _read(path)) for rootDir, path in _userFiles(prj, projectName)]
+    legacy = {os.path.realpath(p) for p in legacyPortFiles(prj)}
     # A function another file registers as a process, such as a thread whose
     # class is in a .h and whose constructor is in a .cpp, is reached there.
     processes = set()
@@ -1019,9 +1051,11 @@ def moveCycleTransactionSites(prj, write=False):
         if "setCycleTransaction" not in text:
             continue
         rel = os.path.relpath(path, rootDir)
-        # A legacy .h/.cpp file may be split from its class or thread, and an
-        # unported pair must not stamp, so only a .cppm gets advisories.
-        newText, applied, todos, advisories = classifyFile(text, processes, path.endswith(".cppm"))
+        # A legacy block pair the port steps will convert (the sweep's
+        # TODO_PORT files) may split a class from its thread, and it must not
+        # stamp before it is ported, so its calls get no advisories.
+        newText, applied, todos, advisories = classifyFile(
+            text, processes, os.path.realpath(path) not in legacy)
         for line, port, where in applied:
             report.applied.append(ReportItem(
                 CYCLE_DECL_MOVE, f"{rel}:{line}",

@@ -529,8 +529,21 @@ def test_derived():
     _todo("a derived SC_MODULE", INLINE + "\nSC_MODULE(blk2), public blk\n{\n};\n", "derives from blk")
     existing = INLINE.replace("    void run(void)\n", "    void end_of_elaboration() override\n    {\n    }\n    void run(void)\n")
     _todo("a derived class, the base has end_of_elaboration()", existing + DERIVED, "derives from blk")
-    _todo("a base list the pass cannot read (an export macro)",
-          INLINE + "\nclass A2C_API blk2 : public blk\n{\n    void end_of_elaboration() override {}\n};\n", "cannot be read")
+    _todo("an export macro before the derived class's name",
+          INLINE + "\nclass A2C_API blk2 : public blk\n{\n    void end_of_elaboration() override {}\n};\n",
+          "class blk2 in this file derives from blk")
+    _todo("a base list the pass cannot read that names the class",
+          INLINE + "\ntemplate <>\nstruct wrap<blk>\n{\n};\n", "cannot be read and name blk")
+    for name, other in (("an alignas struct", "struct alignas(16) buf_t\n{\n    int x;\n};\n"),
+                        ("an export-macro class without bases", "class A2C_API util_t\n{\n};\n"),
+                        ("an attribute", "struct [[nodiscard]] res_t\n{\n};\n"),
+                        ("a template specialization", "template <>\nstruct std::hash<cfg_t>\n{\n"
+                                                      "    size_t operator()(const cfg_t&) const { return 0; }\n};\n")):
+        _moves(f"an unrelated class does not stop the move: {name}", other + INLINE, other + INLINE_MOVED)
+    names = [_File(s).heads[min(_File(s).blocks)[0]].name for s in (
+        "struct alignas(16) buf_t\n{\n};\n", "class A2C_API util_t\n{\n};\n",
+        "struct [[nodiscard]] res_t final : public x\n{\n};\n")]
+    check(names == ["buf_t", "util_t", "res_t"], f"the class name is read past attributes and export macros ({names})")
     _todo("a base that names the class in a template argument",
           INLINE + "\nstruct blk2 : public std::conditional<true, blk, int>::type\n{\n};\n", "derives from blk")
     _moves("a class whose name only starts with the base's", INLINE + "\nstruct blk2 : public blkX\n{\n};\n",
