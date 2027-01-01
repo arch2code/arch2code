@@ -12,6 +12,7 @@
 #include "portBase.h"
 #include "interfaceBase.h"
 #include "synchLock.h"
+#include "bfmContractCheck.h"
 #include <format>
 
 // pop( &A )
@@ -233,7 +234,11 @@ inline void pop_ack_channel<A>::pop(  A& ack_, int magicValue  )
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
     if (m_waiting || m_external_arb)
     {
-        m_channel_pop_event_ptr->notify(SC_ZERO_TIME);
+        if (a2c_fast_1t_enabled() && !hasActiveDelay() && bfmClocks::all().empty()) {
+            m_channel_pop_event_ptr->notify();
+        } else {
+            m_channel_pop_event_ptr->notify(SC_ZERO_TIME);
+        }
     }
     sc_core::wait(m_channel_ack_event);
     ack_ = m_ack_data;

@@ -12,6 +12,7 @@
 #include "portBase.h"
 #include "interfaceBase.h"
 #include "synchLock.h"
+#include "bfmContractCheck.h"
 
 
 // req(R, &A)
@@ -261,7 +262,11 @@ inline void req_ack_channel<R, A>::req( const R& req_, A& ack_, uint64_t userMag
     // for external arb case, we will not be in the read function so we need to unconditionally notify the event
     if (m_waiting || m_external_arb)
     {
-        m_channel_req_event_ptr->notify(SC_ZERO_TIME);
+        if (a2c_fast_1t_enabled() && !req_interfaceBase.hasActiveDelay() && bfmClocks::all().empty()) {
+            m_channel_req_event_ptr->notify();
+        } else {
+            m_channel_req_event_ptr->notify(SC_ZERO_TIME);
+        }
     }
     sc_core::wait(m_channel_ack_event);
     ack_ = m_ack_data;

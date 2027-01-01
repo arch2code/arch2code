@@ -7,6 +7,19 @@
 #include <string>
 #include "timedDelay.h"
 #include "stringPingPong.h"
+#include <cstdlib>
+
+// Fast 1T behavioral channel notifications (immediate notify + zero-wait
+// direct rendezvous when no BFMs are attached). Enabled by default; set
+// A2C_FAST_1T=0 to restore strict delta-cycle channel stepping.
+inline bool a2c_fast_1t_enabled() noexcept
+{
+    static const bool val = []() noexcept {
+        const char* env = std::getenv("A2C_FAST_1T");
+        return !(env && env[0] == '0');
+    }();
+    return val;
+}
 
 enum INTERFACE_AUTO_MODE { INTERFACE_AUTO_OFF, INTERFACE_AUTO_ALLOC, INTERFACE_AUTO_DEALLOC };
 // Whether the consumer of a channel whose protocol lets a design turn the

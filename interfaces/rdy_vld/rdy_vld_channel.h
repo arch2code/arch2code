@@ -333,6 +333,9 @@ protected:
     // until then the channel still shows both high and the beat to peek().
     sc_dt::uint64 m_direct_delta = ~sc_dt::uint64(0);
     bool directThisDelta() const { return m_direct_delta == sc_delta_count(); }
+    bool useFast1T() const noexcept {
+        return a2c_fast_1t_enabled() && !m_bfm_watched && !m_peek_watched && !m_delay_before_ready && bfmClocks::all().empty();
+    }
     sc_event m_valid_event; // m_valid rose, for peek()
     bool m_value_written = false; // does m_value contain data not this is seperated from the ready/valid for optimization of the task switches
     bool m_offered = false; // m_value is a beat the RTL holds, and no write() has sent it yet
@@ -420,16 +423,54 @@ inline void rdy_vld_channel<T>::register_port( sc_port_base& port_,
 template <class T>
 inline void rdy_vld_channel<T>::read( T& val_ )
 {
-    // The direct rendezvous runs on a single-beat channel with no BFM,
-    // external arbiter or peek observer. It keeps the delta +1 rendezvous and
-    // assigns val_ after the sync, as the full path does.
-    if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
+    // The direct rendezvous runs on any channel with no BFM, external arbiter
+    // or peek observer (and external-arb channels in fast 1T behavioral mode).
+    // In delta+1 mode it keeps the delta +1 rendezvous and assigns val_ after
+    // the sync, as the full path does, without sc_prim_channel::update().
+    const bool fast1t = useFast1T();
+    if (!m_bfm_watched && !m_peek_watched && (!m_external_arb || fast1t)) {
+        const bool is_mc = (m_multicycle != nullptr);
         if (m_valid && !m_offered) {
+            if (fast1t && !m_value_delayed) {
+                val_ = m_value;
+                m_transferred = val_;
+                if (!m_external_arb) {
+                    m_direct_delta = sc_delta_count();
+                }
+                m_valid = false;
+                if (!is_mc) {
+                    m_value_written = false;
+                    m_channel_sync_event.notify();
+                    if (log_.isMatch(LOG_NORMAL)) {
+                        int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
+                        interfaceLog(val_.prt(isDebugLog), tag);
+                    }
+                    return;
+                }
+                m_multicycle->update();
+                m_read_context = m_write_context;
+                m_write_context = -1;
+                int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
+                m_multicycle->copyReadData(tag, (uint8_t *)&val_);
+                if (log_.isMatch(LOG_NORMAL)) {
+                    int buffer_size = m_multicycle->getReadBufferSize(tag);
+                    interfaceLog(std::format("{} transferSize:0x{:0x}", val_.prt(isDebugLog), buffer_size), tag);
+                }
+                m_value_written = false;
+                m_channel_sync_event.notify();
+                return;
+            }
             m_transferred = m_value;
             m_transferred_on_delay_end = m_value_delayed && !bfmClocks::all().empty() && m_value_delay_end == sc_time_stamp();
             m_direct_delta = sc_delta_count();
             m_valid = false;
-            m_value_written = false;
+            if (is_mc) {
+                m_multicycle->update();
+                m_read_context = m_write_context;
+                m_write_context = -1;
+            } else {
+                m_value_written = false;
+            }
             m_channel_sync_event.notify(SC_ZERO_TIME);
             sc_core::wait(m_channel_sync_event);
             val_ = m_transferred;
@@ -440,14 +481,36 @@ inline void rdy_vld_channel<T>::read( T& val_ )
             m_ready = true;
             sc_core::wait(m_channel_sync_event);
             val_ = m_transferred;
-            m_value_written = false;
+            if (!is_mc) {
+                m_value_written = false;
+            }
             if (m_transferred_on_delay_end && !bfmClocks::all().empty()) {
                 bfmClockPaced::hdlWokeModel();
             }
         }
+        if (!is_mc) {
+            if (log_.isMatch(LOG_NORMAL)) {
+                int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
+                interfaceLog(val_.prt(isDebugLog), tag);
+            }
+            return;
+        }
+        int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
+        m_multicycle->copyReadData(tag, (uint8_t *)&val_);
         if (log_.isMatch(LOG_NORMAL)) {
-            int64_t tag = m_get_struct_value ? val_.getStructValue() : m_read_context;
-            interfaceLog(val_.prt(isDebugLog), tag);
+            int buffer_size = m_multicycle->getReadBufferSize(tag);
+            interfaceLog(std::format("{} transferSize:0x{:0x}", val_.prt(isDebugLog), buffer_size), tag);
+        }
+        if (!m_valid) {
+            m_value_written = false;
+        }
+        if (m_writer_waiting) {
+            if (fast1t) {
+                m_channel_sync_event.notify();
+            } else {
+                m_channel_sync_event.notify(SC_ZERO_TIME);
+                wait(SC_ZERO_TIME);
+            }
         }
         return;
     }
@@ -522,11 +585,11 @@ inline void rdy_vld_channel<T>::write( const T& val_ )
 template <class T>
 inline void rdy_vld_channel<T>::writeCore( const T& val_ )
 {
-    // The direct rendezvous runs on a single-beat channel with no BFM,
-    // external arbiter or peek observer. A write checks again after its timed
-    // delay, so an observer that subscribed during the delay gets the full
-    // update() path.
-    if (!m_bfm_watched && !m_external_arb && !m_peek_watched && m_multicycle == nullptr) {
+    // The direct rendezvous runs on any channel with no BFM, external arbiter
+    // or peek observer (and external-arb channels in fast 1T behavioral mode).
+    // A write checks again after its timed delay, so an observer that
+    // subscribed during the delay gets the full update() path.
+    if (!m_bfm_watched && !m_peek_watched && (!m_external_arb || useFast1T())) {
         m_multi_writer = true;
         if (hasActiveDelay()) {
             const sc_time enterTime = sc_time_stamp();
@@ -537,13 +600,40 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
         } else {
             m_value_delayed = false;
         }
-        if (!m_bfm_watched && !m_external_arb && !m_peek_watched) {
+        const bool fast1t = useFast1T();
+        if (!m_bfm_watched && !m_peek_watched && (!m_external_arb || fast1t)) {
             if (m_ready) {
+                if (fast1t && !m_value_delayed) {
+                    m_transferred = val_;
+                    m_transferred_on_delay_end = false;
+                    if (!m_external_arb) {
+                        m_direct_delta = sc_delta_count();
+                    }
+                    m_ready = false;
+                    if (m_multicycle != nullptr) {
+                        m_value_written = true;
+                        m_multicycle->update();
+                        m_read_context = m_write_context;
+                        m_write_context = -1;
+                    } else {
+                        m_value_written = false;
+                    }
+                    m_channel_sync_event.notify();
+                    m_multi_writer = false;
+                    return;
+                }
                 m_transferred = val_;
                 m_transferred_on_delay_end = m_value_delayed && m_value_delay_end == sc_time_stamp();
                 m_direct_delta = sc_delta_count();
                 m_ready = false;
-                m_value_written = false;
+                if (m_multicycle != nullptr) {
+                    m_value_written = true;
+                    m_multicycle->update();
+                    m_read_context = m_write_context;
+                    m_write_context = -1;
+                } else {
+                    m_value_written = false;
+                }
                 m_channel_sync_event.notify(SC_ZERO_TIME);
                 sc_core::wait(m_channel_sync_event);
                 m_multi_writer = false;
@@ -554,6 +644,9 @@ inline void rdy_vld_channel<T>::writeCore( const T& val_ )
             m_value = val_;
             m_valid = true;
             m_offered = false;
+            if (m_external_arb) {
+                m_external_event_ptr->notify();
+            }
             sc_core::wait(m_channel_sync_event);
             m_multi_writer = false;
             noteDelayedWriteReturn();
