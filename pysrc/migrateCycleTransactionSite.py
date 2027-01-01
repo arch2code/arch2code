@@ -13,7 +13,13 @@ root, child project trees excluded) and sorts it by the function it sits in:
 - the start of a thread body, or of a member function whose one call is at the
   start of a thread body: moved with --write into the class's
   end_of_elaboration(), which is created when the file has none;
-- anywhere else: reported as TODO_CYCLE_DECL_SITE.
+- anywhere else: reported as TODO_CYCLE_DECL_SITE, or as the advisory
+  ADVISORY_CYCLE_DECL_SITE when it is in a function that no process reaches:
+  no thread, method, sc_spawn() or start_of_simulation() registered in the
+  project names it, directly or through the functions whose bodies name it in
+  this file (by short name, so it over-approximates). A helper that only
+  end_of_elaboration() calls is the usual case. Advisories never block the
+  stamp.
 
 A thread is a member function that the one constructor of the same class, in
 this file, registers with SC_THREAD or SC_CTHREAD: once, directly in the
@@ -30,6 +36,8 @@ empty or a PORTTYPE_ literal. A call inside an #if, #ifdef or #ifndef region
 (an include guard excepted) is reported. The pass creates end_of_elaboration()
 only in a class whose bases are sc_module, blockBase or the generated
 <class>Base (<class>Base<...> when parameterized), because the override does not chain to a base's.
+It moves no call of a class that another class in the file derives from,
+because the derived class's own end_of_elaboration() may not call the base's.
 
 The pass is lexical. It blanks comments and literals, matches brackets, and
 reads each brace block's head. It does not expand macros, resolve overloads or
@@ -47,6 +55,7 @@ from pysrc.migrateCommon import _read, _write, _regions, isSkippedDir
 
 CYCLE_DECL_MOVE = "CYCLE_DECL_MOVE"
 TODO_CYCLE_DECL_SITE = "TODO_CYCLE_DECL_SITE"
+ADVISORY_CYCLE_DECL_SITE = "ADVISORY_CYCLE_DECL_SITE"
 
 _CPP_EXTS = (".cppm", ".cpp", ".h")
 _LEAVE = ("before_end_of_elaboration", "end_of_elaboration", "setCycleTransaction")
@@ -73,6 +82,7 @@ class CycleDeclSiteReport:
     projectName: str
     applied: list = field(default_factory=list)   # list[ReportItem]
     manual: list = field(default_factory=list)    # list[ReportItem]
+    advisories: list = field(default_factory=list)   # list[ReportItem]; never unclean
 
     @property
     def clean(self):
@@ -501,7 +511,9 @@ def _threadReason(f, cls, fn):
     regLine = f.lineOf(reg.start())
     if any(f.lineOf(ctor[0]) <= i <= regLine for i in f.directives) or regLine in f.conditional:
         return f"a preprocessor line comes before the registration of {fn}()"
-    after = f.code[f.match[reg.end() - 1] + 1:ctor[1]]
+    # The partner of the registration's '(': the match ends at the ',' of
+    # SC_CTHREAD(fn, clk.pos()) and at the ')' of SC_THREAD(fn).
+    after = f.code[f.match[f.code.index("(", reg.start())] + 1:ctor[1]]
     nextReg = re.search(r"\bSC_(?:C?THREAD|METHOD)\s*\(", after)
     if re.search(r"\bdont_initialize\s*\(", after[:nextReg.start() if nextReg else len(after)]):
         return f"{fn}() is registered with dont_initialize(), so it does not start at time 0"
@@ -660,6 +672,9 @@ def _memberIndent(f, line, classBlock):
 
 def _plan(f, cls, moves):
     """Line edits that move the calls of class cls, or a reason they cannot."""
+    reason = _derivedReason(f, cls)
+    if reason:
+        return None, reason
     deletes = {c.line for c, _ in moves}
     before = {}
     replace = {}
@@ -727,23 +742,21 @@ def _plan(f, cls, moves):
 _ALLOWED_BASE_WORDS = ("public", "protected", "private", "virtual")
 
 
-def _baseReason(f, classBlock, cls):
-    """Why an end_of_elaboration() created in this class would hide a base
-    class's, or None. Only sc_module, blockBase and the generated <cls>Base
-    (<cls>Base<...> for a parameterized block) are known not to need it
-    chained."""
+def _bases(f, classBlock):
+    """The base specifiers of a class block, each as its words without access
+    and virtual keywords, or None when they cannot be read."""
     head = f.heads[classBlock[0]]
     rest = f.code[head.namePos + len(head.name):classBlock[0]]
     rest = re.sub(r"\bfinal\b", "", rest).strip()
     if rest.startswith(")"):
         rest = rest[1:].strip()             # SC_MODULE(cls) derives from sc_module
     if not rest:
-        return None
+        return []
     if rest[0] not in ":,":
-        return f"the bases of class {cls} cannot be read"
+        return None
     bases, depth, cur = [], 0, ""
     for c in rest[1:]:
-        depth += c in "<(" 
+        depth += c in "<("
         depth -= c in ">)"
         if c == "," and depth == 0:
             bases.append(cur)
@@ -751,14 +764,42 @@ def _baseReason(f, classBlock, cls):
         else:
             cur += c
     bases.append(cur)
+    return [[w for w in b.split() if w not in _ALLOWED_BASE_WORDS] for b in bases]
+
+
+def _baseReason(f, classBlock, cls):
+    """Why an end_of_elaboration() created in this class would hide a base
+    class's, or None. Only sc_module, blockBase and the generated <cls>Base
+    (<cls>Base<...> for a parameterized block) are known not to need it
+    chained."""
+    bases = _bases(f, classBlock)
+    if bases is None:
+        return f"the bases of class {cls} cannot be read"
     allowed = {"sc_module", "blockBase", f"{cls}Base"}
-    for b in bases:
-        words = [w for w in b.split() if w not in _ALLOWED_BASE_WORDS]
+    for words in bases:
         name = " ".join(words).rsplit("::", 1)[-1].strip()
         # The generated base of a parameterized block is <cls>Base<config>.
         if name not in allowed and not re.fullmatch(re.escape(cls) + r"Base\s*<.*>", name):
             return (f"class {cls} derives from {' '.join(words)}, whose end_of_elaboration() "
                     f"a created override would hide; declare the calls by hand and chain to the base")
+    return None
+
+
+def _derivedReason(f, cls):
+    """Why calls may not move into cls's end_of_elaboration() because of a
+    class in this file that derives from cls, or None. Such a class may define
+    its own end_of_elaboration() without calling cls's, and then the moved calls
+    never run for its objects, so any derived class in the file stops the move."""
+    for o, c in f.blocks:
+        head = f.heads[o]
+        if head.kind != "class" or head.name == cls:
+            continue
+        for words in _bases(f, (o, c)) or []:
+            name = re.sub(r"<.*", "", " ".join(words)).rsplit("::", 1)[-1].strip()
+            if name == cls:
+                return (f"class {head.name} in this file derives from {cls}; an "
+                        f"end_of_elaboration() it defines without calling {cls}::end_of_elaboration() "
+                        f"would skip the moved calls, so declare them by hand where both classes run them")
     return None
 
 
@@ -782,14 +823,35 @@ def _apply(f, plans):
 def migrateFile(text):
     """Classify every setCycleTransaction() call in one file's text. Returns
     (newText or None, applied [(line, port, function)], todos [(line, port,
-    reason)]). Lines are 1-based."""
+    reason)]). Lines are 1-based. Advisories are left out; classifyFile()
+    returns them too."""
+    return classifyFile(text)[:3]
+
+
+def classifyFile(text, processes=()):
+    """migrateFile() plus the advisories: (newText or None, applied, todos,
+    advisories [(line, port, reason)]). processes names the functions other
+    files of the project register as processes (_processNames)."""
     try:
         f = _File(text)
     except _ParseError as exc:
-        return None, [], [(0, "", f"the file cannot be parsed: {exc}")]
-    applied, todos = [], []
-    byClass = {}
+        return None, [], [(0, "", f"the file cannot be parsed: {exc}")], []
+    applied, todos, advisories = [], [], []
     todoAt = {}         # function block -> first TODO offset in it
+    reach = _reachable(f, set(processes) | _processNames(f.code))
+
+    def report(line, port, reason, pos):
+        """A call that stays: an advisory in a function nothing that runs
+        after elaboration reaches, else a TODO."""
+        fn = _unreachedFunction(f, pos, reach)
+        if fn is not None:
+            advisories.append((line, port, f"{reason}; it is in {fn}(), which no thread, method or "
+                                           f"start_of_simulation() of the project reaches in this file"))
+            return
+        todos.append((line, port, reason))
+        todoAt.setdefault(_fnBlockOf(f, pos), pos)
+
+    byClass = {}
     for m in _CALL.finditer(f.code):
         if _inLeaveFunction(f, m.start()):
             continue
@@ -798,15 +860,13 @@ def migrateFile(text):
             continue
         line = f.lineOf(m.start())
         if not isinstance(call, _Call):
-            todos.append((line + 1, call or "", reason))
-            todoAt.setdefault(_fnBlockOf(f, m.start()), m.start())
+            report(line + 1, call or "", reason, m.start())
             continue
         site = _site(f, call)
         if site[0] == "leave":
             continue
         if site[0] == "todo":
-            todos.append((line + 1, call.port, site[1]))
-            todoAt.setdefault(_fnBlockOf(f, m.start()), m.start())
+            report(line + 1, call.port, site[1], m.start())
             continue
         byClass.setdefault(site[1], []).append((call, site[2], site[3], site[4]))
     for cls in list(byClass):
@@ -837,7 +897,65 @@ def migrateFile(text):
         for c, fnBlock in moves:
             fn = f.heads[fnBlock[0]].name.rsplit("::", 1)[-1]
             applied.append((c.line + 1, c.port, f"{cls}::{fn}"))
-    return (_apply(f, plans) if plans else None), applied, todos
+    return (_apply(f, plans) if plans else None), applied, todos, advisories
+
+
+# Registrations of a function the kernel runs: a thread, a method, a spawned
+# process.
+_PROCESS = re.compile(r"\b(?:SC_C?THREAD|SC_METHOD)\s*\(\s*([A-Za-z_]\w*)")
+_SPAWN = re.compile(r"\bsc_spawn\s*\(")
+_KEYWORDS = frozenset(_CONTROL + _CONTROL_BARE + _QUALIFIERS + (
+    "return", "sizeof", "new", "delete", "this", "true", "false", "nullptr", "auto", "void",
+    "int", "bool", "unsigned", "const_cast", "static_cast", "dynamic_cast", "reinterpret_cast"))
+
+
+def _processNames(code):
+    """Names of the functions code registers as processes, plus
+    start_of_simulation(), which also runs after elaboration. Every name in an
+    sc_spawn() call counts, since the spawned function is one of them."""
+    names = {m.group(1) for m in _PROCESS.finditer(code)} | {"start_of_simulation"}
+    for m in _SPAWN.finditer(code):
+        depth, i = 0, m.end() - 1
+        while i < len(code):
+            depth += code[i] == "("
+            depth -= code[i] == ")"
+            if depth == 0:
+                break
+            i += 1
+        names |= set(_IDENT.findall(code[m.end():i]))
+    return names
+
+
+def _reachable(f, roots):
+    """Short names of the functions in this file that the named roots reach:
+    the roots, then every name used in the body of a reached function. Lexical
+    and by short name, so it over-approximates."""
+    byName = {}
+    for o, c in f.blocks:
+        if f.heads[o].kind == "function":
+            byName.setdefault(f.heads[o].name.rsplit("::", 1)[-1], []).append((o, c))
+    reach, todo = set(roots), list(roots)
+    while todo:
+        for o, c in byName.get(todo.pop(), []):
+            for name in _IDENT.findall(f.code[o:c]):
+                if name not in reach and name not in _KEYWORDS:
+                    reach.add(name)
+                    todo.append(name)
+    return reach
+
+
+def _unreachedFunction(f, pos, reach):
+    """The name of the function around pos when nothing in reach reaches it,
+    else None. A lambda belongs to the function it sits in. A call outside any
+    function is not an advisory."""
+    for o, _ in f.enclosing(pos):
+        h = f.heads[o]
+        if h.kind == "class":
+            return None
+        if h.kind == "function":
+            fn = h.name.rsplit("::", 1)[-1]
+            return None if fn in reach else fn
+    return None
 
 
 def _userFiles(prj, projectName):
@@ -858,12 +976,17 @@ def moveCycleTransactionSites(prj, write=False):
     """Run the pass over the project's user C++. Returns a CycleDeclSiteReport."""
     projectName = prj.config.getConfig("PROJECTNAME")
     report = CycleDeclSiteReport(projectName=projectName)
-    for rootDir, path in _userFiles(prj, projectName):
-        text = _read(path)
+    files = [(rootDir, path, _read(path)) for rootDir, path in _userFiles(prj, projectName)]
+    # A function another file registers as a process, such as a thread whose
+    # class is in a .h and whose constructor is in a .cpp, is reached there.
+    processes = set()
+    for _, _, text in files:
+        processes |= _processNames(text)
+    for rootDir, path, text in files:
         if "setCycleTransaction" not in text:
             continue
         rel = os.path.relpath(path, rootDir)
-        newText, applied, todos = migrateFile(text)
+        newText, applied, todos, advisories = classifyFile(text, processes)
         for line, port, where in applied:
             report.applied.append(ReportItem(
                 CYCLE_DECL_MOVE, f"{rel}:{line}",
@@ -873,6 +996,11 @@ def moveCycleTransactionSites(prj, write=False):
                 TODO_CYCLE_DECL_SITE, f"{rel}:{line}" if line else rel,
                 (f"port '{port}': " if port else "") + f"{reason}. Declare "
                 f"setCycleTransaction() in the module's end_of_elaboration() by hand"))
+        for line, port, reason in advisories:
+            report.advisories.append(ReportItem(
+                ADVISORY_CYCLE_DECL_SITE, f"{rel}:{line}",
+                (f"port '{port}': " if port else "") + f"{reason}. Left in place; check that "
+                f"only a constructor, before_end_of_elaboration() or end_of_elaboration() calls it"))
         if newText is not None and write:
             _write(path, newText)
     return report
@@ -880,7 +1008,7 @@ def moveCycleTransactionSites(prj, write=False):
 
 def renderCycleDeclSiteReport(report, write):
     lines = [f"=== setCycleTransaction() sites: {report.projectName} ==="]
-    if not report.applied and report.clean:
+    if not report.applied and report.clean and not report.advisories:
         lines.append("  every setCycleTransaction() is declared before the run; nothing to do")
         return "\n".join(lines)
     if report.applied:
@@ -890,5 +1018,9 @@ def renderCycleDeclSiteReport(report, write):
     if report.manual:
         lines.append("  manual TODO:")
         for item in report.manual:
+            lines.append(f"    {item.location}  {item.kind}  {item.message}")
+    if report.advisories:
+        lines.append("  advisory:")
+        for item in report.advisories:
             lines.append(f"    {item.location}  {item.kind}  {item.message}")
     return "\n".join(lines)

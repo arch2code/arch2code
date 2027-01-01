@@ -20,7 +20,9 @@ from _addrctl_helpers import base_dir
 
 import migrateYaml
 from pysrc.migrateCommon import isSkippedDir
-from pysrc.migrateCycleTransactionSite import _File, migrateFile
+from pysrc.migrateCycleTransactionSite import (_File, classifyFile, migrateFile,
+                                              renderCycleDeclSiteReport, CycleDeclSiteReport,
+                                              ReportItem, ADVISORY_CYCLE_DECL_SITE)
 from pysrc.processYaml import CURRENT_MIGRATE_LEVEL
 
 FAILURES = []
@@ -168,8 +170,8 @@ def test_todo():
           "void blk::run(void)\n{\n    init();\n    init();\n}\n", "helper init()")
     _todo("in a helper called after a wait", CLASS + "void blk::init(void)\n{\n    out->setCycleTransaction(PORTTYPE_OUT);\n}\n"
           "void blk::run(void)\n{\n    wait();\n    init();\n}\n", "not called at the start of a thread")
-    _todo("in a free function", "void helper(port_t &out)\n{\n    out->setCycleTransaction(PORTTYPE_OUT);\n}\n",
-          "not a member function")
+    _todo("in a free function a thread calls", CLASS + "void helper(port_t &out)\n{\n    out->setCycleTransaction(PORTTYPE_OUT);\n}\n"
+          "void blk::run(void)\n{\n    helper(o);\n}\n", "not a member function")
     _todo("in a lambda", body("    auto f = [this]() {\n        out->setCycleTransaction(PORTTYPE_OUT);\n    };\n"),
           "lambda")
     _todo("in a GENERATED_CODE region", body("    // GENERATED_CODE_BEGIN --template=x\n"
@@ -247,9 +249,12 @@ def test_thread_rule():
           "a dont_initialize() that belongs to the next process does not stop the move")
     _todo("two constructors", INLINE.replace("    SC_CTOR(blk)\n", "    blk(int x) : sc_module(\"b\") {}\n    SC_CTOR(blk)\n"),
           "more than one constructor")
-    _todo("constructor not in this file",
-          "SC_MODULE(blk)\n{\n    blk(sc_module_name n);\n    void run(void)\n    {\n"
-          "        out->setCycleTransaction(PORTTYPE_OUT);\n    }\n};\n", "neither registered as a thread nor called")
+    elsewhere = ("SC_MODULE(blk)\n{\n    blk(sc_module_name n);\n    void run(void)\n    {\n"
+                 "        out->setCycleTransaction(PORTTYPE_OUT);\n    }\n};\n")
+    new, applied, todos, advisories = classifyFile(elsewhere, {"run"})
+    check(new is None and not applied and not advisories and len(todos) == 1
+          and "neither registered as a thread nor called" in todos[0][2],
+          f"TODO: constructor not in this file, and another project file registers run() ({todos} {advisories})")
     _todo("registered twice", INLINE.replace(ctor, ctor + ctor), "registered more than once")
     early = "can return, throw or jump before it registers run()"
     _todo("an early return before the registration", INLINE.replace(ctor, "        if (!en) return;\n" + ctor), early)
@@ -379,6 +384,104 @@ def test_more_todo_reasons():
             "        SC_THREAD(run);\n    }\n    void run(void) { wait(); }\n};\n")
 
 
+CTHREAD = INLINE.replace("        SC_THREAD(run);\n", "        SC_CTHREAD(run, clk.pos());\n")
+
+
+def test_cthread():
+    """SC_CTHREAD(fn, clock) registers a thread like SC_THREAD(fn)."""
+    _moves("thread registered with SC_CTHREAD", CTHREAD,
+           INLINE_MOVED.replace("        SC_THREAD(run);\n", "        SC_CTHREAD(run, clk.pos());\n"))
+    _todo("SC_CTHREAD with dont_initialize()",
+          CTHREAD.replace("        SC_CTHREAD(run, clk.pos());\n",
+                          "        SC_CTHREAD(run, clk.pos());\n        dont_initialize();\n"), "dont_initialize")
+    helper = ("SC_MODULE(blk)\n{\n    SC_CTOR(blk) { SC_CTHREAD(run, clk.pos()); }\n"
+              "    void init(void)\n    {\n        p->setCycleTransaction(PORTTYPE_OUT);\n    }\n"
+              "    void run(void)\n    {\n        init();\n        wait();\n    }\n};\n")
+    new, applied, todos = migrateFile(helper)
+    check(new is not None and not todos and applied and applied[0][2] == "blk::init",
+          f"move: a helper called at the start of an SC_CTHREAD thread ({applied} {todos})")
+
+
+# The review example: a helper class whose declarePorts() only a module's
+# end_of_elaboration() calls.
+HELPER_CLASS = """struct ports_t
+{
+    void declarePorts()
+    {
+%s    }
+};
+
+SC_MODULE(blk)
+{
+    ports_t ports_;
+    SC_CTOR(blk) { SC_THREAD(run); }
+    void end_of_elaboration() override { ports_.declarePorts(); }
+    void run(void)
+    {
+        wait();
+    }
+};
+"""
+
+
+def _advisory(name, text, count, reason=""):
+    new, applied, todos, advisories = classifyFile(text)
+    check(new is None and not applied and not todos and len(advisories) == count
+          and all(reason in a[2] for a in advisories),
+          f"advisory: {name} ({todos} {advisories})")
+
+
+def test_advisory():
+    """A call that stays in a function no process reaches in its file is an
+    advisory; one a thread, method or start_of_simulation() reaches stays a
+    TODO."""
+    oneEach = "        rd->setCycleTransaction(PORTTYPE_IN);\n        wr->setCycleTransaction(PORTTYPE_IN);\n"
+    _advisory("a helper only end_of_elaboration() calls, one call per line", HELPER_CLASS % oneEach, 2,
+              "it is in declarePorts(), which no thread")
+    _advisory("two calls sharing a line",
+              HELPER_CLASS % "        rd->setCycleTransaction(PORTTYPE_IN); wr->setCycleTransaction(PORTTYPE_IN);\n",
+              2, "shares its line")
+    _advisory("a port expression", HELPER_CLASS % "        rd(0)->setCycleTransaction(PORTTYPE_IN);\n", 1,
+              "an expression")
+    _advisory("a helper's helper", HELPER_CLASS.replace("    void declarePorts()\n", "    void more()\n    {\n"
+              "        x->setCycleTransaction(PORTTYPE_IN);\n    }\n    void declarePorts()\n")
+              % "        more();\n", 1, "it is in more(), which no thread")
+    fromThread = (HELPER_CLASS % oneEach).replace("        wait();\n", "        ports_.declarePorts();\n        wait();\n")
+    new, applied, todos, advisories = classifyFile(fromThread)
+    check(new is None and len(todos) == 2 and not advisories,
+          f"TODO: the same helper also called from a thread ({todos} {advisories})")
+    inLambda = (HELPER_CLASS % oneEach).replace("        wait();\n", "        auto f = [this]() { ports_.declarePorts(); };\n        wait();\n")
+    check(len(classifyFile(inLambda)[2]) == 2, "TODO: the helper called from a lambda inside a thread")
+    for kind, reg in (("SC_METHOD", "SC_METHOD(run);"), ("sc_spawn", "sc_core::sc_spawn(sc_bind(&blk::run, this));")):
+        spawned = (HELPER_CLASS % oneEach).replace("SC_THREAD(run);", reg).replace(
+            "        wait();\n", "        ports_.declarePorts();\n")
+        check(len(classifyFile(spawned)[2]) == 2, f"TODO: the helper called from a process registered with {kind}")
+    sos = (HELPER_CLASS % oneEach).replace("    void run(void)\n",
+                                           "    void start_of_simulation() override { ports_.declarePorts(); }\n    void run(void)\n")
+    check(len(classifyFile(sos)[2]) == 2, "TODO: the helper called from start_of_simulation()")
+    new, applied, todos, advisories = classifyFile(HELPER_CLASS % oneEach, {"declarePorts"})
+    check(len(todos) == 2 and not advisories, "TODO: another project file registers the function as a process")
+    report = CycleDeclSiteReport(projectName="p", advisories=[ReportItem(ADVISORY_CYCLE_DECL_SITE, "m.cppm:5", "x")])
+    text = renderCycleDeclSiteReport(report, False)
+    check(report.clean and "  advisory:\n    m.cppm:5  ADVISORY_CYCLE_DECL_SITE  x" in text,
+          "an advisory is rendered and keeps the report clean")
+
+
+DERIVED = "\nstruct blk2 : public blk\n{\n    void end_of_elaboration() override { other(); }\n};\n"
+
+
+def test_derived():
+    """A class another class in the file derives from keeps its calls: the
+    derived class's end_of_elaboration() would hide the one the pass writes."""
+    _todo("a derived class defines end_of_elaboration() without the base's", INLINE + DERIVED, "class blk2 in this file derives from blk")
+    _todo("a derived class without end_of_elaboration()", INLINE + "\nclass blk2 : public blk {};\n", "derives from blk")
+    _todo("a derived SC_MODULE", INLINE + "\nSC_MODULE(blk2), public blk\n{\n};\n", "derives from blk")
+    existing = INLINE.replace("    void run(void)\n", "    void end_of_elaboration() override\n    {\n    }\n    void run(void)\n")
+    _todo("a derived class, the base has end_of_elaboration()", existing + DERIVED, "derives from blk")
+    _moves("a class whose name only starts with the base's", INLINE + "\nstruct blk2 : public blkX\n{\n};\n",
+           INLINE_MOVED + "\nstruct blk2 : public blkX\n{\n};\n")
+
+
 # The model files arch2code#269 ported by hand, at the commit before it.
 PRE_269 = "df03b1d2^1"
 PORTED = ["examples/axiDemo/model/consumer.cppm", "examples/axiDemo/model/producer.cppm",
@@ -480,6 +583,9 @@ if __name__ == "__main__":
     test_bases()
     test_order()
     test_more_todo_reasons()
+    test_cthread()
+    test_advisory()
+    test_derived()
     test_pre_269_examples()
     test_repository_projects_are_clean()
     test_registry()

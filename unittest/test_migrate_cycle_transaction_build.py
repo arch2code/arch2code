@@ -9,7 +9,10 @@ model files back, and:
    asserts that setCycleTransaction() was called after elaboration;
 2. drops migrateLevel: and runs make migrate: the pass moves the calls, the run
    ends clean and stamps migrateLevel:, and the rebuilt model runs with no
-   assert.
+   assert;
+3. on a second copy, registers one consumer thread with SC_CTHREAD(fn,
+   clk.pos()) instead (a text change: the model is not built) and runs make
+   migrate: the pass still moves the four calls and stamps.
 """
 
 import os
@@ -41,20 +44,32 @@ def make(project, target):
                           capture_output=True, text=True, timeout=1200, env=env)
 
 
+CTHREAD_FROM = "SC_THREAD(consumerInRdyVldSizeNonTransactional);"
+CTHREAD_TO = "SC_CTHREAD(consumerInRdyVldSizeNonTransactional, clk.pos());"
+
+
+def _copyPre269(project):
+    """examples/nested with its two model files from before #269."""
+    shutil.copytree(os.path.join(base_dir, 'examples', 'nested'), project,
+                    ignore=shutil.ignore_patterns('*.db', '.*.db', '.gen', 'build'))
+    for m in MODELS:
+        pre = subprocess.run(["git", "-C", base_dir, "show", f"{PRE_269}:examples/nested/model/{m}.cppm"],
+                             capture_output=True, text=True, check=True).stdout
+        with open(os.path.join(project, 'model', f'{m}.cppm'), 'w') as f:
+            f.write(pre)
+
+
 def main():
     if subprocess.run(["git", "-C", base_dir, "cat-file", "-e", PRE_269]).returncode != 0:
-        print(f"SKIP: {PRE_269} is not in this clone")
+        # The runner has no skipped state, so a clone without the commit
+        # fails the suite rather than passing it unrun (CI fetches the full
+        # history).
+        check(False, f"{PRE_269} is not in this clone: fetch the full history to run this suite")
         return
     tmp = tempfile.mkdtemp(prefix='cycle_site_build_', dir=test_dir)
     try:
         project = os.path.join(tmp, 'nested')
-        shutil.copytree(os.path.join(base_dir, 'examples', 'nested'), project,
-                        ignore=shutil.ignore_patterns('*.db', '.*.db', '.gen', 'build'))
-        for m in MODELS:
-            pre = subprocess.run(["git", "-C", base_dir, "show", f"{PRE_269}:examples/nested/model/{m}.cppm"],
-                                 capture_output=True, text=True, check=True).stdout
-            with open(os.path.join(project, 'model', f'{m}.cppm'), 'w') as f:
-                f.write(pre)
+        _copyPre269(project)
 
         built = make(project, 'all')
         check(built.returncode == 0, f"the pre-#269 model builds ({built.stdout[-300:]})")
@@ -80,6 +95,29 @@ def main():
         out = run.stdout + run.stderr
         check(built.returncode == 0 and run.returncode == 0 and LATE not in out,
               f"the migrated model runs with no late declaration ({out[-300:]})")
+
+        cthread = os.path.join(tmp, 'nestedCthread')
+        _copyPre269(cthread)
+        consumer = os.path.join(cthread, 'model', 'consumer.cppm')
+        with open(consumer) as f:
+            text = f.read()
+        check(CTHREAD_FROM in text, "the pre-#269 consumer registers the thread the test changes")
+        with open(consumer, 'w') as f:
+            f.write(text.replace(CTHREAD_FROM, CTHREAD_TO))
+        prjFile = os.path.join(cthread, 'prj', 'yaml', 'nestedProject.yaml')
+        with open(prjFile) as f:
+            text = f.read()
+        with open(prjFile, 'w') as f:
+            f.write(text.replace(f"migrateLevel: {CURRENT_MIGRATE_LEVEL}\n", ""))
+        migrated = make(cthread, 'migrate')
+        out = migrated.stdout + migrated.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        with open(consumer) as f:
+            moved = f.read()
+        check(migrated.returncode == 0 and out.count("CYCLE_DECL_MOVE") == 4 and after == text
+              and CTHREAD_TO in moved,
+              f"SC_CTHREAD: make migrate moves the four calls and stamps migrateLevel: ({out[-400:]})")
     finally:
         remove_tree(tmp)
 
