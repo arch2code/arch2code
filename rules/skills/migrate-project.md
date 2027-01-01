@@ -104,16 +104,20 @@ steps:
   it when the `<block>Config.cpp` restructure is refused (any `TODO_TBCONFIG_*`)
   or raises, because `gen` cannot render that file. On such a run the External
   and testbench-top ports still report their items but write nothing.
-- Exit 3 comes only from step 3, when a phase raises or the sweep raises
-  outside any phase. Both report `TODO_PHASE_FAILED`. The target continues, but
-  the recipe exits 1 at the end.
+- Exit 3 from step 3 means a phase raised or the sweep raised outside any
+  phase. Both report `TODO_PHASE_FAILED`. The target continues, but the
+  recipe exits 1 at the end. Exit 3 from step 10 means a level pass (or the
+  database open) raised there; the recipe stops at once with exit 3 and no
+  stamp.
 - Steps 5 and 7 open the database before any phase runs. If either prints a
   Python traceback with no `Phase failures` list, the open failed. It still
   exits 1, so treat it as a failure, not pending work. Fix the cause and re-run
   `make migrate`.
 - On a run that reaches step 9, the recipe exits 1 when step 3 exited 3, when
   step 5, 7 or 8 left an item or failed, when step 9 still reports one, or
-  when step 10 does not stamp, and 0 otherwise. A run can therefore stamp
+  when step 10 does not stamp because a level pass still has an item, and 0
+  otherwise; a level pass that raises at step 10 makes it exit 3 (above). A
+  run can therefore stamp
   and still exit 1, for example on a `TODO_CURRENT_ARTIFACT`. A run that ends
   without the stamp, or is interrupted, deletes the database (Section 1,
   "migrateLevel").
@@ -240,12 +244,13 @@ migrateLevel: 1
   (`SC_CTOR` included), `before_end_of_elaboration()` or
   `end_of_elaboration()` stay. It does not move a call of a class that
   another class in the same file derives from, because the derived class's
-  own `end_of_elaboration()` may not call the base's. A call that stays in a
-  function that no thread, method, `sc_spawn()` or `start_of_simulation()`
-  reaches in the same file (a function the project registers as a process in
-  another file counts as reached), such as a helper only
+  own `end_of_elaboration()` may not call the base's; a class in the file
+  whose base list it cannot read, or whose base names the class inside a
+  template argument, counts as such a derived class. A call that stays in a
+  `.cppm` function that nothing reaches (the `ADVISORY_CYCLE_DECL_SITE` row in
+  Section 2 says what counts as reaching), such as a helper only
   `end_of_elaboration()` calls, is `ADVISORY_CYCLE_DECL_SITE`. Any other call
-  that stays, including one inside an `#if` region, is
+  that stays, including one inside a lambda or an `#if` region, is
   `TODO_CYCLE_DECL_SITE`.
 
 The levels and their passes are listed in `MIGRATE_LEVEL_PASSES` in
@@ -371,7 +376,7 @@ check is a phase failure and does block.
 | `KIND` | From | Meaning | Act on it when |
 | --- | --- | --- | --- |
 | `ADVISORY_LEAF_REGISTER_PORTS` | address phase | A routed leaf declares no `registerPorts:`, so it infers its register bus. | The leaf is reusable IP and its `<block>Base` must be self-contained. A top-down leaf is correct as is, and the advisory keeps saying so. |
-| `ADVISORY_CYCLE_DECL_SITE` | sweep, level 1 | A `setCycleTransaction()` call the pass leaves in a function that no thread, method, `sc_spawn()` or `start_of_simulation()` reaches in its file, such as a helper that only `end_of_elaboration()` calls. Lexical: a call from another file is not seen, except a function the project registers as a process there. | The function can run after elaboration, for example from a thread in another file. Then move the declaration into `end_of_elaboration()`; a late call still asserts at run time. |
+| `ADVISORY_CYCLE_DECL_SITE` | sweep, level 1 | A `setCycleTransaction()` call the pass leaves in a `.cppm` function that nothing in the same file reaches, such as a helper that only `end_of_elaboration()` calls. Reached, so a TODO instead: a thread, `SC_METHOD` or `sc_spawn()` the project registers (in any file) or `start_of_simulation()`, any function whose body names it (by short name), a name used in any lambda body, a function whose address is taken (`&name`, `&Cls::name`) or that is passed as an argument without a call, and a function object's `operator()`. Also a TODO: a call inside a lambda, every call in a legacy `.h` or `.cpp`, and every call in a file with a `#define` that mentions `SC_THREAD`, `SC_CTHREAD`, `SC_METHOD` or `sc_spawn`. Not detected: a call from another file, such as a helper in one file that a thread in another calls, stays an advisory; so does a call through a virtual function or function pointer set up in another file. The backstop is the channel's run-time assert on a late call. | Check that only a constructor, `before_end_of_elaboration()` or `end_of_elaboration()` calls the function. If anything that runs after elaboration can call it, move the declaration into `end_of_elaboration()`. |
 
 Read the advisories even on a clean run. After the migrating run, this is the
 only place a leaf's top-down or reusable-IP answer is stated.
@@ -674,7 +679,8 @@ and the legacy `.cpp`'s `#include "<block>.h"`.
 
 Then delete the legacy `<block>.h` and `<block>.cpp`, which the sweep never
 deletes, run `make gen`, build, and re-run `make migrate` to confirm the item is
-gone.
+gone. Re-run it even when the project is already stamped `migrateLevel:`: only
+`make migrate` runs the migrate-level passes over the code you ported.
 
 ### Restore body-only context imports
 

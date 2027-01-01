@@ -14,12 +14,14 @@ root, child project trees excluded) and sorts it by the function it sits in:
   start of a thread body: moved with --write into the class's
   end_of_elaboration(), which is created when the file has none;
 - anywhere else: reported as TODO_CYCLE_DECL_SITE, or as the advisory
-  ADVISORY_CYCLE_DECL_SITE when it is in a function that no process reaches:
-  no thread, method, sc_spawn() or start_of_simulation() registered in the
-  project names it, directly or through the functions whose bodies name it in
-  this file (by short name, so it over-approximates). A helper that only
-  end_of_elaboration() calls is the usual case. Advisories never block the
-  stamp.
+  ADVISORY_CYCLE_DECL_SITE when it is in a .cppm function that nothing
+  reaches: no thread, method, sc_spawn() or start_of_simulation() registered
+  in the project names it, directly or through the functions whose bodies
+  name it in this file (by short name, so it over-approximates), and no lambda
+  body, address-of (&f, &C::f) or bare argument names it. A call inside a
+  lambda, in a legacy .h/.cpp, or in a file with a #define that registers a
+  process is always a TODO. A helper that only end_of_elaboration() calls is
+  the usual advisory. Advisories never block the stamp.
 
 A thread is a member function that the one constructor of the same class, in
 this file, registers with SC_THREAD or SC_CTHREAD: once, directly in the
@@ -789,14 +791,19 @@ def _derivedReason(f, cls):
     """Why calls may not move into cls's end_of_elaboration() because of a
     class in this file that derives from cls, or None. Such a class may define
     its own end_of_elaboration() without calling cls's, and then the moved calls
-    never run for its objects, so any derived class in the file stops the move."""
+    never run for its objects, so any derived class in the file stops the move.
+    A class whose base list cannot be read, or whose base mentions cls at all
+    (a template argument, std::conditional), counts as one."""
     for o, c in f.blocks:
         head = f.heads[o]
         if head.kind != "class" or head.name == cls:
             continue
-        for words in _bases(f, (o, c)) or []:
-            name = re.sub(r"<.*", "", " ".join(words)).rsplit("::", 1)[-1].strip()
-            if name == cls:
+        bases = _bases(f, (o, c))
+        if bases is None:
+            return (f"the bases of class {head.name} in this file cannot be read, so it may derive "
+                    f"from {cls} and hide the moved calls; declare them by hand")
+        for words in bases:
+            if re.search(r"\b" + re.escape(cls) + r"\b", " ".join(words)):
                 return (f"class {head.name} in this file derives from {cls}; an "
                         f"end_of_elaboration() it defines without calling {cls}::end_of_elaboration() "
                         f"would skip the moved calls, so declare them by hand where both classes run them")
@@ -828,22 +835,25 @@ def migrateFile(text):
     return classifyFile(text)[:3]
 
 
-def classifyFile(text, processes=()):
+def classifyFile(text, processes=(), advisory=True):
     """migrateFile() plus the advisories: (newText or None, applied, todos,
     advisories [(line, port, reason)]). processes names the functions other
-    files of the project register as processes (_processNames)."""
+    files of the project register as processes (_processNames). With advisory
+    False, or in a file with a #define that registers a process, every call
+    that stays is a TODO."""
     try:
         f = _File(text)
     except _ParseError as exc:
         return None, [], [(0, "", f"the file cannot be parsed: {exc}")], []
     applied, todos, advisories = [], [], []
     todoAt = {}         # function block -> first TODO offset in it
-    reach = _reachable(f, set(processes) | _processNames(f.code))
+    reach = _reachable(f, set(processes) | _processNames(f.code) | _indirectRoots(f))
+    advisory = advisory and not _PROCESS_DEFINE.search(text)
 
     def report(line, port, reason, pos):
         """A call that stays: an advisory in a function nothing that runs
         after elaboration reaches, else a TODO."""
-        fn = _unreachedFunction(f, pos, reach)
+        fn = _unreachedFunction(f, pos, reach) if advisory else None
         if fn is not None:
             advisories.append((line, port, f"{reason}; it is in {fn}(), which no thread, method or "
                                            f"start_of_simulation() of the project reaches in this file"))
@@ -926,6 +936,29 @@ def _processNames(code):
     return names
 
 
+# A #define whose body registers or spawns a process: the pass cannot see what
+# the macro registers, so the file gets no advisories.
+_PROCESS_DEFINE = re.compile(r"^[ \t]*#[ \t]*define\b(?:[^\n]*\\\n)*[^\n]*\b(?:SC_C?THREAD|SC_METHOD|sc_spawn)\b", re.M)
+# A function named without a call: its address taken (&name, &Cls::name) or
+# the name passed as an argument (std::bind(f, ...), reg(f)).
+_ADDRESS = re.compile(r"&\s*(?:[A-Za-z_]\w*\s*::\s*)*([A-Za-z_]\w*)")
+_ARGUMENT = re.compile(r"[(,]\s*(?:[A-Za-z_]\w*\s*::\s*)*([A-Za-z_]\w*)\s*(?=[,)])")
+
+
+def _indirectRoots(f):
+    """Names that may run through an indirect call, so count as reached: every
+    name used in a lambda body (a lambda can be stored and called later), every
+    function whose address is taken, every name passed as an argument without a
+    call, and operator (a function object's call operator)."""
+    names = {"operator"}
+    for o, c in f.blocks:
+        if f.heads[o].kind == "lambda":
+            names |= set(_IDENT.findall(f.code[o:c]))
+    names |= {m.group(1) for m in _ADDRESS.finditer(f.code)}
+    names |= {m.group(1) for m in _ARGUMENT.finditer(f.code)}
+    return names
+
+
 def _reachable(f, roots):
     """Short names of the functions in this file that the named roots reach:
     the roots, then every name used in the body of a reached function. Lexical
@@ -946,11 +979,11 @@ def _reachable(f, roots):
 
 def _unreachedFunction(f, pos, reach):
     """The name of the function around pos when nothing in reach reaches it,
-    else None. A lambda belongs to the function it sits in. A call outside any
-    function is not an advisory."""
+    else None. A call inside a lambda (which may be spawned or stored and run
+    later) or outside any function is never an advisory."""
     for o, _ in f.enclosing(pos):
         h = f.heads[o]
-        if h.kind == "class":
+        if h.kind in ("class", "lambda"):
             return None
         if h.kind == "function":
             fn = h.name.rsplit("::", 1)[-1]
@@ -986,7 +1019,9 @@ def moveCycleTransactionSites(prj, write=False):
         if "setCycleTransaction" not in text:
             continue
         rel = os.path.relpath(path, rootDir)
-        newText, applied, todos, advisories = classifyFile(text, processes)
+        # A legacy .h/.cpp file may be split from its class or thread, and an
+        # unported pair must not stamp, so only a .cppm gets advisories.
+        newText, applied, todos, advisories = classifyFile(text, processes, path.endswith(".cppm"))
         for line, port, where in applied:
             report.applied.append(ReportItem(
                 CYCLE_DECL_MOVE, f"{rel}:{line}",

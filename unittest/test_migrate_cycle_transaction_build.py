@@ -12,7 +12,10 @@ model files back, and:
    assert;
 3. on a second copy, registers one consumer thread with SC_CTHREAD(fn,
    clk.pos()) instead (a text change: the model is not built) and runs make
-   migrate: the pass still moves the four calls and stamps.
+   migrate: the pass still moves the four calls and stamps;
+4. on a copy of the current example, adds to end_of_elaboration() an
+   sc_spawn() lambda that calls setCycleTransaction() (it asserts at run time
+   once spawned): make migrate reports it as a TODO, fails and writes no stamp.
 """
 
 import os
@@ -46,6 +49,12 @@ def make(project, target):
 
 CTHREAD_FROM = "SC_THREAD(consumerInRdyVldSizeNonTransactional);"
 CTHREAD_TO = "SC_CTHREAD(consumerInRdyVldSizeNonTransactional, clk.pos());"
+
+
+SPAWN_AFTER = "    src_trans_dest_clock_rv_tracker->setCycleTransaction();\n"
+SPAWN = ("    sc_core::sc_spawn([this]() {\n"
+         "        src_trans_dest_clock_rv_size->setCycleTransaction();\n"
+         "    });\n")
 
 
 def _copyPre269(project):
@@ -118,6 +127,28 @@ def main():
         check(migrated.returncode == 0 and out.count("CYCLE_DECL_MOVE") == 4 and after == text
               and CTHREAD_TO in moved,
               f"SC_CTHREAD: make migrate moves the four calls and stamps migrateLevel: ({out[-400:]})")
+
+        spawned = os.path.join(tmp, 'nestedSpawn')
+        shutil.copytree(os.path.join(base_dir, 'examples', 'nested'), spawned,
+                        ignore=shutil.ignore_patterns('*.db', '.*.db', '.gen', 'build'))
+        consumer = os.path.join(spawned, 'model', 'consumer.cppm')
+        with open(consumer) as f:
+            text = f.read()
+        check(text.count(SPAWN_AFTER) == 1, "the consumer's end_of_elaboration() has the call the spawn goes after")
+        with open(consumer, 'w') as f:
+            f.write(text.replace(SPAWN_AFTER, SPAWN_AFTER + SPAWN))
+        prjFile = os.path.join(spawned, 'prj', 'yaml', 'nestedProject.yaml')
+        with open(prjFile) as f:
+            text = f.read()
+        with open(prjFile, 'w') as f:
+            f.write(text.replace(f"migrateLevel: {CURRENT_MIGRATE_LEVEL}\n", ""))
+        migrated = make(spawned, 'migrate')
+        out = migrated.stdout + migrated.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        check(migrated.returncode != 0 and "TODO_CYCLE_DECL_SITE" in out and "inside a lambda" in out
+              and "ADVISORY_CYCLE_DECL_SITE" not in out and "migrateLevel" not in after,
+              f"a spawned lambda's call is a TODO that blocks the stamp ({out[-400:]})")
     finally:
         remove_tree(tmp)
 

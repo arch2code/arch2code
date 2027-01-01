@@ -467,6 +467,57 @@ def test_advisory():
           "an advisory is rendered and keeps the report clean")
 
 
+def _stays(name, text, processes=(), advisory=True, reason=""):
+    new, applied, todos, advisories = classifyFile(text, processes, advisory)
+    check(new is None and not applied and todos and not advisories and all(reason in t[2] for t in todos),
+          f"TODO, not advisory: {name} ({todos} {advisories})")
+
+
+def test_lambda():
+    """A call inside a lambda is a TODO wherever the lambda sits: it may be
+    spawned or stored and run after elaboration."""
+    _stays("sc_spawn lambda in a constructor",
+           "SC_MODULE(blk)\n{\n    SC_CTOR(blk)\n    {\n        sc_core::sc_spawn([this]() {\n"
+           "            p->setCycleTransaction(PORTTYPE_IN);\n            wait();\n        });\n    }\n};\n",
+           reason="inside a lambda")
+    _stays("sc_spawn lambda in end_of_elaboration()",
+           "SC_MODULE(blk)\n{\n    SC_CTOR(blk) {}\n    void end_of_elaboration() override\n    {\n"
+           "        sc_core::sc_spawn([this]() {\n            p->setCycleTransaction(PORTTYPE_IN);\n        });\n    }\n};\n",
+           reason="inside a lambda")
+    _stays("lambda in a helper only end_of_elaboration() calls",
+           HELPER_CLASS % "        auto f = [this]() {\n            rd->setCycleTransaction(PORTTYPE_IN);\n        };\n",
+           reason="inside a lambda")
+
+
+DECLARE = "    void declare()\n    {\n        p->setCycleTransaction(PORTTYPE_IN);\n    }\n"
+
+
+def test_indirect():
+    """A function that may run through an indirect call counts as reached, so
+    its calls stay TODOs."""
+    mod = lambda ctor, extra="": ("SC_MODULE(blk)\n{\n" + extra + "    SC_CTOR(blk) { " + ctor + " }\n"
+                                  + DECLARE + "    void run(void)\n    {\n        wait();\n    }\n};\n")
+    _advisory("control: declare() that nothing reaches", mod("SC_THREAD(run);"), 1, "it is in declare()")
+    _stays("called from a lambda stored in a std::function",
+           mod("cb_ = [this]() { declare(); }; SC_THREAD(run);", "    std::function<void()> cb_;\n"))
+    _stays("its address taken as &blk::declare", mod("cb_ = &blk::declare; SC_THREAD(run);", "    void (blk::*cb_)();\n"))
+    _stays("passed to std::bind", mod("regs.onWrite(std::bind(&blk::declare, this));"))
+    _stays("passed as an argument without a call", mod("onWrite(declare); SC_THREAD(run);"))
+    _stays("a #define that registers a thread",
+           "#define REG_THREAD(f) SC_THREAD(f)\n" + mod("REG_THREAD(run);"))
+    _stays("a multi-line #define that spawns",
+           "#define SPAWN(f) \\\n    sc_core::sc_spawn(f)\n" + mod("SC_THREAD(run);"))
+    splitH = ("SC_MODULE(blk), public blockBase\n{\npublic:\n    blk(sc_module_name n);\n    void run(void);\n"
+              "    void init(void)\n    {\n        p->setCycleTransaction(PORTTYPE_OUT);\n    }\n};\n")
+    _stays("a legacy .h (advisories only in a .cppm)", splitH, {"run"}, advisory=False)
+    _stays("an unported pair's .cpp", HELPER_CLASS % "        rd->setCycleTransaction(PORTTYPE_IN);\n", advisory=False)
+    new, applied, todos, advisories = classifyFile(
+        "struct ports_t\n{\n    void declarePorts()\n    {\n        rd->setCycleTransaction(PORTTYPE_IN);\n    }\n};\n",
+        {"run", "start_of_simulation"})
+    check(not todos and len(advisories) == 1,
+          "not detected (documented): a helper a thread in another file calls is still an advisory")
+
+
 DERIVED = "\nstruct blk2 : public blk\n{\n    void end_of_elaboration() override { other(); }\n};\n"
 
 
@@ -478,6 +529,10 @@ def test_derived():
     _todo("a derived SC_MODULE", INLINE + "\nSC_MODULE(blk2), public blk\n{\n};\n", "derives from blk")
     existing = INLINE.replace("    void run(void)\n", "    void end_of_elaboration() override\n    {\n    }\n    void run(void)\n")
     _todo("a derived class, the base has end_of_elaboration()", existing + DERIVED, "derives from blk")
+    _todo("a base list the pass cannot read (an export macro)",
+          INLINE + "\nclass A2C_API blk2 : public blk\n{\n    void end_of_elaboration() override {}\n};\n", "cannot be read")
+    _todo("a base that names the class in a template argument",
+          INLINE + "\nstruct blk2 : public std::conditional<true, blk, int>::type\n{\n};\n", "derives from blk")
     _moves("a class whose name only starts with the base's", INLINE + "\nstruct blk2 : public blkX\n{\n};\n",
            INLINE_MOVED + "\nstruct blk2 : public blkX\n{\n};\n")
 
@@ -572,6 +627,8 @@ def test_repository_projects_are_clean():
 def test_registry():
     check(sorted(migrateYaml.MIGRATE_LEVEL_PASSES) == list(range(1, CURRENT_MIGRATE_LEVEL + 1)),
           "MIGRATE_LEVEL_PASSES lists every level up to CURRENT_MIGRATE_LEVEL")
+    check([p[0] for p in migrateYaml.MIGRATE_LEVEL_PASSES[1]] == ["setCycleTransaction sites"],
+          "level 1 holds exactly its released pass; a later pass goes in a new level")
 
 
 if __name__ == "__main__":
@@ -586,6 +643,8 @@ if __name__ == "__main__":
     test_cthread()
     test_advisory()
     test_derived()
+    test_lambda()
+    test_indirect()
     test_pre_269_examples()
     test_repository_projects_are_clean()
     test_registry()
