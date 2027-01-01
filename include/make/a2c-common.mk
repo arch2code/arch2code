@@ -239,7 +239,7 @@ $(A2C_SQLDB_FILE): $(YAML_FILES)
 	@# means a missing manifest afterwards shows that dirs: root and REPO_ROOT
 	@# name different directories.
 	rm -f $(GEN_BUILD_DIR)/build.mk
-	$(A2C_ROOT)/arch2code.py -y $(A2C_PRJ_YAML) --db $(A2C_SQLDB_FILE) $(if $(and $(filter-out 0,$(MAKELEVEL)),$(filter command line,$(origin A2C_MIGRATING)),$(A2C_MIGRATING)),--migrating) $(EXTRA_GEN_OPTS)
+	$(A2C_ROOT)/arch2code.py -y $(A2C_PRJ_YAML) --db $(A2C_SQLDB_FILE) $(if $(and $(filter-out 0,$(MAKELEVEL)),$(filter command line,$(origin A2C_MIGRATING)),$(filter 1,$(A2C_MIGRATING))),--migrating) $(EXTRA_GEN_OPTS)
 	@[ -f $(GEN_BUILD_DIR)/build.mk ] || echo "warning: $(GEN_BUILD_DIR)/build.mk stays stale: the db build wrote no manifest under REPO_ROOT $(REPO_ROOT). REPO_ROOT and the project's dirs: root in $(A2C_PRJ_YAML) name different directories, so every make rebuilds the db." >&2
 	touch $(A2C_SQLDB_DOTFILE)
 
@@ -287,12 +287,17 @@ db : $(A2C_SQLDB_FILE)
 # recipe also exits 1 when a porter or the final sweep reports a TODO.
 # After --port the level passes run again with --write, so a call the porter
 # moved from a .h/.cpp pair into a .cppm is migrated in the same run.
-# Only a run that exits 0 stamps migrateLevel: in the project file. Until then
-# the project's migrateLevel: is below the builder's, so the sub-makes pass
+# The last step stamps migrateLevel: in the project file when every level pass
+# (migrateYaml.MIGRATE_LEVEL_PASSES) is clean: --stamp-level --db runs them
+# read-only and writes the stamp only then. Items of the other steps, such as
+# TODO_CURRENT_ARTIFACT, still print and still make the recipe exit 1, but do
+# not block the stamp. Until it is written the project's migrateLevel: is below
+# the builder's, so the sub-makes pass
 # A2C_MIGRATING=1 on their command line and the db build warns instead of
 # stopping. A2C_MIGRATING is internal to this recipe: the db rule honours it
 # only from the command line of a sub-make (MAKELEVEL above 0), never from the
-# environment or a top-level command line. A run that ends without the stamp,
+# environment or a top-level command line, and only the value 1. A run that
+# ends without the stamp,
 # whether a step failed, an item remains or it was interrupted (INT, TERM,
 # HUP; /bin/sh may be dash, which runs no EXIT trap on a signal), deletes the
 # project database, whichever build made it, so the next make db rebuilds it
@@ -324,8 +329,8 @@ migrate:
 	{ $(A2C_ROOT)/migrateYaml.py --level-passes --write --db $(A2C_SQLDB_FILE) || rc=1; } && \
 	echo "=== pending after all phases (read-only sweep) ===" && \
 	{ $(A2C_ROOT)/migrateYaml.py --sweep --db $(A2C_SQLDB_FILE) || rc=1; } && \
-	if [ $$rc -eq 0 ]; then $(A2C_ROOT)/migrateYaml.py --stamp-level $(A2C_PRJ_YAML) || exit $$?; \
-	  trap - EXIT INT TERM HUP; fi && \
+	{ $(A2C_ROOT)/migrateYaml.py --stamp-level --db $(A2C_SQLDB_FILE) $(A2C_PRJ_YAML); lrc=$$?; \
+	  if [ $$lrc -eq 0 ]; then trap - EXIT INT TERM HUP; elif [ $$lrc -eq 1 ]; then rc=1; else exit $$lrc; fi; } && \
 	exit $$rc
 
 

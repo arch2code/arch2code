@@ -31,10 +31,12 @@ from pysrc.regAccessTypes import ACCESS_TYPES
 CURRENT_YAML_FORMAT = 2
 
 # Current migrate level. `make migrate` stamps a top-level `migrateLevel:` in
-# project.yaml once every pass up to this level has run clean
-# (migrateYaml.MIGRATE_LEVEL_PASSES). A builder change that needs edits only
-# `make migrate` can make raises this value, so projectCreate stops a project
-# that has not run it since. A missing `migrateLevel:` counts as 0.
+# project.yaml once every level pass up to this level
+# (migrateYaml.MIGRATE_LEVEL_PASSES) is clean: no TODO, no change still to make.
+# Items of the other migrate steps do not block the stamp. A builder change that
+# needs edits only `make migrate` can make adds a pass at a new level and raises
+# this value, so projectCreate stops a project that has not run it since; a pass
+# never joins a level already released. A missing `migrateLevel:` counts as 0.
 CURRENT_MIGRATE_LEVEL = 1
 
 # Bytes the register bus moves per access. The model's cpu_write is 32 bits wide

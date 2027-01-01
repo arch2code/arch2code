@@ -4,9 +4,10 @@
 migrateYaml.stampMigrateLevel writes the single top-level migrateLevel: line:
 it inserts it after yamlFormat: (first in a child-only file without one), or
 replaces the value of the one already there, never lowers a higher one, and
-changes nothing else. The make migrate recipe runs it last, only when no step
-left a TODO or a change still to make; a run that ends without it deletes the
-database it built with the gate relaxed. The recipe checks copy
+changes nothing else. The make migrate recipe runs it last, with --db, and it
+writes the stamp only when every level pass is clean (no TODO, no change still
+to make); items of other steps fail the run but do not block the stamp. A run
+that ends without it deletes the database it built with the gate relaxed. The recipe checks copy
 examples/helloWorld into a scratch directory and run make migrate there; two
 of them use a builder root whose migrateYaml.py swaps the level passes for a
 stub pass.
@@ -211,11 +212,68 @@ def test_recipe():
         check(result.returncode != 0 and "is at migrateLevel: 0, but this builder" in result.stdout,
               "make db A2C_MIGRATING=1 typed at the top level does not relax the gate")
 
+        for value, relaxed in (('0', False), ('1', True)):
+            # A sub-make of a recipe: MAKELEVEL above 0, the value on its
+            # command line. Only 1 relaxes the gate.
+            env = dict(_topLevelEnv(), MAKELEVEL='1')
+            result = subprocess.run(['make', '-C', os.path.join(project, 'rundir'), f'REPO_ROOT={project}',
+                                     f'A2C_ROOT={base_dir}', 'db', f'A2C_MIGRATING={value}'],
+                                    capture_output=True, text=True, timeout=600, env=env)
+            warned = result.returncode == 0 and "this make migrate run brings it" in result.stdout
+            stopped = result.returncode != 0 and "is at migrateLevel: 0, but this builder" in result.stdout
+            check(warned if relaxed else stopped,
+                  f"a sub-make's db A2C_MIGRATING={value} {'relaxes' if relaxed else 'does not relax'} the gate")
+            if os.path.exists(os.path.join(project, 'helloWorld.db')):
+                os.remove(os.path.join(project, 'helloWorld.db'))
+
         result = _make(project, 'migrate run')
         out = result.stdout + result.stderr
         check(result.returncode != 0 and "make migrate must run on its own" in out
               and "migrateYaml.py" not in out and not os.path.exists(os.path.join(project, 'helloWorld.db')),
               "make migrate run stops before anything runs, asking for make migrate on its own")
+    finally:
+        remove_tree(tmp)
+
+
+def test_recipe_other_todo():
+    """An item of another migrate step (here TODO_UNMANIFESTED_SRC_DIR) still
+    fails make migrate, but the level passes are clean, so it stamps, keeps
+    the database, and make db passes the gate."""
+    tmp = tempfile.mkdtemp(prefix='migrate_level_other_', dir=test_dir)
+    try:
+        project, prjFile = _copyHelloWorld(tmp)
+        with open(prjFile) as f:
+            stamped = f.read()
+        _unstamp(prjFile, stamped)
+        extra = os.path.join(project, 'model', 'extra')
+        os.makedirs(extra)
+        with open(os.path.join(extra, 'helper.cpp'), 'w') as f:
+            f.write("int helper() { return 0; }\n")
+        result = _make(project, 'migrate')
+        out = result.stdout + result.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        check(result.returncode != 0 and "TODO_UNMANIFESTED_SRC_DIR" in out and after == stamped,
+              f"another step's TODO fails make migrate, which still stamps ({out[-400:]})")
+        check(os.path.exists(os.path.join(project, 'helloWorld.db')), "the stamped run keeps its database")
+        result = _make(project, 'db')
+        check(result.returncode == 0 and "migrateLevel" not in result.stdout + result.stderr,
+              "make db after it passes the gate")
+
+        model = os.path.join(project, 'model', 'consumer.cppm')
+        with open(model) as f:
+            text = f.read()
+        with open(model, 'w') as f:
+            f.write(text.replace(THREAD_HEAD, THREAD_HEAD + LOOP_CALL))
+        _unstamp(prjFile, stamped)
+        result = _make(project, 'migrate')
+        out = result.stdout + result.stderr
+        with open(prjFile) as f:
+            after = f.read()
+        check(result.returncode != 0 and "TODO_CYCLE_DECL_SITE" in out and "migrateLevel" not in after
+              and "migrateLevel: not stamped" in out,
+              "with a level-pass TODO as well, make migrate writes no stamp")
+        check(not os.path.exists(os.path.join(project, 'helloWorld.db')), "and deletes the database")
     finally:
         remove_tree(tmp)
 
@@ -383,6 +441,7 @@ if __name__ == '__main__':
     test_stamp_text()
     test_read_only_change_blocks()
     test_recipe()
+    test_recipe_other_todo()
     test_recipe_interrupted()
     test_recipe_ports_then_moves()
     test_recipe_stub_pass()

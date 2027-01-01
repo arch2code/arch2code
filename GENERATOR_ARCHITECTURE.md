@@ -1054,10 +1054,10 @@ the `.cpp/.h`→`.cppm` user-code transplant.
 
 A single top-level `yamlFormat: 2` sentinel in `project.yaml` gates the whole
 project, and `projectCreate` hard-stops without it. A second line,
-`migrateLevel:`, records the last migrate level a clean `make migrate` reached;
+`migrateLevel:`, records the last migrate level whose passes a `make migrate` left clean;
 `projectCreate` stops the root or a child project below the builder's
 `CURRENT_MIGRATE_LEVEL`, and `migrateYaml.MIGRATE_LEVEL_PASSES` lists the
-passes each level adds (run in `--sweep`, and again with `--level-passes
+passes each level adds, a later pass always at a new level (run in `--sweep`, and again with `--level-passes
 --write` after the module port; their contract is the comment above the
 registry). The sentinel is **coarse** —
 whole-project, not per-phase. Several phases therefore run *before* the
